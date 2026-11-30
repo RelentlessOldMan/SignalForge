@@ -3827,7 +3827,10 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   [ADR 0318](adr/0318-color-noise.md)): `X = DFT(white)`; bin `k` scaled by
   `min(k, N − k)^(−exponent/2)`, bin 0 by 0; `y = Re(IDFT(·))`, circular, not normalized. Real,
   one-dimensional, finite `white` (may be empty); finite `exponent`: 1 pink, 2 brown, −1
-  blue. **(implemented)**
+  blue. The samples are shaped at a power-of-2 scale that brings the largest magnitude into
+  [1, 2), then scaled back, so the DFT's sums cannot overflow
+  ([ADR 0637](adr/0637-color-noise-at-a-power-of-2-scale.md)); an output past the largest
+  double is ±inf. **(implemented)**
 - **DC offset** (`dc_offset(samples, offset)`): `y = x + offset`, `offset` a complex number (a real
   one is `offset + 0j`), finite in both parts. **(implemented)**
 - **Multipath** (`multipath(samples, delays, gains)`, [ADR 0038](adr/0038-multipath.md)): a static

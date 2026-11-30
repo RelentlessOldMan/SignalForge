@@ -46,6 +46,31 @@ add("one", [3.0], 1.0, "N = 1: only bin 0, set to 0")
 add("empty", [], 1.0, "no samples: nothing out")
 
 
+def scaled(cid, base, e, a):
+    """A case times 2^e: the shaping is linear, so its output is the base output times 2^e."""
+    cases.append({"id": f"color_noise.{cid}", "op": "color_noise",
+                  "args": {"white": [math.ldexp(v, e) for v in base], "exponent": a},
+                  "expected": [math.ldexp(v, e) for v in shape(base, a)],
+                  "tol": {"abs": 0.0, "rel": TOL["rel"]},
+                  "source": f"pink_even times 2^{e}: the shaping is linear (ADR 0637)"})
+
+
+scaled("pink_huge", x8, 1021, 1.0)
+scaled("pink_tiny", x8, -1000, 1.0)
+B = math.ldexp(1.0, 1021)
+cases.append({"id": "color_noise.near_max_by_hand", "op": "color_noise",
+              "args": {"white": [3 * B, -B, 3 * B, -B], "exponent": 0.0},
+              "expected": [2 * B, -2 * B, 2 * B, -2 * B], "tol": {"abs": 0.0, "rel": TOL["rel"]},
+              "source": "by hand: exponent 0 takes off the mean, 2^1021; the DFT's bin 2 "
+                        "is 2^1024"})
+B = math.ldexp(1.0, 1023)
+cases.append({"id": "color_noise.brown_near_max_by_hand", "op": "color_noise",
+              "args": {"white": [B, B, 0.0, 0.0], "exponent": 2.0},
+              "expected": [B / 2, B / 2, -B / 2, -B / 2], "tol": {"abs": 0.0, "rel": TOL["rel"]},
+              "source": "by hand: N = 4, X_k = B (1 + (-i)^k) is 2B, B(1 - i), 0, B(1 + i); bins 1 "
+                        "and 3 have gain 1, so y_n = Re(B (1 - i) i^n)/2 = B/2, B/2, -B/2, -B/2"})
+
+
 def err(cid, why, **args):
     base = {"white": [1.0, 2.0, 3.0], "exponent": 1.0}
     base.update(args)

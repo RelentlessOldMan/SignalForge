@@ -540,7 +540,17 @@ public static class Channel
         int n = white.Length;
         if (n == 0)
             return [];
-        Complex[] x = Spectral.Fft(white);
+        double top = 0;
+        foreach (double v in white)
+            top = Math.Max(top, Math.Abs(v));
+        if (top == 0)
+            return new double[n];
+        // Shaped at 2^−s, so the DFT's sums cannot overflow (ADR 0637).
+        int s = Math.ILogB(top);
+        var scaled = new double[n];
+        for (int i = 0; i < n; i++)
+            scaled[i] = Math.ScaleB(white[i], -s);
+        Complex[] x = Spectral.Fft(scaled);
         for (int k = 0; k < n; k++)
         {
             int m = Math.Min(k, n - k);
@@ -549,7 +559,7 @@ public static class Channel
         Complex[] y = Spectral.Ifft(x);
         var r = new double[n];
         for (int i = 0; i < n; i++)
-            r[i] = y[i].Real;
+            r[i] = Math.ScaleB(y[i].Real, s);
         return r;
     }
 

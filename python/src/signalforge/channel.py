@@ -468,10 +468,15 @@ def color_noise(white: ArrayLike, exponent: float) -> NDArray[np.float64]:
     e = real(exponent, "exponent")
     if x.size == 0:
         return x.copy()
+    top = float(np.max(np.abs(x)))
+    if top == 0:
+        return np.zeros(x.size)
+    s = math.frexp(top)[1] - 1  # shaped at 2^-s, so the DFT's sums cannot overflow (ADR 0637)
     k = np.arange(x.size // 2 + 1, dtype=np.float64)
     g = np.zeros(k.size)
     g[1:] = k[1:] ** (-e / 2)
-    y: NDArray[np.float64] = np.fft.irfft(np.fft.rfft(x) * g, x.size)
+    with np.errstate(over="ignore"):  # an output past the largest double is ±inf, as in IEEE
+        y: NDArray[np.float64] = np.ldexp(np.fft.irfft(np.fft.rfft(np.ldexp(x, -s)) * g, x.size), s)
     return y
 
 

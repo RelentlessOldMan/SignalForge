@@ -4419,6 +4419,12 @@ Updated with every chunk of work. Dates are absolute.
   Python 12677 passed, 2 skipped; .NET 10886 passed; conformance 8107/8107 in both. Version
   2026.11.30.0.
 
+- 2026-11-30: review fix, colored noise at a power-of-2 scale (ADR 0637). `color_noise` gave
+  NaN for samples near the largest double, as the DFT's sums overflowed. The samples are now
+  shaped at a power-of-2 scale and scaled back. Four new vectors, two of them by hand.
+  Python 12681 passed, 2 skipped; .NET 10890 passed; conformance 8111/8111 in both. Version
+  2026.11.30.1.
+
 ## Not built
 
 
