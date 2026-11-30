@@ -11,11 +11,15 @@ Updated with every chunk of work. Dates are absolute.
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
    - Python: about 10 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the beta indices, and others; Chao–Wang–Jost's
+     Cohen's d, Glass's delta, and others; Chao–Wang–Jost's
      singleton series runs about `total` steps in Python; Brillouin's log-factorial sums need
      ranges chunked across values; find them with a `for v in a:` followed by `+=`) and one in
      `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
+   - Bray–Curtis balanced and gradient parts (ADR 0582, 0583): both records are divided by
+     the larger top, so `x = [5e299]`, `y = [1e−300]` makes the shared part 0 and the
+     result 0/0, `ZeroDivisionError` in Python. Check C# and the other abundance-based beta
+     indices; scale by a power of 2 only as far as needed, as Horn's overlap (ADR 0640).
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4508,6 +4512,12 @@ Updated with every chunk of work. Dates are absolute.
   (ADR 0623), bit for bit as before on 9000 random inputs each, error messages included.
   Python 12781 passed, 2 skipped; .NET 10900 passed; conformance 8121/8121 in both. Version
   2026.11.30.11.
+
+- 2026-11-30: the 21 beta indices of two records (Whittaker to Routledge's) count and sum
+  in order without a Python loop per value (ADR 0623), bit for bit as before on 6000 random
+  inputs each. Presence counts are exact integer counts.
+  Python 12802 passed, 2 skipped; .NET 10900 passed; conformance 8121/8121 in both. Version
+  2026.11.30.12.
 
 ## Not built
 

@@ -1,6 +1,6 @@
 """The index functions of ADRs 0607-0620, the divergences and distances between two records,
 and the concentration, diversity, evenness and richness indices, entropy estimators, diversity
-profiles, and overlap and selection indices sum in record order without a Python loop per value
+profiles, overlap, selection and beta indices sum in record order without a Python loop per value
 (ADR 0623): the Python lines they run do not grow with the input, and each sum is bit for bit
 the left-to-right sum the C# library takes."""
 
@@ -58,6 +58,35 @@ CALLS: dict[str, Callable[[int], object]] = {
     "cramer_von_mises": lambda n: sf.cramer_von_mises(_dists(n), _dists(n, 1)),
     "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
     "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
+    "whittaker_beta": lambda n: sf.whittaker_beta(_counts(n), _counts(n)[::-1]),
+    "simpson_beta": lambda n: sf.simpson_beta(_counts(n), _counts(n)[::-1]),
+    "nestedness_beta": lambda n: sf.nestedness_beta(_counts(n), _counts(n)[::-1]),
+    "jaccard_turnover": lambda n: sf.jaccard_turnover(_counts(n), _counts(n)[::-1]),
+    "jaccard_nestedness": lambda n: sf.jaccard_nestedness(_counts(n), _counts(n)[::-1]),
+    "bray_curtis_balanced": lambda n: sf.bray_curtis_balanced(_counts(n), _counts(n)[::-1]),
+    "bray_curtis_gradient": lambda n: sf.bray_curtis_gradient(_counts(n), _counts(n)[::-1]),
+    "podani_replacement": lambda n: sf.podani_replacement(_counts(n), _counts(n)[::-1]),
+    "podani_richness_difference": lambda n: sf.podani_richness_difference(
+        _counts(n), _counts(n)[::-1]
+    ),
+    "ruzicka_replacement": lambda n: sf.ruzicka_replacement(_counts(n), _counts(n)[::-1]),
+    "ruzicka_richness_difference": lambda n: sf.ruzicka_richness_difference(
+        _counts(n), _counts(n)[::-1]
+    ),
+    "podani_nestedness": lambda n: sf.podani_nestedness(_counts(n), _counts(n)[::-1]),
+    "harrison_beta": lambda n: sf.harrison_beta(_counts(n), _counts(n)[::-1]),
+    "cody_beta": lambda n: sf.cody_beta(_counts(n), _counts(n)[::-1]),
+    "wilson_shmida_beta": lambda n: sf.wilson_shmida_beta(_counts(n), _counts(n)[::-1]),
+    "magurran_beta": lambda n: sf.magurran_beta(_counts(n), _counts(n)[::-1]),
+    "williams_beta": lambda n: sf.williams_beta(_counts(n), _counts(n)[::-1]),
+    "lennon_gradient_beta": lambda n: sf.lennon_gradient_beta(_counts(n), _counts(n)[::-1]),
+    "routledge_information_beta": lambda n: sf.routledge_information_beta(
+        _counts(n), _counts(n)[::-1]
+    ),
+    "routledge_exponential_beta": lambda n: sf.routledge_exponential_beta(
+        _counts(n), _counts(n)[::-1]
+    ),
+    "routledge_overlap_beta": lambda n: sf.routledge_overlap_beta(_counts(n), _counts(n)[::-1]),
     "pianka_overlap": lambda n: sf.pianka_overlap(_dists(n), _dists(n, 1)),
     "czekanowski_similarity": lambda n: sf.czekanowski_similarity(_dists(n), _dists(n, 1)),
     "morisita_horn_overlap": lambda n: sf.morisita_horn_overlap(_dists(n), _dists(n, 1)),

@@ -7655,17 +7655,14 @@ def whittaker_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    one = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0 or b_ > 0:
-            one += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    one = int(np.count_nonzero(px ^ py))
     return one / (2 * both + one)
 
 
@@ -7688,20 +7685,15 @@ def simpson_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     least = min(only_x, only_y)
     return least / (both + least)
 
@@ -7725,20 +7717,15 @@ def nestedness_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     least = min(only_x, only_y)
     num = abs(only_x - only_y) * both
     return num / ((2 * both + only_x + only_y) * (both + least))
@@ -7763,20 +7750,15 @@ def jaccard_turnover(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     least = 2 * min(only_x, only_y)
     return least / (both + least)
 
@@ -7800,20 +7782,15 @@ def jaccard_nestedness(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     least = 2 * min(only_x, only_y)
     num = abs(only_x - only_y) * both
     return num / ((both + only_x + only_y) * (both + least))
@@ -7907,19 +7884,15 @@ def bray_curtis_balanced(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = max(max(xv), max(yv))
-    shared = 0.0
-    only_x = 0.0
-    only_y = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        lo = min(a_, b_)
-        shared += lo / m
-        only_x += (a_ - lo) / m
-        only_y += (b_ - lo) / m
+    m = max(float(np.max(xv)), float(np.max(yv)))
+    lo = np.minimum(xv, yv)
+    shared = _ordered_sum(lo / m)
+    only_x = _ordered_sum((xv - lo) / m)
+    only_y = _ordered_sum((yv - lo) / m)
     least = min(only_x, only_y)
     return least / (shared + least)
 
@@ -7944,19 +7917,15 @@ def bray_curtis_gradient(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = max(max(xv), max(yv))
-    shared = 0.0
-    only_x = 0.0
-    only_y = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        lo = min(a_, b_)
-        shared += lo / m
-        only_x += (a_ - lo) / m
-        only_y += (b_ - lo) / m
+    m = max(float(np.max(xv)), float(np.max(yv)))
+    lo = np.minimum(xv, yv)
+    shared = _ordered_sum(lo / m)
+    only_x = _ordered_sum((xv - lo) / m)
+    only_y = _ordered_sum((yv - lo) / m)
     least = min(only_x, only_y)
     num = abs(only_x - only_y) * shared
     return num / ((2.0 * shared + (only_x + only_y)) * (shared + least))
@@ -7982,20 +7951,15 @@ def podani_replacement(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     least = 2 * min(only_x, only_y)
     return least / (both + only_x + only_y)
 
@@ -8020,20 +7984,15 @@ def podani_richness_difference(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     return abs(only_x - only_y) / (both + only_x + only_y)
 
 
@@ -8056,19 +8015,15 @@ def ruzicka_replacement(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = max(max(xv), max(yv))
-    shared = 0.0
-    only_x = 0.0
-    only_y = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        lo = min(a_, b_)
-        shared += lo / m
-        only_x += (a_ - lo) / m
-        only_y += (b_ - lo) / m
+    m = max(float(np.max(xv)), float(np.max(yv)))
+    lo = np.minimum(xv, yv)
+    shared = _ordered_sum(lo / m)
+    only_x = _ordered_sum((xv - lo) / m)
+    only_y = _ordered_sum((yv - lo) / m)
     return 2.0 * min(only_x, only_y) / (shared + (only_x + only_y))
 
 
@@ -8091,19 +8046,15 @@ def ruzicka_richness_difference(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = max(max(xv), max(yv))
-    shared = 0.0
-    only_x = 0.0
-    only_y = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        lo = min(a_, b_)
-        shared += lo / m
-        only_x += (a_ - lo) / m
-        only_y += (b_ - lo) / m
+    m = max(float(np.max(xv)), float(np.max(yv)))
+    lo = np.minimum(xv, yv)
+    shared = _ordered_sum(lo / m)
+    only_x = _ordered_sum((xv - lo) / m)
+    only_y = _ordered_sum((yv - lo) / m)
     return abs(only_x - only_y) / (shared + (only_x + only_y))
 
 
@@ -8126,20 +8077,15 @@ def podani_nestedness(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     if both == 0:
         return 0.0
     return (both + abs(only_x - only_y)) / (both + only_x + only_y)
@@ -8164,20 +8110,15 @@ def harrison_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     return min(only_x, only_y) / (both + max(only_x, only_y))
 
 
@@ -8200,19 +8141,14 @@ def cody_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            continue
-        if a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     return (only_x + only_y) / 2.0
 
 
@@ -8235,20 +8171,15 @@ def wilson_shmida_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     return (only_x + only_y) / (2 * both + only_x + only_y)
 
 
@@ -8271,20 +8202,15 @@ def magurran_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     unshared = only_x + only_y
     return (2 * both + unshared) * unshared / (both + unshared)
 
@@ -8308,20 +8234,15 @@ def williams_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     return min(only_x, only_y) / (both + only_x + only_y)
 
 
@@ -8344,20 +8265,15 @@ def lennon_gradient_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     return 2 * abs(only_x - only_y) / (2 * both + only_x + only_y)
 
 
@@ -8381,20 +8297,15 @@ def routledge_information_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     p = both + only_x
     q = both + only_y
     n = p + q
@@ -8421,20 +8332,15 @@ def routledge_exponential_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     p = both + only_x
     q = both + only_y
     n = p + q
@@ -8461,20 +8367,15 @@ def routledge_overlap_beta(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    both = 0
-    only_x = 0
-    only_y = 0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0 and b_ > 0:
-            both += 1
-        elif a_ > 0:
-            only_x += 1
-        elif b_ > 0:
-            only_y += 1
+    px = xv > 0
+    py = yv > 0
+    both = int(np.count_nonzero(px & py))
+    only_x = int(np.count_nonzero(px & ~py))
+    only_y = int(np.count_nonzero(~px & py))
     pooled = both + only_x + only_y
     apart = 2 * only_x * only_y
     return apart / (pooled * pooled - apart)
