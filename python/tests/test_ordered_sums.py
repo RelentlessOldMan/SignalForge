@@ -19,7 +19,7 @@ import pytest
 
 import signalforge as sf
 from signalforge import measurements
-from signalforge.measurements import _ordered_sum
+from signalforge.measurements import _ordered_sum, _singleton_series
 
 
 def _counts(n: int) -> list[float]:
@@ -159,10 +159,11 @@ CALLS: dict[str, Callable[[int], object]] = {
     "bonachela_entropy": lambda n: sf.bonachela_entropy(_counts(n)),
     # every count from 1 to 8 present, so the products, one pass per distinct count, are the same
     "zhang_entropy": lambda n: sf.zhang_entropy([float(v) for v in range(1, 9)] + _counts(n)),
-    # no singletons: with them, a series runs about as many steps as the total (status.md)
     "chao_wang_jost_entropy": lambda n: sf.chao_wang_jost_entropy(
         [2.0 if v == 1 else v for v in _counts(n)]
     ),
+    # with singletons and doubletons, the series of the singleton term, in one block
+    "chao_wang_jost_entropy_singletons": lambda n: sf.chao_wang_jost_entropy(_counts(n)),
     "hill_number_1_0": lambda n: sf.hill_number(_counts(n), 1.0),
     "hill_number_0_7": lambda n: sf.hill_number(_counts(n), 0.7),
     "hill_number_2_5": lambda n: sf.hill_number(_counts(n), 2.5),
@@ -351,3 +352,44 @@ def test_brillouin_matches_left_to_right_loops_past_one_block() -> None:
     for j in range(2, int(sum(x)) + 1):
         whole += math.log(j)
     assert sf.brillouin_index(x) == (whole - parts) / sum(x)
+
+
+def test_chao_wang_jost_series_matches_a_left_to_right_loop_past_one_block() -> None:
+    # 2 singletons, no doubletons: a = 2/(total + 1), so over a million terms count, past
+    # one block of 2^20, the next block carrying on the last's power and sum
+    x = [1.0, 1.0, 100000.0]
+    total = sum(x)
+    a = 2.0 / ((total - 1.0) * 1 + 2.0)
+    q = 1.0 - a
+    w = 1.0
+    part = 0.0
+    m = 0
+    while True:
+        term = w / (total + m)
+        if part + term == part:
+            break
+        part += term
+        w *= q
+        m += 1
+    assert m > 1 << 20
+    assert a * total >= 1.0
+    assert _singleton_series(q, a, total) == part
+
+
+def test_chao_wang_jost_series_carries_power_sum_and_step_across_blocks() -> None:
+    # a = 0.5 sizes the blocks at 56 terms while q = 0.999 runs the series about 37 000, so
+    # hundreds of blocks each carry on the last's power, sum and step
+    q = 0.999
+    total = 7.0
+    w = 1.0
+    part = 0.0
+    m = 0
+    while True:
+        term = w / (total + m)
+        if part + term == part:
+            break
+        part += term
+        w *= q
+        m += 1
+    assert m > 100 * 56
+    assert _singleton_series(q, 0.5, total) == part

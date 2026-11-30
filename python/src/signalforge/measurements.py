@@ -7256,18 +7256,8 @@ def chao_wang_jost_entropy(samples: ArrayLike) -> float:
     else:
         a = 2.0 / ((total - 1.0) * (ones - 1) + 2.0)
     q = 1.0 - a
-    w = 1.0
-    part = 0.0
     if a * total >= 1.0:
-        m = 0
-        while True:
-            term = w / (total + m)
-            if part + term == part:
-                break
-            part += term
-            w *= q
-            m += 1
-        rest = q * part
+        rest = q * _singleton_series(q, a, total)
     else:
         steps = np.arange(1, int(total))
         part = _ordered_sum(np.cumprod(np.full(steps.size, q)) / steps)  # w multiplied in order
@@ -8785,6 +8775,31 @@ def _log_factorial_sum(ends: NDArray[np.float64]) -> float:
         seg = np.searchsorted(first, at, side="right") - 1
         acc = _ordered_sum(np.log((at - first[seg] + 2).astype(np.float64)), acc)
     return acc
+
+
+def _singleton_series(q: float, a: float, total: float) -> float:
+    """The sum of ``w/(total + m)`` from ``m = 0``, ``w`` multiplied by ``q = 1 - a`` at each
+    step, up to the first term that no longer changes it, in order as a loop takes it
+    (ADR 0623). Each term is below ``q**m/total`` and the sum is at least ``1/total``, so the
+    terms stop counting once ``q**m < 2**-54``: a block is that long, at most 2^20 terms."""
+    size = 2 if q == 0 else min(math.ceil(54 * math.log(2.0) / -math.log1p(-a)) + 2, 1 << 20)
+    w = 1.0
+    part = 0.0
+    m = 0
+    while True:
+        t = np.full(size, q)
+        t[0] = w
+        ws = np.cumprod(t)  # w, w q, (w q) q, ...
+        sums = ws / (total + np.arange(m, m + size, dtype=np.float64))
+        sums[0] = part + sums[0]
+        np.cumsum(sums, out=sums)
+        before = np.concatenate(([part], sums[:-1]))
+        stop = np.flatnonzero(sums == before)
+        if stop.size:
+            return float(before[stop[0]])
+        part = float(sums[-1])
+        w = float(ws[-1]) * q
+        m += size
 
 
 def _count_pairs(a: np.ndarray, top: float) -> tuple[float, float]:

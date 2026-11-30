@@ -11,8 +11,7 @@ Updated with every chunk of work. Dates are absolute.
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
    - Python: a few more in-order sums in older `measurements` functions (Kendall's W
-     loops once per rater row; Chao–Wang–Jost's
-     singleton series runs about `total` steps in Python; rarefied richness multiplies a ratio
+     loops once per rater row; rarefied richness multiplies a ratio
      per individual; find them with a `for v in a:` followed by `+=`) and one in
      `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
@@ -4541,6 +4540,14 @@ Updated with every chunk of work. Dates are absolute.
   for bit as before on 3000 random inputs, totals up to 5.5 million among them.
   Python 12818 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
   2026.11.30.16.
+
+- 2026-11-30: Chao–Wang–Jost's singleton series, which ran up to about 37 times the total
+  in Python steps, is summed in blocks without a Python loop per term (ADR 0623): its powers
+  and terms are taken in order, and it stops at the first term that no longer changes the
+  sum, as before. A block is as long as the terms can count, at most 2^20. Bit for bit as
+  before on 9000 random inputs, series past one block among them.
+  Python 12821 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
+  2026.11.30.17.
 
 ## Not built
 
