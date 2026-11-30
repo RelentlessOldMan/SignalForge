@@ -404,6 +404,7 @@ from .measurements import (
     jeffreys_divergence,
     johnson_coefficient,
     johnson_rank_preference,
+    johnson_zimmer_index,
     js_divergence,
     katz_dimension,
     kay_frequency,
@@ -800,7 +801,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.11.30.25"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.11.30.26"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1210,6 +1211,7 @@ __all__ = [
     "jeffreys_divergence",
     "johnson_coefficient",
     "johnson_rank_preference",
+    "johnson_zimmer_index",
     "js_divergence",
     "kaiser_parameters",
     "karplus_strong",

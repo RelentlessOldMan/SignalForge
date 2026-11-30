@@ -49,6 +49,7 @@ CALLS: dict[str, Callable[[int], object]] = {
     "hopkins_statistic": lambda n: sf.hopkins_statistic(_dists(n), _dists(n, 1)),
     "pielou_nonrandomness": lambda n: sf.pielou_nonrandomness(_dists(n), 0.5),
     "eberhardt_index": lambda n: sf.eberhardt_index(_dists(n)),
+    "johnson_zimmer_index": lambda n: sf.johnson_zimmer_index(_dists(n)),
     "kl_divergence": lambda n: sf.kl_divergence(_dists(n), _dists(n, 1)),
     "js_divergence": lambda n: sf.js_divergence(_dists(n), _dists(n, 1)),
     "hellinger_distance": lambda n: sf.hellinger_distance(_dists(n), _dists(n, 1)),

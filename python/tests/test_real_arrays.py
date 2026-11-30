@@ -15,6 +15,7 @@ CALLS: dict[str, Callable[[object], object]] = {
     "cassie_index": lambda v: sf.cassie_index(v),  # type: ignore[arg-type]
     "fisher_dispersion": lambda v: sf.fisher_dispersion(v),  # type: ignore[arg-type]
     "eberhardt_index": lambda v: sf.eberhardt_index(v),  # type: ignore[arg-type]
+    "johnson_zimmer_index": lambda v: sf.johnson_zimmer_index(v),  # type: ignore[arg-type]
     "clark_evans_ratio": lambda v: sf.clark_evans_ratio(v, 1.0),  # type: ignore[arg-type]
     "hopkins_statistic": lambda v: sf.hopkins_statistic(v, [1.0, 2.0]),  # type: ignore[arg-type]
     "strauss_selection": lambda v: sf.strauss_selection(v, [1.0, 2.0]),  # type: ignore[arg-type]

@@ -102,6 +102,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "hopkins_statistic": measurements.hopkins_statistic,
     "pielou_nonrandomness": measurements.pielou_nonrandomness,
     "eberhardt_index": measurements.eberhardt_index,
+    "johnson_zimmer_index": measurements.johnson_zimmer_index,
     "sample_entropy": measurements.sample_entropy,
     "johnson_rank_preference": measurements.johnson_rank_preference,
     "strauss_selection": measurements.strauss_selection,

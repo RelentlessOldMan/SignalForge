@@ -9137,6 +9137,30 @@ def eberhardt_index(point_distances: ArrayLike) -> float:
     return min(max(n * s2 / (s1 * s1), 1.0), float(n))
 
 
+def johnson_zimmer_index(point_distances: ArrayLike) -> float:
+    """The Johnson-Zimmer index of the ``point_distances`` (from random points to the nearest
+    individual): n + 1 times the sum of fourth powers over the square of the sum of squares;
+    2 on average at random, larger clumped (conventions: The Johnson-Zimmer index;
+    ADR 0645)."""
+    a = np.asarray(point_distances)
+    if a.ndim != 1:
+        raise ValueError("point_distances must be one-dimensional")
+    if np.iscomplexobj(a):
+        raise ValueError("point_distances must be real")
+    a = real_values(a, "point_distances")
+    if not np.all(np.isfinite(a)) or np.any(a < 0):
+        raise ValueError("point_distances must be finite and at least 0")
+    if not np.any(a > 0):
+        raise ValueError("point_distances must have a value above 0")
+    top = float(np.max(a))
+    u = a / top
+    w = u * u
+    s2 = _ordered_sum(w * w)
+    s1 = _ordered_sum(w)
+    n = a.size
+    return min(max((n + 1) * s2 / (s1 * s1), (n + 1) / n), float(n + 1))
+
+
 def sample_entropy(samples: ArrayLike, m: int, r: float) -> float:
     """``-ln(A/B)``, ``B`` and ``A`` the pairs of templates that stay within ``r`` (Chebyshev)
     for ``m`` and ``m + 1`` samples (conventions: Sample entropy; ADR 0326)."""

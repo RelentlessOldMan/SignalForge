@@ -10,17 +10,13 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: a few more in-order sums in older `measurements` functions (Kendall's W
-     loops once per rater row; find them with a `for v in a:` followed by `+=`) still loop
-     per value. Move them
-     to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
+   - C# `Spectral.MinimumPhase`: the default FFT length `8·n` is formed in `int` and rounds
+     up to 2^31, which wraps negative, for records past 2^27 samples (1 GB). Python would ask
+     for a 2^31-point FFT there. Reject lengths whose default FFT would not fit, in both.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
-   `docs/adr/` before picking. Candidates:
-   - The Johnson–Zimmer index in `measurements` (`johnson_zimmer_index(point_distances)`;
-     arguments as for `eberhardt_index`: `(n + 1) Σu⁴/(Σu²)²`, needing no density; about 2
-     at random, larger clumped, smaller regular; Johnson and Zimmer 1985).
+   `docs/adr/` before picking.
 
 ## Built
 
@@ -4607,6 +4603,14 @@ Updated with every chunk of work. Dates are absolute.
   Python was right.
   Python 12849 passed, 2 skipped; .NET 10927 passed; conformance 8129/8129 in both. Version
   2026.11.30.25.
+
+- 2026-11-30: the Johnson–Zimmer index (ADR 0645), `johnson_zimmer_index(point_distances)` and
+  `Measurements.JohnsonZimmerIndex`: `(n + 1) Σu⁴/(Σu²)²` from scaled squares summed in order,
+  held to `[(n + 1)/n, n + 1]` (distances within 4 ulps of 1 round below the least without
+  it). Mean 2 at random for every `n`, checked by simulation in both. 11 vectors. The
+  Python sweep for in-order sums that loop per value found none left over a whole record.
+  Python 12883 passed, 2 skipped; .NET 10947 passed; conformance 8140/8140 in both. Version
+  2026.11.30.26.
 
 ## Not built
 
