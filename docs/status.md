@@ -13,8 +13,8 @@ Updated with every chunk of work. Dates are absolute.
    - Python: about 30 more in-order sums in older `measurements` functions (Kendall's W,
      Cohen's d, Glass's delta, the beta and overlap indices, the entropy estimators, and
      others; Brillouin's log-factorial sums need ranges chunked across values; find them
-     with a `for v in a:` followed by `+=`) and one in `dsp` still loop per value. Move them to `_ordered_sum` (ADR 0623) in batches,
-     comparing results bit for bit with the old code.
+     with a `for v in a:` followed by `+=`) and one in `dsp` still loop per value. Move them
+     to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
