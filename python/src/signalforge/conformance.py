@@ -686,6 +686,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "saleh_amplifier": channel.saleh_amplifier,
     "rapp_amplifier": channel.rapp_amplifier,
     "ghorbani_amplifier": channel.ghorbani_amplifier,
+    "memory_polynomial": channel.memory_polynomial,
     "phase_noise": channel.phase_noise,
     "multipath": channel.multipath,
     "fractional_delay": channel.fractional_delay,
@@ -892,7 +893,10 @@ def decode(v: Any) -> Any:
     if isinstance(v, list):
         if any(_is_item(x) for x in v):  # a list of records or strings, not an array
             return [decode(x) for x in v]
-        return np.asarray([decode(x) for x in v])
+        items = [decode(x) for x in v]
+        if len({np.shape(x) for x in items}) > 1:  # ragged rows: the library must reject them
+            return items
+        return np.asarray(items)
     return v
 
 

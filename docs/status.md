@@ -4649,6 +4649,15 @@ Updated with every chunk of work. Dates are absolute.
   Python 12924 passed, 2 skipped; .NET 10978 passed; conformance 8154/8154 in both. Version
   2026.11.30.32.
 
+- 2026-11-30: the memory polynomial amplifier model in both languages (ADR 0647):
+  `y[n] = Σ_q Σ_k a[k][q]·x[n−q]·|x[n−q]|^k`, every order, cold start, summed in one fixed
+  order with `|x|^k` as a running product. 10 vectors from the definition (a delay, a cubic
+  and an even order by hand, a 3×3 table, argument errors). Both runners now read a list
+  of complex rows; the Python runner passes ragged rows to the library instead of failing
+  in `np.asarray`. Fitting the coefficients is not built.
+  Python 12938 passed, 2 skipped; .NET 10992 passed; conformance 8164/8164 in both. Version
+  2026.11.30.33.
+
 ## Not built
 
 

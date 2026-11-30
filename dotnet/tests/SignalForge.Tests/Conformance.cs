@@ -1165,6 +1165,8 @@ public static class Conformance
                 t => Channel.RappAmplifier(t.Item1, t.Item2, t.Item3, t.Item4)),
             "ghorbani_amplifier" => Bind((Complexes(a.Get("samples")), new[] { a.D("x1"), a.D("x2"), a.D("x3"), a.D("x4"), a.D("y1"), a.D("y2"), a.D("y3"), a.D("y4") }),
                 t => Channel.GhorbaniAmplifier(t.Item1, t.Item2[0], t.Item2[1], t.Item2[2], t.Item2[3], t.Item2[4], t.Item2[5], t.Item2[6], t.Item2[7])),
+            "memory_polynomial" => Bind((Complexes(a.Get("samples")), ComplexRows(a.Get("coefficients"))),
+                t => Channel.MemoryPolynomial(t.Item1, t.Item2)),
             "color_noise" => Bind((Reals(a.Get("white")), a.D("exponent")), t => Channel.ColorNoise(t.Item1, t.Item2)),
             "dc_offset" => Bind((Complexes(a.Get("samples")), ComplexScalar(a.Get("offset"))), t => Channel.DcOffset(t.Item1, t.Item2)),
             "evm" => Bind((Complexes(a.Get("measured")), Complexes(a.Get("reference"))), t => Metrics.Evm(t.Item1, t.Item2)),
@@ -1934,6 +1936,15 @@ public static class Conformance
         _ => throw new InvalidDataException("expected a number"),
     };
 
+    /// <summary>A 2-D complex argument as rows; an empty array is no rows.</summary>
+    private static Complex[][] ComplexRows(object? v) =>
+        v switch
+        {
+            Complex[][] rows => rows,
+            Array { Length: 0 } => [],
+            _ => throw new InvalidDataException("expected an array of complex rows"),
+        };
+
     private static Complex[] Complexes(object? v) =>
         v as Complex[] ?? Reals(v).Select(x => new Complex(x, 0)).ToArray();
 
@@ -1969,6 +1980,8 @@ public static class Conformance
             case JsonValueKind.Array:
                 if (v.EnumerateArray().Any(IsItem)) // a list of records or strings, not an array
                     return v.EnumerateArray().Select(Decode).ToList();
+                if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Object)
+                    return v.EnumerateArray().Select(e => (Complex[])Decode(e)!).ToArray(); // complex rows
                 if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Array)
                     return v.EnumerateArray().Select(e => (double[])Decode(e)!).ToArray(); // rows of a 2-D result
                 return v.EnumerateArray().Select(e => (double)Decode(e)!).ToArray();

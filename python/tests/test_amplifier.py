@@ -11,6 +11,7 @@ from signalforge import (
     am_am_pm,
     gain_compression,
     ghorbani_amplifier,
+    memory_polynomial,
     rapp_amplifier,
     saleh_amplifier,
 )
@@ -144,3 +145,36 @@ def test_a_negative_linear_term_turns_a_large_drive_by_pi() -> None:
     y = ghorbani_amplifier([100j], 1.0, 1.0, 1.0, -0.1, 0.0, 1.0, 0.0, 0.0)
     assert y[0].imag == pytest.approx(1 / (0.01 + 1) - 10, rel=1e-15)
     assert y[0].real == 0
+
+
+def test_memory_polynomial_one_coefficient_is_a_complex_gain() -> None:
+    x = np.array([0.3 - 0.1j, -2.0, 1j])
+    assert memory_polynomial(x, [[0.5 + 0.25j]]).tolist() == (x * (0.5 + 0.25j)).tolist()
+
+
+def test_memory_polynomial_one_column_is_memoryless() -> None:
+    x = np.array([0.7 + 0.2j, -1.1j, 0.05, 1.4 - 0.9j])
+    a = [[1.0 + 0.1j], [0.2 - 0.05j], [-0.3 + 0.02j]]
+    r = np.abs(x)
+    want = (x * a[0][0] + x * r * a[1][0]) + x * r * r * a[2][0]
+    np.testing.assert_allclose(memory_polynomial(x, a), want, rtol=1e-15)
+
+
+def test_memory_polynomial_is_causal() -> None:
+    a = [[1.0, -0.2 + 0.1j, 0.05], [0.01j, 0.02, 0.0], [-0.1, 0.0, 0.03 - 0.01j]]
+    x = np.exp(1j * np.arange(10.0)) * np.linspace(0.2, 1.5, 10)
+    z = x.copy()
+    z[6] += 0.5
+    y, w = memory_polynomial(x, a), memory_polynomial(z, a)
+    assert y[:6].tolist() == w[:6].tolist()
+    assert np.all(y[6:9] != w[6:9])
+    assert y[9] == w[9]
+
+
+def test_memory_polynomial_takes_real_samples_and_rejects_bad_tables() -> None:
+    assert memory_polynomial([-2.0], [[0.0], [1.0]]).tolist() == [-4 + 0j]
+    for bad in ([1.0, 0.5], [[[1.0]]], [[1.0, 0.5], [0.1]], np.zeros((0, 2))):
+        with pytest.raises(ValueError):
+            memory_polynomial([1.0], bad)
+    with pytest.raises(ValueError):
+        memory_polynomial([[1.0]], [[1.0]])

@@ -239,6 +239,50 @@ public static class Channel
         return scale * t / (1 + (knee * t));
     }
 
+    /// <summary>Kim and Konstantinou's memory polynomial, y[n] = Σ_q Σ_k a[k][q]·x[n−q]·|x[n−q]|^k, with
+    /// x zero before the record (conventions: Channel, Amplifier models; ADR 0647).</summary>
+    /// <param name="samples">Complex envelope samples.</param>
+    /// <param name="coefficients">Row k holds order k + 1, column q delay q: at least one row, rows of
+    /// the same length (at least 1), every coefficient finite.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="coefficients"/> or a row is null.</exception>
+    /// <exception cref="ArgumentException">The table is empty, ragged or not finite.</exception>
+    public static Complex[] MemoryPolynomial(ReadOnlySpan<Complex> samples, Complex[][] coefficients)
+    {
+        ArgumentNullException.ThrowIfNull(coefficients);
+        if (coefficients.Length == 0)
+            throw new ArgumentException("must have at least one row", nameof(coefficients));
+        foreach (Complex[] row in coefficients)
+        {
+            if (row is null)
+                throw new ArgumentNullException(nameof(coefficients), "a row is null");
+            if (row.Length == 0 || row.Length != coefficients[0].Length)
+                throw new ArgumentException("rows must have the same length, at least 1", nameof(coefficients));
+            foreach (Complex c in row)
+            {
+                if (!double.IsFinite(c.Real) || !double.IsFinite(c.Imaginary))
+                    throw new ArgumentException("coefficients must be finite", nameof(coefficients));
+            }
+        }
+        int delays = coefficients[0].Length;
+        var y = new Complex[samples.Length];
+        for (int n = 0; n < y.Length; n++)
+        {
+            Complex acc = Complex.Zero;
+            for (int q = 0; q < delays && q <= n; q++) // delay q outer, order k inner, as specified
+            {
+                Complex v = samples[n - q];
+                double r = Complex.Abs(v), g = 1;
+                for (int k = 0; k < coefficients.Length; k++)
+                {
+                    acc += coefficients[k][q] * v * g;
+                    g *= r;
+                }
+            }
+            y[n] = acc;
+        }
+        return y;
+    }
+
     /// <summary>samples + offset (conventions: Channel, DC offset).</summary>
     /// <param name="samples">Complex samples.</param>
     /// <param name="offset">The constant added, finite in both parts.</param>

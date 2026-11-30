@@ -503,6 +503,31 @@ def ghorbani_amplifier(
     return y
 
 
+def memory_polynomial(samples: ArrayLike, coefficients: ArrayLike) -> NDArray[np.complex128]:
+    """Kim and Konstantinou's memory polynomial ``y[n] = sum_q sum_k a[k][q] x[n-q] |x[n-q]|^k``,
+    row ``k`` the order ``k + 1``, column ``q`` the delay, ``x`` 0 before the record
+    (conventions: Channel, Amplifier models; ADR 0647)."""
+    x = _envelope(samples)
+    try:
+        a = np.asarray(coefficients, dtype=np.complex128)
+    except (TypeError, ValueError):
+        raise ValueError("coefficients must be a table of equal rows of numbers") from None
+    if a.ndim != 2 or a.shape[0] == 0 or a.shape[1] == 0:
+        raise ValueError("coefficients must be 2-D with at least one row and one column")
+    if not np.all(np.isfinite(a)):
+        raise ValueError("coefficients must be finite")
+    n = x.size
+    r = np.abs(x)
+    y = np.zeros(n, dtype=np.complex128)
+    for q in range(min(a.shape[1], n)):  # delay q outer, order k inner, as specified
+        v = x[: n - q]
+        g = np.ones(n - q)
+        for k in range(a.shape[0]):
+            y[q:] += a[k, q] * v * g
+            g = g * r[: n - q]
+    return y
+
+
 def color_noise(white: ArrayLike, exponent: float) -> NDArray[np.float64]:
     """Shape real white samples to a ``1/f**exponent`` power spectrum: DFT bin ``k`` scaled by
     ``min(k, N - k)**(-exponent/2)``, bin 0 by 0 (conventions: Colored noise; ADR 0318)."""

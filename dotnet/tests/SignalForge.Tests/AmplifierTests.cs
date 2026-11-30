@@ -158,4 +158,51 @@ public class AmplifierTests
     [InlineData(0.0, 0.0, double.NegativeInfinity)]
     public void GhorbaniNonFiniteLinearTermsThrow(double x4, double y1, double y4) =>
         Assert.ThrowsAny<ArgumentException>(() => Channel.GhorbaniAmplifier([Complex.One], 1, 1, 1, x4, y1, 1, 1, y4));
+
+    [Fact]
+    public void MemoryPolynomialOneCoefficientIsAComplexGain()
+    {
+        Complex[] x = [new(0.3, -0.1), new(-2, 0), Complex.ImaginaryOne];
+        Complex a = new(0.5, 0.25);
+        Assert.Equal(x.Select(v => a * v), Channel.MemoryPolynomial(x, [[a]]));
+    }
+
+    [Fact]
+    public void MemoryPolynomialOneColumnIsMemoryless()
+    {
+        Complex[] x = [new(0.7, 0.2), new(0, -1.1), new(0.05, 0), new(1.4, -0.9)];
+        Complex[][] a = [[new(1, 0.1)], [new(0.2, -0.05)], [new(-0.3, 0.02)]];
+        Complex[] y = Channel.MemoryPolynomial(x, a);
+        for (int n = 0; n < x.Length; n++)
+        {
+            double r = Complex.Abs(x[n]);
+            Complex want = (a[0][0] * x[n]) + (a[1][0] * x[n] * r) + (a[2][0] * x[n] * r * r);
+            Assert.True(Complex.Abs(y[n] - want) <= 1e-15 * Complex.Abs(want));
+        }
+    }
+
+    [Fact]
+    public void MemoryPolynomialIsCausal()
+    {
+        Complex[][] a = [[1, new(-0.2, 0.1), 0.05], [new(0, 0.01), 0.02, 0], [-0.1, 0, new(0.03, -0.01)]];
+        Complex[] x = [.. Enumerable.Range(0, 10).Select(n => Complex.FromPolarCoordinates(0.2 + (n * 1.3 / 9), n))];
+        Complex[] z = [.. x];
+        z[6] += 0.5;
+        Complex[] y = Channel.MemoryPolynomial(x, a), w = Channel.MemoryPolynomial(z, a);
+        Assert.Equal(y[..6], w[..6]);
+        Assert.All(Enumerable.Range(6, 3), n => Assert.NotEqual(y[n], w[n]));
+        Assert.Equal(y[9], w[9]);
+    }
+
+    [Fact]
+    public void MemoryPolynomialRejectsBadTables()
+    {
+        Complex[] x = [Complex.One];
+        Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, []));
+        Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, [[]]));
+        Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, [[1, 0.5], [0.1]]));
+        Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, [[1], null!]));
+        Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, [[new Complex(double.NaN, 0)]]));
+        Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, null!));
+    }
 }

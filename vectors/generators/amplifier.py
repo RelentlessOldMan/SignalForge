@@ -5,7 +5,9 @@ sample's amplitude r = |x| (conventions: Channel, Amplifier models; ADR 0114):
 Saleh y = x aa/(1 + ba r^2) e^{j ap r^2/(1 + bp r^2)}; Rapp, with u = g r/A_sat,
 y = x g/(1 + u^(2p))^(1/(2p)) for u <= 1 and (x/r) A_sat/(1 + u^(-2p))^(1/(2p)) above;
 Ghorbani (ADR 0646) y = (x/r) A(r) e^{j Phi(r)} with A = x1 r^x2/(1 + x3 r^x2) + x4 r and
-Phi = y1 r^y2/(1 + y3 r^y2) + y4 r, in that direct form (a drive of 1e300 by its limit).
+Phi = y1 r^y2/(1 + y3 r^y2) + y4 r, in that direct form (a drive of 1e300 by its limit);
+the memory polynomial (ADR 0647) y[n] = sum_q sum_k a[k][q] x[n-q] |x[n-q]|^k, x before
+the record 0, summed straight from the definition.
 
 Run from the repo root: python vectors/generators/amplifier.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -70,6 +72,48 @@ def g_err(case_id, ps, why):
         "id": case_id,
         "op": "ghorbani_amplifier",
         "args": {"samples": cx([1 + 0j]), **dict(zip(G_NAMES, ps))},
+        "error": "invalid_argument",
+        "source": why,
+    }
+
+
+def mem_poly(xs, a):
+    out = []
+    for n in range(len(xs)):
+        acc = 0j
+        for q in range(len(a[0])):
+            v = complex(xs[n - q]) if n >= q else 0j
+            for k in range(len(a)):
+                acc += a[k][q] * v * abs(v) ** k
+        out.append(acc)
+    return out
+
+
+def m_case(case_id, xs, a, src, want=None):
+    return {
+        "id": case_id,
+        "op": "memory_polynomial",
+        "args": {"samples": cx(xs), "coefficients": [cx(row) for row in a]},
+        "expected": cx(mem_poly(xs, a) if want is None else want),
+        "tol": TOL,
+        "source": src,
+    }
+
+
+def special(v):
+    return (
+        v
+        if math.isfinite(v)
+        else ("nan" if math.isnan(v) else ("inf" if v > 0 else "-inf"))
+    )
+
+
+def m_err(case_id, a, why):
+    rows = [{k: [special(v) for v in vs] for k, vs in cx(row).items()} for row in a]
+    return {
+        "id": case_id,
+        "op": "memory_polynomial",
+        "args": {"samples": cx([1 + 0j, 0.5j]), "coefficients": rows},
         "error": "invalid_argument",
         "source": why,
     }
@@ -294,6 +338,64 @@ cases = [
         [1.5 * cmath.exp(0.25j), -1.5j * cmath.exp(0.25j)],
     ),
     g_case("ghorbani_amplifier.empty", [], GH, "by hand: no samples in, none out"),
+    m_case(
+        "memory_polynomial.pure_delay",
+        [1 + 2j, -3 + 0j, 0.5j],
+        [[0, 1]],
+        "by hand: a[0][1] = 1 alone is one sample of delay",
+        [0j, 1 + 2j, -3 + 0j],
+    ),
+    m_case(
+        "memory_polynomial.memoryless_cubic",
+        [2 + 0j, 1j, 0j],
+        [[1], [0], [-0.1 + 0.05j]],
+        "by hand: y = x + (-0.1 + 0.05j) x |x|^2: 2 -> 2 - 0.8 + 0.4j = 1.2 + 0.4j, "
+        "j -> j + (-0.1 + 0.05j) j = -0.05 + 0.9j, 0 -> 0",
+        [1.2 + 0.4j, -0.05 + 0.9j, 0j],
+    ),
+    m_case(
+        "memory_polynomial.even_order",
+        [3 + 4j, -2 + 0j],
+        [[0], [1]],
+        "by hand: y = x |x|: 3 + 4j -> 15 + 20j, -2 -> -4",
+        [15 + 20j, -4 + 0j],
+    ),
+    m_case(
+        "memory_polynomial.three_by_three",
+        [
+            cmath.rect(0.8, 0.3),
+            cmath.rect(1.2, -1.0),
+            -0.4 + 0j,
+            cmath.rect(0.1, 2.0),
+            0j,
+            cmath.rect(1.5, 0.5),
+        ],
+        [
+            [1.02 + 0.03j, -0.08 + 0.02j, 0.01 - 0.005j],
+            [0.03 - 0.01j, 0.006 + 0.004j, -0.002j],
+            [-0.12 + 0.04j, 0.015 - 0.01j, 0.003 + 0.001j],
+        ],
+        "the definition summed in complex arithmetic: three orders, delays 0 to 2, a cold "
+        "start, a zero sample",
+    ),
+    m_case(
+        "memory_polynomial.empty",
+        [],
+        [[1, 0.5]],
+        "by hand: no samples in, none out",
+        [],
+    ),
+    m_err("memory_polynomial.no_rows", [], "coefficients need at least one row"),
+    m_err("memory_polynomial.empty_row", [[]], "rows need at least one delay"),
+    m_err(
+        "memory_polynomial.ragged", [[1, 0.5], [0.1]], "rows must have the same length"
+    ),
+    m_err("memory_polynomial.nan", [[1, math.nan]], "coefficients must be finite"),
+    m_err(
+        "memory_polynomial.inf_imag",
+        [[1], [complex(0, math.inf)]],
+        "coefficients must be finite",
+    ),
     g_err(
         "ghorbani_amplifier.x1_zero", (0.0, 1, 1, 0, 1, 1, 1, 0), "x1 must be positive"
     ),
@@ -331,8 +433,8 @@ cases = [
 doc = {
     "schema": 1,
     "suite": "amplifier",
-    "description": "Saleh, Rapp and Ghorbani amplifier models (conventions: Channel, "
-    "Amplifier models; ADRs 0114 and 0646).",
+    "description": "Saleh, Rapp, Ghorbani and memory polynomial amplifier models "
+    "(conventions: Channel, Amplifier models; ADRs 0114, 0646 and 0647).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "amplifier.json"

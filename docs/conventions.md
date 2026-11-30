@@ -3939,6 +3939,13 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     For `r > 1` the fractions are computed as `x₁/(r^{−x₂} + x₃)` and `y₁/(r^{−y₂} + y₃)`.
     `x₁ > 0`, `x₂ > 0`, `y₂ > 0`, `x₃ ≥ 0`, `y₃ ≥ 0`, `x₄`, `y₁`, `y₄` any sign, all finite.
     **(implemented)**
+  - **Memory polynomial** (`memory_polynomial(samples, coefficients)`, C#
+    `Channel.MemoryPolynomial`, [ADR 0647](adr/0647-memory-polynomial.md)): with `a[k][q]`
+    the coefficient of order `k + 1` at delay `q`,
+    `y[n] = Σ_q Σ_k a[k][q]·x[n−q]·|x[n−q]|^k`, `x[m < 0] = 0`, summed from 0 with `q`
+    outer and `k` inner, both ascending; `|x|^k` is the running product `1·r·r·…`.
+    Coefficients a non-empty table of equal, non-empty rows, complex and finite; samples
+    1-D, not checked. **(implemented)**
 
 ## Synchronization
 
