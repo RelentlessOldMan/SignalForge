@@ -1,6 +1,7 @@
-"""The index functions of ADRs 0607-0620 sum in record order without a Python loop per value
-(ADR 0623): the Python lines they run do not grow with the input, and each sum is bit for bit
-the left-to-right sum the C# library takes."""
+"""The index functions of ADRs 0607-0620, and the divergences and distances between two
+records, sum in record order without a Python loop per value (ADR 0623): the Python lines they
+run do not grow with the input, and each sum is bit for bit the left-to-right sum the C#
+library takes."""
 
 from __future__ import annotations
 
@@ -40,6 +41,21 @@ CALLS: dict[str, Callable[[int], object]] = {
     "hopkins_statistic": lambda n: sf.hopkins_statistic(_dists(n), _dists(n, 1)),
     "pielou_nonrandomness": lambda n: sf.pielou_nonrandomness(_dists(n), 0.5),
     "eberhardt_index": lambda n: sf.eberhardt_index(_dists(n)),
+    "kl_divergence": lambda n: sf.kl_divergence(_dists(n), _dists(n, 1)),
+    "js_divergence": lambda n: sf.js_divergence(_dists(n), _dists(n, 1)),
+    "hellinger_distance": lambda n: sf.hellinger_distance(_dists(n), _dists(n, 1)),
+    "bhattacharyya_distance": lambda n: sf.bhattacharyya_distance(_dists(n), _dists(n, 1)),
+    "total_variation_distance": lambda n: sf.total_variation_distance(_dists(n), _dists(n, 1)),
+    "chi_square_divergence": lambda n: sf.chi_square_divergence(_dists(n), _dists(n, 1)),
+    "jeffreys_divergence": lambda n: sf.jeffreys_divergence(_dists(n), _dists(n, 1)),
+    "cross_entropy": lambda n: sf.cross_entropy(_dists(n), _dists(n, 1)),
+    "triangular_discrimination": lambda n: sf.triangular_discrimination(_dists(n), _dists(n, 1)),
+    "wasserstein_distance": lambda n: sf.wasserstein_distance(_dists(n), _dists(n, 1)),
+    "energy_distance": lambda n: sf.energy_distance(_dists(n), _dists(n, 1)),
+    "cramer_von_mises": lambda n: sf.cramer_von_mises(_dists(n), _dists(n, 1)),
+    "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
+    "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
+    "minkowski_distance": lambda n: sf.minkowski_distance(_dists(n), _dists(n, 1), 3.0),
 }
 
 
@@ -86,6 +102,30 @@ def test_ordered_sum_is_the_left_to_right_sum() -> None:
     assert expected != float(np.sum(t))  # pairwise summation would round differently here
     assert _ordered_sum(t.copy()) == expected
     assert _ordered_sum(np.empty(0)) == 0.0
+    start = 1e3 * float(t[0])
+    s = start
+    for v in t.tolist():
+        s += v
+    assert _ordered_sum(t.copy(), start) == s  # start + t[0] first, as a loop from start adds
+    assert _ordered_sum(np.empty(0), 2.5) == 2.5
+
+
+def test_energy_distance_matches_a_left_to_right_loop() -> None:
+    # several row blocks of gaps, each continuing the running sum of the last
+    rng = np.random.default_rng(6231)
+    x = rng.standard_normal(1100) * np.exp(rng.uniform(-20, 20, 1100))
+    y = rng.standard_normal(1000) * np.exp(rng.uniform(-20, 20, 1000))
+
+    def mean_gap(p: list[float], q: list[float]) -> float:
+        total = 0.0
+        for u in p:
+            for v in q:
+                total += abs(u - v)
+        return total / (len(p) * len(q))
+
+    xs, ys = x.tolist(), y.tolist()
+    e = 2.0 * mean_gap(xs, ys) - mean_gap(xs, xs) - mean_gap(ys, ys)
+    assert sf.energy_distance(x, y) == max(e, 0.0)
 
 
 def test_eberhardt_matches_a_left_to_right_loop() -> None:

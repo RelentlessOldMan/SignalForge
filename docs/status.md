@@ -10,9 +10,13 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: about 76 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the divergences and distances, the concentration, diversity
-     and evenness indices, and others; find them with a `for v in a:` followed by `+=`) and
+   - Both languages, found 2026-11-30 (Python probed): `kl_divergence` and
+     `jeffreys_divergence` give inf when `p/q` overflows (`q` = `[1, 1e-320]`), and
+     `renyi_divergence` raises `OverflowError` when `q^(1 − α)` does (`α = 3`, `q` near
+     1e-300), though each true value is finite. Fix in log form, with by-hand vectors.
+   - Python: about 60 more in-order sums in older `measurements` functions (Kendall's W,
+     Cohen's d, Glass's delta, the concentration, diversity and evenness indices, Rényi's
+     divergence terms, and others; find them with a `for v in a:` followed by `+=`) and
      one in `dsp` still loop per value. Move them to `_ordered_sum` (ADR 0623) in batches,
      comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4424,6 +4428,16 @@ Updated with every chunk of work. Dates are absolute.
   shaped at a power-of-2 scale and scaled back. Four new vectors, two of them by hand.
   Python 12681 passed, 2 skipped; .NET 10890 passed; conformance 8111/8111 in both. Version
   2026.11.30.1.
+
+- 2026-11-30: in-order sums without a Python loop per value in 16 divergences and distances
+  (ADR 0623): Kullback–Leibler, Jensen–Shannon, Hellinger, Bhattacharyya, total variation,
+  chi-square, Jeffreys, cross-entropy, triangular discrimination, Wasserstein, energy,
+  Cramér–von Mises, Canberra, Bray–Curtis, Minkowski, and Rényi's normalizing sums. A shared
+  `_distribution_pair` does the divergences' checks; `_ordered_sum` takes a `start`, so
+  the energy distance sums its gaps a row block at a time. Bit for bit the same results and
+  error messages as before over 12800 random inputs; 2–9× faster on 5e5 values.
+  Python 12697 passed, 2 skipped; .NET 10890 passed; conformance 8111/8111 in both. Version
+  2026.11.30.2.
 
 ## Not built
 

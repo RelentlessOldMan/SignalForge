@@ -2636,11 +2636,9 @@ def wasserstein_distance(x: ArrayLike, y: ArrayLike) -> float:
     t = np.unique(np.concatenate([xs, ys]))
     cx = np.searchsorted(xs, t, side="right").astype(np.int64)
     cy = np.searchsorted(ys, t, side="right").astype(np.int64)
-    gaps = np.abs(cx * ys.size - cy * xs.size).tolist()
-    points = t.tolist()
-    total = 0.0
-    for m in range(len(points) - 1):
-        total += float(gaps[m]) * (points[m + 1] - points[m])
+    gaps = np.abs(cx * ys.size - cy * xs.size).astype(np.float64)
+    with np.errstate(over="ignore", invalid="ignore"):  # a step past the largest double is inf
+        total = _ordered_sum(gaps[:-1] * np.diff(t))
     return total / float(xs.size * ys.size)
 
 
@@ -2660,15 +2658,16 @@ def energy_distance(x: ArrayLike, y: ArrayLike) -> float:
             raise ValueError(f"{name} must not be empty")
         if not np.all(np.isfinite(a)):
             raise ValueError(f"{name} must be finite")
-        pair.append(a.tolist())
+        pair.append(np.asarray(a, dtype=np.float64))
     xs, ys = pair
 
-    def mean_gap(p: list[float], q: list[float]) -> float:
+    def mean_gap(p: NDArray[np.float64], q: NDArray[np.float64]) -> float:
         total = 0.0
-        for u in p:
-            for v in q:
-                total += abs(u - v)
-        return total / (len(p) * len(q))
+        rows = max(1, 2**20 // q.size)  # the gaps a row block at a time, in the loop's order
+        with np.errstate(over="ignore", invalid="ignore"):  # a gap past the largest double is inf
+            for i in range(0, p.size, rows):
+                total = _ordered_sum(np.abs(p[i : i + rows, None] - q[None, :]).ravel(), total)
+        return total / (p.size * q.size)
 
     e = 2.0 * mean_gap(xs, ys) - mean_gap(xs, xs) - mean_gap(ys, ys)
     return max(e, 0.0)
@@ -2695,10 +2694,8 @@ def cramer_von_mises(x: ArrayLike, y: ArrayLike) -> float:
     t, copies = np.unique(np.concatenate([xs, ys]), return_counts=True)
     cx = np.searchsorted(xs, t, side="right").astype(np.int64)
     cy = np.searchsorted(ys, t, side="right").astype(np.int64)
-    gaps = np.abs(cx * ys.size - cy * xs.size).tolist()
-    total = 0.0
-    for c, g in zip(copies.tolist(), gaps, strict=True):
-        total += float(c) * (float(g) * float(g))
+    gaps = np.abs(cx * ys.size - cy * xs.size).astype(np.float64)
+    total = _ordered_sum(copies.astype(np.float64) * (gaps * gaps))
     n = xs.size + ys.size
     return total / (float(xs.size) * float(ys.size) * float(n) * float(n))
 
@@ -2726,10 +2723,12 @@ def hodges_lehmann(x: ArrayLike, y: ArrayLike) -> float:
     return (float(d[m // 2 - 1]) + float(d[m // 2])) / 2.0
 
 
-def kl_divergence(p: ArrayLike, q: ArrayLike) -> float:
-    """The Kullback-Leibler divergence of the discrete distribution ``p`` from ``q``, each
-    normalized by its own sum, in nats (conventions: Kullback-Leibler divergence;
-    ADR 0407)."""
+def _distribution_pair(
+    p: ArrayLike, q: ArrayLike
+) -> tuple[NDArray[np.float64], float, NDArray[np.float64], float]:
+    """``p`` and ``q``, each over its largest value, and the sum of each in order, after the
+    checks the divergences share: one-dimensional, real, not empty, finite and non-negative,
+    a positive sum, and the same length."""
     pair = []
     for name, v in (("p", p), ("q", q)):
         a = np.asarray(v)
@@ -2745,94 +2744,47 @@ def kl_divergence(p: ArrayLike, q: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
+        values = np.asarray(a / top, dtype=np.float64)
+        pair.append((values, _ordered_sum(values.copy())))
     (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
+    if pv.size != qv.size:
         raise ValueError("p and q must have the same length")
-    d = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        if a_ == 0:
-            continue
-        if b_ == 0:
-            raise ValueError("q is zero where p is not: the divergence is infinite")
-        pi, qi = a_ / ps, b_ / qs
-        d += pi * math.log(pi / qi)
+    return pv, ps, qv, qs
+
+
+def kl_divergence(p: ArrayLike, q: ArrayLike) -> float:
+    """The Kullback-Leibler divergence of the discrete distribution ``p`` from ``q``, each
+    normalized by its own sum, in nats (conventions: Kullback-Leibler divergence;
+    ADR 0407)."""
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    keep = pv != 0
+    if np.any(qv[keep] == 0):
+        raise ValueError("q is zero where p is not: the divergence is infinite")
+    pi, qi = pv[keep] / ps, qv[keep] / qs
+    d = _ordered_sum(pi * np.log(pi / qi))
     return max(d, 0.0)
 
 
 def js_divergence(p: ArrayLike, q: ArrayLike) -> float:
     """The Jensen-Shannon divergence between the discrete distributions ``p`` and ``q``, each
     normalized by its own sum, in nats (conventions: Jensen-Shannon divergence; ADR 0408)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    d = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        pi, qi = a_ / ps, b_ / qs
-        mi = (pi + qi) / 2.0
-        t = 0.0
-        if pi > 0:
-            t += pi * math.log(pi / mi)
-        if qi > 0:
-            t += qi * math.log(qi / mi)
-        d += t
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    pi, qi = pv / ps, qv / qs
+    mi = (pi + qi) / 2.0
+    tp, tq = np.zeros(pi.size), np.zeros(pi.size)
+    kp, kq = pi > 0, qi > 0
+    tp[kp] = pi[kp] * np.log(pi[kp] / mi[kp])
+    tq[kq] = qi[kq] * np.log(qi[kq] / mi[kq])
+    d = _ordered_sum(tp + tq)
     return min(max(d / 2.0, 0.0), math.log(2.0))
 
 
 def hellinger_distance(p: ArrayLike, q: ArrayLike) -> float:
     """The Hellinger distance between the discrete distributions ``p`` and ``q``, each
     normalized by its own sum, from 0 to 1 (conventions: Hellinger distance; ADR 0409)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    ss = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        d = math.sqrt(a_ / ps) - math.sqrt(b_ / qs)
-        ss += d * d
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    d = np.sqrt(pv / ps) - np.sqrt(qv / qs)
+    ss = _ordered_sum(d * d)
     return min(math.sqrt(ss / 2.0), 1.0)
 
 
@@ -2840,32 +2792,8 @@ def bhattacharyya_distance(p: ArrayLike, q: ArrayLike) -> float:
     """The Bhattacharyya distance between the discrete distributions ``p`` and ``q``, each
     normalized by its own sum: minus the log of their overlap (conventions: Bhattacharyya
     distance; ADR 0410)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    bc = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        bc += math.sqrt((a_ / ps) * (b_ / qs))
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    bc = _ordered_sum(np.sqrt((pv / ps) * (qv / qs)))
     if bc == 0:
         raise ValueError("p and q share no support: the distance is infinite")
     return 0.0 - math.log(min(bc, 1.0))
@@ -2875,71 +2803,21 @@ def total_variation_distance(p: ArrayLike, q: ArrayLike) -> float:
     """The total variation distance between the discrete distributions ``p`` and ``q``, each
     normalized by its own sum: half their L1 distance, from 0 to 1 (conventions: total
     variation distance; ADR 0411)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    s = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        s += abs(a_ / ps - b_ / qs)
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    s = _ordered_sum(np.abs(pv / ps - qv / qs))
     return min(s / 2.0, 1.0)
 
 
 def chi_square_divergence(p: ArrayLike, q: ArrayLike) -> float:
     """The Pearson chi-square divergence of the discrete distribution ``p`` from ``q``, each
     normalized by its own sum (conventions: Pearson chi-square divergence; ADR 0412)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    s = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        if b_ == 0:
-            if a_ > 0:
-                raise ValueError("q is zero where p is not: the divergence is infinite")
-            continue
-        qi = b_ / qs
-        d = a_ / ps - qi
-        s += d * d / qi
-    return s
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    keep = qv != 0
+    if np.any(pv[~keep] > 0):
+        raise ValueError("q is zero where p is not: the divergence is infinite")
+    qi = qv[keep] / qs
+    d = pv[keep] / ps - qi
+    return _ordered_sum(d * d / qi)
 
 
 def renyi_divergence(p: ArrayLike, q: ArrayLike, alpha: float) -> float:
@@ -2948,31 +2826,9 @@ def renyi_divergence(p: ArrayLike, q: ArrayLike, alpha: float) -> float:
     al = real(alpha, "alpha")
     if not al > 0 or al == 1:
         raise ValueError("alpha must be above 0 and not 1")
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
+    pv, ps, qv, qs = _distribution_pair(p, q)
     s = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
+    for a_, b_ in zip(pv.tolist(), qv.tolist(), strict=True):
         if a_ == 0:
             continue
         if b_ == 0:
@@ -2990,73 +2846,22 @@ def jeffreys_divergence(p: ArrayLike, q: ArrayLike) -> float:
     """The Jeffreys divergence between the discrete distributions ``p`` and ``q``, each
     normalized by its own sum: the Kullback-Leibler divergence both ways, added
     (conventions: Jeffreys divergence; ADR 0414)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    s = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        if a_ == 0 and b_ == 0:
-            continue
-        if a_ == 0 or b_ == 0:
-            raise ValueError("p and q must be zero at the same indices")
-        pi, qi = a_ / ps, b_ / qs
-        s += (pi - qi) * math.log(pi / qi)
-    return s
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    if np.any((pv == 0) != (qv == 0)):
+        raise ValueError("p and q must be zero at the same indices")
+    keep = pv != 0
+    pi, qi = pv[keep] / ps, qv[keep] / qs
+    return _ordered_sum((pi - qi) * np.log(pi / qi))
 
 
 def cross_entropy(p: ArrayLike, q: ArrayLike) -> float:
     """The cross-entropy in nats of the discrete distribution ``q`` under ``p``, each
     normalized by its own sum (conventions: cross-entropy; ADR 0415)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    s = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        if a_ == 0:
-            continue
-        if b_ == 0:
-            raise ValueError("q is zero where p is not: the cross-entropy is infinite")
-        s += a_ / ps * math.log(b_ / qs)
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    keep = pv != 0
+    if np.any(qv[keep] == 0):
+        raise ValueError("q is zero where p is not: the cross-entropy is infinite")
+    s = _ordered_sum(pv[keep] / ps * np.log(qv[keep] / qs))
     return 0.0 - s
 
 
@@ -3064,37 +2869,11 @@ def triangular_discrimination(p: ArrayLike, q: ArrayLike) -> float:
     """The triangular discrimination between the discrete distributions ``p`` and ``q``,
     each normalized by its own sum, from 0 to 2 (conventions: triangular discrimination;
     ADR 0416)."""
-    pair = []
-    for name, v in (("p", p), ("q", q)):
-        a = np.asarray(v)
-        if a.ndim != 1:
-            raise ValueError(f"{name} must be one-dimensional")
-        if np.iscomplexobj(a):
-            raise ValueError(f"{name} must be real")
-        a = real_values(a, name)
-        if a.size < 1:
-            raise ValueError(f"{name} must not be empty")
-        if not np.all(np.isfinite(a)) or np.any(a < 0):
-            raise ValueError(f"{name} must be finite and non-negative")
-        top = float(np.max(a))
-        if not top > 0:
-            raise ValueError(f"{name} must have a positive sum")
-        values = (a / top).tolist()
-        total = 0.0
-        for w in values:
-            total += w
-        pair.append((values, total))
-    (pv, ps), (qv, qs) = pair
-    if len(pv) != len(qv):
-        raise ValueError("p and q must have the same length")
-    s = 0.0
-    for a_, b_ in zip(pv, qv, strict=True):
-        if a_ == 0 and b_ == 0:
-            continue
-        pi, qi = a_ / ps, b_ / qs
-        d = pi - qi
-        s += d * d / (pi + qi)
-    return min(s, 2.0)
+    pv, ps, qv, qs = _distribution_pair(p, q)
+    keep = (pv != 0) | (qv != 0)
+    pi, qi = pv[keep] / ps, qv[keep] / qs
+    d = pi - qi
+    return min(_ordered_sum(d * d / (pi + qi)), 2.0)
 
 
 def canberra_distance(x: ArrayLike, y: ArrayLike) -> float:
@@ -3117,12 +2896,11 @@ def canberra_distance(x: ArrayLike, y: ArrayLike) -> float:
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    s = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ == 0 and b_ == 0:
-            continue
-        s += abs(a_ - b_) / (abs(a_) + abs(b_))
-    return s
+    xa, ya = np.asarray(xv), np.asarray(yv)
+    keep = (xa != 0) | (ya != 0)
+    xa, ya = xa[keep], ya[keep]
+    with np.errstate(over="ignore", invalid="ignore"):  # as the scalar operations, inf or NaN
+        return _ordered_sum(np.abs(xa - ya) / (np.abs(xa) + np.abs(ya)))
 
 
 def bray_curtis(x: ArrayLike, y: ArrayLike) -> float:
@@ -3145,11 +2923,10 @@ def bray_curtis(x: ArrayLike, y: ArrayLike) -> float:
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    num = 0.0
-    den = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        num += abs(a_ - b_)
-        den += a_ + b_
+    xa, ya = np.asarray(xv), np.asarray(yv)
+    with np.errstate(over="ignore", invalid="ignore"):  # as the scalar operations, inf or NaN
+        num = _ordered_sum(np.abs(xa - ya))
+        den = _ordered_sum(xa + ya)
     if den <= 0:
         raise ValueError("x and y must not both be all zero")
     return min(num / den, 1.0)
@@ -3178,20 +2955,14 @@ def minkowski_distance(x: ArrayLike, y: ArrayLike, order: float) -> float:
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    diffs = []
-    m = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        d = abs(a_ - b_)
-        if math.isinf(d):
-            raise ValueError("a difference of x and y overflows")
-        diffs.append(d)
-        if d > m:
-            m = d
+    with np.errstate(over="ignore"):
+        diffs = np.abs(np.asarray(xv) - np.asarray(yv))
+    if np.any(np.isinf(diffs)):
+        raise ValueError("a difference of x and y overflows")
+    m = float(np.max(diffs))
     if m == 0:
         return 0.0
-    s = 0.0
-    for d in diffs:
-        s += math.pow(d / m, p)
+    s = _ordered_sum(np.power(diffs / m, p))
     return m * math.pow(s, 1.0 / p)
 
 
@@ -9401,12 +9172,13 @@ def johnson_rank_preference(x: ArrayLike, available: ArrayLike) -> NDArray[np.fl
     return t + 0.0
 
 
-def _ordered_sum(t: NDArray[np.float64]) -> float:
-    """The sum of ``t`` from its first value to its last, as a loop adds them and as the C#
-    library does: ``np.cumsum`` adds in order where ``np.sum`` adds pairwise (ADR 0623). ``t``
-    is overwritten with its running sums."""
+def _ordered_sum(t: NDArray[np.float64], start: float = 0.0) -> float:
+    """``start`` plus the values of ``t`` from the first to the last, as a loop adds them and as
+    the C# library does: ``np.cumsum`` adds in order where ``np.sum`` adds pairwise (ADR 0623).
+    ``t`` is overwritten with its running sums."""
     if t.size == 0:
-        return 0.0
+        return start
+    t[0] = start + t[0]
     return float(np.cumsum(t, out=t)[-1])
 
 
