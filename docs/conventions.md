@@ -3366,7 +3366,8 @@ and `SignalForge.IirFilter`.
   [ADR 0227](adr/0227-thiran-allpass.md)): the denominator `a`, `a[0] = 1`, of
   `H(z) = z^(−N) A(1/z)/A(z)` (numerator `a` reversed); with `N = order`, `D = delay`, `a_0 = 1`,
   for `k ≥ 1` `a_k = (−1)^k C(N, k) Π_{n=0}^{N} (D − N + n)/(D − N + k + n)`, `C(N, k)` as
-  `Π_{i=1}^{k} (N − k + i)/i`, then the ratios in increasing `n`. DC group delay exactly `D`,
+  `Π_{i=1}^{k} (N − k + i)/i`, then the ratios in increasing `n`, each term `D` plus its integer
+  part (`D + (n − N)`, `D + (k + n − N)`), so `D` is not lost. DC group delay exactly `D`,
   maximally flat; `D = N` gives `[1, 0, …, 0]`. Finite `D > N − 1` (stable), integer
   `order ≥ 1`. **(implemented)**
 - **All-pass sections** (`allpass_first_order(cutoff, sample_rate)`,

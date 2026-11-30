@@ -46,6 +46,8 @@ add("second_order", Fr(3, 2), 2, "order 2, D = 3/2")
 add("third_order", Fr(13, 4), 3, "order 3, D = 13/4")
 add("near_limit", Fr(41, 40), 2, "order 2, D = 1.025, just above N - 1")
 add("order_six", Fr(57, 10), 6, "order 6, D = 5.7")
+assert add("tiny_delay", Fr(1e-17), 1, "order 1, D = 1e-17: a_1 = (1 - D)/(1 + D), 1 to rounding "
+           "(D - 1 + 1 in doubles is 0)")[1] == (1 - Fr(1e-17)) / (1 + Fr(1e-17))
 
 
 def err(cid, why, **args):

@@ -15,8 +15,6 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - `thiran_allpass(1e-17, 1)`: `D − N + 1` rounds to 0; Python divides by zero, C#
-       returns NaN.
      - Valid in one language only: `auto_pan`/`phaser` with a huge rate or a tiny sample
        rate, `fir_least_squares` with a huge sample rate. A negative `seed` is accepted by C#
        (`new Random(−1)` is `new Random(1)`) and rejected by Python, as conventions require.
@@ -4690,6 +4688,14 @@ Updated with every chunk of work. Dates are absolute.
   complement.
   Python 12946 passed, 2 skipped; .NET 11000 passed; conformance 8172/8172 in both. Version
   2026.11.30.35.
+
+- 2026-11-30: `thiran_allpass` at order 1 with `D` below about 5e-17: `D − N + k + m` was
+  formed as `(D − N) + (k + m)`, which is 0 there, so Python divided by zero and C# returned
+  NaN. Each term is now `D` plus its integer part, giving `(1 − D)/(1 + D)`, 1 to rounding.
+  Not fixed: at such delays the pole is on the unit circle to rounding, and it is returned
+  as the definition gives it. 1 vector from fractions.
+  Python 12947 passed, 2 skipped; .NET 11001 passed; conformance 8173/8173 in both. Version
+  2026.11.30.36.
 
 ## Not built
 

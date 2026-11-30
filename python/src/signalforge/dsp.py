@@ -1952,7 +1952,7 @@ def thiran_allpass(delay: float, order: int) -> NDArray[np.float64]:
         for i in range(1, k + 1):
             v *= (n - k + i) / i
         for m in range(n + 1):
-            v *= (d - n + m) / (d - n + k + m)
+            v *= (d + (m - n)) / (d + (k + m - n))  # integers first: D - N + N is D, not 0
         a[k] = v
     return a
 

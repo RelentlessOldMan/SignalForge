@@ -24,7 +24,7 @@ public static partial class Dsp
             for (int i = 1; i <= k; i++)
                 v *= (double)(order - k + i) / i;
             for (int m = 0; m <= order; m++)
-                v *= (delay - order + m) / (delay - order + k + m);
+                v *= (delay + (m - order)) / (delay + (k + m - order)); // integers first: D − N + N is D, not 0
             a[k] = v;
         }
         return a;
