@@ -16,7 +16,7 @@ public static partial class Measurements
             throw new ArgumentException("truth and decision must be the same length", nameof(decision));
         if (truth.Length < 1)
             throw new ArgumentException("truth and decision must not be empty", nameof(truth));
-        long tp = 0, fn = 0, fp = 0;
+        Int128 tp = 0, fn = 0, fp = 0; // products of three or four counts pass 2^63 (ADR 0643)
         for (int i = 0; i < truth.Length; i++)
         {
             double t = truth[i], d = decision[i];
@@ -31,10 +31,10 @@ public static partial class Measurements
             else if (d == 1)
                 fp++;
         }
-        long nt = tp + fn, nd = tp + fp;
+        Int128 nt = tp + fn, nd = tp + fp;
         if (nt == 0 || nd == 0)
             throw new ArgumentException("truth and decision must each hold a 1", nameof(truth));
-        long shared = (2 * tp) - 1;
+        Int128 shared = (2 * tp) - 1;
         return (double)(truth.Length * shared * shared) / (double)(4 * nt * nd);
     }
 }

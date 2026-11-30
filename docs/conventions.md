@@ -11,6 +11,9 @@ rule for code not written yet.
 
 - Complex samples are `complex128` (Python) / `System.Numerics.Complex` (C#) by default. Real samples
   are `float64` / `double`. **(implemented)**
+- Counts and products of counts (tables, ties, ranks) are exact whole numbers, Python ints in
+  Python and `Int128` in C#, each converted to a double once where the formula leaves whole
+  numbers ([ADR 0643](adr/0643-exact-count-products.md)). **(implemented)**
 - Single precision (`complex64`, `float32`) is a storage and throughput format. Measurements
   accumulate in double precision whatever the input type. **(defined)**
 - Low-level functions take plain arrays (NumPy arrays / `ReadOnlySpan<T>`). The `Signal` type carries

@@ -10,6 +10,12 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
+   - Integer products that wrap (ADR 0643), unconfirmed leads from a sweep of the C# library:
+     `ChatterjeeXi` forms `n·s` and `2t` in `long` (wraps from about 2.1 million values) and
+     Python's `chatterjee_xi` sums `left·(n − left)` in int64 (from about 3.8 million);
+     `Spectral.Delta` sums `n·n` in `int` (wraps at width 46 341); `PermutationEntropy` and
+     `WeightedPermutationEntropy` form `(order − 1)·delay` in `int`, so a huge delay throws
+     `IndexOutOfRangeException` instead of `ArgumentException`. Probe each first.
    - Python: a few more in-order sums in older `measurements` functions (Kendall's W
      loops once per rater row; find them with a `for v in a:` followed by `+=`) still loop
      per value. Move them
@@ -4578,6 +4584,13 @@ Updated with every chunk of work. Dates are absolute.
   (ADR 0642), the same double in both.
   Python 12831 passed, 2 skipped; .NET 10911 passed; conformance 8129/8129 in both. Version
   2026.11.30.21.
+
+- 2026-11-30: eleven 2x2 table measures in C# multiplied three or four counts in `long`,
+  which wraps past 2^63 at tables of about 220 000 values: NaN for the log odds ratio's
+  standard error, a negative Fossum coefficient. Counts and their products are now `Int128`,
+  each converted to a double once, as Python's exact ints are (ADR 0643).
+  Python 12837 passed, 2 skipped; .NET 10917 passed; conformance 8129/8129 in both. Version
+  2026.11.30.22.
 
 ## Not built
 
