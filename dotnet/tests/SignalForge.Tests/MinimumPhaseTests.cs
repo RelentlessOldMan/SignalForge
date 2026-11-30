@@ -34,4 +34,15 @@ public class MinimumPhaseTests
         for (int n = X.Length; n < y.Length; n++)
             Assert.True(Math.Abs(y[n]) < 1e-10);
     }
+
+    [Fact]
+    public void RejectsARecordWhoseDefaultNfftPassesTwoToTheThirty()
+    {
+        // past 2^27 samples the default, a power of two at least 8N, would be 2^31, which wraps
+        // negative in an int and was blamed on an nfft the caller never passed; the array is
+        // never read, so its 1 GB is never touched
+        double[] x = GC.AllocateUninitializedArray<double>((1 << 27) + 1);
+        var e = Assert.ThrowsAny<ArgumentException>(() => Spectral.MinimumPhase(x));
+        Assert.Equal("samples", e.ParamName);
+    }
 }

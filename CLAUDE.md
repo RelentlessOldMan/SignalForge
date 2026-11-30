@@ -106,14 +106,15 @@ configs in `vectors/links/` in both languages.
 
 Measured 2026-11-13:
 
-- Python `pytest` (12885 tests): about 31–326 s.
-- .NET `dotnet test` (incremental build + 10947 tests): about 6 s.
+- Python `pytest` (12886 tests): about 31–326 s.
+- .NET `dotnet test` (incremental build + 10948 tests): about 6 s.
 - `vectors/generators/fir.py`: about 3 s; `resample.py`: well under 1 s; `equiripple.py`: about 1 s; `fsk.py`: about 0.5 s.
 - `build.ps1 -Jobs 1` (everything, incremental): about 20 s before the cross-language steps were
   added; not re-timed since. A clean build with restore takes
   longer (not yet timed).
 
-Memory not measured yet; nothing holds more than a few MB of samples. No job uses the GPU.
+Memory not measured yet; nothing holds more than a few MB of samples, except one C# test
+(`MinimumPhaseTests`) that allocates a 1 GB array it never reads. No job uses the GPU.
 
 ## Where things are
 

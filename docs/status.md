@@ -10,9 +10,6 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - C# `Spectral.MinimumPhase`: the default FFT length `8·n` is formed in `int` and rounds
-     up to 2^31, which wraps negative, for records past 2^27 samples (1 GB). Python would ask
-     for a 2^31-point FFT there. Reject lengths whose default FFT would not fit, in both.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4611,6 +4608,13 @@ Updated with every chunk of work. Dates are absolute.
   Python sweep for in-order sums that loop per value found none left over a whole record.
   Python 12883 passed, 2 skipped; .NET 10947 passed; conformance 8140/8140 in both. Version
   2026.11.30.26.
+
+- 2026-11-30: `minimum_phase` past 2^27 samples with no `nfft`: the default FFT length would
+  pass 2^30. C# wrapped it negative and blamed `nfft`; Python asked for 32 GiB and raised
+  `MemoryError`. Both now raise an argument error naming `samples` (ADR 0153). The bound
+  itself (`>` against `≥`) is not tested: at 2^27 samples the call runs a 2^30-point FFT.
+  Python 12884 passed, 2 skipped; .NET 10948 passed; conformance 8140/8140 in both. Version
+  2026.11.30.27.
 
 ## Not built
 

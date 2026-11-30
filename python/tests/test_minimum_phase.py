@@ -30,3 +30,10 @@ def test_leading_taps_are_minimum_phase() -> None:
 def test_complex_is_rejected() -> None:
     with pytest.raises(ValueError, match="real"):
         sf.minimum_phase([1.0 + 1j, 0.5])
+
+
+def test_rejects_a_record_whose_default_nfft_passes_two_to_the_thirty() -> None:
+    # past 2^27 samples the default, a power of two at least 8N, would be 2^31 or more, the
+    # FFT length C# cannot hold; both refuse it and ask for nfft (a view: nothing is held)
+    with pytest.raises(ValueError, match="pass nfft"):
+        sf.minimum_phase(np.broadcast_to(1.0, (2**27 + 1,)))

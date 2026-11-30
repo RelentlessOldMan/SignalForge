@@ -2311,6 +2311,8 @@ def minimum_phase(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.flo
     if nfft is None:
         x = np.asarray(samples)
         n = x.shape[0] if x.ndim == 1 else 0
+        if n > 1 << 27:
+            raise ValueError("samples past 2^27 have no default nfft: pass nfft")
         nfft = 1 << (max(64, 8 * n) - 1).bit_length()
     c = real_cepstrum(samples, nfft)
     m = c.shape[0]

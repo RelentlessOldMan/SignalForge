@@ -2410,6 +2410,10 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">An argument is out of range, or a spectrum bin is exactly 0.</exception>
     public static double[] MinimumPhase(ReadOnlySpan<double> samples, int? nfft = null)
     {
+        // the default, a power of two at least 8N, passes the largest int power of two, 2^30,
+        // past 2^27 samples
+        if (nfft is null && samples.Length > 1 << 27)
+            throw new ArgumentException("samples past 2^27 have no default nfft: pass nfft", nameof(samples));
         int length = nfft ?? (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(64, 8 * samples.Length));
         double[] c = RealCepstrum(samples, length);
         int m = c.Length, half = (m + 1) / 2;

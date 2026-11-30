@@ -33,6 +33,9 @@ spectral factorisation. Implementations differ on four points:
     falls off like `ρ^{M/2}`, where `ρ` is the largest zero radius after reflection.
   - So the default is not `N`. It is the smallest power of two that is at least `max(64, 8N)`.
   - An explicit `nfft` must be at least `N`.
+  - Past `N = 2^27` there is no default (review, 2026-11-30): it would be `2^31` or more,
+    which wraps negative in a C# `int`, and Python asked NumPy for a 32 GiB FFT and raised
+    `MemoryError`. Both refuse such a record unless `nfft` is passed, blaming `samples`.
 - **The output length.** All `M` values are returned, and the tail past `N` is near zero. A
   caller who wants `N` taps slices them.
 - **What is lost.** Only `|X|` is used, so the sign of the input is lost. `[−2, −0.5]` maps to

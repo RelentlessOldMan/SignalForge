@@ -2439,7 +2439,8 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   [ADR 0153](adr/0153-minimum-phase.md)): `c = real_cepstrum(x, M)`; fold `ĉ[0] = c[0]`,
   `ĉ[m] = 2c[m]` for `1 ≤ m ≤ ⌈M/2⌉ − 1`, `ĉ[M/2] = c[M/2]` for even `M`, else 0;
   `y = Re IFFT(exp(FFT(ĉ)))`, all `M` values. `M = nfft ≥ N`; default the smallest power of two
-  `≥ max(64, 8N)`. The rules of the real cepstrum. **(implemented)**
+  `≥ max(64, 8N)`, refused past `N = 2^27` (it would pass `2^30`): pass `nfft`. The rules of
+  the real cepstrum. **(implemented)**
 - **Mel filterbank** (`mel_filterbank(n_filters, nfft, sample_rate, min_frequency=0.0,
   max_frequency=None, *, scale="htk", area_normalized=False)`, C# `Spectral.MelFilterbank`,
   [ADR 0155](adr/0155-mel-filterbank.md)): edges `m_i = M_lo + (M_hi − M_lo)·i/(n + 1)`,
