@@ -10,9 +10,9 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: about 50 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the diversity and evenness indices, and others; find
-     them with a `for v in a:` followed by `+=`) and
+   - Python: about 40 more in-order sums in older `measurements` functions (Kendall's W,
+     Cohen's d, Glass's delta, the richness estimators, the beta and overlap indices, and others;
+     find them with a `for v in a:` followed by `+=`) and
      one in `dsp` still loop per value. Move them to `_ordered_sum` (ADR 0623) in batches,
      comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4453,6 +4453,15 @@ Updated with every chunk of work. Dates are absolute.
   `pow` for each value; 5 regression tests on records found by search.
   Python 12715 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
   2026.11.30.4.
+
+- 2026-11-30: thirteen diversity, evenness and dominance indices (Pielou, Simpson, Berger–
+  Parker, Heip, Simpson's evenness, Camargo, Smith–Wilson, Bulla, Hill's ratio, Alatalo,
+  Sheldon, McIntosh's dominance and evenness) sum in order without a Python loop per value
+  (ADR 0623), bit for bit as before on 19500 random inputs. `_ordered_sum` and McIntosh's
+  squares no longer warn where they overflow to inf, as the old loops did not; a regression
+  test runs them with warnings as errors.
+  Python 12730 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
+  2026.11.30.5.
 
 ## Not built
 

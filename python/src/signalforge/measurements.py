@@ -6200,17 +6200,12 @@ def pielou_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for value in vals:
-        share = value / total
-        if share > 0:
-            acc += share * math.log(share)
+    share = x / total
+    share = share[share > 0]
+    acc = _ordered_sum(share * np.log(share))
     return -acc / math.log(n)
 
 
@@ -6235,16 +6230,11 @@ def simpson_diversity(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for value in vals:
-        share = value / total
-        acc += share * share
+    share = x / total
+    acc = _ordered_sum(share * share)
     return 1.0 - acc
 
 
@@ -6268,13 +6258,10 @@ def berger_parker_index(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    return max(vals) / total
+    return float(np.max(x)) / total
 
 
 def heip_evenness(samples: ArrayLike) -> float:
@@ -6298,17 +6285,12 @@ def heip_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for value in vals:
-        share = value / total
-        if share > 0:
-            acc += share * math.log(share)
+    share = x / total
+    share = share[share > 0]
+    acc = _ordered_sum(share * np.log(share))
     return (math.exp(-acc) - 1.0) / (n - 1)
 
 
@@ -6332,16 +6314,11 @@ def simpson_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for value in vals:
-        share = value / total
-        acc += share * share
+    share = x / total
+    acc = _ordered_sum(share * share)
     return 1.0 / (n * acc)
 
 
@@ -6366,17 +6343,16 @@ def camargo_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    shares = [value / total for value in vals]
+    shares = x / total
     acc = 0.0
-    for i in range(n):
-        for j in range(i + 1, n):
-            acc += abs(shares[i] - shares[j])
+    rows = max(1, 2**20 // n)
+    for b in range(0, n, rows):  # blocks of rows, each pair i < j in order (ADR 0623)
+        i = np.arange(b, min(b + rows, n))[:, None]
+        gaps = np.abs(shares[i] - shares[None, :])
+        acc = _ordered_sum(gaps[np.arange(n)[None, :] > i], acc)
     return 1.0 - acc / n
 
 
@@ -6397,15 +6373,10 @@ def smith_wilson_evenness(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x <= 0):
         raise ValueError("samples must be above 0")
-    logs = [math.log(float(a)) for a in x]
-    mean = 0.0
-    for value in logs:
-        mean += value
-    mean /= n
-    acc = 0.0
-    for value in logs:
-        d = value - mean
-        acc += d * d
+    logs = np.log(x)
+    mean = _ordered_sum(logs.copy()) / n
+    d = logs - mean
+    acc = _ordered_sum(d * d)
     return 1.0 - 2.0 / math.pi * math.atan(acc / n)
 
 
@@ -6430,16 +6401,11 @@ def bulla_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     even = 1.0 / n
-    acc = 0.0
-    for value in vals:
-        acc += min(value / total, even)
+    acc = _ordered_sum(np.minimum(x / total, even))
     return (acc - even) / (1.0 - even)
 
 
@@ -6464,19 +6430,13 @@ def hill_ratio_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    sq = 0.0
-    ent = 0.0
-    for value in vals:
-        share = value / total
-        sq += share * share
-        if share > 0:
-            ent += share * math.log(share)
+    share = x / total
+    sq = _ordered_sum(share * share)
+    share = share[share > 0]
+    ent = _ordered_sum(share * np.log(share))
     return 1.0 / sq / math.exp(-ent)
 
 
@@ -6501,21 +6461,14 @@ def alatalo_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    sq = 0.0
-    ent = 0.0
-    positive = 0
-    for value in vals:
-        share = value / total
-        sq += share * share
-        if share > 0:
-            ent += share * math.log(share)
-            positive += 1
+    share = x / total
+    sq = _ordered_sum(share * share)
+    share = share[share > 0]
+    ent = _ordered_sum(share * np.log(share))
+    positive = share.size
     if positive < 2:
         raise ValueError("samples must have at least 2 values above 0")
     return (1.0 / sq - 1.0) / (math.exp(-ent) - 1.0)
@@ -6542,17 +6495,12 @@ def sheldon_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for value in vals:
-        share = value / total
-        if share > 0:
-            acc += share * math.log(share)
+    share = x / total
+    share = share[share > 0]
+    acc = _ordered_sum(share * np.log(share))
     return math.exp(-acc) / n
 
 
@@ -6573,15 +6521,11 @@ def mcintosh_dominance(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    sq = 0.0
-    for value in vals:
-        sq += value * value
+    with np.errstate(over="ignore"):  # inf, as a loop gives it
+        sq = _ordered_sum(x * x)
     return (total - math.sqrt(sq)) / (total - math.sqrt(total))
 
 
@@ -6602,15 +6546,11 @@ def mcintosh_evenness(samples: ArrayLike) -> float:
         raise ValueError("samples must have at least 2 values")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    sq = 0.0
-    for value in vals:
-        sq += value * value
+    with np.errstate(over="ignore"):  # inf, as a loop gives it
+        sq = _ordered_sum(x * x)
     return (total - math.sqrt(sq)) / (total - total / math.sqrt(n))
 
 
@@ -9166,7 +9106,8 @@ def _ordered_sum(t: NDArray[np.float64], start: float = 0.0) -> float:
     if t.size == 0:
         return start
     t[0] = start + t[0]
-    return float(np.cumsum(t, out=t)[-1])
+    with np.errstate(over="ignore", invalid="ignore"):  # inf or nan, as a loop gives them
+        return float(np.cumsum(t, out=t)[-1])
 
 
 def _count_pairs(a: np.ndarray, top: float) -> tuple[float, float]:

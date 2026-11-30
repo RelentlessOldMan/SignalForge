@@ -1,12 +1,13 @@
 """The index functions of ADRs 0607-0620, the divergences and distances between two records,
-and the concentration indices sum in record order without a Python loop per value (ADR 0623):
-the Python lines they run do not grow with the input, and each sum is bit for bit the
-left-to-right sum the C# library takes."""
+and the concentration, diversity and evenness indices sum in record order without a Python loop
+per value (ADR 0623): the Python lines they run do not grow with the input, and each sum is bit
+for bit the left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
 import math
 import sys
+import warnings
 from collections.abc import Callable
 from types import FrameType
 from typing import Any
@@ -66,6 +67,19 @@ CALLS: dict[str, Callable[[int], object]] = {
     "kwoka_dominance_index": lambda n: sf.kwoka_dominance_index(_dists(n)),
     "hannah_kay_index": lambda n: sf.hannah_kay_index(_dists(n), 2.0),
     "hannah_kay_index_at_1": lambda n: sf.hannah_kay_index(_dists(n), 1.0),
+    "pielou_evenness": lambda n: sf.pielou_evenness(_dists(n)),
+    "simpson_diversity": lambda n: sf.simpson_diversity(_dists(n)),
+    "berger_parker_index": lambda n: sf.berger_parker_index(_dists(n)),
+    "heip_evenness": lambda n: sf.heip_evenness(_dists(n)),
+    "simpson_evenness": lambda n: sf.simpson_evenness(_dists(n)),
+    "camargo_evenness": lambda n: sf.camargo_evenness(_dists(n)),
+    "smith_wilson_evenness": lambda n: sf.smith_wilson_evenness(_dists(n)),
+    "bulla_evenness": lambda n: sf.bulla_evenness(_dists(n)),
+    "hill_ratio_evenness": lambda n: sf.hill_ratio_evenness(_dists(n)),
+    "alatalo_evenness": lambda n: sf.alatalo_evenness(_dists(n)),
+    "sheldon_evenness": lambda n: sf.sheldon_evenness(_dists(n)),
+    "mcintosh_dominance": lambda n: sf.mcintosh_dominance(_dists(n)),
+    "mcintosh_evenness": lambda n: sf.mcintosh_evenness(_dists(n)),
 }
 
 
@@ -194,3 +208,23 @@ def test_hannah_kay_powers_match_a_math_pow_loop(x: list[float], a: float) -> No
     total = _pow_loop(v, 1.0)
     expected = math.pow(_pow_loop([t / total for t in v], a), 1.0 / (1.0 - a))
     assert sf.hannah_kay_index(x, a) == expected
+
+
+@pytest.mark.parametrize("name", ["mcintosh_dominance", "mcintosh_evenness"])
+def test_overflow_is_as_quiet_as_a_loop(name: str) -> None:
+    # the samples are not scaled, so a square or the total overflows to inf, as a float loop
+    # gives it, without a NumPy warning
+    x = [1e200, 1.5e308, 1.5e308]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        r = getattr(sf, name)(x)
+    total = sq = 0.0
+    for v in x:
+        total += v
+        sq += v * v
+    n = len(x)
+    rest = (
+        total - math.sqrt(total) if name == "mcintosh_dominance" else total - total / math.sqrt(n)
+    )
+    expected = (total - math.sqrt(sq)) / rest
+    assert r == expected or (math.isnan(r) and math.isnan(expected))
