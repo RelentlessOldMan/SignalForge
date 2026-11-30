@@ -1807,8 +1807,6 @@ public static partial class Dsp
         double es = Math.Sqrt(DbPowerRatio(attenuationDb, nameof(attenuationDb)));
         if (!(rippleDb < attenuationDb))
             throw new ArgumentException("rippleDb must be less than attenuationDb.", nameof(attenuationDb));
-        if (ep == 0)
-            throw new ArgumentException("rippleDb is too small for double precision: 10^(R/10) − 1 rounds to 0.", nameof(rippleDb));
         double k1 = ep / es, k1p = Math.Sqrt((1 - k1) * (1 + k1));
         if (k1p == 0) // K(k1) is infinite, so tau and k' are 0 (and the Landen ladder never ends)
             throw new ArgumentException("The transition band is too narrow for double precision (k' < 1e-6): rippleDb and attenuationDb round to the same epsilon.", nameof(attenuationDb));
@@ -1847,7 +1845,10 @@ public static partial class Dsp
         if (!(Check.Finite(x, name) > 0 && x <= 200))
             throw new ArgumentOutOfRangeException(name, x, "must be in (0, 200] dB");
         double y = x * Math.Log(10) / 10; // expm1(y), which .NET lacks: Exp(y) − 1 loses digits for small y
-        return y < 1e-5 ? y + y * y / 2 + y * y * y / 6 : Math.Exp(y) - 1;
+        double eps2 = y < 1e-5 ? y + y * y / 2 + y * y * y / 6 : Math.Exp(y) - 1;
+        if (eps2 == 0)
+            throw new ArgumentException("too small for double precision: 10^(x/10) − 1 rounds to 0.", name);
+        return eps2;
     }
 
     private static void Order(int order)

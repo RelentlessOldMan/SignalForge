@@ -16,8 +16,8 @@ Updated with every chunk of work. Dates are absolute.
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
-       valid arguments: Chebyshev ripple or attenuation `5e-324`, `chebyshev2_lowpass`
-       cutoff `5e-324` and sample rate `1e308`, shelf and peaking `gain_db = 1e308`,
+       valid arguments: `chebyshev2_lowpass` cutoff `5e-324` and sample rate `1e308`, shelf
+       and peaking `gain_db = 1e308`,
        `kaiser_parameters` width `5e-324`, `lomb_scargle_frequencies` oversampling `1e308`,
        `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives finite values).
      - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
@@ -4715,6 +4715,13 @@ Updated with every chunk of work. Dates are absolute.
   meaningless taps in both languages without an error. 2 vectors.
   Python 12967 passed, 2 skipped; .NET 11021 passed; conformance 8193/8193 in both. Version
   2026.11.30.39.
+
+- 2026-11-30: Chebyshev type I designs with `ripple_db` near `5e-324`: `ε² = 10^(R/10) − 1`
+  rounds to 0 and Python divided by zero (`ZeroDivisionError`, not `ValueError`); C# and type II
+  already rejected it further on. The dB helper both languages share for Chebyshev, inverse
+  Chebyshev and elliptic designs now rejects `ε² = 0`, replacing elliptic's own check. 4 vectors.
+  Python 12971 passed, 2 skipped; .NET 11025 passed; conformance 8197/8197 in both. Version
+  2026.11.30.40.
 
 ## Not built
 

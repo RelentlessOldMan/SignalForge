@@ -988,6 +988,22 @@ cases = [
     err("chebyshev2.bandstop_high_at_nyquist", "chebyshev2_bandstop",
         {"order": 2, "attenuation_db": 40.0, "low": 0.1, "high": 0.5, "sample_rate": 1.0},
         "high < fs/2 required"),
+    err("chebyshev1.lowpass_ripple_underflows", "chebyshev1_lowpass",
+        {"order": 2, "ripple_db": 5e-324, "cutoff": 0.1, "sample_rate": 1.0},
+        "R = 5e-324: 10^(R/10) - 1 = R ln(10)/10 rounds to 0 (below half the least subnormal), "
+        "so the prototype has no epsilon to design for"),
+    err("chebyshev1.bandpass_ripple_underflows", "chebyshev1_bandpass",
+        {"order": 2, "ripple_db": 5e-324, "low": 0.1, "high": 0.2, "sample_rate": 1.0},
+        "R = 5e-324: 10^(R/10) - 1 = R ln(10)/10 rounds to 0 (below half the least subnormal), "
+        "so the prototype has no epsilon to design for"),
+    err("chebyshev2.lowpass_attenuation_underflows", "chebyshev2_lowpass",
+        {"order": 2, "attenuation_db": 5e-324, "cutoff": 0.1, "sample_rate": 1.0},
+        "A = 5e-324: 10^(A/10) - 1 = A ln(10)/10 rounds to 0 (below half the least subnormal), "
+        "so the prototype has no epsilon to design for"),
+    err("chebyshev2.bandstop_attenuation_underflows", "chebyshev2_bandstop",
+        {"order": 2, "attenuation_db": 5e-324, "low": 0.1, "high": 0.2, "sample_rate": 1.0},
+        "A = 5e-324: 10^(A/10) - 1 = A ln(10)/10 rounds to 0 (below half the least subnormal), "
+        "so the prototype has no epsilon to design for"),
     err("chebyshev2.bandpass_edges_1e-9", "chebyshev2_bandpass",
         {"order": 4, "attenuation_db": 40.0, "low": 1e-9, "high": 2e-9, "sample_rate": 1.0},
         "the design rounds to a pole on the unit circle (band edges within ~1e-8 fs of 0)"),

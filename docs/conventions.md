@@ -3215,7 +3215,9 @@ and `SignalForge.IirFilter`.
     point at DC (low-pass) or `fs/2` (high-pass). An odd order has gain 1 there.
   - `order` is an integer, `1 ≤ order ≤ 1000`; `0 < ripple_db ≤ 200`; `0 < cutoff < fs/2`, finite. Past
     200 dB the poles are within about 1e-11 of the unit circle and `10^(R/10)` soon overflows, so
-    larger ripples are `invalid_argument`.
+    larger ripples are `invalid_argument`. So is a ripple so small (near `5e-324`) that
+    `ε² = 10^(R/10) − 1` rounds to 0; the same holds for every dB value of the Chebyshev,
+    inverse Chebyshev and elliptic designs, band forms included.
 - **Chebyshev type II design** (`chebyshev2_lowpass(order, attenuation_db, cutoff, sample_rate)`
   and `chebyshev2_highpass(...)`, [ADR 0020](adr/0020-chebyshev-type-2.md)): the inverse
   Chebyshev filter, flat in the pass band and rippling in the stop band, whose peaks reach

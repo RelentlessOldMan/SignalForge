@@ -1376,7 +1376,10 @@ def _db_power_ratio(x: float, name: str) -> float:
     v = real(x, name)
     if not 0 < v <= 200:
         raise ValueError(f"{name} must be in (0, 200] dB")
-    return math.expm1(v * math.log(10) / 10)
+    eps2 = math.expm1(v * math.log(10) / 10)
+    if eps2 == 0:
+        raise ValueError(f"{name} is too small for double precision: 10^(x/10) - 1 rounds to 0")
+    return eps2
 
 
 def _theta(i: int, n: int) -> float:
@@ -1535,8 +1538,6 @@ def _elliptic_prototype(
     es = math.sqrt(_db_power_ratio(attenuation_db, "attenuation_db"))
     if not float(ripple_db) < float(attenuation_db):
         raise ValueError("ripple_db must be less than attenuation_db")
-    if ep == 0:
-        raise ValueError("ripple_db is too small for double precision: 10^(R/10) - 1 rounds to 0")
     k1 = ep / es
     k1p = math.sqrt((1 - k1) * (1 + k1))
     if k1p == 0:  # K(k1) is infinite, so tau and k' are 0 (and the Landen ladder never ends)
