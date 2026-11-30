@@ -53,3 +53,10 @@ dependencies: NumPy has none, and .NET has no log-gamma.
   separately in the generator.
 - **The C# log-gamma** is checked through these vectors. The two languages agree to the vector
   tolerance.
+- **Extreme dof (2026-11-30).** The series and continued fraction need about `√a` terms and lose
+  `a·ε` in `a ln x − ln Γ(a)`, and bisection from 1 cannot reach quantiles that are below
+  `2^−400` or underflow. So from `ν = 10⁵` the quantile is the Cornish-Fisher expansion (its
+  error falls like `ν^−3` relative, about 1e-16 at the switch), and where the small-`y` form
+  `P(a, y) = y^a/Γ(a + 1)·(1 + O(y))` gives `y < 10⁻²⁰` it is that closed form. Vectors check
+  these against Wilson-Hilferty (dof 10⁷ and above) and the closed form with an independent
+  `ln Γ(1 + a)`.

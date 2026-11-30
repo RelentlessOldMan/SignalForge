@@ -2036,7 +2036,11 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `psd_confidence_interval(psd, dof, confidence=0.95)`, C# `Spectral.PsdConfidenceInterval`):
   `lower = ν·P/q_ν((1+c)/2)`, `upper = ν·P/q_ν((1−c)/2)`, `q_ν` the chi-squared quantile (private;
   regularized incomplete gamma by series or Lentz continued fraction, inverted by safeguarded
-  Newton; C# log-gamma by Stirling's series after shifting to ≥ 15). `psd` finite and
+  Newton; C# log-gamma by Stirling's series after shifting to ≥ 15; from `ν = 10⁵` the
+  Cornish-Fisher expansion to the `ν^(−3/2)` term relative to `ν`, `z` from `q₁`; where the
+  small-`y` form `y = (p·Γ(1 + ν/2))^(2/ν)` is below `10⁻²⁰` that form, `ln Γ(1 + a)` by
+  its Taylor series below `a = 0.01`). The bounds are `P·(ν/q)`: `∞` when `q` underflows to 0,
+  and 0 for `P = 0`. `psd` finite and
   non-negative, `dof > 0`, `0 < c < 1`. Result `(lower, upper)`. **(implemented)**
 - **Welch degrees of freedom** ([ADR 0200](adr/0200-welch-dof.md); `welch_dof(nperseg,
   noverlap, num_segments, *, window="hann", beta=None)`, C# `Spectral.WelchDof`):

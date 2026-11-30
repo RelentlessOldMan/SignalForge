@@ -15,9 +15,6 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
-       valid arguments: `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives
-       finite values).
      - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
        consistent, not yet decided.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4749,6 +4746,17 @@ Updated with every chunk of work. Dates are absolute.
   Python 12983 passed, 2 skipped; .NET 11037 passed; conformance 8209/8209 in both. Version
   2026.11.30.44.
 
+- 2026-11-30: `psd_confidence_interval` at extreme dof was wrong in both languages. Above
+  about 10^9 the series for `P` ran out of its 10^5 terms and `a ln x − lgamma(a)` lost digits
+  (upper bound off by 1e-7 at 10^10, 3e-6 at 10^12); at `1e308` Python overflowed and C# gave ∞;
+  where a quantile is far below 1 (dof under about 0.02) the solver stopped at 2^-400 or on a
+  flat `P`, and where it underflows (dof `5e-324`) C# gave 1e-203 and Python a math domain error.
+  The quantile now uses Cornish-Fisher from 10^5 dof and the closed form
+  `y = (p Γ(1 + ν/2))^(2/ν)` below `y = 1e-20` (lnΓ(1 + a) by Taylor series below 0.01, which C#
+  needs); the bounds are `P·(ν/q)`, ∞ for an underflowed quantile and 0 for `P = 0`. 9 vectors
+  (Wilson-Hilferty above 10^7, the closed form below).
+  Python 12992 passed, 2 skipped; .NET 11046 passed; conformance 8218/8218 in both. Version
+  2026.11.30.45.
 ## Not built
 
 

@@ -448,8 +448,50 @@ def _gamma_pq(a: float, x: float) -> tuple[float, float]:
     return 1.0 - q, q
 
 
+_ZETA = (
+    1.6449340668482264,
+    1.2020569031595942,
+    1.0823232337111381,
+    1.0369277551433699,
+    1.0173430619844491,
+    1.0083492773819228,
+    1.0040773561979443,
+    1.0020083928260822,
+)
+
+
+def _lgamma1p(a: float) -> float:
+    """``ln Gamma(1 + a)``, by its Taylor series ``-gamma a + sum (-1)^k zeta(k) a^k / k`` below
+    0.01, where ``math.lgamma`` keeps only absolute accuracy."""
+    if a >= 0.01:
+        return math.lgamma(1.0 + a)
+    total = 0.0
+    for k in range(9, 1, -1):
+        total += (-1) ** k * _ZETA[k - 2] * a**k / k
+    return total - 0.5772156649015329 * a
+
+
 def _chi2_quantile(p: float, dof: float) -> float:
-    """The chi-squared quantile ``2y`` with ``P(dof/2, y) = p``, safeguarded Newton (ADR 0201)."""
+    """The chi-squared quantile ``2y`` with ``P(dof/2, y) = p``, safeguarded Newton (ADR 0201);
+    Cornish-Fisher from 10^5 degrees of freedom, and the small-``y`` closed form below 1e-20."""
+    if dof >= 1e5:
+        z = 0.0 if p == 0.5 else math.sqrt(_chi2_quantile(abs(2.0 * p - 1.0), 1.0))
+        z = z if p >= 0.5 else -z
+        r, z2 = math.sqrt(2.0 / dof), z * z
+        ratio = (
+            1.0
+            + z * r
+            + (2.0 / 3.0) * (z2 - 1.0) / dof
+            + (z2 * z - 7.0 * z) * r / (18.0 * dof)
+            - (6.0 * z2 * z2 + 14.0 * z2 - 32.0) / (405.0 * dof * dof)
+            + (9.0 * z2 * z2 * z + 256.0 * z2 * z - 433.0 * z) * r / (9720.0 * dof * dof)
+        )
+        return dof * ratio
+    # P(a, y) = y^a / Gamma(a + 1) (1 + O(y)): below 1e-20 this is the quantile to double precision,
+    # and 0 when it underflows.
+    y0 = math.exp(2.0 * (math.log(p) + _lgamma1p(0.5 * dof)) / dof)
+    if y0 < 1e-20:
+        return 2.0 * y0
     a = dof / 2.0
     upper = p > 0.5
 
@@ -507,9 +549,16 @@ def psd_confidence_interval(
     c = real(confidence, "confidence")
     if not 0.0 < c < 1.0:
         raise ValueError("confidence must be strictly between 0 and 1")
+    # P (nu/q), so nu P cannot overflow; a quantile that underflows to 0 gives inf, and 0 for P = 0.
     q_hi = _chi2_quantile(0.5 * (1.0 + c), nu)
     q_lo = _chi2_quantile(0.5 * (1.0 - c), nu)
-    return PsdConfidenceInterval(nu * p / q_hi, nu * p / q_lo)
+
+    def bound(q: float) -> NDArray[np.float64]:
+        out = np.zeros(p.shape)
+        np.multiply(p, math.inf if q == 0.0 else nu / q, out=out, where=p > 0)
+        return out
+
+    return PsdConfidenceInterval(bound(q_hi), bound(q_lo))
 
 
 @dataclass(frozen=True)

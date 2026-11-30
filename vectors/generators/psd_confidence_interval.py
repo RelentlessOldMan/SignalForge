@@ -12,6 +12,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 import json
 import math
 import pathlib
+import statistics
 import sys
 
 TOL = {"abs": 1e-13, "rel": 1e-11}
@@ -76,6 +77,67 @@ add("three_dof", [1.0], 3, 0.8,
 add("four_dof", [2.0], 4, 0.99, "nu = 4: CDF 1 - e^{-x/2}(1 + x/2), quantiles by bisection")
 add("fractional_dof", [1.0, 0.25], 7.5, 0.95,
     "nu = 7.5: CDF sum_n y^(a+n) e^-y / Gamma(a+n+1), y = x/2, a = 3.75 (math.lgamma), by bisection")
+
+
+def lgamma1p(a):
+    # ln Gamma(1 + a) by its Taylor series -gamma a + sum_k (-1)^k zeta(k) a^k / k (zeta(k) summed
+    # to N - 1 plus the Euler-Maclaurin tail N^(1-k)/(k-1) + N^-k/2 + k N^(-k-1)/12), where
+    # math.lgamma(1 + a) keeps only absolute accuracy; math.lgamma above 0.01.
+    if a >= 0.01:
+        return math.lgamma(1 + a)
+    big = 2000
+    zeta = lambda k: (sum(n ** -k for n in range(1, big)) + big ** (1 - k) / (k - 1)
+                      + big ** -k / 2 + k * big ** (-k - 1) / 12)
+    return -0.5772156649015329 * a + sum((-1) ** k * zeta(k) * a ** k / k for k in range(2, 12))
+
+
+def ratio_small(nu, p):
+    # P(a, y) = y^a e^-y sum_n y^n / Gamma(a + n + 1) = y^a / Gamma(a + 1) (1 + O(y)), so for
+    # y < 1e-20 the quantile is y = (p Gamma(a + 1))^(1/a) to double precision; a 0 is underflow.
+    y = math.exp(2 * (math.log(p) + lgamma1p(nu / 2)) / nu)
+    assert y < 1e-20
+    return 2 * y / nu
+
+
+def ratio_wh(nu, p):
+    # Wilson-Hilferty: (q/nu)^(1/3) ~ normal(1 - h, h), h = 2/(9 nu); relative error near
+    # 43 nu^-1.5 (its decade-by-decade fall from nu = 100), under 1e-13 for nu >= 1e10.
+    h = 2 / (9 * nu)
+    return (1 - h + statistics.NormalDist().inv_cdf(p) * math.sqrt(h)) ** 3
+
+
+def add_ratio(cid, psd, nu, c, ratio, why, tol=TOL):
+    r_hi, r_lo = ratio(nu, (1 + c) / 2), ratio(nu, (1 - c) / 2)
+
+    def bound(v, r):
+        return 0.0 if v == 0 else "inf" if r == 0 or v / r == math.inf else v / r
+
+    cases.append({"id": f"psd_confidence_interval.{cid}", "op": "psd_confidence_interval",
+                  "args": {"psd": psd, "dof": nu, "confidence": c},
+                  "expected": {"lower": [bound(v, r_hi) for v in psd],
+                               "upper": [bound(v, r_lo) for v in psd]},
+                  "tol": tol, "source": why})
+
+
+WH = "Wilson-Hilferty quantiles (statistics.NormalDist), relative error under 1e-13 here; "
+add_ratio("dof_1e7", [1.0], 1e7, 0.95, ratio_wh,
+          "Wilson-Hilferty quantiles (statistics.NormalDist), relative error near 1.4e-12 at nu = 1e7, "
+          "so the tolerance is 5e-12; bounds P nu / q", tol={"abs": 0, "rel": 5e-12})
+add_ratio("dof_1e10", [1.0], 1e10, 0.95, ratio_wh, WH + "bounds P nu / q")
+add_ratio("dof_1e12", [1.0, 0.0], 1e12, 0.9, ratio_wh, WH + "bounds P nu / q")
+add_ratio("dof_1e14", [3.0], 1e14, 0.95, ratio_wh, WH + "bounds P nu / q")
+add_ratio("dof_1e308", [2.0, 1e300], 1e308, 0.95, ratio_wh,
+          WH + "bounds P / (q/nu), near P; nu P overflows but the bounds do not")
+SMALL = ("small-y quantiles y = (p Gamma(1 + nu/2))^(2/nu), exact to double below y = 1e-20 "
+         "(lgamma by Taylor series); ")
+add_ratio("dof_0_005", [1.0], 0.005, 0.2, ratio_small,
+          SMALL + "q((1-c)/2) near e^-367, below the reach of 400 bisections from 1")
+add_ratio("dof_0_001", [1.0, 0.0], 1e-3, 0.95, ratio_small,
+          SMALL + "q(0.025) near e^-7378 underflows to 0: the upper bound is inf, a zero bin 0")
+add_ratio("dof_0_0001", [1.0], 1e-4, 0.95, ratio_small,
+          SMALL + "q(0.975) near e^-507 needs lgamma(1 + 5e-5) to relative accuracy")
+add_ratio("dof_smallest", [1.0, 0.0], 5e-324, 0.95, ratio_small,
+          SMALL + "both quantiles underflow to 0: both bounds inf, a zero bin 0")
 
 
 def err(cid, why, **args):

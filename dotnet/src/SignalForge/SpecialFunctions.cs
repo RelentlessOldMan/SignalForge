@@ -117,9 +117,46 @@ internal static class SpecialFunctions
         return (1 - q, q);
     }
 
-    /// <summary>The chi-squared quantile 2y with P(dof/2, y) = p, by safeguarded Newton (ADR 0201).</summary>
+    private static readonly double[] Zeta =
+    [
+        1.6449340668482264, 1.2020569031595942, 1.0823232337111381, 1.0369277551433699,
+        1.0173430619844491, 1.0083492773819228, 1.0040773561979443, 1.0020083928260822,
+    ];
+
+    /// <summary>ln Γ(1 + a), by its Taylor series −γa + Σ (−1)^k ζ(k) a^k / k below 0.01, where
+    /// <see cref="LogGamma"/> keeps only absolute accuracy.</summary>
+    public static double LogGamma1p(double a)
+    {
+        if (a >= 0.01)
+            return LogGamma(1 + a);
+        double total = 0;
+        for (int k = 9; k > 1; k--)
+            total += (k % 2 == 0 ? 1 : -1) * Zeta[k - 2] * Math.Pow(a, k) / k;
+        return total - 0.5772156649015329 * a;
+    }
+
+    /// <summary>The chi-squared quantile 2y with P(dof/2, y) = p, by safeguarded Newton (ADR 0201);
+    /// Cornish-Fisher from 10^5 degrees of freedom, and the small-y closed form below 1e-20.</summary>
     public static double ChiSquaredQuantile(double p, double dof)
     {
+        if (dof >= 1e5)
+        {
+            double z = p == 0.5 ? 0 : Math.Sqrt(ChiSquaredQuantile(Math.Abs(2 * p - 1), 1));
+            z = p >= 0.5 ? z : -z;
+            double r = Math.Sqrt(2 / dof), z2 = z * z;
+            double ratio = 1
+                + z * r
+                + 2.0 / 3.0 * (z2 - 1) / dof
+                + (z2 * z - 7 * z) * r / (18 * dof)
+                - (6 * z2 * z2 + 14 * z2 - 32) / (405 * dof * dof)
+                + (9 * z2 * z2 * z + 256 * z2 * z - 433 * z) * r / (9720 * dof * dof);
+            return dof * ratio;
+        }
+        // P(a, y) = y^a / Γ(a + 1) (1 + O(y)): below 1e-20 this is the quantile to double precision,
+        // and 0 when it underflows.
+        double y0 = Math.Exp(2 * (Math.Log(p) + LogGamma1p(0.5 * dof)) / dof);
+        if (y0 < 1e-20)
+            return 2 * y0;
         double a = dof / 2;
         bool upper = p > 0.5;
         double G(double y)

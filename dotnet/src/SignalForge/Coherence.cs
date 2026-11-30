@@ -357,14 +357,16 @@ public static partial class Spectral
             throw new ArgumentOutOfRangeException(nameof(dof), "dof must be positive and finite");
         if (!(confidence > 0 && confidence < 1))
             throw new ArgumentOutOfRangeException(nameof(confidence), "confidence must be strictly between 0 and 1");
+        // P (ν/q), so ν·P cannot overflow; a quantile that underflows to 0 gives ∞, and 0 for P = 0.
         double qHi = SpecialFunctions.ChiSquaredQuantile(0.5 * (1 + confidence), dof);
         double qLo = SpecialFunctions.ChiSquaredQuantile(0.5 * (1 - confidence), dof);
+        double fHi = dof / qHi, fLo = dof / qLo;
         var lower = new double[psd.Length];
         var upper = new double[psd.Length];
         for (int k = 0; k < psd.Length; k++)
         {
-            lower[k] = dof * psd[k] / qHi;
-            upper[k] = dof * psd[k] / qLo;
+            lower[k] = psd[k] > 0 ? psd[k] * fHi : 0;
+            upper[k] = psd[k] > 0 ? psd[k] * fLo : 0;
         }
         return new PsdConfidenceInterval(lower, upper);
     }
