@@ -1514,7 +1514,8 @@ def lomb_scargle_frequencies(
     if os_ <= 0 or fmax <= 0:
         raise ValueError("oversampling and max_frequency must be positive")
     df = 1 / (os_ * span)
-    ratio = fmax / df + 1e-9
+    # oversampling * span overflowing rounds df to 0: an unbounded grid, as in IEEE division
+    ratio = fmax / df + 1e-9 if df > 0 else math.inf
     if not ratio < 10**7 + 1:  # also catches an infinite ratio
         raise ValueError("the grid would have more than 10^7 frequencies")
     k = math.floor(ratio)

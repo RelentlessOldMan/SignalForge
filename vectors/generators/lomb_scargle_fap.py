@@ -260,6 +260,10 @@ err(FR, "zero_oversampling", {"times": [0, 1], "oversampling": 0}, "oversampling
 err(FR, "negative_max", {"times": [0, 1], "max_frequency": -1}, "f_max > 0")
 err(FR, "too_many", {"times": [0, 1], "oversampling": 1e6, "max_frequency": 100},
     "K = 10^8 > 10^7")
+err(FR, "oversampling_overflows", {"times": [0, 3], "oversampling": 1e308},
+    "oversampling*T = 3e308 overflows, so df rounds to 0 and K = f_max/df is unbounded > 10^7")
+add(FR, "oversampling_tiny", {"times": [0, 3], "oversampling": 5e-324}, [],
+    "df = 1/(5e-324*3) > f_max = 1/3 (it overflows to inf): no frequencies")
 
 doc = {
     "schema": 1,

@@ -16,8 +16,8 @@ Updated with every chunk of work. Dates are absolute.
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
-       valid arguments: `lomb_scargle_frequencies` oversampling `1e308`,
-       `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives finite values).
+       valid arguments: `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives
+       finite values).
      - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
        consistent, not yet decided.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4741,6 +4741,13 @@ Updated with every chunk of work. Dates are absolute.
   `M = 0` for `A ≤ 8` before dividing and reject a zero `Δω` above 8 dB. 3 vectors.
   Python 12981 passed, 2 skipped; .NET 11035 passed; conformance 8207/8207 in both. Version
   2026.11.30.43.
+
+- 2026-11-30: `lomb_scargle_frequencies` with `oversampling·T` overflowing (`1e308`): `df`
+  rounds to 0 and Python divided by zero; C# got an infinite count and rejected the grid as
+  over 10⁷ frequencies. Python now treats a zero `df` the same way. 2 vectors (the other: a
+  tiny oversampling gives an empty grid in both).
+  Python 12983 passed, 2 skipped; .NET 11037 passed; conformance 8209/8209 in both. Version
+  2026.11.30.44.
 
 ## Not built
 
