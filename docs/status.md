@@ -10,6 +10,12 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
+   - Python integer arguments past int64 (review of 2026-11-30, confirmed by probe):
+     `stutter` with `start` or `length` ≥ 2^63 and `reverse_delay` with `block` ≥ 2^63 raise
+     `OverflowError`; they should return what the definition gives or raise `ValueError`.
+     `Resampler` with `down` ≥ 2^63 raises `OverflowError` too. Its position `next·M` wraps
+     past 2^63 in both languages after about 2^63/L inputs (2^43 at L = 2^20), which is
+     theoretical; document it.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4615,6 +4621,13 @@ Updated with every chunk of work. Dates are absolute.
   itself (`>` against `≥`) is not tested: at 2^27 samples the call runs a 2^30-point FFT.
   Python 12884 passed, 2 skipped; .NET 10948 passed; conformance 8140/8140 in both. Version
   2026.11.30.27.
+
+- 2026-11-30: Python `pulse_train` formed `n − delay` in int64: a delay near −2^63 wrapped
+  and shifted the pulses, and a delay or period past int64 raised `OverflowError`, where the
+  conventions take any integer. The phase of sample 0 is reduced in Python ints first, with
+  a closed form for periods past 2^62. C# takes `int` and was right.
+  Python 12894 passed, 2 skipped; .NET 10948 passed; conformance 8140/8140 in both. Version
+  2026.11.30.28.
 
 ## Not built
 

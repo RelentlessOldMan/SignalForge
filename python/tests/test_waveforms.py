@@ -160,3 +160,26 @@ def test_pulse_train_matches_its_definition(delay: int) -> None:
 def test_new_generators_reject_bad_arguments(call: Any, args: tuple[Any, ...]) -> None:
     with pytest.raises(ValueError):
         call(*args)
+
+
+@pytest.mark.parametrize(
+    ("period", "width", "delay"),
+    [
+        (3, 1, -(2**63 - 1)),  # n - delay passed 2^63 and wrapped from n = 1
+        (3, 1, 2**63),
+        (7, 3, 2**70 + 5),
+        (7, 3, -(2**70)),
+        (2**63, 3, 2**63 - 2),  # periods past int64 and past 2^62
+        (2**70, 2**69, -5),
+        (2**62 + 1, 4, 2**62 - 1),
+        (2**63, 3, 4),  # the phase wraps to 0 at sample 4
+        (2**70, 6, 2**70 + 4),
+        (2**63 + 1, 2**63, 3),
+    ],
+)
+def test_pulse_train_takes_any_integer_delay_and_period(
+    period: int, width: int, delay: int
+) -> None:
+    # the definition in Python ints: amplitude where (n - delay) mod period < width
+    want = [2.0 if (n - delay) % period < width else 0.0 for n in range(9)]
+    assert waveforms.pulse_train(9, period, width, 2.0, delay).tolist() == want

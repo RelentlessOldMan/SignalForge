@@ -132,7 +132,16 @@ def pulse_train(
         raise ValueError("period must be at least 1")
     if w > p:
         raise ValueError("width must be at most period")
-    on = np.mod(np.arange(n, dtype=np.int64) - d, p) < w
+    # the phase of sample 0 in Python ints, so a delay or period past int64 neither wraps nor
+    # overflows: (n - d) mod p = (n + s) mod p with s = (-d) mod p in [0, p)
+    s = (-d) % p
+    i = np.arange(n, dtype=np.int64)
+    if p <= 1 << 62:
+        on = (i + s) % p < w  # i + s stays below 2^63
+    else:
+        # fewer than p samples, so (i + s) mod p wraps at most once, at i = p - s
+        k = p - s
+        on = (i < max(w - s, 0)) | ((i >= min(k, n)) & (i < min(k + w, n)))
     return np.where(on, amp, 0.0).astype(np.float64)
 
 
