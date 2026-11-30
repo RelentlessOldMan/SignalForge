@@ -237,6 +237,7 @@ for cid, args, why in (
     ("constant_centered", {"values": [2.0] * 6}, "the values cannot be normalized when centered"),
     ("length_mismatch", {"values": [1, 2, 3]}, "times and values differ in length"),
     ("nan_value", {"values": [1, 2, "nan", 4, 5, 7]}, "values finite"),
+    ("negative_seed", {"values": [1, 2, 3, 4, 5, 7], "seed": -1}, "seed is a count, >= 0"),
 ):
     err(BS, cid, {"times": bt, "frequencies": bf, "draws": 2, "seed": 1} | args, why)
 

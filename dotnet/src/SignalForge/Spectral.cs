@@ -1376,13 +1376,13 @@ public static partial class Spectral
     /// <param name="values">The values, as for <see cref="LombScargle"/> in the standard normalization.</param>
     /// <param name="frequencies">The search grid in Hz, not empty.</param>
     /// <param name="draws">The number of resamplings, at least 1.</param>
-    /// <param name="seed">The seed of the generator.</param>
+    /// <param name="seed">The seed of the generator, at least 0.</param>
     /// <param name="center">Whether to subtract each draw's mean, as for <see cref="LombScargle"/>.</param>
     /// <returns>One peak per draw; 0 for a draw that cannot be normalized.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] LombScargleBootstrap(ReadOnlySpan<double> times, ReadOnlySpan<double> values,
         ReadOnlySpan<double> frequencies, int draws, int seed, bool center = true) =>
-        LombScargleBootstrap(times, values, frequencies, draws, new Random(seed), center);
+        LombScargleBootstrap(times, values, frequencies, draws, Channel.Seeded(seed), center);
 
     /// <summary>The highest standard Lomb-Scargle value over <paramref name="frequencies"/> for each of
     /// <paramref name="draws"/> resamplings of <paramref name="values"/> with replacement at the same times, in draw order

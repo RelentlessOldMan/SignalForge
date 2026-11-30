@@ -38,6 +38,7 @@ for cid, change, why in (
     ("rms_over_half", {"rms": 0.5000001}, "rms must be at most 0.5"),
     ("nan_rms", {"rms": "nan"}, "rms must be finite"),
     ("zero_half_width", {"half_width": 0}, "half_width must be at least 1"),
+    ("negative_seed", {"seed": -1}, "seed is a count, an integer >= 0"),
 ):
     cases.append({"id": f"{OP}.{cid}", "op": OP,
                   "args": {"samples": C(X[:4]), "rms": 0.1, "seed": 1} | change,

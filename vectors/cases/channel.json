@@ -48,6 +48,8 @@
     {"id": "rician_fading.negative_k", "op": "rician_fading", "args": {"samples": {"re": [1.0, 2.0], "im": [0.0, 0.0]}, "k_factor": -0.5, "block_length": 2, "seed": 1}, "error": "invalid_argument", "source": "k_factor must not be negative"},
     {"id": "rician_fading.nan_k", "op": "rician_fading", "args": {"samples": {"re": [1.0, 2.0], "im": [0.0, 0.0]}, "k_factor": "nan", "block_length": 2, "seed": 1}, "error": "invalid_argument", "source": "k_factor must not be NaN"},
     {"id": "rician_fading.zero_block_length", "op": "rician_fading", "args": {"samples": {"re": [1.0, 2.0], "im": [0.0, 0.0]}, "k_factor": 1.0, "block_length": 0, "seed": 1}, "error": "invalid_argument", "source": "block_length must be at least 1"},
-    {"id": "rician_fading.negative_block_length", "op": "rician_fading", "args": {"samples": {"re": [1.0, 2.0], "im": [0.0, 0.0]}, "k_factor": 1.0, "block_length": -3, "seed": 1}, "error": "invalid_argument", "source": "block_length must be at least 1"}
+    {"id": "rician_fading.negative_block_length", "op": "rician_fading", "args": {"samples": {"re": [1.0, 2.0], "im": [0.0, 0.0]}, "k_factor": 1.0, "block_length": -3, "seed": 1}, "error": "invalid_argument", "source": "block_length must be at least 1"},
+    {"id": "rician_fading.negative_seed", "op": "rician_fading", "args": {"samples": {"re": [1.0, 2.0], "im": [0.0, 0.0]}, "k_factor": 1.0, "block_length": 1, "seed": -1}, "error": "invalid_argument", "source": "seed is a count, an integer >= 0"},
+    {"id": "phase_noise.negative_seed", "op": "phase_noise", "args": {"samples": {"re": [1.0], "im": [0.0]}, "linewidth_hz": 1.0, "sample_rate": 1000.0, "seed": -1}, "error": "invalid_argument", "source": "seed is a count, an integer >= 0"}
   ]
 }

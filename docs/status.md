@@ -16,8 +16,7 @@ Updated with every chunk of work. Dates are absolute.
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
      - Valid in one language only: `auto_pan`/`phaser` with a huge rate or a tiny sample
-       rate, `fir_least_squares` with a huge sample rate. A negative `seed` is accepted by C#
-       (`new Random(−1)` is `new Random(1)`) and rejected by Python, as conventions require.
+       rate, `fir_least_squares` with a huge sample rate.
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
        valid arguments: Chebyshev ripple or attenuation `5e-324`, `chebyshev2_lowpass`
        cutoff `5e-324` and sample rate `1e308`, shelf and peaking `gain_db = 1e308`,
@@ -4696,6 +4695,13 @@ Updated with every chunk of work. Dates are absolute.
   as the definition gives it. 1 vector from fractions.
   Python 12947 passed, 2 skipped; .NET 11001 passed; conformance 8173/8173 in both. Version
   2026.11.30.36.
+
+- 2026-11-30: C# accepted a negative integer `seed` in `Awgn`, `PhaseNoise`, `RicianFading`,
+  `ClockJitter` and `LombScargleBootstrap`, and `new Random(−1)` is `new Random(1)`; a seed is
+  a count, as Python already enforced. All five now go through `Channel.Seeded`, which
+  rejects it. 4 vectors and a C# test (AWGN has no vectors).
+  Python 12951 passed, 2 skipped; .NET 11005 passed; conformance 8177/8177 in both. Version
+  2026.11.30.37.
 
 ## Not built
 

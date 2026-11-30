@@ -5,6 +5,14 @@ namespace SignalForge;
 /// <summary>Channel impairments. Definitions in docs/conventions.md (Channel).</summary>
 public static class Channel
 {
+    // A generator from an integer seed, which is a count (conventions: Counts): new Random(−1)
+    // would quietly be new Random(1).
+    internal static Random Seeded(int seed)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(seed);
+        return new Random(seed);
+    }
+
     /// <summary>
     /// Adds circular complex Gaussian noise of total variance P·sps / 10^(Es/N0 / 10), where P is
     /// <paramref name="signalPower"/> or, if null, the measured mean |x|².
@@ -12,11 +20,11 @@ public static class Channel
     /// <param name="samples">Complex samples, at least one, all finite.</param>
     /// <param name="esN0Db">Es/N0 in dB, finite.</param>
     /// <param name="samplesPerSymbol">Samples per symbol, at least 1.</param>
-    /// <param name="seed">Seed for the noise; the stream differs from the Python one.</param>
+    /// <param name="seed">Seed for the noise, at least 0; the stream differs from the Python one.</param>
     /// <param name="signalPower">Reference power per sample, positive and finite; null to measure it.</param>
     public static Complex[] Awgn(ReadOnlySpan<Complex> samples, double esN0Db, int samplesPerSymbol, int seed,
         double? signalPower = null) =>
-        Awgn(samples, esN0Db, samplesPerSymbol, new Random(seed), signalPower);
+        Awgn(samples, esN0Db, samplesPerSymbol, Seeded(seed), signalPower);
 
     /// <summary>As <see cref="Awgn(ReadOnlySpan{Complex}, double, int, int, double?)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
@@ -81,9 +89,9 @@ public static class Channel
     /// <param name="samples">Complex samples.</param>
     /// <param name="linewidthHz">Full 3 dB width of the Lorentzian line in Hz, finite, not negative.</param>
     /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
-    /// <param name="seed">Seed for the phase walk; the stream differs from the Python one.</param>
+    /// <param name="seed">Seed for the phase walk, at least 0; the stream differs from the Python one.</param>
     public static Complex[] PhaseNoise(ReadOnlySpan<Complex> samples, double linewidthHz, double sampleRate, int seed) =>
-        PhaseNoise(samples, linewidthHz, sampleRate, new Random(seed));
+        PhaseNoise(samples, linewidthHz, sampleRate, Seeded(seed));
 
     /// <summary>As <see cref="PhaseNoise(ReadOnlySpan{Complex}, double, double, int)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
@@ -324,9 +332,9 @@ public static class Channel
     /// <param name="samples">Complex samples.</param>
     /// <param name="kFactor">Rician K factor, not negative; infinity means no fading.</param>
     /// <param name="blockLength">Samples per gain, at least 1; the last block may be short.</param>
-    /// <param name="seed">Seed for the gains.</param>
+    /// <param name="seed">Seed for the gains, at least 0.</param>
     public static Complex[] RicianFading(ReadOnlySpan<Complex> samples, double kFactor, int blockLength, int seed) =>
-        RicianFading(samples, kFactor, blockLength, new Random(seed));
+        RicianFading(samples, kFactor, blockLength, Seeded(seed));
 
     /// <summary>As <see cref="RicianFading(ReadOnlySpan{Complex}, double, int, int)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
@@ -549,12 +557,12 @@ public static class Channel
     /// ADR 0104).</summary>
     /// <param name="samples">Complex samples.</param>
     /// <param name="rms">The jitter's standard deviation in samples, finite, from 0 to 0.5.</param>
-    /// <param name="seed">Seed for the jitter; the stream differs from the Python one.</param>
+    /// <param name="seed">Seed for the jitter, at least 0; the stream differs from the Python one.</param>
     /// <param name="halfWidth">Half the interpolator's length in samples, at least 1.</param>
     /// <returns>One sample per input sample.</returns>
     /// <exception cref="ArgumentOutOfRangeException">An argument is out of range.</exception>
     public static Complex[] ClockJitter(ReadOnlySpan<Complex> samples, double rms, int seed, int halfWidth = 16) =>
-        ClockJitter(samples, rms, new Random(seed), halfWidth);
+        ClockJitter(samples, rms, Seeded(seed), halfWidth);
 
     /// <summary>As <see cref="ClockJitter(ReadOnlySpan{Complex}, double, int, int)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
