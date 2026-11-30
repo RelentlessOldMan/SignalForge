@@ -36,3 +36,6 @@ same bit for bit.
   and no log form failed the 2 Rényi cases.
 - Python's Rényi terms are now summed with `_ordered_sum` (ADR 0623), and match the old loop
   bit for bit on 1200 random inputs.
+- Correction, later the same day: the vectorized Rényi terms took NumPy's power, which at
+  orders 0.5 and 2 can differ from C `pow` in the last bit, so those results were not bit for
+  bit as before after all. The terms now call `pow` for each value, and match.

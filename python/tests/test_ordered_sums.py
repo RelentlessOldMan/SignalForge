@@ -1,10 +1,11 @@
-"""The index functions of ADRs 0607-0620, and the divergences and distances between two
-records, sum in record order without a Python loop per value (ADR 0623): the Python lines they
-run do not grow with the input, and each sum is bit for bit the left-to-right sum the C#
-library takes."""
+"""The index functions of ADRs 0607-0620, the divergences and distances between two records,
+and the concentration indices sum in record order without a Python loop per value (ADR 0623):
+the Python lines they run do not grow with the input, and each sum is bit for bit the
+left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
+import math
 import sys
 from collections.abc import Callable
 from types import FrameType
@@ -56,6 +57,15 @@ CALLS: dict[str, Callable[[int], object]] = {
     "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
     "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
     "minkowski_distance": lambda n: sf.minkowski_distance(_dists(n), _dists(n, 1), 3.0),
+    "bonferroni_index": lambda n: sf.bonferroni_index(_dists(n)),
+    "zenga_index": lambda n: sf.zenga_index(_dists(n)),
+    "wolfson_index": lambda n: sf.wolfson_index(_dists(n)),
+    "herfindahl_index": lambda n: sf.herfindahl_index(_dists(n)),
+    "concentration_ratio": lambda n: sf.concentration_ratio(_dists(n), n // 2),
+    "hall_tideman_index": lambda n: sf.hall_tideman_index(_dists(n)),
+    "kwoka_dominance_index": lambda n: sf.kwoka_dominance_index(_dists(n)),
+    "hannah_kay_index": lambda n: sf.hannah_kay_index(_dists(n), 2.0),
+    "hannah_kay_index_at_1": lambda n: sf.hannah_kay_index(_dists(n), 1.0),
 }
 
 
@@ -138,3 +148,49 @@ def test_eberhardt_matches_a_left_to_right_loop() -> None:
         s1 += u
         s2 += u * u
     assert sf.eberhardt_index(a) == min(max(a.size * s2 / (s1 * s1), 1.0), float(a.size))
+
+
+def _pow_loop(values: list[float], a: float) -> float:
+    s = 0.0
+    for v in values:
+        s += math.pow(v, a)
+    return s
+
+
+# NumPy takes x**2, x**0.5 and x**-1 as a square, a square root or a reciprocal, which can
+# differ in the last bit from C pow, which the old loops and C# Math.Pow take; each record was
+# found by search to show the difference
+
+
+def test_minkowski_powers_match_a_math_pow_loop() -> None:
+    x, y = [0.299057, 0.483015, 0.686484], [0.461594, 0.862752, 0.844831]
+    d = [abs(u - v) for u, v in zip(x, y, strict=True)]
+    m = max(d)
+    expected = m * math.pow(_pow_loop([v / m for v in d], 2.0), 0.5)
+    assert sf.minkowski_distance(x, y, 2.0) == expected
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "a"),
+    [
+        ([0.285215, 0.674251, 0.986271], [0.714764, 0.831048, 0.178397], 2.0),
+        ([0.917677, 0.762891, 0.875543], [0.755801, 0.896508, 0.96124], 0.5),
+    ],
+)
+def test_renyi_powers_match_a_math_pow_loop(x: list[float], y: list[float], a: float) -> None:
+    pv, ps, qv, qs = measurements._distribution_pair(x, y)
+    s = 0.0
+    for u, v in zip(pv.tolist(), qv.tolist(), strict=True):
+        s += math.pow(u / ps, a) * math.pow(v / qs, 1.0 - a)
+    assert sf.renyi_divergence(x, y, a) == max(math.log(s) / (a - 1.0), 0.0)
+
+
+@pytest.mark.parametrize(
+    ("x", "a"), [([0.643616, 0.576245, 0.40283], 2.0), ([0.372293, 0.786209, 0.886184], 0.5)]
+)
+def test_hannah_kay_powers_match_a_math_pow_loop(x: list[float], a: float) -> None:
+    top = max(x)
+    v = [t / top for t in x]
+    total = _pow_loop(v, 1.0)
+    expected = math.pow(_pow_loop([t / total for t in v], a), 1.0 / (1.0 - a))
+    assert sf.hannah_kay_index(x, a) == expected

@@ -2844,7 +2844,7 @@ def renyi_divergence(p: ArrayLike, q: ArrayLike, alpha: float) -> float:
     keep &= qv != 0
     pi, qi = pv[keep] / ps, qv[keep] / qs
     with np.errstate(over="ignore", invalid="ignore"):  # a term past the largest double
-        s = _ordered_sum(np.power(pi, al) * np.power(qi, 1.0 - al))
+        s = _ordered_sum(_pow(pi, al) * _pow(qi, 1.0 - al))
     if s == 0:
         raise ValueError("p and q share no support: the divergence is infinite")
     if math.isfinite(s):
@@ -2976,7 +2976,7 @@ def minkowski_distance(x: ArrayLike, y: ArrayLike, order: float) -> float:
     m = float(np.max(diffs))
     if m == 0:
         return 0.0
-    s = _ordered_sum(np.power(diffs / m, p))
+    s = _ordered_sum(_pow(diffs / m, p))
     return m * math.pow(s, 1.0 / p)
 
 
@@ -5957,9 +5957,7 @@ def bonferroni_index(samples: ArrayLike) -> float:
     total = float(c[-1])
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for k in range(1, n):
-        acc += float(c[k - 1]) / k
+    acc = _ordered_sum(c[:-1] / np.arange(1, n))
     return 1.0 - n * acc / ((n - 1) * total)
 
 
@@ -5987,10 +5985,9 @@ def zenga_index(samples: ArrayLike) -> float:
     total = float(c[-1])
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for k in range(1, n):
-        low = float(c[k - 1])
-        acc += (low / k) / ((total - low) / (n - k))
+    k = np.arange(1, n)
+    low = c[:-1]
+    acc = _ordered_sum((low / k) / ((total - low) / (n - k)))
     return 1.0 - acc / (n - 1)
 
 
@@ -6020,15 +6017,12 @@ def wolfson_index(samples: ArrayLike) -> float:
     med = float(v[j]) if rem == 1 else (float(v[j - 1]) + float(v[j])) / 2
     if not med > 0:
         raise ValueError("the median of samples must be above 0")
-    total = 0.0
-    g = 0.0
-    half = 0.0
-    for k in range(n):
-        if k == j:
-            half = total
-        a = float(v[k])
-        total += a
-        g += (2 * k - n + 1) * a
+    t = v.copy()
+    t[0] = 0.0 + t[0]
+    run = np.cumsum(t)  # the running sum, as a loop from 0 adds (ADR 0623)
+    total = float(run[-1])
+    half = float(run[j - 1]) if j > 0 else 0.0
+    g = _ordered_sum((2 * np.arange(n) - n + 1) * v)
     half += (rem / 2) * float(v[j])
     return 2.0 * (total - 2.0 * half - g / n) / (n * med)
 
@@ -6054,17 +6048,11 @@ def herfindahl_index(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    acc = 0.0
-    for a in vals:
-        share = a / total
-        acc += share * share
-    return acc
+    share = x / total
+    return _ordered_sum(share * share)
 
 
 def concentration_ratio(samples: ArrayLike, k: int) -> float:
@@ -6091,16 +6079,11 @@ def concentration_ratio(samples: ArrayLike, k: int) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    total = 0.0
-    for a in x:
-        total += float(a)
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     v = np.sort(x)
-    top = 0.0
-    for i in range(kk):
-        top += float(v[n - 1 - i])
-    return top / total
+    return _ordered_sum(v[::-1][:kk].copy()) / total
 
 
 def hall_tideman_index(samples: ArrayLike) -> float:
@@ -6124,16 +6107,11 @@ def hall_tideman_index(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     v = np.sort(x)
-    acc = 0.0
-    for rank in range(1, n + 1):
-        acc += rank * float(v[n - rank])
+    acc = _ordered_sum(np.arange(1, n + 1) * v[::-1])
     return total / (2.0 * acc - total)
 
 
@@ -6158,18 +6136,12 @@ def kwoka_dominance_index(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     v = np.sort(x)
-    acc = 0.0
-    for i in range(n - 1, 0, -1):
-        gap = (float(v[i]) - float(v[i - 1])) / total
-        acc += gap * gap
-    return acc
+    gap = np.diff(v)[::-1] / total
+    return _ordered_sum(gap * gap)
 
 
 def hannah_kay_index(samples: ArrayLike, alpha: float) -> float:
@@ -6193,24 +6165,17 @@ def hannah_kay_index(samples: ArrayLike, alpha: float) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     a = real(alpha, "alpha")
     if not a > 0:
         raise ValueError("alpha must be above 0")
-    acc = 0.0
+    share = x / total
     if a == 1:
-        for value in vals:
-            share = value / total
-            if share > 0:
-                acc += share * math.log(share)
-        return math.exp(-acc)
-    for value in vals:
-        acc += math.pow(value / total, a)
+        share = share[share > 0]
+        return math.exp(-_ordered_sum(share * np.log(share)))
+    acc = _ordered_sum(_pow(share, a))
     return math.pow(acc, 1.0 / (1.0 - a))
 
 
@@ -9184,6 +9149,14 @@ def johnson_rank_preference(x: ArrayLike, available: ArrayLike) -> NDArray[np.fl
         raise ValueError("x and available must have the same length")
     t: NDArray[np.float64] = _mean_ranks(av) - _mean_ranks(xv)
     return t + 0.0
+
+
+def _pow(x: np.ndarray, a: float) -> np.ndarray:
+    """``pow(x, a)`` for each value, as C pow and ``math.pow`` give it. With a scalar exponent
+    NumPy takes 2, 0.5 and -1 as a square, a square root or a reciprocal, which can differ in the
+    last bit; an array of exponents makes it call pow for each value."""
+    out: np.ndarray = np.power(x, np.full_like(x, a))
+    return out
 
 
 def _ordered_sum(t: NDArray[np.float64], start: float = 0.0) -> float:

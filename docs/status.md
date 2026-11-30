@@ -10,9 +10,9 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: about 60 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the concentration, diversity and evenness indices, and
-     others; find them with a `for v in a:` followed by `+=`) and
+   - Python: about 50 more in-order sums in older `measurements` functions (Kendall's W,
+     Cohen's d, Glass's delta, the diversity and evenness indices, and others; find
+     them with a `for v in a:` followed by `+=`) and
      one in `dsp` still loop per value. Move them to `_ordered_sum` (ADR 0623) in batches,
      comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4443,6 +4443,16 @@ Updated with every chunk of work. Dates are absolute.
   new vectors from the exact generators. Python's Rényi terms no longer loop per value.
   Python 12701 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
   2026.11.30.3.
+
+- 2026-11-30: eight concentration indices (Bonferroni, Zenga, Wolfson, Herfindahl,
+  concentration ratio, Hall–Tideman, Kwoka, Hannah–Kay) sum in order without a Python loop
+  per value (ADR 0623), bit for bit as before on 12000 random inputs. Fix: NumPy takes
+  `x**2`, `x**0.5` and `x**-1` as a square, root or reciprocal, which can differ in the last
+  bit from C `pow`, so the Rényi divergence and Minkowski distance moved since
+  2026-11-30's earlier units changed in the last bit at those orders. A new `_pow` calls
+  `pow` for each value; 5 regression tests on records found by search.
+  Python 12715 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
+  2026.11.30.4.
 
 ## Not built
 
