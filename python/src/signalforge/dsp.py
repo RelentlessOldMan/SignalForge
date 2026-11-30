@@ -2879,6 +2879,7 @@ def reverse_delay(samples: ArrayLike, block: int, mix: float) -> NDArray[np.floa
     if not 0 <= m <= 1:
         raise ValueError("mix must be in [0, 1]")
     x = _mono(samples)
+    b = min(b, x.size)  # a longer block is all in block 0 too; keeps b in int64
     n = np.arange(x.size)
     q, r = np.divmod(n, b)
     wet = np.zeros(x.size)
@@ -2897,8 +2898,13 @@ def stutter(samples: ArrayLike, start: int, length: int, repeats: int) -> NDArra
         raise ValueError("length must be at least 1")
     r = count(repeats, "repeats")
     x = _mono(samples)
+    if s >= x.size:
+        return x.copy()
+    # n - s < size, so a longer slice is never wrapped; the run's end in Python ints
+    b = min(b, x.size)
+    end = min(s + r * b, x.size)
     n = np.arange(x.size)
-    run = (n >= s) & (n < s + r * b)
+    run = (n >= s) & (n < end)
     y = x.copy()
     y[run] = x[s + (n[run] - s) % b]
     return y

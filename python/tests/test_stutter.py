@@ -21,3 +21,15 @@ def test_the_slice_repeats_then_the_input_resumes() -> None:
 def test_rejects_complex_samples() -> None:
     with pytest.raises(ValueError):
         sf.stutter([1j], 0, 1, 2)
+
+
+@pytest.mark.parametrize(
+    ("start", "length", "repeats"),
+    [(2**63, 1, 1), (0, 2**63, 1), (0, 2**63, 2), (1, 2, 2**70), (2, 2**64 + 1, 3), (7, 3, 2**63)],
+)
+def test_arguments_past_int64_follow_the_definition(start: int, length: int, repeats: int) -> None:
+    # the definition in Python ints; past the record the arguments change nothing
+    x = np.arange(1.0, 9.0)
+    run = range(start, start + repeats * length)
+    want = [x[start + (n - start) % length] if n in run else x[n] for n in range(x.size)]
+    assert sf.stutter(x, start, length, repeats).tolist() == want
