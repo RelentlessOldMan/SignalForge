@@ -1535,8 +1535,15 @@ def _elliptic_prototype(
     es = math.sqrt(_db_power_ratio(attenuation_db, "attenuation_db"))
     if not float(ripple_db) < float(attenuation_db):
         raise ValueError("ripple_db must be less than attenuation_db")
+    if ep == 0:
+        raise ValueError("ripple_db is too small for double precision: 10^(R/10) - 1 rounds to 0")
     k1 = ep / es
     k1p = math.sqrt((1 - k1) * (1 + k1))
+    if k1p == 0:  # K(k1) is infinite, so tau and k' are 0 (and the Landen ladder never ends)
+        raise ValueError(
+            "the transition band is too narrow for double precision (k' < 1e-6): ripple_db "
+            "and attenuation_db round to the same epsilon"
+        )
     k, kp = _selectivity(n, k1, k1p)
     if not kp >= 1e-6:  # the stop band would start within k'^2/2 (5e-13) of the cutoff
         raise ValueError(

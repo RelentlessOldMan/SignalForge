@@ -15,9 +15,6 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Elliptic designs hang, then run out of memory, in both languages when
-       `k1 = ε_p/ε_s` rounds to 0 or 1 (attenuation one ulp above the ripple, or
-       `ripple_db = 5e-324`): the Landen loop never ends.
      - `thiran_allpass(1e-17, 1)`: `D − N + 1` rounds to 0; Python divides by zero, C#
        returns NaN.
      - Valid in one language only: `auto_pan`/`phaser` with a huge rate or a tiny sample
@@ -4684,6 +4681,15 @@ Updated with every chunk of work. Dates are absolute.
   50-digit closed form; Python (stdlib `log1p`, `expm1`) was already right.
   Python 12943 passed, 2 skipped; .NET 10997 passed; conformance 8169/8169 in both. Version
   2026.11.30.34.
+
+- 2026-11-30: elliptic designs (all four) hung, then ran out of memory, in both languages when
+  `ε_p` rounded to 0 (`ripple_db = 5e-324`) or `k₁ = ε_p/ε_s` rounded to 1 (attenuation one
+  ulp above the ripple): the Landen ladder of a modulus with complement 0 never ends. Both are
+  now `invalid_argument`, `k₁ = 1` under the existing `k' < 1e-6` rule (`τ` and `k'` are 0
+  there). 3 vectors. The Landen loop itself is unchanged; every caller now passes a nonzero
+  complement.
+  Python 12946 passed, 2 skipped; .NET 11000 passed; conformance 8172/8172 in both. Version
+  2026.11.30.35.
 
 ## Not built
 

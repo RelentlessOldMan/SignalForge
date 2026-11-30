@@ -1033,6 +1033,15 @@ cases = [
         {"order": 1000, "ripple_db": 1.0, "attenuation_db": 2.0, "cutoff": 0.1, "sample_rate": 1.0},
         "order 1000 with 1 dB and 2 dB: K'(k)/K(k) is about 1e-3, so k' = 4 exp(-pi/tau)... "
         "underflows to 0, below the k' >= 1e-6 limit"),
+    err("elliptic.lowpass_k1_rounds_to_one", "elliptic_lowpass",
+        {"order": 1, "ripple_db": 1.0, "attenuation_db": 1.0000000000000004, "cutoff": 0.2,
+         "sample_rate": 1.0},
+        "A one ulp above R: eps_p/eps_s rounds to 1, so K(k1) is infinite and tau and k' are 0"),
+    err("elliptic.highpass_ripple_underflows", "elliptic_highpass",
+        {"order": 4, "ripple_db": 5e-324, "attenuation_db": 40.0, "cutoff": 0.2,
+         "sample_rate": 1.0},
+        "R = 5e-324: 10^(R/10) - 1 = R ln(10)/10 rounds to 0, so eps_p = 0 and there is no "
+        "pass band ripple to design for"),
     bessel_design("bessel.lowpass_1_by_hand", 1, 1.0, 4.0, False,
                   rows=[[0.5, 0.5, 0.0, 1.0, 0.0, 0.0]],
                   src="by hand: theta_1 = s + 1 has |theta_1(jw)|^2 = 1 + w^2 = 2 at w0 = 1, the "
@@ -1141,6 +1150,10 @@ cases = [
     err("elliptic.bandpass_order_zero", "elliptic_bandpass",
         {"order": 0, "ripple_db": 1.0, "attenuation_db": 40.0, "low": 0.1, "high": 0.2,
          "sample_rate": 1.0}, "order >= 1 required"),
+    err("elliptic.bandpass_k1_rounds_to_one", "elliptic_bandpass",
+        {"order": 2, "ripple_db": 1.0, "attenuation_db": 1.0000000000000004, "low": 0.1,
+         "high": 0.2, "sample_rate": 1.0},
+        "A one ulp above R: eps_p/eps_s rounds to 1, so K(k1) is infinite and tau and k' are 0"),
     err("elliptic.bandstop_high_at_nyquist", "elliptic_bandstop",
         {"order": 2, "ripple_db": 1.0, "attenuation_db": 40.0, "low": 0.1, "high": 0.5,
          "sample_rate": 1.0}, "high < fs/2 required"),

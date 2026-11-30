@@ -3261,7 +3261,10 @@ and `SignalForge.IirFilter`.
     `0 < cutoff < fs/2`, finite. A design with `k' < 1e-6` is `invalid_argument`: its stop band
     would start within `1/k − 1 ≈ k'²/2 < 5e-13` of the cutoff (high order, or `A − R` small for
     the order), where the poles sit on the unit circle to rounding; one whose poles round
-    onto the unit circle is too, as for every IIR design.
+    onto the unit circle is too, as for every IIR design. So is one where `ε_p` rounds to 0
+    (`ripple_db` near `5e-324`) or `k₁` rounds to 1 (`A` one ulp above `R`: then `K(k₁)` is
+    infinite, `τ = 0` and `k' = 0`); both are checked before the degree equation, whose
+    Landen ladder would never end.
 - **Bessel (Thomson) design** (`bessel_lowpass(order, cutoff, sample_rate)` and
   `bessel_highpass(...)`, [ADR 0025](adr/0025-bessel.md)): the analog Bessel filter, maximally
   flat group delay, through the same prewarped bilinear transform as Butterworth, normalized so
