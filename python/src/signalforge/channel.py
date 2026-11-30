@@ -454,6 +454,55 @@ def rapp_amplifier(
     return y
 
 
+def _saturating(
+    r: NDArray[np.float64], scale: float, power: float, knee: float
+) -> NDArray[np.float64]:
+    """``scale·r^power/(1 + knee·r^power)``, as ``scale/(r^-power + knee)`` above ``r = 1`` so a
+    large drive reads the limit ``scale/knee`` instead of inf/inf."""
+    out = np.empty_like(r)
+    lo = r <= 1
+    hi = ~lo
+    t = r[lo] ** power
+    out[lo] = scale * t / (1 + knee * t)
+    out[hi] = scale / (r[hi] ** -power + knee)
+    return out
+
+
+def ghorbani_amplifier(
+    samples: ArrayLike,
+    x1: float,
+    x2: float,
+    x3: float,
+    x4: float,
+    y1: float,
+    y2: float,
+    y3: float,
+    y4: float,
+) -> NDArray[np.complex128]:
+    """Ghorbani's solid-state model ``A(r) = x1 r^x2/(1 + x3 r^x2) + x4 r``,
+    ``Phi(r) = y1 r^y2/(1 + y3 r^y2) + y4 r`` (conventions: Channel, Amplifier models;
+    ADR 0646)."""
+    x = _envelope(samples)
+    a1, a2, a3, a4 = (real(v, k) for v, k in ((x1, "x1"), (x2, "x2"), (x3, "x3"), (x4, "x4")))
+    p1, p2, p3, p4 = (real(v, k) for v, k in ((y1, "y1"), (y2, "y2"), (y3, "y3"), (y4, "y4")))
+    if a1 <= 0:
+        raise ValueError("x1 must be positive")
+    if a2 <= 0 or p2 <= 0:
+        raise ValueError("x2 and y2 must be positive")
+    if a3 < 0 or p3 < 0:
+        raise ValueError("x3 and y3 must not be negative")
+    r = np.abs(x)
+    y = np.zeros_like(x)
+    on = r > 0
+    ro = r[on]
+    # an amplitude past the doubles is not finite, as documented, so no warning for it
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+        amp = _saturating(ro, a1, a2, a3) + a4 * ro
+        phi = _saturating(ro, p1, p2, p3) + p4 * ro
+        y[on] = x[on] / ro * amp * np.exp(1j * phi)
+    return y
+
+
 def color_noise(white: ArrayLike, exponent: float) -> NDArray[np.float64]:
     """Shape real white samples to a ``1/f**exponent`` power spectrum: DFT bin ``k`` scaled by
     ``min(k, N - k)**(-exponent/2)``, bin 0 by 0 (conventions: Colored noise; ADR 0318)."""

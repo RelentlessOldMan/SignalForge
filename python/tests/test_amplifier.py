@@ -1,4 +1,5 @@
-"""Saleh and Rapp amplifier models (conventions: Channel, Amplifier models; ADR 0114)."""
+"""Saleh, Rapp and Ghorbani amplifier models (conventions: Channel, Amplifier models; ADRs 0114
+and 0646)."""
 
 import math
 
@@ -6,7 +7,13 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from signalforge import am_am_pm, gain_compression, rapp_amplifier, saleh_amplifier
+from signalforge import (
+    am_am_pm,
+    gain_compression,
+    ghorbani_amplifier,
+    rapp_amplifier,
+    saleh_amplifier,
+)
 
 TWT = (2.1587, 1.1517, 4.0033, 9.1040)
 
@@ -99,3 +106,41 @@ def test_two_dimensional_samples_are_rejected() -> None:
         rapp_amplifier([[1.0]], 1.0, 1.0, 1.0)
     with pytest.raises(ValueError):
         saleh_amplifier([[1.0]], *TWT)
+
+
+GH = (8.1081, 1.5413, 6.5202, -0.0718, 4.6645, 2.0965, 10.88, -0.003)
+
+
+def test_am_am_pm_reads_the_ghorbani_curves_back() -> None:
+    x1, x2, x3, x4, y1, y2, y3, y4 = GH
+    edges, x = _sweep(-30.0, 10.0, 0.5)
+    r = am_am_pm(x, ghorbani_amplifier(x, *GH), edges)
+    rad = 10 ** (r.levels_db / 20)
+    a = x1 * rad**x2 / (1 + x3 * rad**x2) + x4 * rad
+    np.testing.assert_allclose(r.gain_db, 20 * np.log10(a / rad), atol=1e-10)
+    phi = y1 * rad**y2 / (1 + y3 * rad**y2) + y4 * rad
+    np.testing.assert_allclose(r.phase_deg, np.degrees(phi), atol=1e-8)
+
+
+def test_ghorbani_branches_meet_the_direct_form_either_side_of_r_1() -> None:
+    x = np.array([1 - 1e-12, 1.0, 1 + 1e-12, 1.5, 40.0, 1e3]) * np.exp(0.7j)
+    r = np.abs(x)
+    x1, x2, x3, x4, y1, y2, y3, y4 = GH
+    a = x1 * r**x2 / (1 + x3 * r**x2) + x4 * r
+    phi = y1 * r**y2 / (1 + y3 * r**y2) + y4 * r
+    np.testing.assert_allclose(ghorbani_amplifier(x, *GH), x / r * a * np.exp(1j * phi), rtol=1e-14)
+
+
+def test_ghorbani_power_law_overflows_only_as_the_formula_does() -> None:
+    # x3 = 0: A = 2 r^3 with no knee, past the doubles for r = 1e200 (exact 2e600), so the
+    # output is not finite; at r = 1e-100 it is 2e-300
+    y = ghorbani_amplifier([1e200, 1e-100], 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    assert not np.isfinite(y[0])
+    assert y[1] == pytest.approx(2e-300, rel=1e-15)
+
+
+def test_a_negative_linear_term_turns_a_large_drive_by_pi() -> None:
+    # A(100) = 1/(100^-1 + 1) - 0.1·100 < 0: the output is opposite the input
+    y = ghorbani_amplifier([100j], 1.0, 1.0, 1.0, -0.1, 0.0, 1.0, 0.0, 0.0)
+    assert y[0].imag == pytest.approx(1 / (0.01 + 1) - 10, rel=1e-15)
+    assert y[0].real == 0

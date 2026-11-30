@@ -191,6 +191,54 @@ public static class Channel
         return y;
     }
 
+    /// <summary>Ghorbani's solid-state model, A(r) = x1·r^x2/(1 + x3·r^x2) + x4·r and
+    /// Φ(r) = y1·r^y2/(1 + y3·r^y2) + y4·r, on the complex envelope (conventions: Channel, Amplifier models; ADR 0646).</summary>
+    /// <param name="samples">Complex envelope samples.</param>
+    /// <param name="x1">AM/AM scale, positive and finite.</param>
+    /// <param name="x2">AM/AM power, positive and finite.</param>
+    /// <param name="x3">AM/AM knee, finite and not negative.</param>
+    /// <param name="x4">AM/AM linear term, finite.</param>
+    /// <param name="y1">AM/PM scale in radians, finite.</param>
+    /// <param name="y2">AM/PM power, positive and finite.</param>
+    /// <param name="y3">AM/PM knee, finite and not negative.</param>
+    /// <param name="y4">AM/PM linear term in radians, finite.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A parameter is out of range.</exception>
+    public static Complex[] GhorbaniAmplifier(ReadOnlySpan<Complex> samples, double x1, double x2, double x3, double x4,
+        double y1, double y2, double y3, double y4)
+    {
+        Check.PositiveFinite(x1, nameof(x1));
+        Check.PositiveFinite(x2, nameof(x2));
+        Check.PositiveFinite(y2, nameof(y2));
+        Check.Finite(x4, nameof(x4));
+        Check.Finite(y1, nameof(y1));
+        Check.Finite(y4, nameof(y4));
+        if (!(x3 >= 0) || !double.IsFinite(x3))
+            throw new ArgumentOutOfRangeException(nameof(x3), x3, "must be finite and not negative");
+        if (!(y3 >= 0) || !double.IsFinite(y3))
+            throw new ArgumentOutOfRangeException(nameof(y3), y3, "must be finite and not negative");
+        var y = new Complex[samples.Length];
+        for (int n = 0; n < y.Length; n++)
+        {
+            double r = Complex.Abs(samples[n]);
+            if (r == 0)
+                continue;
+            double amp = Saturating(r, x1, x2, x3) + (x4 * r);
+            double phi = Saturating(r, y1, y2, y3) + (y4 * r);
+            y[n] = samples[n] / r * amp * new Complex(Math.Cos(phi), Math.Sin(phi));
+        }
+        return y;
+    }
+
+    /// <summary>scale·r^power/(1 + knee·r^power), as scale/(r^−power + knee) above r = 1 so a large
+    /// drive reads the limit scale/knee instead of ∞/∞.</summary>
+    private static double Saturating(double r, double scale, double power, double knee)
+    {
+        if (r > 1)
+            return scale / (Math.Pow(r, -power) + knee);
+        double t = Math.Pow(r, power);
+        return scale * t / (1 + (knee * t));
+    }
+
     /// <summary>samples + offset (conventions: Channel, DC offset).</summary>
     /// <param name="samples">Complex samples.</param>
     /// <param name="offset">The constant added, finite in both parts.</param>

@@ -1163,6 +1163,8 @@ public static class Conformance
                 t => Channel.SalehAmplifier(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "rapp_amplifier" => Bind((Complexes(a.Get("samples")), a.D("gain"), a.D("saturation"), a.D("smoothness")),
                 t => Channel.RappAmplifier(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "ghorbani_amplifier" => Bind((Complexes(a.Get("samples")), new[] { a.D("x1"), a.D("x2"), a.D("x3"), a.D("x4"), a.D("y1"), a.D("y2"), a.D("y3"), a.D("y4") }),
+                t => Channel.GhorbaniAmplifier(t.Item1, t.Item2[0], t.Item2[1], t.Item2[2], t.Item2[3], t.Item2[4], t.Item2[5], t.Item2[6], t.Item2[7])),
             "color_noise" => Bind((Reals(a.Get("white")), a.D("exponent")), t => Channel.ColorNoise(t.Item1, t.Item2)),
             "dc_offset" => Bind((Complexes(a.Get("samples")), ComplexScalar(a.Get("offset"))), t => Channel.DcOffset(t.Item1, t.Item2)),
             "evm" => Bind((Complexes(a.Get("measured")), Complexes(a.Get("reference"))), t => Metrics.Evm(t.Item1, t.Item2)),

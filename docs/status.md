@@ -4641,6 +4641,14 @@ Updated with every chunk of work. Dates are absolute.
   Python 12906 passed, 2 skipped; .NET 10948 passed; conformance 8140/8140 in both. Version
   2026.11.30.30.
 
+- 2026-11-30: Ghorbani's amplifier model in both languages (ADR 0646): AM/AM
+  `x₁r^{x₂}/(1 + x₃r^{x₂}) + x₄r` and AM/PM `y₁r^{y₂}/(1 + y₃r^{y₂}) + y₄r`, with the
+  fractions as `x₁/(r^{−x₂} + x₃)` above `r = 1`, so a drive of 1e300 reads the limit. 14
+  vectors, worked from the direct formula; `am_am_pm` reads both curves back. The cited fit
+  was not checked against the paper.
+  Python 12924 passed, 2 skipped; .NET 10978 passed; conformance 8154/8154 in both. Version
+  2026.11.30.32.
+
 ## Not built
 
 

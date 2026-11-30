@@ -3,7 +3,8 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>Saleh and Rapp amplifier models (conventions: Channel, Amplifier models; ADR 0114).</summary>
+/// <summary>Saleh, Rapp and Ghorbani amplifier models (conventions: Channel, Amplifier models;
+/// ADRs 0114 and 0646).</summary>
 public class AmplifierTests
 {
     private const double Aa = 2.1587, Ba = 1.1517, Ap = 4.0033, Bp = 9.1040;
@@ -82,4 +83,79 @@ public class AmplifierTests
     [InlineData(1.0, 1.0, double.NaN)]
     public void RappBadArgumentsThrow(double g, double aSat, double p) =>
         Assert.ThrowsAny<ArgumentException>(() => Channel.RappAmplifier([Complex.One], g, aSat, p));
+
+    private static readonly double[] Gh = [8.1081, 1.5413, 6.5202, -0.0718, 4.6645, 2.0965, 10.88, -0.003];
+
+    private static Complex[] Ghorbani(Complex[] x, double[] p) =>
+        Channel.GhorbaniAmplifier(x, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7]);
+
+    private static double Direct(double r, double s, double power, double knee, double slope) =>
+        s * Math.Pow(r, power) / (1 + knee * Math.Pow(r, power)) + slope * r;
+
+    [Fact]
+    public void AmAmPmReadsTheGhorbaniCurvesBack()
+    {
+        var (edges, x) = Sweep(-30.0, 80, 0.5);
+        AmAmPm r = Measurements.AmAmPm(x, Ghorbani(x, Gh), edges);
+        for (int i = 0; i < r.LevelsDb.Length; i++)
+        {
+            double rad = Math.Pow(10, r.LevelsDb[i] / 20);
+            Assert.Equal(20 * Math.Log10(Direct(rad, Gh[0], Gh[1], Gh[2], Gh[3]) / rad), r.GainDb[i], 1e-10);
+            Assert.Equal(Direct(rad, Gh[4], Gh[5], Gh[6], Gh[7]) * 180 / Math.PI, r.PhaseDeg[i], 1e-8);
+        }
+    }
+
+    [Fact]
+    public void GhorbaniBranchesMeetTheDirectFormEitherSideOfOne()
+    {
+        double[] radii = [1 - 1e-12, 1.0, 1 + 1e-12, 1.5, 40.0, 1e3];
+        Complex[] x = [.. radii.Select(r => Complex.FromPolarCoordinates(r, 0.7))];
+        Complex[] y = Ghorbani(x, Gh);
+        for (int i = 0; i < x.Length; i++)
+        {
+            Complex want = Complex.FromPolarCoordinates(Direct(radii[i], Gh[0], Gh[1], Gh[2], Gh[3]),
+                0.7 + Direct(radii[i], Gh[4], Gh[5], Gh[6], Gh[7]));
+            Assert.True(Complex.Abs(y[i] - want) <= 1e-14 * Complex.Abs(want), $"r = {radii[i]}");
+        }
+    }
+
+    [Fact]
+    public void GhorbaniHugeDriveReadsTheLimit()
+    {
+        // r^2 overflows; A -> x1/x3 = 1.5 and Phi -> y1/y3 = 0.25
+        Complex[] y = Channel.GhorbaniAmplifier([new Complex(1e300, 0)], 3, 2, 2, 0, 1, 2, 4, 0);
+        Assert.Equal(1.5 * Math.Cos(0.25), y[0].Real, 1e-15);
+        Assert.Equal(1.5 * Math.Sin(0.25), y[0].Imaginary, 1e-15);
+    }
+
+    [Fact]
+    public void GhorbaniPowerLawPastTheDoublesIsNotFinite()
+    {
+        Complex[] y = Channel.GhorbaniAmplifier([new Complex(1e200, 0), new Complex(1e-100, 0)], 2, 3, 0, 0, 0, 1, 0, 0);
+        Assert.False(double.IsFinite(y[0].Real) && double.IsFinite(y[0].Imaginary));
+        Assert.Equal(2e-300, y[1].Real, 2e-315);
+    }
+
+    [Fact]
+    public void GhorbaniZeroInZeroOut() =>
+        Assert.Equal(Complex.Zero, Ghorbani([Complex.Zero], Gh)[0]);
+
+    [Theory]
+    [InlineData(0.0, 1.0, 1.0, 1.0, 1.0)]
+    [InlineData(-1.0, 1.0, 1.0, 1.0, 1.0)]
+    [InlineData(1.0, 0.0, 1.0, 1.0, 1.0)]
+    [InlineData(1.0, 1.0, -0.5, 1.0, 1.0)]
+    [InlineData(1.0, 1.0, 1.0, -1.0, 1.0)]
+    [InlineData(1.0, 1.0, 1.0, 1.0, -0.5)]
+    [InlineData(1.0, 1.0, double.PositiveInfinity, 1.0, 1.0)]
+    [InlineData(double.NaN, 1.0, 1.0, 1.0, 1.0)]
+    public void GhorbaniBadArgumentsThrow(double x1, double x2, double x3, double y2, double y3) =>
+        Assert.ThrowsAny<ArgumentException>(() => Channel.GhorbaniAmplifier([Complex.One], x1, x2, x3, 0, 1, y2, y3, 0));
+
+    [Theory]
+    [InlineData(double.NaN, 0.0, 0.0)]
+    [InlineData(0.0, double.PositiveInfinity, 0.0)]
+    [InlineData(0.0, 0.0, double.NegativeInfinity)]
+    public void GhorbaniNonFiniteLinearTermsThrow(double x4, double y1, double y4) =>
+        Assert.ThrowsAny<ArgumentException>(() => Channel.GhorbaniAmplifier([Complex.One], 1, 1, 1, x4, y1, 1, 1, y4));
 }
