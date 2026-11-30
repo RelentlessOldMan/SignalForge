@@ -10,13 +10,9 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Both languages, found 2026-11-30 (Python probed): `kl_divergence` and
-     `jeffreys_divergence` give inf when `p/q` overflows (`q` = `[1, 1e-320]`), and
-     `renyi_divergence` raises `OverflowError` when `q^(1 − α)` does (`α = 3`, `q` near
-     1e-300), though each true value is finite. Fix in log form, with by-hand vectors.
    - Python: about 60 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the concentration, diversity and evenness indices, Rényi's
-     divergence terms, and others; find them with a `for v in a:` followed by `+=`) and
+     Cohen's d, Glass's delta, the concentration, diversity and evenness indices, and
+     others; find them with a `for v in a:` followed by `+=`) and
      one in `dsp` still loop per value. Move them to `_ordered_sum` (ADR 0623) in batches,
      comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4438,6 +4434,15 @@ Updated with every chunk of work. Dates are absolute.
   error messages as before over 12800 random inputs; 2–9× faster on 5e5 values.
   Python 12697 passed, 2 skipped; .NET 10890 passed; conformance 8111/8111 in both. Version
   2026.11.30.2.
+
+- 2026-11-30: review fix, divergences past the largest double (ADR 0638). `kl_divergence`
+  and `jeffreys_divergence` gave inf when `Pᵢ/Qᵢ` overflowed, and `renyi_divergence` raised
+  `OverflowError` in Python (inf in C#) when a term did, though each true value is finite.
+  The logarithm of an overflowing quotient is now a difference of logarithms, and an
+  overflowing Rényi sum is taken in log form; other results are unchanged bit for bit. Four
+  new vectors from the exact generators. Python's Rényi terms no longer loop per value.
+  Python 12701 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
+  2026.11.30.3.
 
 ## Not built
 

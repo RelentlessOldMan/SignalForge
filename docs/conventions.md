@@ -598,7 +598,9 @@ rule for code not written yet.
   each divided by its largest value, then by the in-order sum of those quotients, so no sum
   overflows (ADR 0624); terms with `pᵢ = 0` dropped; below 0 from
   rounding gives 0. Equal lengths at least 1, finite, non-negative, each sum above 0; `qᵢ = 0`
-  where `pᵢ > 0` is an error. **(implemented)**
+  where `pᵢ > 0` is an error. `ln(Pᵢ/Qᵢ)` is `ln Pᵢ − ln Qᵢ` where the quotient is past the
+  largest double ([ADR 0638](adr/0638-divergences-past-the-largest-double.md)).
+  **(implemented)**
 - **Jensen–Shannon divergence** ([ADR 0408](adr/0408-js-divergence.md);
   `js_divergence(p, q)`, C# `Measurements.JsDivergence`): `½·Σ [Pᵢ·ln(Pᵢ/Mᵢ) + Qᵢ·ln(Qᵢ/Mᵢ)]`
   in nats, `Mᵢ = (Pᵢ + Qᵢ)/2`, zero terms dropped, the `P` term first; clamped to `[0, ln 2]`.
@@ -623,11 +625,15 @@ rule for code not written yet.
   `renyi_divergence(p, q, alpha)`, C# `Measurements.RenyiDivergence`):
   `ln(Σ pow(Pᵢ, α)·pow(Qᵢ, 1 − α))/(α − 1)`, summed in order over `pᵢ > 0` (and `qᵢ > 0` for
   `α < 1`), a result below zero clamped to `0`. `alpha` finite, above 0, not 1. Inputs as for
-  the Kullback–Leibler divergence; an infinite divergence is an error. **(implemented)**
+  the Kullback–Leibler divergence; an infinite divergence is an error. When a term or the sum
+  is past the largest double, the sum is taken in log form instead: `tᵢ = α·ln Pᵢ +
+  (1 − α)·ln Qᵢ`, `ln Σ = m + ln Σ exp(tᵢ − m)` with `m` the largest `tᵢ` (ADR 0638).
+  **(implemented)**
 - **Jeffreys divergence** ([ADR 0414](adr/0414-jeffreys-divergence.md);
   `jeffreys_divergence(p, q)`, C# `Measurements.JeffreysDivergence`):
   `Σ (Pᵢ − Qᵢ)·ln(Pᵢ/Qᵢ)`, summed in order; indices zero in both dropped. Inputs as for the
-  Kullback–Leibler divergence; an index zero in only one is an error. **(implemented)**
+  Kullback–Leibler divergence; an index zero in only one is an error. `ln(Pᵢ/Qᵢ)` as for the
+  Kullback–Leibler divergence. **(implemented)**
 - **Cross-entropy** ([ADR 0415](adr/0415-cross-entropy.md); `cross_entropy(p, q)`,
   C# `Measurements.CrossEntropy`): `0 − Σ Pᵢ·ln Qᵢ` in nats, summed in order over `pᵢ > 0`.
   Inputs as for the Kullback–Leibler divergence; `qᵢ = 0` where `pᵢ > 0` is an error.

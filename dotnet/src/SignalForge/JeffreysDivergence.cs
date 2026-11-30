@@ -26,7 +26,7 @@ public static partial class Measurements
             if (p[i] == 0 || q[i] == 0)
                 throw new ArgumentException("p and q must be zero at the same indices: the divergence is infinite", nameof(q));
             double pi = p[i] / pt / ps, qi = q[i] / qt / qs;
-            s += (pi - qi) * Math.Log(pi / qi);
+            s += (pi - qi) * LogRatio(pi, qi);
         }
         return s;
     }

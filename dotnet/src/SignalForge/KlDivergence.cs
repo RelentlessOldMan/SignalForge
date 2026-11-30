@@ -25,9 +25,17 @@ public static partial class Measurements
             if (q[i] == 0)
                 throw new ArgumentException("q is zero where p is not: the divergence is infinite", nameof(q));
             double pi = p[i] / pt / ps, qi = q[i] / qt / qs;
-            d += pi * Math.Log(pi / qi);
+            d += pi * LogRatio(pi, qi);
         }
         return Math.Max(d, 0.0);
+    }
+
+    /// <summary>ln(a/b) for positive a and b, or ln a − ln b where a/b is past the largest
+    /// double (ADR 0638).</summary>
+    internal static double LogRatio(double a, double b)
+    {
+        double r = a / b;
+        return double.IsInfinity(r) ? Math.Log(a) - Math.Log(b) : Math.Log(r);
     }
 
     // Checks a discrete distribution and returns its largest value as top and the sum of each

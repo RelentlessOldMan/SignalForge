@@ -79,6 +79,12 @@ add(
     [1.5e308, 1e308, 2e307],
     "q sums past the largest double: the result is that of q scaled down",
 )
+add(
+    "ratio_past_max",
+    [1.0, 1.0],
+    [1.0, 1e-320],
+    "p/q at the second value is about 5e319, past the largest double; its logarithm is not",
+)
 
 
 def err(cid, why, **args):

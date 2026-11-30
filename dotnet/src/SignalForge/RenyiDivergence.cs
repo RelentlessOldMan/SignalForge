@@ -36,7 +36,27 @@ public static partial class Measurements
         }
         if (s == 0)
             throw new ArgumentException("p and q share no support: the divergence is infinite", nameof(q));
-        double r = Math.Log(s) / (alpha - 1.0);
+        // A term or the sum past the largest double: the sum in log form (ADR 0638).
+        double r = double.IsFinite(s) ? Math.Log(s) / (alpha - 1.0) : RenyiLogForm(p, q, pt, ps, qt, qs, alpha);
         return r > 0 ? r : 0.0;
+    }
+
+    private static double RenyiLogForm(ReadOnlySpan<double> p, ReadOnlySpan<double> q, double pt, double ps, double qt,
+        double qs, double alpha)
+    {
+        var t = new List<double>(p.Length);
+        double top = double.NegativeInfinity;
+        for (int i = 0; i < p.Length; i++)
+        {
+            if (p[i] == 0 || q[i] == 0)
+                continue;
+            double v = alpha * Math.Log(p[i] / pt / ps) + (1.0 - alpha) * Math.Log(q[i] / qt / qs);
+            t.Add(v);
+            top = Math.Max(top, v);
+        }
+        double e = 0;
+        foreach (double v in t)
+            e += Math.Exp(v - top);
+        return (top + Math.Log(e)) / (alpha - 1.0);
     }
 }

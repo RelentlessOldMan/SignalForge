@@ -2752,6 +2752,17 @@ def _distribution_pair(
     return pv, ps, qv, qs
 
 
+def _log_ratio(a: NDArray[np.float64], b: NDArray[np.float64]) -> NDArray[np.float64]:
+    """``ln(a/b)`` for positive ``a`` and ``b``, or ``ln a - ln b`` where ``a/b`` is past the
+    largest double (ADR 0638)."""
+    with np.errstate(over="ignore"):
+        r = a / b
+    out: NDArray[np.float64] = np.log(r)
+    big = np.isinf(r)
+    out[big] = np.log(a[big]) - np.log(b[big])
+    return out
+
+
 def kl_divergence(p: ArrayLike, q: ArrayLike) -> float:
     """The Kullback-Leibler divergence of the discrete distribution ``p`` from ``q``, each
     normalized by its own sum, in nats (conventions: Kullback-Leibler divergence;
@@ -2761,7 +2772,7 @@ def kl_divergence(p: ArrayLike, q: ArrayLike) -> float:
     if np.any(qv[keep] == 0):
         raise ValueError("q is zero where p is not: the divergence is infinite")
     pi, qi = pv[keep] / ps, qv[keep] / qs
-    d = _ordered_sum(pi * np.log(pi / qi))
+    d = _ordered_sum(pi * _log_ratio(pi, qi))
     return max(d, 0.0)
 
 
@@ -2827,18 +2838,21 @@ def renyi_divergence(p: ArrayLike, q: ArrayLike, alpha: float) -> float:
     if not al > 0 or al == 1:
         raise ValueError("alpha must be above 0 and not 1")
     pv, ps, qv, qs = _distribution_pair(p, q)
-    s = 0.0
-    for a_, b_ in zip(pv.tolist(), qv.tolist(), strict=True):
-        if a_ == 0:
-            continue
-        if b_ == 0:
-            if al > 1:
-                raise ValueError("q is zero where p is not: the divergence is infinite")
-            continue
-        s += math.pow(a_ / ps, al) * math.pow(b_ / qs, 1.0 - al)
+    keep = pv != 0
+    if al > 1 and np.any(qv[keep] == 0):
+        raise ValueError("q is zero where p is not: the divergence is infinite")
+    keep &= qv != 0
+    pi, qi = pv[keep] / ps, qv[keep] / qs
+    with np.errstate(over="ignore", invalid="ignore"):  # a term past the largest double
+        s = _ordered_sum(np.power(pi, al) * np.power(qi, 1.0 - al))
     if s == 0:
         raise ValueError("p and q share no support: the divergence is infinite")
-    r = math.log(s) / (al - 1.0)
+    if math.isfinite(s):
+        r = math.log(s) / (al - 1.0)
+    else:  # a term or the sum past the largest double: the sum in log form (ADR 0638)
+        t = al * np.log(pi) + (1.0 - al) * np.log(qi)
+        top = float(np.max(t))
+        r = (top + math.log(_ordered_sum(np.exp(t - top)))) / (al - 1.0)
     return r if r > 0 else 0.0
 
 
@@ -2851,7 +2865,7 @@ def jeffreys_divergence(p: ArrayLike, q: ArrayLike) -> float:
         raise ValueError("p and q must be zero at the same indices")
     keep = pv != 0
     pi, qi = pv[keep] / ps, qv[keep] / qs
-    return _ordered_sum((pi - qi) * np.log(pi / qi))
+    return _ordered_sum((pi - qi) * _log_ratio(pi, qi))
 
 
 def cross_entropy(p: ArrayLike, q: ArrayLike) -> float:

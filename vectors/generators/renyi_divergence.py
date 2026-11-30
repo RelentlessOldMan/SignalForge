@@ -106,6 +106,20 @@ add(
     2.0,
     "q sums past the largest double: the result is that of q scaled down",
 )
+add(
+    "term_past_max",
+    [1.0, 1.0],
+    [1.0, 1e-300],
+    3.0,
+    "q^(1 - alpha) at the second value is about 1e600, past the largest double; the result is not",
+)
+add(
+    "sum_past_max",
+    [1.0, 1.0, 0.0],
+    [3.2e-155, 3.2e-155, 1.0],
+    3.0,
+    "each term is about 2^1023.4, in range, and their sum is past the largest double",
+)
 
 
 def err(cid, why, **args):
