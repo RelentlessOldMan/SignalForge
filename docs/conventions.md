@@ -467,7 +467,8 @@ rule for code not written yet.
 - **Chatterjee's xi** ([ADR 0376](adr/0376-chatterjee-xi.md); `chatterjee_xi(x, y)`, C#
   `Measurements.ChatterjeeXi`): pairs sorted by `x`, ties in `x` kept in record order (not at
   random); `r_i = #{j: y_j ≤ y_(i)}`, `l_i = #{j: y_j ≥ y_(i)}`;
-  `ξ = 1 − N Σ|r_{i+1} − r_i| / (2 Σ l_i(N − l_i))`, sums exact integers. Not symmetric. Real,
+  `ξ = 1 − N Σ|r_{i+1} − r_i| / (2 Σ l_i(N − l_i))`, sums exact integers, each side rounded to
+  a double once, then divided ([ADR 0644](adr/0644-chatterjee-xi-exact.md)). Not symmetric. Real,
   finite, equal lengths; `N ≥ 2`, `y` not constant. **(implemented)**
 - **Goodman and Kruskal's gamma** ([ADR 0377](adr/0377-goodman-kruskal-gamma.md);
   `goodman_kruskal_gamma(x, y)`, C# `Measurements.GoodmanKruskalGamma`): over pairs `i < j`,

@@ -11,8 +11,6 @@ Updated with every chunk of work. Dates are absolute.
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
    - Integer products that wrap (ADR 0643), unconfirmed leads from a sweep of the C# library:
-     `ChatterjeeXi` forms `n·s` and `2t` in `long` (wraps from about 2.1 million values) and
-     Python's `chatterjee_xi` sums `left·(n − left)` in int64 (from about 3.8 million);
      `Spectral.Delta` sums `n·n` in `int` (wraps at width 46 341); `PermutationEntropy` and
      `WeightedPermutationEntropy` form `(order − 1)·delay` in `int`, so a huge delay throws
      `IndexOutOfRangeException` instead of `ArgumentException`. Probe each first.
@@ -4591,6 +4589,13 @@ Updated with every chunk of work. Dates are absolute.
   each converted to a double once, as Python's exact ints are (ADR 0643).
   Python 12837 passed, 2 skipped; .NET 10917 passed; conformance 8129/8129 in both. Version
   2026.11.30.22.
+
+- 2026-11-30: Chatterjee's xi wrapped past 2^63 in both languages (C# `long` sums, Python's
+  int64 sum of `l(N − l)`): 1.000001 for 4 million values in order, where it is 0.99999925.
+  The sums are exact now and each side of the ratio is rounded once, then divided, so both
+  give the same double (ADR 0644).
+  Python 12841 passed, 2 skipped; .NET 10921 passed; conformance 8129/8129 in both. Version
+  2026.11.30.23.
 
 ## Not built
 

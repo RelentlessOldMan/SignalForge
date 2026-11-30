@@ -32,7 +32,9 @@ public static partial class Measurements
         Array.Sort(order, (p, q) => xs[p] != xs[q] ? xs[p].CompareTo(xs[q]) : p.CompareTo(q));
         var sy = y.ToArray();
         Array.Sort(sy);
-        long s = 0, t = 0, previous = 0;
+        // the sums and N s pass 2^63 from about 2.6 million values (ADR 0643)
+        Int128 s = 0, t = 0;
+        long previous = 0;
         for (int i = 0; i < n; i++)
         {
             double v = y[order[i]];
@@ -45,7 +47,8 @@ public static partial class Measurements
         }
         if (t == 0)
             throw new ArgumentException("y must not be constant", nameof(y));
-        return 1 - (double)(n * s) / (2 * t);
+        // each side rounded to a double once, then divided, as in Python (ADR 0644)
+        return 1 - ((double)(n * s) / (double)(2 * t));
 
         // The number of sorted values below v, or at most v when upper is set.
         static int Bound(double[] sorted, double v, bool upper)

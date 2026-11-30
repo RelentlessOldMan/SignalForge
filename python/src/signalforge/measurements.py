@@ -1836,6 +1836,15 @@ def blomqvist_beta(x: ArrayLike, y: ArrayLike) -> float:
     return (agree - disagree) / (agree + disagree)
 
 
+def _exact_sum(v: NDArray[np.int64]) -> int:
+    """The exact sum of whole numbers from 0 to below 2^62: each value's two 31-bit halves
+    are summed apart in int64, which holds 2^31 of them, so nothing wraps (ADR 0643)."""
+    if v.size >= 1 << 31:
+        return sum(v.tolist())
+    u = v.astype(np.uint64)
+    return (int(np.sum(u >> 31)) << 31) + int(np.sum(u & ((1 << 31) - 1)))
+
+
 def chatterjee_xi(x: ArrayLike, y: ArrayLike) -> float:
     """Chatterjee's xi: how well ``x`` predicts ``y``, near 0 for independent records and near 1
     when ``y`` is a function of ``x`` (conventions: Chatterjee's xi; ADR 0376)."""
@@ -1860,11 +1869,12 @@ def chatterjee_xi(x: ArrayLike, y: ArrayLike) -> float:
     sy = np.sort(b)
     r = np.searchsorted(sy, ys, side="right").astype(np.int64)
     left = n - np.searchsorted(sy, ys, side="left").astype(np.int64)
-    s = int(np.sum(np.abs(np.diff(r))))
-    t = int(np.sum(left * (n - left)))
+    s = _exact_sum(np.abs(np.diff(r)))
+    t = _exact_sum(left * (n - left))  # sum past 2^63 from about 3.8 million values (ADR 0643)
     if t == 0:
         raise ValueError("y must not be constant")
-    return float(1 - (n * s) / (2 * t))
+    # each side rounded to a double once, then divided, as in C# (ADR 0644)
+    return 1 - float(n * s) / float(2 * t)
 
 
 def goodman_kruskal_gamma(x: ArrayLike, y: ArrayLike) -> float:
@@ -1958,8 +1968,7 @@ def kendall_w(ratings: ArrayLike) -> float:
     # numbers, each rounded to a double once (ADR 0642)
     d = (2.0 * rank_sums).astype(np.int64) - m * (n + 1)
     if np.max(np.abs(d)) < 1 << 31:
-        sq = (d * d).astype(np.uint64)  # each below 2^62: its two 31-bit halves sum in int64
-        s4 = (int(np.sum(sq >> 31)) << 31) + int(np.sum(sq & ((1 << 31) - 1)))
+        s4 = _exact_sum(d * d)
     else:
         s4 = sum(v * v for v in d.tolist())
     denominator = m * m * (n**3 - n) - m * ties
