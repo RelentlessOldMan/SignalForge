@@ -988,6 +988,18 @@ cases = [
     err("chebyshev2.bandstop_high_at_nyquist", "chebyshev2_bandstop",
         {"order": 2, "attenuation_db": 40.0, "low": 0.1, "high": 0.5, "sample_rate": 1.0},
         "high < fs/2 required"),
+    err("chebyshev2.lowpass_cutoff_subnormal", "chebyshev2_lowpass",
+        {"order": 2, "attenuation_db": 40.0, "cutoff": 5e-324, "sample_rate": 1.0},
+        "k = tan(pi fc/fs) is below 1e-300, so every pole (1 + s)/(1 - s) rounds to z = 1, on "
+        "the unit circle: invalid, as for every IIR design"),
+    err("chebyshev2.lowpass_sample_rate_huge", "chebyshev2_lowpass",
+        {"order": 3, "attenuation_db": 40.0, "cutoff": 100.0, "sample_rate": 1e308},
+        "k = tan(pi fc/fs) is below 1e-300, so every pole (1 + s)/(1 - s) rounds to z = 1, on "
+        "the unit circle: invalid, as for every IIR design"),
+    err("chebyshev2.highpass_sample_rate_huge", "chebyshev2_highpass",
+        {"order": 2, "attenuation_db": 40.0, "cutoff": 100.0, "sample_rate": 1e308},
+        "k = tan(pi fc/fs) is below 1e-300, so every pole (1 + s)/(1 - s) rounds to z = 1, on "
+        "the unit circle: invalid, as for every IIR design"),
     err("chebyshev1.lowpass_ripple_underflows", "chebyshev1_lowpass",
         {"order": 2, "ripple_db": 5e-324, "cutoff": 0.1, "sample_rate": 1.0},
         "R = 5e-324: 10^(R/10) - 1 = R ln(10)/10 rounds to 0 (below half the least subnormal), "

@@ -1612,7 +1612,9 @@ def _cascade(
             w = k / zeros(i) if high else k * zeros(i)
             c = (1 - w * w) / (1 + w * w)
             ref = 4 / (1 + w * w) if high else 4 * w * w / (1 + w * w)
-        g = (1 - zero * a1 + a2) / ref  # unit gain at the reference z = -zero
+        # unit gain at the reference z = -zero; ref is 0 only when w*w underflows or overflows,
+        # where the poles round to z = 1 or -1, and the non-finite gain lets _usable reject it
+        g = (1 - zero * a1 + a2) / ref if ref != 0 else math.nan
         rows.append([g, -2 * c * g, g, 1.0, a1, a2])
     return _usable(rows)
 

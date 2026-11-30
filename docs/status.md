@@ -16,8 +16,7 @@ Updated with every chunk of work. Dates are absolute.
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
-       valid arguments: `chebyshev2_lowpass` cutoff `5e-324` and sample rate `1e308`, shelf
-       and peaking `gain_db = 1e308`,
+       valid arguments: shelf and peaking `gain_db = 1e308`,
        `kaiser_parameters` width `5e-324`, `lomb_scargle_frequencies` oversampling `1e308`,
        `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives finite values).
      - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
@@ -4722,6 +4721,13 @@ Updated with every chunk of work. Dates are absolute.
   Chebyshev and elliptic designs now rejects `ε² = 0`, replacing elliptic's own check. 4 vectors.
   Python 12971 passed, 2 skipped; .NET 11025 passed; conformance 8197/8197 in both. Version
   2026.11.30.40.
+
+- 2026-11-30: `chebyshev2_lowpass` with cutoff `5e-324` or sample rate `1e308`: the zero
+  term `w²` underflows, the gain reference `4w²/(1 + w²)` is 0, and Python divided by zero
+  before its stability check; C# got a non-finite gain and rejected the design there. Python now
+  passes a NaN gain to the same check: the poles have rounded to `z = 1`. 3 vectors.
+  Python 12974 passed, 2 skipped; .NET 11028 passed; conformance 8200/8200 in both. Version
+  2026.11.30.41.
 
 ## Not built
 
