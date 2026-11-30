@@ -10,9 +10,9 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: about 40 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the richness estimators, the beta and overlap indices, and others;
-     find them with a `for v in a:` followed by `+=`) and
+   - Python: about 30 more in-order sums in older `measurements` functions (Kendall's W,
+     Cohen's d, Glass's delta, the beta and overlap indices, the entropy estimators, and others;
+     Brillouin's log-factorial sums need ranges chunked across values; find them with a `for v in a:` followed by `+=`) and
      one in `dsp` still loop per value. Move them to `_ordered_sum` (ADR 0623) in batches,
      comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4462,6 +4462,13 @@ Updated with every chunk of work. Dates are absolute.
   test runs them with warnings as errors.
   Python 12730 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
   2026.11.30.5.
+
+- 2026-11-30: nine richness and dominance indices (Menhinick, Margalef, Gleason, Good's
+  coverage, Chao1, Hurlbert's PIE, strong dominance, Fisher's alpha, ACE) count and sum in
+  order without a Python loop per value (ADR 0623), bit for bit as before on 13500 random
+  inputs.
+  Python 12739 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
+  2026.11.30.6.
 
 ## Not built
 

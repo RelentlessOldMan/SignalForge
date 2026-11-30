@@ -6570,16 +6570,10 @@ def menhinick_index(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    k = 0
-    for value in vals:
-        if value > 0:
-            k += 1
+    k = int(np.count_nonzero(x > 0))
     return k / math.sqrt(total)
 
 
@@ -6600,16 +6594,10 @@ def margalef_index(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    k = 0
-    for value in vals:
-        if value > 0:
-            k += 1
+    k = int(np.count_nonzero(x > 0))
     return (k - 1) / math.log(total)
 
 
@@ -6630,16 +6618,10 @@ def gleason_index(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    k = 0
-    for value in vals:
-        if value > 0:
-            k += 1
+    k = int(np.count_nonzero(x > 0))
     return k / math.log(total)
 
 
@@ -6659,16 +6641,10 @@ def goods_coverage(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    ones = 0
-    for value in vals:
-        if value == 1:
-            ones += 1
+    ones = int(np.count_nonzero(x == 1))
     return 1.0 - ones / total
 
 
@@ -6689,22 +6665,12 @@ def chao1_richness(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    k = 0
-    ones = 0
-    twos = 0
-    for value in vals:
-        if value > 0:
-            k += 1
-        if value == 1:
-            ones += 1
-        elif value == 2:
-            twos += 1
+    k = int(np.count_nonzero(x > 0))
+    ones = int(np.count_nonzero(x == 1))
+    twos = int(np.count_nonzero(x == 2))
     return k + ones * (ones - 1) / (2.0 * (twos + 1))
 
 
@@ -6809,16 +6775,11 @@ def hurlbert_pie(samples: ArrayLike) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    acc = 0.0
-    for value in vals:
-        share = value / total
-        acc += share * share
+    share = x / total
+    acc = _ordered_sum(share * share)
     return total / (total - 1.0) * (1.0 - acc)
 
 
@@ -6843,20 +6804,14 @@ def strong_dominance(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    desc = sorted((value for value in vals if value > 0), reverse=True)
-    k = len(desc)
-    best = 0.0
-    run = 0.0
-    for i, value in enumerate(desc, start=1):
-        run += value
-        best = max(best, run / total - i / k)
-    return best
+    desc = np.sort(x[x > 0])[::-1].copy()
+    k = desc.size
+    desc[0] = 0.0 + desc[0]
+    run = np.cumsum(desc)  # the running sums, as a loop from 0 adds (ADR 0623)
+    return max(0.0, float(np.max(run / total - np.arange(1, k + 1) / k)))
 
 
 def fisher_alpha(samples: ArrayLike) -> float:
@@ -6878,18 +6833,12 @@ def fisher_alpha(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    k = 0
-    for value in vals:
-        if value > 0:
-            k += 1
+    k = int(np.count_nonzero(x > 0))
     if not k < total:
         raise ValueError("samples must total more than the count of values above 0")
 
@@ -6933,28 +6882,17 @@ def ace_richness(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    s_abund = 0
-    s_rare = 0
-    ones = 0
-    n_rare = 0.0
-    pairs = 0.0
-    for value in vals:
-        if value > 10:
-            s_abund += 1
-        elif value > 0:
-            s_rare += 1
-            n_rare += value
-            pairs += value * (value - 1.0)
-            if value == 1:
-                ones += 1
+    s_abund = int(np.count_nonzero(x > 10))
+    rare = x[(x > 0) & (x <= 10)]
+    s_rare = rare.size
+    ones = int(np.count_nonzero(rare == 1))
+    n_rare = _ordered_sum(rare.copy())
+    pairs = _ordered_sum(rare * (rare - 1.0))
     if s_rare == 0:
         return float(s_abund)
     if ones == s_rare:

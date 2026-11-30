@@ -1,7 +1,7 @@
 """The index functions of ADRs 0607-0620, the divergences and distances between two records,
-and the concentration, diversity and evenness indices sum in record order without a Python loop
-per value (ADR 0623): the Python lines they run do not grow with the input, and each sum is bit
-for bit the left-to-right sum the C# library takes."""
+and the concentration, diversity, evenness and richness indices sum in record order without a
+Python loop per value (ADR 0623): the Python lines they run do not grow with the input, and
+each sum is bit for bit the left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
@@ -80,6 +80,16 @@ CALLS: dict[str, Callable[[int], object]] = {
     "sheldon_evenness": lambda n: sf.sheldon_evenness(_dists(n)),
     "mcintosh_dominance": lambda n: sf.mcintosh_dominance(_dists(n)),
     "mcintosh_evenness": lambda n: sf.mcintosh_evenness(_dists(n)),
+    "menhinick_index": lambda n: sf.menhinick_index(_counts(n)),
+    "margalef_index": lambda n: sf.margalef_index(_counts(n)),
+    "gleason_index": lambda n: sf.gleason_index(_counts(n)),
+    "goods_coverage": lambda n: sf.goods_coverage(_counts(n)),
+    "chao1_richness": lambda n: sf.chao1_richness(_counts(n)),
+    "hurlbert_pie": lambda n: sf.hurlbert_pie(_counts(n)),
+    # zeros pad the record, so the root search, which grows with the count above 0, does not
+    "fisher_alpha": lambda n: sf.fisher_alpha([0.0] * n + [3.0, 1.0, 2.0, 5.0]),
+    "ace_richness": lambda n: sf.ace_richness(_counts(n)),
+    "strong_dominance": lambda n: sf.strong_dominance(_dists(n)),
 }
 
 
