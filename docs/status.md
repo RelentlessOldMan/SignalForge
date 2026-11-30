@@ -12,8 +12,8 @@ Updated with every chunk of work. Dates are absolute.
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
    - Python: a few more in-order sums in older `measurements` functions (Kendall's W
      loops once per rater row; Chao–Wang–Jost's
-     singleton series runs about `total` steps in Python; Brillouin's log-factorial sums need
-     ranges chunked across values; find them with a `for v in a:` followed by `+=`) and one in
+     singleton series runs about `total` steps in Python; rarefied richness multiplies a ratio
+     per individual; find them with a `for v in a:` followed by `+=`) and one in
      `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4534,6 +4534,13 @@ Updated with every chunk of work. Dates are absolute.
   on 9000 random inputs each, error messages included.
   Python 12815 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
   2026.11.30.15.
+
+- 2026-11-30: the Brillouin index and evenness sum their log-factorials in order without a
+  Python loop per value or per individual (ADR 0623): every range's logarithms are formed in
+  blocks of 2^20 terms, a block running on across ranges, each carrying on the last. Bit
+  for bit as before on 3000 random inputs, totals up to 5.5 million among them.
+  Python 12818 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
+  2026.11.30.16.
 
 ## Not built
 

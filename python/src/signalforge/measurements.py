@@ -6678,21 +6678,13 @@ def brillouin_index(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    parts = 0.0
-    for value in vals:
-        for j in range(2, int(value) + 1):
-            parts += math.log(j)
-    whole = 0.0
-    for j in range(2, int(total) + 1):
-        whole += math.log(j)
+    parts = _log_factorial_sum(x)
+    whole = _log_factorial_sum(np.array([total]))
     return (whole - parts) / total
 
 
@@ -6715,30 +6707,18 @@ def brillouin_evenness(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    k = 0
-    parts = 0.0
-    for value in vals:
-        if value > 0:
-            k += 1
-        for j in range(2, int(value) + 1):
-            parts += math.log(j)
+    k = int(np.count_nonzero(x > 0))
+    parts = _log_factorial_sum(x)
     if k < 2:
         raise ValueError("samples must have at least 2 values above 0")
-    whole = 0.0
-    for j in range(2, int(total) + 1):
-        whole += math.log(j)
+    whole = _log_factorial_sum(np.array([total]))
     c, rem = divmod(int(total), k)
-    low = 0.0
-    for j in range(2, c + 1):
-        low += math.log(j)
+    low = _log_factorial_sum(np.array([float(c)]))
     high = low + math.log(c + 1)
     return (whole - parts) / (whole - (k - rem) * low - rem * high)
 
@@ -8789,6 +8769,22 @@ def _ordered_sum(t: NDArray[np.float64], start: float = 0.0) -> float:
     t[0] = start + t[0]
     with np.errstate(over="ignore", invalid="ignore"):  # inf or nan, as a loop gives them
         return float(np.cumsum(t, out=t)[-1])
+
+
+def _log_factorial_sum(ends: NDArray[np.float64]) -> float:
+    """ln 2 + ln 3 + ... + ln e for each whole number e of ``ends`` in turn, every logarithm
+    added in order, as nested loops add them and as the C# library does (ADR 0623), in blocks
+    of 2^20 terms so the memory stays small."""
+    e = ends[ends >= 2].astype(np.int64)
+    lengths = e - 1
+    first = np.cumsum(lengths) - lengths
+    count = int(np.sum(lengths))
+    acc = 0.0
+    for b in range(0, count, 1 << 20):
+        at = np.arange(b, min(b + (1 << 20), count), dtype=np.int64)
+        seg = np.searchsorted(first, at, side="right") - 1
+        acc = _ordered_sum(np.log((at - first[seg] + 2).astype(np.float64)), acc)
+    return acc
 
 
 def _count_pairs(a: np.ndarray, top: float) -> tuple[float, float]:

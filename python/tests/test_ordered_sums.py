@@ -63,6 +63,8 @@ CALLS: dict[str, Callable[[int], object]] = {
     "cramer_von_mises": lambda n: sf.cramer_von_mises(_dists(n), _dists(n, 1)),
     "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
     "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
+    "brillouin_index": lambda n: sf.brillouin_index(_counts(n)),
+    "brillouin_evenness": lambda n: sf.brillouin_evenness(_counts(n)),
     "brier_score": lambda n: sf.brier_score(_outcomes(n), np.array(_dists(n)) / 6),
     "log_loss": lambda n: sf.log_loss(_outcomes(n), np.array(_dists(n)) / 6),
     "chebyshev_distance": lambda n: sf.chebyshev_distance(_dists(n), _dists(n, 1)),
@@ -335,3 +337,17 @@ def test_bonachela_matches_a_left_to_right_loop_past_one_block() -> None:
         if v > 0:
             acc += (v + 1.0) * (harm - marks[int(v) + 1])
     assert sf.bonachela_entropy(x) == acc / (total + 2.0)
+
+
+def test_brillouin_matches_left_to_right_loops_past_one_block() -> None:
+    # the logarithms of every range are taken in blocks of 2^20 terms, each carrying on the
+    # last, and a block can hold the end of one range and the start of the next
+    x = [1048577.0, 3.0, 0.0, 1.0, 1048575.0]
+    parts = 0.0
+    for v in x:
+        for j in range(2, int(v) + 1):
+            parts += math.log(j)
+    whole = 0.0
+    for j in range(2, int(sum(x)) + 1):
+        whole += math.log(j)
+    assert sf.brillouin_index(x) == (whole - parts) / sum(x)
