@@ -16,10 +16,6 @@ Updated with every chunk of work. Dates are absolute.
      ranges chunked across values; find them with a `for v in a:` followed by `+=`) and one in
      `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
-   - Horn's overlap (ADR 0574): both records are divided by the larger top, so a
-     record more than about 2^1074 times smaller than the other sums to 0 and Python raises
-     `ZeroDivisionError` (C# gives NaN). Needs each record's own scale and the logarithm of
-     their ratio.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4496,6 +4492,15 @@ Updated with every chunk of work. Dates are absolute.
   share's limit, 0 (ADR 0639); it raised "math domain error" in Python and was NaN in C#.
   Python 12761 passed, 2 skipped; .NET 10895 passed; conformance 8116/8116 in both. Version
   2026.11.30.9.
+
+- 2026-11-30: Horn's overlap with values far apart in size (ADR 0640): a term whose ratio
+  overflowed made the overlap 1 (0.0577 for `[1e10, 1]` against `[1e−300, 1]`), and a record
+  far smaller than the other raised `ZeroDivisionError` in Python and was NaN in C#. Terms are
+  formed from the smaller and larger value, and the records are scaled by a power of 2 only
+  as far as the totals need. C#'s `LogP1` overflowed above about 2.5e305; fixed for every
+  caller.
+  Python 12766 passed, 2 skipped; .NET 10900 passed; conformance 8121/8121 in both. Version
+  2026.11.30.10.
 
 ## Not built
 

@@ -7615,14 +7615,22 @@ def horn_overlap(x: ArrayLike, y: ArrayLike) -> float:
         pair.append([float(b) for b in a])
     if len(pair[0]) != len(pair[1]):
         raise ValueError("x and y must have the same length")
-    m = max(tops)
-    xv = [a_ / m for a_ in pair[0]]
-    yv = [b_ / m for b_ in pair[1]]
+    # scaled by a power of 2, and only so far that the totals and terms stay finite (ADR 0640)
+    k = max(0, math.frexp(max(tops))[1] + len(pair[0]).bit_length() + 1 - 1023)
+    xv = [math.ldexp(a_, -k) for a_ in pair[0]]
+    yv = [math.ldexp(b_, -k) for b_ in pair[1]]
 
     def term(a_: float, b_: float) -> float:
+        # (a + b) ln(a + b) - a ln a - b ln b, with no ratio past the largest double (ADR 0640)
         if a_ == 0 or b_ == 0:
             return 0.0
-        return a_ * math.log1p(b_ / a_) + b_ * math.log1p(a_ / b_)
+        lo = min(a_, b_)
+        hi = max(a_, b_)
+        r = lo / hi
+        first = lo if r < 2.0**-53 else hi * math.log1p(r)
+        q = hi / lo
+        second = lo * math.log1p(q) if math.isfinite(q) else lo * (math.log(hi) - math.log(lo))
+        return first + second
 
     num = 0.0
     tx = 0.0
@@ -7631,6 +7639,8 @@ def horn_overlap(x: ArrayLike, y: ArrayLike) -> float:
         num += term(a_, b_)
         tx += a_
         ty += b_
+    if tx == 0 or ty == 0:
+        raise ValueError("x and y are too far apart in size: one sums to 0 at the other's scale")
     return min(num / term(tx, ty), 1.0)
 
 

@@ -1530,6 +1530,8 @@ public static partial class Spectral
     /// <summary>log(1 + x), accurate for small x (Kahan's form).</summary>
     internal static double LogP1(double x)
     {
+        if (x >= 9007199254740992.0) // 2^53: 1 + x rounds to x, and log(u)·x could overflow
+            return Math.Log(x);
         double u = 1 + x;
         return u == 1 ? x : Math.Log(u) * x / (u - 1);
     }

@@ -1,7 +1,9 @@
 """Writes vectors/cases/horn_overlap.json, stdlib only.
 
 Horn's information overlap (conventions: Horn's information overlap; ADR 0574): the
-definition evaluated directly from the exact values in 60-digit decimal.
+definition evaluated from the exact values in 60-digit decimal, each term
+(a + b) ln(a + b) - a ln a - b ln b in the equal form a ln(1 + b/a) + b ln(1 + a/b), which
+has no cancellation, with ln(1 + z) as its series when z is small (ADR 0640).
 
 Run from the repo root: python vectors/generators/horn_overlap.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -20,11 +22,26 @@ TOL = {"abs": 1e-12, "rel": 1e-12}
 cases = []
 
 
-def xlnx(f):
-    if f == 0:
+def dec(f):
+    return D(f.numerator) / D(f.denominator)
+
+
+def log1p(z):
+    """ln(1 + z) for an exact fraction z > 0, to 60 digits."""
+    if z > Fr(1, 10**6):
+        return dec(1 + z).ln()
+    total, power, k = D(0), dec(z), 1
+    while abs(power) / k > abs(total) * D(10) ** -70:
+        total += power / k
+        power *= -dec(z)
+        k += 1
+    return total
+
+
+def term(a, b):
+    if a == 0 or b == 0:
         return D(0)
-    d = D(f.numerator) / D(f.denominator)
-    return d * d.ln()
+    return dec(a) * log1p(b / a) + dec(b) * log1p(a / b)
 
 
 def add(cid, x, y, why):
@@ -32,8 +49,8 @@ def add(cid, x, y, why):
     ys = [Fr(b) for b in y]
     tx = sum(xs, Fr(0))
     ty = sum(ys, Fr(0))
-    num = sum((xlnx(a + b) - xlnx(a) - xlnx(b) for a, b in zip(xs, ys)), D(0))
-    v = num / (xlnx(tx + ty) - xlnx(tx) - xlnx(ty))
+    num = sum((term(a, b) for a, b in zip(xs, ys)), D(0))
+    v = num / term(tx, ty)
     cases.append(
         {
             "id": f"horn_overlap.{cid}",
@@ -70,6 +87,30 @@ assert near(
 )
 add("unequal_totals", [1.0, 2.0, 3.0], [30.0, 20.0, 10.0], "totals 6 and 60")
 add("tiny", [1e-300, 3e-301, 0.0], [2e-300, 5e-300, 1e-300], "values near the bottom of the range")
+add(
+    "term_ratio_overflows",
+    [1e10, 1.0],
+    [1e-300, 1.0],
+    "1e10 over 1e-300 is past the largest double; that term is about 7e-298 (ADR 0640)",
+)
+add(
+    "tiny_term_alone",
+    [1e300, 1e-300],
+    [0.0, 1e-300],
+    "the only shared kind is 1e-300 against a total of 1e300 (ADR 0640)",
+)
+add(
+    "records_apart",
+    [1e300, 1e300],
+    [1e-300, 3e-300],
+    "y is 1e-600 of x: over x's top it would round to 0 (ADR 0640)",
+)
+add(
+    "totals_overflow_tiny_shared",
+    [1.5e308, 1.5e308, 1e-300],
+    [0.0, 1.0, 1e-300],
+    "x's total is past the largest double, and the kind both hold most is tiny (ADR 0640)",
+)
 rng = random.Random(574)
 x = [round(rng.uniform(0, 5), 3) for _ in range(25)]
 y = [round(rng.uniform(0, 5), 3) for _ in range(25)]
@@ -94,6 +135,12 @@ err("empty", "a record needs a value", x=[], y=[])
 err("negative", "values must be at least 0", y=[1.0, -0.5, 2.0])
 err("all_zero", "each record needs a value above 0", x=[0.0, 0.0, 0.0])
 err("lengths", "the records must have the same length", y=[1.0, 2.0])
+err(
+    "too_far_apart",
+    "x near the largest double and y the smallest: y sums to 0 at x's scale (ADR 0640)",
+    x=[1.7e308, 1.7e308],
+    y=[5e-324, 5e-324],
+)
 
 doc = {
     "schema": 1,

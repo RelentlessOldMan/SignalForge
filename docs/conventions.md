@@ -1409,10 +1409,13 @@ rule for code not written yet.
   sums in record order, capped at 1. Records as for Pianka's niche overlap.
   **(implemented)**
 - **Horn's information overlap** ([ADR 0574](adr/0574-horn-overlap.md);
-  `horn_overlap(x, y)`, C# `Measurements.HornOverlap`): both records over the largest value
-  in either; each term `a·log1p(b/a) + b·log1p(a/b)`, 0 when `a` or `b` is 0; the sum of
-  terms over the same form on the totals, sums in record order, capped at 1. Records as for
-  Pianka's niche overlap. **(implemented)**
+  `horn_overlap(x, y)`, C# `Measurements.HornOverlap`): both records times `2^−k`, the
+  least power of 2 that keeps the totals finite ([ADR 0640](adr/0640-horn-overlap-far-apart.md));
+  each term, with `lo` and `hi` the smaller and larger value, `hi·log1p(lo/hi) +
+  lo·log1p(hi/lo)`, the first part `lo` when `lo/hi < 2^−53` and the second
+  `lo·(ln hi − ln lo)` when `hi/lo` overflows; 0 when `a` or `b` is 0; the sum of terms over
+  the same form on the totals, sums in record order, capped at 1. A record that sums to 0 at
+  that scale is `invalid_argument`. Records as for Pianka's niche overlap. **(implemented)**
 - **Whittaker's beta of two records** ([ADR 0575](adr/0575-whittaker-beta.md);
   `whittaker_beta(x, y)`, C# `Measurements.WhittakerBeta`): with `a` the kinds above 0 in
   both records and `b`, `c` those above 0 in one only, `(b + c)/(2a + b + c)`. Records as
