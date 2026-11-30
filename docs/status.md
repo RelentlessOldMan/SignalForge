@@ -16,6 +16,10 @@ Updated with every chunk of work. Dates are absolute.
      ranges chunked across values; find them with a `for v in a:` followed by `+=`) and one in
      `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
+   - Horn's overlap (ADR 0574): both records are divided by the larger top, so a
+     record more than about 2^1074 times smaller than the other sums to 0 and Python raises
+     `ZeroDivisionError` (C# gives NaN). Needs each record's own scale and the logarithm of
+     their ratio.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4487,6 +4491,11 @@ Updated with every chunk of work. Dates are absolute.
   per distinct count.
   Python 12760 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
   2026.11.30.8.
+
+- 2026-11-30: Petraitis' overlap with a positive value whose share rounds to 0 now adds that
+  share's limit, 0 (ADR 0639); it raised "math domain error" in Python and was NaN in C#.
+  Python 12761 passed, 2 skipped; .NET 10895 passed; conformance 8116/8116 in both. Version
+  2026.11.30.9.
 
 ## Not built
 

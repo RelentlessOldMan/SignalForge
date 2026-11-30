@@ -105,6 +105,16 @@ assert near(
     ),
     1,
 )
+assert near(
+    add(
+        "share_underflows",
+        [5e-324, 1.0, 1.0],
+        [1.0, 1.0, 1.0],
+        "x's first share, 5e-324/2, rounds to 0 in doubles; its term, p ln(q/p) with p "
+        "about 2.5e-324, is about 2e-321, so halves on thirds: 2/3 to double precision",
+    ),
+    D(2) / 3,
+)
 rng = random.Random(599)
 x = [rng.choice([0.0, 0.0, 1.0, 2.5]) for _ in range(25)]
 y = [rng.choice([0.5, 1.0, 2.5]) for _ in range(25)]

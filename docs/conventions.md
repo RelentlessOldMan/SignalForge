@@ -1529,7 +1529,9 @@ rule for code not written yet.
   `petraitis_overlap(x, y)`, C# `Measurements.PetraitisOverlap`): `exp(Σ p_i (ln q_i − ln p_i))`
   over the kinds with `p_i > 0`, on the shares `p = x/Σx`, `q = y/Σy`; 0 when some such kind
   has `q_i = 0`; held at 1 from above; not symmetric. Each record is divided by its largest
-  value before it is summed. Records as for Pianka's niche overlap. **(implemented)**
+  value before it is summed. A share `p_i` that underflows to 0 adds its limit, 0
+  ([ADR 0639](adr/0639-petraitis-share-that-underflows.md)). Records as for Pianka's niche
+  overlap. **(implemented)**
 - **Hurlbert's niche overlap** ([ADR 0600](adr/0600-hurlbert-overlap.md);
   `hurlbert_overlap(x, y, available)`, C# `Measurements.HurlbertOverlap`): `Σ p_i q_i/r_i`
   on the shares of use `p = x/Σx`, `q = y/Σy` and of availability `r = available/Σavailable`;

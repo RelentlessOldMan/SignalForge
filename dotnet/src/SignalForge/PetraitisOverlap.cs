@@ -32,7 +32,8 @@ public static partial class Measurements
             double q = y[i] / topY / sy;
             if (!(q > 0))
                 return 0.0;
-            total += p * (Math.Log(q) - Math.Log(p));
+            if (p > 0) // a share that underflows to 0 adds its limit, 0
+                total += p * (Math.Log(q) - Math.Log(p));
         }
         return Math.Min(Math.Exp(total), 1.0);
     }

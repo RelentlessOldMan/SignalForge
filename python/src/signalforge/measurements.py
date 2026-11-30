@@ -8558,7 +8558,8 @@ def petraitis_overlap(x: ArrayLike, y: ArrayLike) -> float:
             q = b_ / sy
             if not q > 0:
                 return 0.0
-            total += p * (math.log(q) - math.log(p))
+            if p > 0:  # a share that underflows to 0 adds its limit, 0
+                total += p * (math.log(q) - math.log(p))
     return min(math.exp(total), 1.0)
 
 
