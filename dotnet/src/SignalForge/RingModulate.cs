@@ -50,6 +50,14 @@ public static partial class Dsp
         return y;
     }
 
+    // The phase (2 pi f)(n/fs) + phase is linear in n, so finite at the last sample means finite
+    // everywhere (conventions: Ring modulator).
+    private static void CheckLfoPhase(double frequency, double sampleRate, int length, double phase)
+    {
+        if (!double.IsFinite(2.0 * Math.PI * frequency * (Math.Max(length - 1, 0) / sampleRate) + phase))
+            throw new ArgumentOutOfRangeException(nameof(frequency), "the oscillator phase (2 pi rate)(n / sample_rate) overflows");
+    }
+
     private static double[] RingCarrier(int length, double frequency, double sampleRate, double phase)
     {
         if (!double.IsFinite(frequency))
@@ -58,6 +66,7 @@ public static partial class Dsp
             throw new ArgumentOutOfRangeException(nameof(sampleRate), "sample_rate must be positive");
         if (!double.IsFinite(phase))
             throw new ArgumentOutOfRangeException(nameof(phase), "phase must be finite");
+        CheckLfoPhase(frequency, sampleRate, length, phase);
         double w = 2.0 * Math.PI * frequency;
         var c = new double[length];
         for (int n = 0; n < length; n++)
@@ -395,6 +404,7 @@ public static partial class Dsp
         CheckMix(mix);
         if (length == 0)
             throw new ArgumentException("samples must not be empty", nameof(length));
+        CheckLfoPhase(rate, sampleRate, length, 0);
         double w = 2.0 * Math.PI * rate;
         var c = new double[length];
         for (int n = 0; n < length; n++)

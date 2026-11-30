@@ -71,6 +71,8 @@ def err(cid, why, **args):
                   "error": "invalid_argument", "source": why})
 
 
+err("rate_overflows", "2 pi rate overflows: the oscillator phase (2 pi rate)(n/fs) is not finite", rate=1e308)
+err("phase_overflows", "(2 pi rate)((N - 1)/fs) overflows: the oscillator phase is not finite at the last sample", sample_rate=5e-324)
 err("delay_negative", "delay must be at least 0", delay=-1.0)
 err("depth_above_delay", "depth must be at most delay", depth=2.5)
 err("depth_negative", "depth must be at least 0", depth=-0.5)

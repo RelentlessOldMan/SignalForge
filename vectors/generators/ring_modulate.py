@@ -67,6 +67,9 @@ def err(cid, why, **args):
 
 
 err("sample_rate_zero", "sample_rate must be positive", sample_rate=0.0)
+err("frequency_overflows", "2 pi frequency overflows: the oscillator phase (2 pi frequency)(n/fs) is not finite", frequency=1e308)
+err("phase_overflows", "(2 pi frequency)((N - 1)/fs) overflows: the oscillator phase is not finite at the last sample", samples=[1.0, 1.0],
+    sample_rate=5e-324)
 err("frequency_inf", "frequency must be finite", frequency="inf")
 err("phase_nan", "phase must be finite", phase="nan")
 err("empty", "samples must not be empty", samples=[])

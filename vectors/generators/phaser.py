@@ -79,6 +79,8 @@ def err(cid, why, **args):
                   "error": "invalid_argument", "source": why})
 
 
+err("rate_overflows", "2 pi rate overflows: the oscillator phase (2 pi rate)(n/fs) is not finite", rate=1e308)
+err("phase_overflows", "(2 pi rate)((N - 1)/fs) overflows: the oscillator phase is not finite at the last sample: 2 pi 1e307 times 31/8", samples=[1.0] * 32, rate=1e307)
 err("stages_zero", "stages must be at least 1", stages=0)
 err("low_zero", "low must be positive", low=0.0)
 err("high_below_low", "high must be at least low", low=3.0, high=2.0)

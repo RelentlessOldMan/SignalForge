@@ -3607,7 +3607,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
 - **Ring modulator** (`ring_modulate(samples, frequency, sample_rate, *, phase=0.0)`, C#
   `Dsp.RingModulate`, [ADR 0260](adr/0260-ring-modulate.md)): `y[n] = x[n]·cos((2π·f)·(n/fs) + φ)`,
   the argument built as for `tone`. Finite `sample_rate > 0`; finite `frequency` and `phase`;
-  samples finite, non-empty; real or complex, the same kind out. **(implemented)**
+  samples finite, non-empty; real or complex, the same kind out. The phase at the last sample,
+  `(2π·f)·(max(N − 1, 0)/fs) + φ`, must be finite; it is linear in `n`, so then every sample's
+  is. Tremolo, vibrato, chorus (each voice), flanger, phaser and auto-pan apply the same rule
+  to their oscillator. **(implemented)**
 - **Tremolo** (`tremolo(samples, rate, depth, sample_rate)`, C# `Dsp.Tremolo`,
   [ADR 0261](adr/0261-tremolo.md)): `c = cos((2π·rate)·(n/fs))`; `g = 1 − depth·(1 − c)/2`;
   `y = x·g`. Finite `rate`; `depth` in `[0, 1]`; finite `sample_rate > 0`; samples finite,

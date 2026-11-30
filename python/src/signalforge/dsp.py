@@ -3183,9 +3183,17 @@ def _vibrato_args(
     return x, dl, dp, f, fs
 
 
+def _check_lfo_phase(f: float, fs: float, size: int, phase: float = 0.0) -> None:
+    # The phase (2 pi f)(n/fs) + phase is linear in n, so finite at the last sample means finite
+    # everywhere (conventions: Ring modulator).
+    if not math.isfinite(2.0 * math.pi * f * (max(size - 1, 0) / fs) + phase):
+        raise ValueError("the oscillator phase (2 pi rate)(n / sample_rate) overflows")
+
+
 def _vibrato_read(
     x: NDArray[Any], dl: float, dp: float, f: float, fs: float, phase: float
 ) -> NDArray[Any]:
+    _check_lfo_phase(f, fs, x.size, phase)
     n = np.arange(x.size)
     d = dl + dp * np.cos(2.0 * np.pi * f * (n / fs) + phase)
     p = n - d
@@ -3303,6 +3311,7 @@ def phaser(
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    _check_lfo_phase(f, fs, x.size)
     w = 2.0 * math.pi * f
     c = []
     for n in range(x.size):
@@ -3333,6 +3342,7 @@ def tremolo(
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    _check_lfo_phase(f, fs, x.size)
     c = np.cos(2.0 * np.pi * f * (np.arange(x.size) / fs))
     y: NDArray[Any] = x * (1 - d * (1 - c) / 2)
     return y
@@ -3418,6 +3428,7 @@ def ring_modulate(
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    _check_lfo_phase(f, fs, x.size, ph)
     arg = 2.0 * np.pi * f * (np.arange(x.size) / fs) + ph
     y: NDArray[Any] = x * np.cos(arg)
     return y
@@ -3582,6 +3593,7 @@ def auto_pan(
         raise ValueError("sample_rate must be positive")
     _check_law(law)
     x = _mono(samples)
+    _check_lfo_phase(f, fs, x.size)
     w = 2.0 * math.pi * f
     gains = [_pan_gains(d * math.cos(w * (n / fs)), law) for n in range(x.size)]
     g = np.array(gains, dtype=np.float64).reshape(x.size, 2)

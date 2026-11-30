@@ -15,15 +15,13 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Valid in one language only: `auto_pan`/`phaser` with a huge rate or a tiny sample
-       rate, `fir_least_squares` with a huge sample rate.
+     - Valid in one language only: `fir_least_squares` with a huge sample rate.
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
        valid arguments: Chebyshev ripple or attenuation `5e-324`, `chebyshev2_lowpass`
        cutoff `5e-324` and sample rate `1e308`, shelf and peaking `gain_db = 1e308`,
        `kaiser_parameters` width `5e-324`, `lomb_scargle_frequencies` oversampling `1e308`,
        `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives finite values).
-     - Both languages return NaN silently for some extreme valid rates (tremolo, vibrato,
-       chorus, flanger, ring modulation, sample rate `5e-324` in Welch and Goertzel):
+     - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
        consistent, not yet decided.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
@@ -4702,6 +4700,14 @@ Updated with every chunk of work. Dates are absolute.
   rejects it. 4 vectors and a C# test (AWGN has no vectors).
   Python 12951 passed, 2 skipped; .NET 11005 passed; conformance 8177/8177 in both. Version
   2026.11.30.37.
+
+- 2026-11-30: the oscillator phase `(2π·rate)·(n/fs)` overflowing (a rate near `1e308`, or a
+  sample rate near `5e-324`) gave NaN output from ring modulation, tremolo, vibrato, chorus
+  and flanger in both languages, and from C# auto-pan and phaser, where Python's `math.cos`
+  raised instead. All seven now reject a phase that is not finite at the last sample, the
+  same check in both. 14 vectors.
+  Python 12965 passed, 2 skipped; .NET 11019 passed; conformance 8191/8191 in both. Version
+  2026.11.30.38.
 
 ## Not built
 
