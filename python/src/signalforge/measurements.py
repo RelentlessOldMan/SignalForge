@@ -6965,23 +6965,15 @@ def chao_jost_coverage(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    ones = 0
-    twos = 0
-    for value in vals:
-        if value == 1:
-            ones += 1
-        elif value == 2:
-            twos += 1
+    ones = int(np.count_nonzero(x == 1))
+    twos = int(np.count_nonzero(x == 2))
     if ones == 0:
         return 1.0
     a = (total - 1.0) * ones
@@ -7007,27 +6999,17 @@ def chao_shen_entropy(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    ones = 0
-    for value in vals:
-        if value == 1:
-            ones += 1
+    ones = int(np.count_nonzero(x == 1))
     if ones == total:
         ones -= 1
     cover = 1.0 - ones / total
-    acc = 0.0
-    for value in vals:
-        if value > 0:
-            share = cover * (value / total)
-            acc -= share * math.log(share) / (1.0 - (1.0 - share) ** total)
-    return acc
+    share = cover * (x[x > 0] / total)
+    return _ordered_sum(-(share * np.log(share) / (1.0 - _pow(1.0 - share, total))))
 
 
 def miller_madow_entropy(samples: ArrayLike) -> float:
@@ -7049,21 +7031,14 @@ def miller_madow_entropy(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    k = 0
-    acc = 0.0
-    for value in vals:
-        if value > 0:
-            k += 1
-            share = value / total
-            acc -= share * math.log(share)
+    share = x[x > 0] / total
+    k = share.size
+    acc = _ordered_sum(-(share * np.log(share)))
     return acc + (k - 1) / (2.0 * total)
 
 
@@ -7086,24 +7061,16 @@ def hutcheson_variance(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    k = 0
-    lin = 0.0
-    sq = 0.0
-    for value in vals:
-        if value > 0:
-            k += 1
-            share = value / total
-            log = math.log(share)
-            lin += share * log
-            sq += share * log * log
+    share = x[x > 0] / total
+    k = share.size
+    log = np.log(share)
+    lin = _ordered_sum(share * log)
+    sq = _ordered_sum(share * log * log)
     return (sq - lin * lin) / total + (k - 1) / (2.0 * total * total)
 
 
@@ -7122,24 +7089,16 @@ def _hutcheson_parts(samples: ArrayLike, name: str) -> tuple[float, float]:
         raise ValueError(f"{name} must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError(f"{name} must be whole numbers")
-    vals = [float(v) for v in x]
-    total = 0.0
-    for v in vals:
-        total += v
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError(f"{name} must not all be 0")
     if total > 10_000_000:
         raise ValueError(f"{name} must total at most 10 000 000")
-    k = 0
-    lin = 0.0
-    sq = 0.0
-    for value in vals:
-        if value > 0:
-            k += 1
-            share = value / total
-            log = math.log(share)
-            lin += share * log
-            sq += share * log * log
+    share = x[x > 0] / total
+    k = share.size
+    log = np.log(share)
+    lin = _ordered_sum(share * log)
+    sq = _ordered_sum(share * log * log)
     return -lin, (sq - lin * lin) / total + (k - 1) / (2.0 * total * total)
 
 
@@ -7174,29 +7133,22 @@ def jackknife_entropy(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    s_log = 0.0
-    for value in vals:
-        if value > 0:
-            s_log += value * math.log(value)
+    v = x[x > 0]
+    vlog = v * np.log(v)
+    s_log = _ordered_sum(vlog.copy())
     rest = total - 1.0
-    acc = 0.0
-    for value in vals:
-        if value > 0:
-            less = value - 1.0
-            drop = s_log - value * math.log(value)
-            if less > 0:
-                drop += less * math.log(less)
-            acc += value * (math.log(rest) - drop / rest)
+    less = v - 1.0
+    drop = s_log - vlog
+    more = less > 0
+    drop[more] += less[more] * np.log(less[more])
+    acc = _ordered_sum(v * (math.log(rest) - drop / rest))
     return total * (math.log(total) - s_log / total) - rest / total * acc
 
 
@@ -7219,21 +7171,18 @@ def grassberger_entropy(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    acc = 0.0
-    for value in vals:
-        if value > 0:
-            odd = 0.0
-            for j in range(int(value) // 2):
-                odd += 2.0 / (2 * j + 1)
-            acc += value * odd
+    v = x[x > 0]
+    half = (v // 2).astype(np.int64)
+    # each value's sum of 2/(2j + 1) over j < v // 2 is a running sum of one series
+    odd = np.zeros(int(np.max(half)) + 1)
+    odd[1:] = 2.0 / (2 * np.arange(odd.size - 1) + 1)
+    np.cumsum(odd, out=odd)
+    acc = _ordered_sum(v * odd[half])
     return math.log(total) + 0.5772156649015329 + math.log(2.0) - acc / total
 
 

@@ -1,7 +1,7 @@
 """The index functions of ADRs 0607-0620, the divergences and distances between two records,
-and the concentration, diversity, evenness and richness indices sum in record order without a
-Python loop per value (ADR 0623): the Python lines they run do not grow with the input, and
-each sum is bit for bit the left-to-right sum the C# library takes."""
+and the concentration, diversity, evenness and richness indices and entropy estimators sum in
+record order without a Python loop per value (ADR 0623): the Python lines they run do not grow
+with the input, and each sum is bit for bit the left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
@@ -90,6 +90,13 @@ CALLS: dict[str, Callable[[int], object]] = {
     "fisher_alpha": lambda n: sf.fisher_alpha([0.0] * n + [3.0, 1.0, 2.0, 5.0]),
     "ace_richness": lambda n: sf.ace_richness(_counts(n)),
     "strong_dominance": lambda n: sf.strong_dominance(_dists(n)),
+    "chao_jost_coverage": lambda n: sf.chao_jost_coverage(_counts(n)),
+    "chao_shen_entropy": lambda n: sf.chao_shen_entropy(_counts(n)),
+    "miller_madow_entropy": lambda n: sf.miller_madow_entropy(_counts(n)),
+    "hutcheson_variance": lambda n: sf.hutcheson_variance(_counts(n)),
+    "jackknife_entropy": lambda n: sf.jackknife_entropy(_counts(n)),
+    "grassberger_entropy": lambda n: sf.grassberger_entropy(_counts(n)),
+    "hutcheson_t": lambda n: sf.hutcheson_t(_counts(n), _counts(n + 1)),
 }
 
 

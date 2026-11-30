@@ -10,8 +10,8 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: about 30 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the beta and overlap indices, the entropy estimators, and
+   - Python: about 25 more in-order sums in older `measurements` functions (Kendall's W,
+     Cohen's d, Glass's delta, the beta and overlap indices, the diversity profiles, and
      others; Brillouin's log-factorial sums need ranges chunked across values; find them
      with a `for v in a:` followed by `+=`) and one in `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
@@ -4469,6 +4469,14 @@ Updated with every chunk of work. Dates are absolute.
   inputs.
   Python 12739 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
   2026.11.30.6.
+
+- 2026-11-30: seven entropy estimators and coverage (Chao–Jost coverage, Chao–Shen,
+  Miller–Madow, Hutcheson's variance and t, jackknife, Grassberger) sum in order without a
+  Python loop per value (ADR 0623), bit for bit as before on 9000 random inputs and large
+  counts. Grassberger's per-value sums of `2/(2j + 1)` are read from one running sum, up to
+  half the largest count (at most 5 million doubles).
+  Python 12746 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
+  2026.11.30.7.
 
 ## Not built
 
