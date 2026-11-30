@@ -4141,18 +4141,18 @@ def moving_rms(samples: ArrayLike, length: int) -> NDArray[np.float64]:
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
-    a = [float(v) for v in np.abs(x)]
+    # zeros before the start leave each window's sum as it was: 0 + 0 is 0
+    a = np.concatenate((np.zeros(m - 1), np.abs(x).astype(np.float64)))
     y = np.empty(x.size)
-    for n in range(x.size):
+    rows = max(1, (1 << 20) // m)
+    for b in range(0, x.size, rows):
+        w = np.lib.stride_tricks.sliding_window_view(a, m)[b : b + rows]
         # each window at the power of 2 of its largest magnitude, exactly (ADR 0634)
-        window = a[max(0, n - m + 1) : n + 1]
-        top = max(window)
-        e = math.frexp(top)[1] - 1 if top > 0 else 0
-        acc = 0.0
-        for v in window:
-            s = math.ldexp(v, -e)
-            acc += s * s
-        y[n] = math.ldexp(math.sqrt(acc / m), e)
+        top = np.max(w, axis=1)
+        e = np.where(top > 0, np.frexp(top)[1] - 1, 0)
+        sc = np.ldexp(w, -e[:, None])
+        acc = np.cumsum(sc * sc, axis=1)[:, -1]  # in order along each window
+        y[b : b + rows] = np.ldexp(np.sqrt(acc / m), e)
     return y
 
 

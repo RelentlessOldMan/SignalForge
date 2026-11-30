@@ -2,8 +2,8 @@
 concentration, diversity, evenness and richness indices, entropy estimators, diversity profiles,
 overlap, selection and beta indices, Cohen's d, Glass's delta, the Brier score and log loss sum
 in record order, and the Chebyshev distance takes its largest, without a Python loop per value
-(ADR 0623): the Python lines they run do not grow with the input, and each sum is bit for bit the
-left-to-right sum the C# library takes."""
+(ADR 0623), as does the moving RMS: the Python lines they run do not grow with the input, and
+each sum is bit for bit the left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 import signalforge as sf
-from signalforge import measurements
+from signalforge import dsp, measurements
 from signalforge.measurements import _ordered_sum, _singleton_series
 
 
@@ -178,9 +178,8 @@ CALLS: dict[str, Callable[[int], object]] = {
 }
 
 
-def _lines_in_measurements(call: Callable[[], object]) -> int:
+def _lines_in_measurements(call: Callable[[], object], target: str = measurements.__file__) -> int:
     count = 0
-    target = measurements.__file__
 
     def tracer(frame: FrameType, event: str, arg: Any) -> Any:
         nonlocal count
@@ -410,3 +409,33 @@ def test_rarefied_richness_matches_a_left_to_right_loop_past_one_block() -> None
                 miss *= (total - draws - j) / (total - j)
             acc += 1.0 - miss
     assert sf.rarefied_richness(x, draws) == acc
+
+
+def test_moving_rms_lines_do_not_grow_with_the_input() -> None:
+    def call(n: int) -> object:
+        return sf.moving_rms(_dists(n), 5)
+
+    small = _lines_in_measurements(lambda: call(8), dsp.__file__)
+    large = _lines_in_measurements(lambda: call(800), dsp.__file__)
+    assert small > 0
+    assert large == small
+
+
+def test_moving_rms_matches_a_left_to_right_loop_past_one_block() -> None:
+    # windows of 3000 run 349 to a block of 2^20 values, so 1000 samples take three blocks;
+    # magnitudes far apart give each window its own power of 2
+    rng = np.random.default_rng(7)
+    m = 3000
+    x = rng.normal(size=1000) * np.ldexp(1.0, rng.integers(-1000, 1000, 1000))
+    a = np.abs(x).tolist()
+    want = []
+    for n in range(len(a)):
+        window = a[max(0, n - m + 1) : n + 1]
+        top = max(window)
+        e = math.frexp(top)[1] - 1 if top > 0 else 0
+        acc = 0.0
+        for v in window:
+            t = math.ldexp(v, -e)
+            acc += t * t
+        want.append(math.ldexp(math.sqrt(acc / m), e))
+    assert sf.moving_rms(x, m).tolist() == want
