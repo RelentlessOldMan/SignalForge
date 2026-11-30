@@ -1,8 +1,8 @@
 """The index functions of ADRs 0607-0620, the divergences and distances between two records,
 and the concentration, diversity, evenness and richness indices, entropy estimators, diversity
-profiles, overlap, selection and beta indices sum in record order without a Python loop per value
-(ADR 0623): the Python lines they run do not grow with the input, and each sum is bit for bit
-the left-to-right sum the C# library takes."""
+profiles, overlap, selection and beta indices, and Cohen's d and Glass's delta sum in record
+order without a Python loop per value (ADR 0623): the Python lines they run do not grow with the
+input, and each sum is bit for bit the left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
@@ -58,6 +58,8 @@ CALLS: dict[str, Callable[[int], object]] = {
     "cramer_von_mises": lambda n: sf.cramer_von_mises(_dists(n), _dists(n, 1)),
     "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
     "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
+    "cohen_d": lambda n: sf.cohen_d(_dists(n), _dists(n, 1)),
+    "glass_delta": lambda n: sf.glass_delta(_dists(n), _dists(n, 1)),
     "whittaker_beta": lambda n: sf.whittaker_beta(_counts(n), _counts(n)[::-1]),
     "simpson_beta": lambda n: sf.simpson_beta(_counts(n), _counts(n)[::-1]),
     "nestedness_beta": lambda n: sf.nestedness_beta(_counts(n), _counts(n)[::-1]),

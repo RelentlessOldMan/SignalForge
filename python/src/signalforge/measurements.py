@@ -2476,25 +2476,22 @@ def cohen_d(x: ArrayLike, y: ArrayLike) -> float:
             raise ValueError(f"{name} must hold at least 2 values")
         if not np.all(np.isfinite(a)):
             raise ValueError(f"{name} must be finite")
-        pair.append(a.tolist())
-    top = max(abs(v) for values in pair for v in values)
+        pair.append(a)
+    xv, yv = pair
+    top = max(float(np.max(np.abs(xv))), float(np.max(np.abs(yv))))
     if top > 0:
         e = math.frexp(top)[1] - 1
-        pair = [[math.ldexp(v, -e) for v in values] for values in pair]
-    means = []
-    ss = 0.0
-    for values in pair:
-        total = 0.0
-        for v in values:
-            total += v
-        mean = total / len(values)
-        for v in values:
-            ss += (v - mean) * (v - mean)
-        means.append(mean)
-    s = math.sqrt(ss / (len(pair[0]) + len(pair[1]) - 2))
+        xv = np.ldexp(xv, -e)
+        yv = np.ldexp(yv, -e)
+    mx = _ordered_sum(xv.copy()) / xv.size
+    my = _ordered_sum(yv.copy()) / yv.size
+    dx = xv - mx
+    dy = yv - my
+    ss = _ordered_sum(np.concatenate((dx * dx, dy * dy)))
+    s = math.sqrt(ss / (xv.size + yv.size - 2))
     if s == 0:
         raise ValueError("the pooled standard deviation is zero")
-    return (means[0] - means[1]) / s
+    return (mx - my) / s
 
 
 def hedges_g(x: ArrayLike, y: ArrayLike) -> float:
@@ -2523,24 +2520,20 @@ def glass_delta(x: ArrayLike, y: ArrayLike) -> float:
             raise ValueError(f"{name} must hold at least {least} values")
         if not np.all(np.isfinite(a)):
             raise ValueError(f"{name} must be finite")
-        pair.append(a.tolist())
-    top = max(abs(v) for values in pair for v in values)
+        pair.append(a)
+    xv, yv = pair
+    top = max(float(np.max(np.abs(xv))), float(np.max(np.abs(yv))))
     if top > 0:
         e = math.frexp(top)[1] - 1
-        pair = [[math.ldexp(v, -e) for v in values] for values in pair]
-    means = []
-    for values in pair:
-        total = 0.0
-        for v in values:
-            total += v
-        means.append(total / len(values))
-    ss = 0.0
-    for v in pair[1]:
-        ss += (v - means[1]) * (v - means[1])
-    s = math.sqrt(ss / (len(pair[1]) - 1))
+        xv = np.ldexp(xv, -e)
+        yv = np.ldexp(yv, -e)
+    mx = _ordered_sum(xv.copy()) / xv.size
+    my = _ordered_sum(yv.copy()) / yv.size
+    dy = yv - my
+    s = math.sqrt(_ordered_sum(dy * dy) / (yv.size - 1))
     if s == 0:
         raise ValueError("the control's standard deviation is zero")
-    return (means[0] - means[1]) / s
+    return (mx - my) / s
 
 
 def cliff_delta(x: ArrayLike, y: ArrayLike) -> float:
