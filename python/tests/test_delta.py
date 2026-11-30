@@ -25,3 +25,11 @@ def test_constant_gives_zeros_and_delta_is_linear() -> None:
 def test_rejects_ragged_frames() -> None:
     with pytest.raises(ValueError):
         sf.delta([[1.0, 2.0], [3.0]])
+
+
+@pytest.mark.parametrize("width", [2, 50_000])
+def test_two_frames_give_three_over_two_times_two_width_plus_one(width: int) -> None:
+    # frames 0 and 1, the edges repeated: each row sums n for n = 1..W over
+    # 2 sum n^2 = W(W + 1)(2W + 1)/3, so 3/(2(2W + 1)), every sum a whole number below 2^53
+    expected = 3 / (2 * (2 * width + 1))
+    assert sf.delta([[0.0], [1.0]], width).ravel().tolist() == [expected, expected]

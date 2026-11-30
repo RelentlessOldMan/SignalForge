@@ -2603,16 +2603,18 @@ public static partial class Spectral
             throw new ArgumentOutOfRangeException(nameof(width), "width must be at least 1");
         int last = frames.Length - 1;
         double norm = 0;
-        for (int n = 1; n <= width; n++)
-            norm += n * n;
+        // n, n^2 and t + n in long and double: an int n^2 wraps past width 46 340, and n++ at
+        // int.MaxValue would never end the loop
+        for (long n = 1; n <= width; n++)
+            norm += (double)n * n;
         norm *= 2;
         var result = new double[frames.Length][];
         for (int t = 0; t <= last; t++)
         {
             var row = new double[d];
-            for (int n = 1; n <= width; n++)
+            for (long n = 1; n <= width; n++)
             {
-                double[] ahead = frames[Math.Min(t + n, last)], behind = frames[Math.Max(t - n, 0)];
+                double[] ahead = frames[(int)Math.Min(t + n, last)], behind = frames[(int)Math.Max(t - n, 0)];
                 for (int j = 0; j < d; j++)
                     row[j] += n * (ahead[j] - behind[j]);
             }
