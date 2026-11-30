@@ -15,7 +15,6 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Valid in one language only: `fir_least_squares` with a huge sample rate.
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
        valid arguments: Chebyshev ripple or attenuation `5e-324`, `chebyshev2_lowpass`
        cutoff `5e-324` and sample rate `1e308`, shelf and peaking `gain_db = 1e308`,
@@ -4708,6 +4707,14 @@ Updated with every chunk of work. Dates are absolute.
   same check in both. 14 vectors.
   Python 12965 passed, 2 skipped; .NET 11019 passed; conformance 8191/8191 in both. Version
   2026.11.30.38.
+
+- 2026-11-30: `fir_least_squares` with bands far narrower than `fs` (for example `fs = 1e20`):
+  `G` is singular in double, and NumPy's solver raised while C#'s Gaussian elimination divided
+  by a zero pivot and returned NaN. C#'s solver, shared with equiripple design, now rejects a
+  zero pivot. Not fixed: a nearly singular `G` (`fs = 1e308`, bands in `[0, 0.5]`) gives
+  meaningless taps in both languages without an error. 2 vectors.
+  Python 12967 passed, 2 skipped; .NET 11021 passed; conformance 8193/8193 in both. Version
+  2026.11.30.39.
 
 ## Not built
 

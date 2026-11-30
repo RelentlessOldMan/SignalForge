@@ -329,7 +329,10 @@ public static partial class Dsp
         return h;
     }
 
-    /// <summary>Gaussian elimination with partial pivoting; overwrites its arguments.</summary>
+    /// <summary>
+    /// Gaussian elimination with partial pivoting; overwrites its arguments. A zero pivot (the
+    /// system singular in double, as LAPACK's getrf reports it) is an <see cref="ArgumentException"/>.
+    /// </summary>
     private static double[] Solve(double[,] a, double[] b)
     {
         int n = b.Length;
@@ -347,6 +350,8 @@ public static partial class Dsp
                     (a[col, k], a[p, k]) = (a[p, k], a[col, k]);
                 (b[col], b[p]) = (b[p], b[col]);
             }
+            if (a[col, col] == 0)
+                throw new ArgumentException("the design equations are singular in double precision");
             for (int r = col + 1; r < n; r++)
             {
                 double f = a[r, col] / a[col, col];

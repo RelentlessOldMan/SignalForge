@@ -3043,7 +3043,8 @@ Decided in [ADR 0010](adr/0010-fir-design-streaming.md). Python: `signalforge.ds
   - If every `desired` value is 0, or the kind is a filter, `N` is odd and all are equal, the taps
     are exact (`D·[n = (N−1)/2]`) and there is no iteration.
   - **Taps**: `c_0 … c_{L−1}` (and `δ` again) from the `(L+1)×(L+1)` linear system
-    `Σ_k c_k cos(2πkν_i) + (−1)^i δ/W'_i = D'_i` at the final set, solved with partial pivoting.
+    `Σ_k c_k cos(2πkν_i) + (−1)^i δ/W'_i = D'_i` at the final set, solved with partial pivoting;
+    a zero pivot is invalid.
     (Sampling `P` uniformly and inverting a DFT would read `P` in the gaps between bands, where
     interpolation from the band points magnifies rounding enormously.) The taps are then
     checked: the largest grid `|W'(D' − P)|` with these `c_k` must be at most
@@ -3082,7 +3083,9 @@ Decided in [ADR 0010](adr/0010-fir-design-streaming.md). Python: `signalforge.ds
     C(t_k + t_l))/2`, and with slope `s_j = (D_hi − D_lo)/(β − α)`,
     `p_k = Σ_j W_j ((D_lo − s_j α)·C(t_k) + s_j·S(t_k))`. `G` is symmetric positive definite (the
     cosines are independent on any interval); each language solves it in its own way, so taps
-    agree to rounding times the condition of `G`.
+    agree to rounding times the condition of `G`. A `G` singular in double (bands so narrow
+    against `fs` that its entries round equal, so elimination with partial pivoting meets a zero
+    pivot, as LAPACK's `getrf` reports) is invalid. A nearly singular `G` is not detected.
   - `kind`: `"filter"` is all of the above. `"hilbert"` and `"differentiator"` give antisymmetric
     taps with equiripple design's `A`: `A(ν) = Σ_{k<L} a_k sin(2π t_k ν)` with `t_k = k + 1`,
     `L = (N − 1)/2` (odd `N`), or `t_k = k + ½`, `L = N/2` (even `N`). Taps: `h[c + t_k] = a_k/2`,
