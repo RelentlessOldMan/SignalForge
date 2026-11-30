@@ -1,8 +1,9 @@
-"""The index functions of ADRs 0607-0620, the divergences and distances between two records,
-and the concentration, diversity, evenness and richness indices, entropy estimators, diversity
-profiles, overlap, selection and beta indices, and Cohen's d and Glass's delta sum in record
-order without a Python loop per value (ADR 0623): the Python lines they run do not grow with the
-input, and each sum is bit for bit the left-to-right sum the C# library takes."""
+"""The index functions of ADRs 0607-0620, the divergences and distances between two records, and the
+concentration, diversity, evenness and richness indices, entropy estimators, diversity profiles,
+overlap, selection and beta indices, Cohen's d, Glass's delta, the Brier score and log loss sum
+in record order, and the Chebyshev distance takes its largest, without a Python loop per value
+(ADR 0623): the Python lines they run do not grow with the input, and each sum is bit for bit the
+left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
@@ -27,6 +28,10 @@ def _counts(n: int) -> list[float]:
 
 def _dists(n: int, seed: int = 0) -> list[float]:
     return list(np.random.default_rng((n, seed)).uniform(0.1, 5.0, n))
+
+
+def _outcomes(n: int) -> list[int]:
+    return [i % 2 for i in range(n)]
 
 
 CALLS: dict[str, Callable[[int], object]] = {
@@ -58,6 +63,9 @@ CALLS: dict[str, Callable[[int], object]] = {
     "cramer_von_mises": lambda n: sf.cramer_von_mises(_dists(n), _dists(n, 1)),
     "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
     "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
+    "brier_score": lambda n: sf.brier_score(_outcomes(n), np.array(_dists(n)) / 6),
+    "log_loss": lambda n: sf.log_loss(_outcomes(n), np.array(_dists(n)) / 6),
+    "chebyshev_distance": lambda n: sf.chebyshev_distance(_dists(n), _dists(n, 1)),
     "cohen_d": lambda n: sf.cohen_d(_dists(n), _dists(n, 1)),
     "glass_delta": lambda n: sf.glass_delta(_dists(n), _dists(n, 1)),
     "whittaker_beta": lambda n: sf.whittaker_beta(_counts(n), _counts(n)[::-1]),

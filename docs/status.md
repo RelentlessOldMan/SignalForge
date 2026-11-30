@@ -4529,6 +4529,12 @@ Updated with every chunk of work. Dates are absolute.
   Python 12812 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
   2026.11.30.14.
 
+- 2026-11-30: the Brier score and log loss sum in order, and the Chebyshev distance takes
+  its largest difference, without a Python loop per value (ADR 0623), bit for bit as before
+  on 9000 random inputs each, error messages included.
+  Python 12815 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
+  2026.11.30.15.
+
 ## Not built
 
 

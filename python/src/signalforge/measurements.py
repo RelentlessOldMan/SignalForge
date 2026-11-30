@@ -2297,10 +2297,8 @@ def brier_score(outcome: ArrayLike, probability: ArrayLike) -> float:
         raise ValueError("outcome must hold only 0 and 1")
     if not np.all((p >= 0) & (p <= 1)):
         raise ValueError("probability must be in [0, 1]")
-    total = 0.0
-    for pi, yi in zip(p.tolist(), y.tolist(), strict=True):
-        total += (pi - yi) * (pi - yi)
-    return total / y.size
+    d = p - y
+    return _ordered_sum(d * d) / y.size
 
 
 def log_loss(outcome: ArrayLike, probability: ArrayLike) -> float:
@@ -2324,13 +2322,10 @@ def log_loss(outcome: ArrayLike, probability: ArrayLike) -> float:
         raise ValueError("outcome must hold only 0 and 1")
     if not np.all((p >= 0) & (p <= 1)):
         raise ValueError("probability must be in [0, 1]")
-    total = 0.0
-    for pi, yi in zip(p.tolist(), y.tolist(), strict=True):
-        q = pi if yi == 1 else 1.0 - pi
-        if q == 0:
-            raise ValueError("a forecast of certainty was wrong: the loss is infinite")
-        total += math.log(q)
-    return -total / y.size
+    q = np.where(y == 1, p, 1.0 - p)
+    if np.any(q == 0):
+        raise ValueError("a forecast of certainty was wrong: the loss is infinite")
+    return -_ordered_sum(np.log(q)) / y.size
 
 
 def roc_auc(truth: ArrayLike, score: ArrayLike) -> float:
@@ -2988,18 +2983,15 @@ def chebyshev_distance(x: ArrayLike, y: ArrayLike) -> float:
             raise ValueError(f"{name} must not be empty")
         if not np.all(np.isfinite(a)):
             raise ValueError(f"{name} must be finite")
-        pair.append(a.tolist())
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        d = abs(a_ - b_)
-        if math.isinf(d):
-            raise ValueError("a difference of x and y overflows")
-        if d > m:
-            m = d
-    return m
+    with np.errstate(over="ignore"):
+        d = np.abs(xv - yv)
+    if np.any(np.isinf(d)):
+        raise ValueError("a difference of x and y overflows")
+    return float(np.max(d))
 
 
 def hamming_distance(x: ArrayLike, y: ArrayLike) -> int:
