@@ -7,7 +7,8 @@ Status: accepted, 2026-11-30. Amends ADR 0318.
 `color_noise` shapes the samples through a DFT. A DFT bin is a sum of up to `N` samples, so
 samples near the largest double overflowed it, and the output was NaN even when the true output
 was in range: `[3, −1, 3, −1]·2^1021` at exponent 0 should give
-`[2, −2, 2, −2]·2^1021`. Both languages had this fault. A scale probe of the modules outside the measurement module found it.
+`[2, −2, 2, −2]·2^1021`. Both languages had this fault. A scale probe of the modules outside
+the measurement module found it.
 Small samples were not a fault: down to 2^−1020 the output agreed with the scaled-up result to
 a few ε, and below that the output is itself subnormal.
 
