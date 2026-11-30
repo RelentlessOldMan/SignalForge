@@ -72,6 +72,7 @@ for op in ("peaking_eq", "low_shelf", "high_shelf"):
     err(op, "frequency_zero", "frequency must be positive", frequency=0.0)
     err(op, "frequency_nyquist", "frequency must be below fs/2", frequency=4.0)
     err(op, "q_zero", "q must be positive", q=0.0)
+    err(op, "gain_overflows", "A = 10^(gain_db/40) = 10^(2.5e306) overflows: the gain is not a finite number", gain_db=1e308)
 
 doc = {
     "schema": 1,

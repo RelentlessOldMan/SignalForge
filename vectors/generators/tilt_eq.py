@@ -49,6 +49,7 @@ def err(cid, why, **args):
 
 
 err("frequency_zero", "frequency must be positive", frequency=0.0)
+err("gain_overflows", "T = 10^(gain_db/40) = 10^(2.5e306) overflows: the gain is not a finite number", gain_db=1e308)
 err("frequency_nyquist", "frequency must be below fs/2", frequency=4.0)
 err("rate_zero", "sample_rate must be positive", sample_rate=0.0)
 

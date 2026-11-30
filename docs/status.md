@@ -16,9 +16,9 @@ Updated with every chunk of work. Dates are absolute.
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
-       valid arguments: shelf and peaking `gain_db = 1e308`,
-       `kaiser_parameters` width `5e-324`, `lomb_scargle_frequencies` oversampling `1e308`,
-       `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives finite values).
+       valid arguments: `kaiser_parameters` width `5e-324`, `lomb_scargle_frequencies`
+       oversampling `1e308`, `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C#
+       gives finite values).
      - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
        consistent, not yet decided.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4728,6 +4728,13 @@ Updated with every chunk of work. Dates are absolute.
   passes a NaN gain to the same check: the poles have rounded to `z = 1`. 3 vectors.
   Python 12974 passed, 2 skipped; .NET 11028 passed; conformance 8200/8200 in both. Version
   2026.11.30.41.
+
+- 2026-11-30: shelving, peaking and tilt EQ with `gain_db` past about 12330: Python's
+  `10 ** (gain_db/40)` raised `OverflowError`; C# got an infinite `A` and its stability check
+  rejected the section. Python now raises `ValueError` there, and the conventions say `A` (or
+  `T`) must be finite. 4 vectors.
+  Python 12978 passed, 2 skipped; .NET 11032 passed; conformance 8204/8204 in both. Version
+  2026.11.30.42.
 
 ## Not built
 

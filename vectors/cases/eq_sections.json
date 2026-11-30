@@ -15,11 +15,14 @@
     {"id": "peaking_eq.frequency_zero", "op": "peaking_eq", "args": {"frequency": 0.0, "gain_db": 3.0, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "frequency must be positive"},
     {"id": "peaking_eq.frequency_nyquist", "op": "peaking_eq", "args": {"frequency": 4.0, "gain_db": 3.0, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "frequency must be below fs/2"},
     {"id": "peaking_eq.q_zero", "op": "peaking_eq", "args": {"frequency": 1.0, "gain_db": 3.0, "q": 0.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "q must be positive"},
+    {"id": "peaking_eq.gain_overflows", "op": "peaking_eq", "args": {"frequency": 1.0, "gain_db": 1e+308, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "A = 10^(gain_db/40) = 10^(2.5e306) overflows: the gain is not a finite number"},
     {"id": "low_shelf.frequency_zero", "op": "low_shelf", "args": {"frequency": 0.0, "gain_db": 3.0, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "frequency must be positive"},
     {"id": "low_shelf.frequency_nyquist", "op": "low_shelf", "args": {"frequency": 4.0, "gain_db": 3.0, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "frequency must be below fs/2"},
     {"id": "low_shelf.q_zero", "op": "low_shelf", "args": {"frequency": 1.0, "gain_db": 3.0, "q": 0.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "q must be positive"},
+    {"id": "low_shelf.gain_overflows", "op": "low_shelf", "args": {"frequency": 1.0, "gain_db": 1e+308, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "A = 10^(gain_db/40) = 10^(2.5e306) overflows: the gain is not a finite number"},
     {"id": "high_shelf.frequency_zero", "op": "high_shelf", "args": {"frequency": 0.0, "gain_db": 3.0, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "frequency must be positive"},
     {"id": "high_shelf.frequency_nyquist", "op": "high_shelf", "args": {"frequency": 4.0, "gain_db": 3.0, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "frequency must be below fs/2"},
-    {"id": "high_shelf.q_zero", "op": "high_shelf", "args": {"frequency": 1.0, "gain_db": 3.0, "q": 0.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "q must be positive"}
+    {"id": "high_shelf.q_zero", "op": "high_shelf", "args": {"frequency": 1.0, "gain_db": 3.0, "q": 0.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "q must be positive"},
+    {"id": "high_shelf.gain_overflows", "op": "high_shelf", "args": {"frequency": 1.0, "gain_db": 1e+308, "q": 1.0, "sample_rate": 8.0}, "error": "invalid_argument", "source": "A = 10^(gain_db/40) = 10^(2.5e306) overflows: the gain is not a finite number"}
   ]
 }

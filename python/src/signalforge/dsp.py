@@ -1683,9 +1683,17 @@ def _eq_terms(
     qq = real(q, "q")
     if not qq > 0:
         raise ValueError("q must be positive")
-    a = 10 ** (gd / 40)
+    a = _amplitude_40(gd)
     w0 = 2 * math.pi * f / fs
     return a, math.cos(w0), math.sin(w0) / (2 * qq), math.sqrt(a)
+
+
+def _amplitude_40(gain_db: float) -> float:
+    """``10^(gain_db/40)``, which must be finite (conventions: Shelving and peaking EQ)."""
+    try:
+        return float(10 ** (gain_db / 40))
+    except OverflowError:
+        raise ValueError("gain_db is too large: 10^(gain_db/40) overflows") from None
 
 
 def _eq_section(b0: float, b1: float, b2: float, a0: float, a1: float, a2: float) -> NDArray[Any]:
@@ -1740,7 +1748,7 @@ def tilt_eq(frequency: float, gain_db: float, sample_rate: float) -> NDArray[np.
     f = real(frequency, "frequency")
     if not 0 < f < fs / 2:
         raise ValueError("frequency must be in (0, sample_rate / 2)")
-    big_t = 10 ** (real(gain_db, "gain_db") / 40)
+    big_t = _amplitude_40(real(gain_db, "gain_db"))
     t = math.tan(math.pi * f / fs)
     d = 1 + big_t * t
     return _usable([[(big_t + t) / d, (t - big_t) / d, 0.0, 1.0, (big_t * t - 1) / d, 0.0]])
