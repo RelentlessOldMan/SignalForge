@@ -1319,7 +1319,8 @@ public static partial class Dsp
         double beta = a > 50 ? 0.1102 * (a - 8.7)
             : a >= 21 ? 0.5842 * Math.Pow(a - 21, 0.4) + 0.07886 * (a - 21)
             : 0.0;
-        double order = Math.Max(0, Math.Ceiling((a - 8) / (2.285 * dw)));
+        // A <= 8 gives M = 0 for any width; above it, a width whose dw rounds to 0 needs M = inf
+        double order = a <= 8 ? 0 : Math.Ceiling((a - 8) / (2.285 * dw));
         if (order >= int.MaxValue)
             throw new ArgumentOutOfRangeException(nameof(transitionWidth), transitionWidth, "too narrow for any filter length");
         return ((int)order + 1, beta);

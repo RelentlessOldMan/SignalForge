@@ -230,6 +230,18 @@ cases = [
     kaiser("kaiser_parameters.a21", 21, 10, 100, "A = 21: beta = 0.5842*0^0.4 + 0 = 0"),
     kaiser("kaiser_parameters.a15", 15, 10, 100, "A < 21, beta = 0"),
     kaiser("kaiser_parameters.a5_order0", 5, 10, 100, "A < 8 makes the order negative, so M = 0"),
+    *(
+        {
+            "id": f"kaiser_parameters.a{a}_width_underflows",
+            "op": "kaiser_parameters",
+            "args": {"attenuation_db": a, "transition_width": 5e-324, "sample_rate": 1000},
+            "expected": [1, 0.0],
+            "tol": {"abs": 1e-12, "rel": 1e-12},
+            "source": f"Kaiser's formulas: A = {a} <= 8 makes A - 8 <= 0, so M = max(0, ...) = 0 "
+            "for any width, even one whose 2 pi df/fs rounds to 0; A < 21, beta = 0",
+        }
+        for a in (5, 8)
+    ),
     {
         "id": "fir_response.pair",
         "op": "fir_response",
@@ -360,6 +372,13 @@ cases = [
         "kaiser_parameters",
         {"attenuation_db": 40, "transition_width": 50, "sample_rate": 100},
         "transition_width < fs/2 required",
+    ),
+    err(
+        "kaiser_parameters.width_underflows",
+        "kaiser_parameters",
+        {"attenuation_db": 60, "transition_width": 5e-324, "sample_rate": 1000},
+        "2 pi df/fs rounds to 0 with A > 8: M = (A - 8)/(2.285*0) is unbounded, so no filter "
+        "length meets it",
     ),
     err(
         "fir_response.empty_taps",

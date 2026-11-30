@@ -16,9 +16,8 @@ Updated with every chunk of work. Dates are absolute.
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
      - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
-       valid arguments: `kaiser_parameters` width `5e-324`, `lomb_scargle_frequencies`
-       oversampling `1e308`, `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C#
-       gives finite values).
+       valid arguments: `lomb_scargle_frequencies` oversampling `1e308`,
+       `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives finite values).
      - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
        consistent, not yet decided.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
@@ -4735,6 +4734,13 @@ Updated with every chunk of work. Dates are absolute.
   `T`) must be finite. 4 vectors.
   Python 12978 passed, 2 skipped; .NET 11032 passed; conformance 8204/8204 in both. Version
   2026.11.30.42.
+
+- 2026-11-30: `kaiser_parameters` with a transition width whose `Δω` rounds to 0 (`5e-324`):
+  Python divided by zero, or raised `OverflowError` from `ceil(±inf)`; C# returned 1 tap below
+  8 dB, rejected above it, and at exactly 8 dB relied on `(int)NaN` being 0. Both now give
+  `M = 0` for `A ≤ 8` before dividing and reject a zero `Δω` above 8 dB. 3 vectors.
+  Python 12981 passed, 2 skipped; .NET 11035 passed; conformance 8207/8207 in both. Version
+  2026.11.30.43.
 
 ## Not built
 

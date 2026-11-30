@@ -779,9 +779,11 @@ def kaiser_parameters(
         beta = 0.5842 * (a - 21) ** 0.4 + 0.07886 * (a - 21)
     else:
         beta = 0.0
-    order = max(0, math.ceil((a - 8) / (2.285 * dw)))
-    if order >= 2**31 - 1:
+    # A <= 8 gives M = 0 for any width; above it, a width whose dw rounds to 0 needs M = inf
+    q = 0.0 if a <= 8 else (a - 8) / (2.285 * dw) if dw > 0 else math.inf
+    if not q <= 2**31 - 2:  # ceil(q) >= 2^31 - 1
         raise ValueError("transition_width is too narrow for any filter length")
+    order = math.ceil(q)
     return order + 1, beta
 
 

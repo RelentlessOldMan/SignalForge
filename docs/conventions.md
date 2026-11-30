@@ -2971,7 +2971,9 @@ Decided in [ADR 0010](adr/0010-fir-design-streaming.md). Python: `signalforge.ds
   `A = attenuation_db` and `Δω = 2π·transition_width/fs`:
   - `β = 0.1102·(A − 8.7)` for `A > 50`; `0.5842·(A − 21)^0.4 + 0.07886·(A − 21)` for
     `21 ≤ A ≤ 50`; `0` for `A < 21`;
-  - order `M = ⌈(A − 8)/(2.285·Δω)⌉`, at least 0, and `num_taps = M + 1`.
+  - order `M = ⌈(A − 8)/(2.285·Δω)⌉`, at least 0, and `num_taps = M + 1`. `A ≤ 8` gives
+    `M = 0` for any width, even one whose `Δω` rounds to 0; above 8 dB such a width needs an
+    unbounded `M` and raises.
   - `A > 0`, `0 < transition_width < fs/2`, all finite; a `num_taps` above 2³¹ − 1 raises. For a
     high-pass, round `num_taps` up to odd.
 - **Equiripple design** (`fir_equiripple(num_taps, bands, desired, sample_rate, weights=None,
