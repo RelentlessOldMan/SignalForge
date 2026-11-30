@@ -31,3 +31,9 @@ def test_scale_changes_nothing() -> None:
 def test_rejects_a_constant_record() -> None:
     with pytest.raises(ValueError):
         sf.weighted_permutation_entropy(np.ones(10), 3)
+
+
+@pytest.mark.parametrize(("order", "delay"), [(3, 2**31 - 1), (5, 2**30), (3, 2**63)])
+def test_rejects_a_delay_past_the_record_at_any_size(order: int, delay: int) -> None:
+    with pytest.raises(ValueError):
+        sf.weighted_permutation_entropy([1.0, 3.0, 2.0, 5.0, 4.0], order, delay)

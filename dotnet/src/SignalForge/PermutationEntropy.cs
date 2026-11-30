@@ -21,7 +21,8 @@ public static partial class Measurements
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
-        int windows = samples.Length - ((order - 1) * delay);
+        // the span in long: (order - 1) delay can pass an int and wrap to a short one
+        long windows = samples.Length - ((long)(order - 1) * delay);
         if (windows < 1)
             throw new ArgumentException("samples are too short for one window", nameof(samples));
         var counts = new Dictionary<long, int>();

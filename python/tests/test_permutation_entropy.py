@@ -26,3 +26,9 @@ def test_a_sine_is_below_noise() -> None:
 def test_rejects_a_float_order() -> None:
     with pytest.raises(ValueError):
         sf.permutation_entropy([0.0, 1.0, 2.0], 2.0)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(("order", "delay"), [(3, 2**31 - 1), (5, 2**30), (3, 2**63)])
+def test_rejects_a_delay_past_the_record_at_any_size(order: int, delay: int) -> None:
+    with pytest.raises(ValueError):
+        sf.permutation_entropy([1.0, 3.0, 2.0, 5.0, 4.0], order, delay)

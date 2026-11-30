@@ -10,10 +10,6 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Integer products that wrap (ADR 0643), an unconfirmed lead from a sweep of the C# library:
-     `PermutationEntropy` and
-     `WeightedPermutationEntropy` form `(order − 1)·delay` in `int`, so a huge delay throws
-     `IndexOutOfRangeException` instead of `ArgumentException`. Probe each first.
    - Python: a few more in-order sums in older `measurements` functions (Kendall's W
      loops once per rater row; find them with a `for v in a:` followed by `+=`) still loop
      per value. Move them
@@ -4604,6 +4600,13 @@ Updated with every chunk of work. Dates are absolute.
   Python was right.
   Python 12843 passed, 2 skipped; .NET 10923 passed; conformance 8129/8129 in both. Version
   2026.11.30.24.
+
+- 2026-11-30: C# `PermutationEntropy` and `WeightedPermutationEntropy` formed
+  `(order − 1)·delay` in `int`; a delay near 2^31 wrapped it to a short span and threw
+  `IndexOutOfRangeException` instead of `ArgumentException`. The span is `long` now.
+  Python was right.
+  Python 12849 passed, 2 skipped; .NET 10927 passed; conformance 8129/8129 in both. Version
+  2026.11.30.25.
 
 ## Not built
 

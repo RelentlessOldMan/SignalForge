@@ -21,4 +21,10 @@ public class WeightedPermutationEntropyTests
     [Fact]
     public void RejectsAConstantRecord() =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.WeightedPermutationEntropy([1.0, 1.0, 1.0, 1.0], 2));
+
+    [Theory]
+    [InlineData(3, int.MaxValue)] // (order - 1) delay wraps to -2 in an int
+    [InlineData(5, 1 << 30)] // and to 0 here
+    public void RejectsADelayPastTheRecordWhenTheSpanPassesAnInt(int order, int delay) =>
+        Assert.Throws<ArgumentException>(() => Measurements.WeightedPermutationEntropy([1.0, 3.0, 2.0, 5.0, 4.0], order, delay));
 }
