@@ -11,10 +11,10 @@ public static partial class Dsp
     public static double[] MuLawCompress(ReadOnlySpan<double> samples, double mu = 255.0)
     {
         CheckMuLaw(samples, mu);
-        double den = double.LogP1(mu);
+        double den = Spectral.LogP1(mu);
         var y = new double[samples.Length];
         for (int n = 0; n < y.Length; n++)
-            y[n] = Math.Sign(samples[n]) * (double.LogP1(mu * Math.Abs(samples[n])) / den);
+            y[n] = Math.Sign(samples[n]) * (Spectral.LogP1(mu * Math.Abs(samples[n])) / den);
         return y;
     }
 
@@ -27,10 +27,10 @@ public static partial class Dsp
     public static double[] MuLawExpand(ReadOnlySpan<double> samples, double mu = 255.0)
     {
         CheckMuLaw(samples, mu);
-        double l = double.LogP1(mu);
+        double l = Spectral.LogP1(mu);
         var x = new double[samples.Length];
         for (int n = 0; n < x.Length; n++)
-            x[n] = Math.Sign(samples[n]) * (double.ExpM1(Math.Abs(samples[n]) * l) / mu);
+            x[n] = Math.Sign(samples[n]) * (Spectral.ExpM1(Math.Abs(samples[n]) * l) / mu);
         return x;
     }
 

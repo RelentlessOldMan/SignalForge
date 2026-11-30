@@ -13,6 +13,24 @@ Updated with every chunk of work. Dates are absolute.
    - C# `Resampler` forms `(count + n)·L` and `(next + i)·M` in `long`: both wrap once
      `count·L` passes 2^63, at least 2^35 inputs even at the largest table memory allows
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
+   - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
+     per function set to extremes in both runners). Worst first:
+     - Elliptic designs hang, then run out of memory, in both languages when
+       `k1 = ε_p/ε_s` rounds to 0 or 1 (attenuation one ulp above the ripple, or
+       `ripple_db = 5e-324`): the Landen loop never ends.
+     - `thiran_allpass(1e-17, 1)`: `D − N + 1` rounds to 0; Python divides by zero, C#
+       returns NaN.
+     - Valid in one language only: `auto_pan`/`phaser` with a huge rate or a tiny sample
+       rate, `fir_least_squares` with a huge sample rate. A negative `seed` is accepted by C#
+       (`new Random(−1)` is `new Random(1)`) and rejected by Python, as conventions require.
+     - Python raises ZeroDivisionError or OverflowError instead of ValueError at extreme
+       valid arguments: Chebyshev ripple or attenuation `5e-324`, `chebyshev2_lowpass`
+       cutoff `5e-324` and sample rate `1e308`, shelf and peaking `gain_db = 1e308`,
+       `kaiser_parameters` width `5e-324`, `lomb_scargle_frequencies` oversampling `1e308`,
+       `psd_confidence_interval` dof `1e300`, `1e308`, `5e-324` (C# gives finite values).
+     - Both languages return NaN silently for some extreme valid rates (tremolo, vibrato,
+       chorus, flanger, ring modulation, sample rate `5e-324` in Welch and Goertzel):
+       consistent, not yet decided.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4658,6 +4676,15 @@ Updated with every chunk of work. Dates are absolute.
   Python 12938 passed, 2 skipped; .NET 10992 passed; conformance 8164/8164 in both. Version
   2026.11.30.33.
 
+- 2026-11-30: C# μ-law compress and expand and the exponential time weighting called .NET's
+  `double.LogP1` and `double.ExpM1`, which are `Log(1 + x)` and `Exp(x) − 1`: at `mu = 1e-16`
+  compress gave NaN and expand 0 (true: the sample), at `mu = 1e-12` expand was off by 9e-5,
+  and `time_constant = 1e7` at 48 kHz was off by 8e-8. They now call the Kahan forms in
+  `Spectral`, as the rest of the library does. 5 vectors from the series in `mu` and the
+  50-digit closed form; Python (stdlib `log1p`, `expm1`) was already right.
+  Python 12943 passed, 2 skipped; .NET 10997 passed; conformance 8169/8169 in both. Version
+  2026.11.30.34.
+
 ## Not built
 
 
@@ -4669,6 +4696,9 @@ per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` po
 packaging and publishing.
 
 ## Lessons
+
+- 2026-11-30: .NET's `double.LogP1` and `double.ExpM1` are not accurate near 0; use
+  `Spectral.LogP1` and `Spectral.ExpM1`.
 
 - 2026-11-26: Never subtract two sums that agree to most digits (`n s_2/s_1 − s_1`,
   `s_2 − s_1/t`): subtract inside each term (deviations about the mean in a second pass,
