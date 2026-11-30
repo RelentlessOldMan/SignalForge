@@ -1951,13 +1951,21 @@ def kendall_w(ratings: ArrayLike) -> float:
     ties = 0
     for row in a:
         rank_sums += _mean_ranks(row)
-        counts = np.unique(row, return_counts=True)[1].astype(np.int64)
-        ties += int(np.sum(counts**3 - counts))
-    s = float(np.sum((rank_sums - m * (n + 1) / 2) ** 2))
+        # t^3 - t passes 2^63 for t past 2 097 151: Python ints, once per distinct tie length
+        lengths, times = np.unique(np.unique(row, return_counts=True)[1], return_counts=True)
+        ties += sum((t**3 - t) * k for t, k in zip(lengths.tolist(), times.tolist(), strict=True))
+    # 12S = 3 sum d^2 with d = 2R - m(n + 1) a whole number, so both sides of W are exact whole
+    # numbers, each rounded to a double once (ADR 0642)
+    d = (2.0 * rank_sums).astype(np.int64) - m * (n + 1)
+    if np.max(np.abs(d)) < 1 << 31:
+        sq = (d * d).astype(np.uint64)  # each below 2^62: its two 31-bit halves sum in int64
+        s4 = (int(np.sum(sq >> 31)) << 31) + int(np.sum(sq & ((1 << 31) - 1)))
+    else:
+        s4 = sum(v * v for v in d.tolist())
     denominator = m * m * (n**3 - n) - m * ties
     if denominator == 0:
         raise ValueError("every rater gives every item the same value")
-    return 12 * s / denominator
+    return float(3 * s4) / float(denominator)
 
 
 def cronbach_alpha(scores: ArrayLike) -> float:

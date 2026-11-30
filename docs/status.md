@@ -4570,6 +4570,15 @@ Updated with every chunk of work. Dates are absolute.
   Python 12827 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
   2026.11.30.20.
 
+- 2026-11-30: Kendall's W counted ties, and in C# formed its denominator, in 64-bit integers
+  that wrap past 2^63: two raters of 1.4 million items in the same order gave −1.47 in C#,
+  and a rater tying 2.1 million items gave 123 in C# and 0.167 in Python, where W is 1/2.
+  Python summed S pairwise, C# in order, so large inputs differed in the last digits. Now
+  12S and the denominator are exact whole numbers, each rounded once, then divided
+  (ADR 0642), the same double in both.
+  Python 12831 passed, 2 skipped; .NET 10911 passed; conformance 8129/8129 in both. Version
+  2026.11.30.21.
+
 ## Not built
 
 

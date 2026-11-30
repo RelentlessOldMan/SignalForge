@@ -477,8 +477,10 @@ rule for code not written yet.
 - **Kendall's W** ([ADR 0379](adr/0379-kendall-w.md); `kendall_w(ratings)`, C#
   `Measurements.KendallW`): rows are raters, columns items; each row ranked from 1 with mean
   ranks; `R_j` the column sums of the ranks, `S = Σ(R_j − m(n + 1)/2)²`, `T = Σ(t³ − t)` per
-  rater; `W = 12S/(m²(n³ − n) − mΣT)`. Real, finite, 2-D; `m ≥ 2`, `n ≥ 2`; not every row
-  constant. **(implemented)**
+  rater; `W = 12S/(m²(n³ − n) − mΣT)`. `12S = 3Σd_j²` with `d_j = 2R_j − m(n + 1)`; it and
+  the denominator are exact whole numbers, each rounded to a double once, then divided
+  ([ADR 0642](adr/0642-kendall-w-exact.md)). Real, finite, 2-D; `m ≥ 2`, `n ≥ 2`; not every
+  row constant. **(implemented)**
 - **Cronbach's alpha** ([ADR 0380](adr/0380-cronbach-alpha.md); `cronbach_alpha(scores)`, C#
   `Measurements.CronbachAlpha`): rows are items, columns subjects; `σ_i²` the sample variance
   (`N − 1`) of row `i`, `σ_t²` that of the column sums; `α = k/(k − 1)(1 − Σσ_i²/σ_t²)`.

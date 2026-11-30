@@ -20,7 +20,7 @@ public static partial class Measurements
         if (n < 2)
             throw new ArgumentException("ratings must have at least 2 items (columns)", nameof(ratings));
         var rankSums = new double[n];
-        long ties = 0;
+        Int128 ties = 0; // t^3 - t passes 2^63 for t past 2 097 151
         foreach (double[] row in ratings)
         {
             if (row is null || row.Length != n)
@@ -40,18 +40,24 @@ public static partial class Measurements
                 int k = i;
                 while (k + 1 < n && sorted[k + 1] == sorted[i])
                     k++;
-                long t = k - i + 1;
+                Int128 t = k - i + 1;
                 ties += t * t * t - t;
                 i = k + 1;
             }
         }
-        double centre = m * (n + 1) / 2.0, s = 0;
+        // 12S = 3 sum d^2 with d = 2R - m(n + 1) a whole number, so both sides of W are exact
+        // whole numbers, each rounded to a double once (ADR 0642)
+        long twiceCentre = (long)m * (n + 1);
+        Int128 s4 = 0;
         foreach (double r in rankSums)
-            s += (r - centre) * (r - centre);
-        long nn = n;
-        long denominator = (long)m * m * (nn * nn * nn - nn) - m * ties;
+        {
+            Int128 d = (long)(2 * r) - twiceCentre;
+            s4 += d * d;
+        }
+        Int128 nn = n;
+        Int128 denominator = (Int128)m * m * (nn * nn * nn - nn) - m * ties;
         if (denominator == 0)
             throw new ArgumentException("every rater gives every item the same value", nameof(ratings));
-        return 12 * s / denominator;
+        return (double)(3 * s4) / (double)denominator;
     }
 }
