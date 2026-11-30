@@ -63,6 +63,7 @@ CALLS: dict[str, Callable[[int], object]] = {
     "cramer_von_mises": lambda n: sf.cramer_von_mises(_dists(n), _dists(n, 1)),
     "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
     "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
+    "rarefied_richness": lambda n: sf.rarefied_richness(_counts(n), 5),
     "brillouin_index": lambda n: sf.brillouin_index(_counts(n)),
     "brillouin_evenness": lambda n: sf.brillouin_evenness(_counts(n)),
     "brier_score": lambda n: sf.brier_score(_outcomes(n), np.array(_dists(n)) / 6),
@@ -393,3 +394,19 @@ def test_chao_wang_jost_series_carries_power_sum_and_step_across_blocks() -> Non
         m += 1
     assert m > 100 * 56
     assert _singleton_series(q, 0.5, total) == part
+
+
+def test_rarefied_richness_matches_a_left_to_right_loop_past_one_block() -> None:
+    # each kind's ratios are multiplied in blocks of 2^20; the first kind runs past one block
+    # with a product far from 0, so the next block carries it on
+    x = [1048580.0, 3.0, 0.0, 5.0]
+    total = sum(x)
+    draws = 3
+    acc = 0.0
+    for value in x:
+        if value > 0:
+            miss = 1.0
+            for j in range(int(value)):
+                miss *= (total - draws - j) / (total - j)
+            acc += 1.0 - miss
+    assert sf.rarefied_richness(x, draws) == acc

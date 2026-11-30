@@ -6889,26 +6889,29 @@ def rarefied_richness(samples: ArrayLike, size: int) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
     if draws > total:
         raise ValueError("size must be at most the total")
-    acc = 0.0
-    for value in vals:
-        if value > 0:
-            miss = 1.0
-            for j in range(int(value)):
-                miss *= (total - draws - j) / (total - j)
-                if miss == 0:
-                    break
-            acc += 1.0 - miss
-    return acc
+    # each kind's chance of being missed, its ratios multiplied in order in blocks of 2^20
+    # (ADR 0623); once a product reaches 0 it stays 0, as the loop that stopped there gave
+    v = x[x > 0].astype(np.int64)
+    first = np.cumsum(v) - v
+    steps = int(np.sum(v))
+    miss = np.ones(v.size)
+    for b in range(0, steps, 1 << 20):
+        at = np.arange(b, min(b + (1 << 20), steps), dtype=np.int64)
+        kind = np.searchsorted(first, at, side="right") - 1
+        j = (at - first[kind]).astype(np.float64)
+        r = (total - draws - j) / (total - j)
+        starts = np.flatnonzero(np.diff(kind, prepend=-1))
+        kinds = kind[starts]
+        r[starts] = miss[kinds] * r[starts]  # a kind's product carries on from the last block
+        miss[kinds] = np.multiply.reduceat(r, starts)
+    return _ordered_sum(1.0 - miss)
 
 
 def chao_jost_coverage(samples: ArrayLike) -> float:
