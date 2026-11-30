@@ -1,7 +1,8 @@
 """The index functions of ADRs 0607-0620, the divergences and distances between two records,
-and the concentration, diversity, evenness and richness indices and entropy estimators sum in
-record order without a Python loop per value (ADR 0623): the Python lines they run do not grow
-with the input, and each sum is bit for bit the left-to-right sum the C# library takes."""
+and the concentration, diversity, evenness and richness indices, entropy estimators and
+diversity profiles sum in record order without a Python loop per value (ADR 0623): the Python
+lines they run do not grow with the input, and each sum is bit for bit the left-to-right sum the
+C# library takes."""
 
 from __future__ import annotations
 
@@ -97,6 +98,23 @@ CALLS: dict[str, Callable[[int], object]] = {
     "jackknife_entropy": lambda n: sf.jackknife_entropy(_counts(n)),
     "grassberger_entropy": lambda n: sf.grassberger_entropy(_counts(n)),
     "hutcheson_t": lambda n: sf.hutcheson_t(_counts(n), _counts(n + 1)),
+    "bonachela_entropy": lambda n: sf.bonachela_entropy(_counts(n)),
+    # every count from 1 to 8 present, so the products, one pass per distinct count, are the same
+    "zhang_entropy": lambda n: sf.zhang_entropy([float(v) for v in range(1, 9)] + _counts(n)),
+    # no singletons: with them, a series runs about as many steps as the total (status.md)
+    "chao_wang_jost_entropy": lambda n: sf.chao_wang_jost_entropy(
+        [2.0 if v == 1 else v for v in _counts(n)]
+    ),
+    "hill_number_1_0": lambda n: sf.hill_number(_counts(n), 1.0),
+    "hill_number_0_7": lambda n: sf.hill_number(_counts(n), 0.7),
+    "hill_number_2_5": lambda n: sf.hill_number(_counts(n), 2.5),
+    "renyi_diversity_1_0": lambda n: sf.renyi_diversity(_counts(n), 1.0),
+    "renyi_diversity_0_7": lambda n: sf.renyi_diversity(_counts(n), 0.7),
+    "renyi_diversity_2_5": lambda n: sf.renyi_diversity(_counts(n), 2.5),
+    "tsallis_diversity_1_0": lambda n: sf.tsallis_diversity(_counts(n), 1.0),
+    "tsallis_diversity_2_5": lambda n: sf.tsallis_diversity(_counts(n), 2.5),
+    "patil_taillie_diversity_0_0": lambda n: sf.patil_taillie_diversity(_counts(n), 0.0),
+    "patil_taillie_diversity_1_5": lambda n: sf.patil_taillie_diversity(_counts(n), 1.5),
 }
 
 
@@ -245,3 +263,19 @@ def test_overflow_is_as_quiet_as_a_loop(name: str) -> None:
     )
     expected = (total - math.sqrt(sq)) / rest
     assert r == expected or (math.isnan(r) and math.isnan(expected))
+
+
+def test_bonachela_matches_a_left_to_right_loop_past_one_block() -> None:
+    # the running harmonic sum is taken in blocks of 2^20 terms, each carrying on the last
+    x = [1048577.0, 3.0, 0.0, 1048575.0]
+    total = sum(x)
+    harm = 0.0
+    marks = {}
+    for j in range(1, int(total) + 3):
+        harm += 1.0 / j
+        marks[j] = harm
+    acc = 0.0
+    for v in x:
+        if v > 0:
+            acc += (v + 1.0) * (harm - marks[int(v) + 1])
+    assert sf.bonachela_entropy(x) == acc / (total + 2.0)

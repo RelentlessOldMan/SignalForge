@@ -10,10 +10,11 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: about 25 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the beta and overlap indices, the diversity profiles, and
-     others; Brillouin's log-factorial sums need ranges chunked across values; find them
-     with a `for v in a:` followed by `+=`) and one in `dsp` still loop per value. Move them
+   - Python: about 20 more in-order sums in older `measurements` functions (Kendall's W,
+     Cohen's d, Glass's delta, the beta and overlap indices, and others; Chao–Wang–Jost's
+     singleton series runs about `total` steps in Python; Brillouin's log-factorial sums need
+     ranges chunked across values; find them with a `for v in a:` followed by `+=`) and one in
+     `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
@@ -4477,6 +4478,15 @@ Updated with every chunk of work. Dates are absolute.
   half the largest count (at most 5 million doubles).
   Python 12746 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
   2026.11.30.7.
+
+- 2026-11-30: the diversity profiles (Hill number, Rényi, Tsallis and Patil–Taillie
+  diversity) and the Bonachela, Zhang and Chao–Wang–Jost entropies sum in order without a
+  Python loop per value (ADR 0623), bit for bit as before on 10500 random inputs, past one
+  block of the running harmonic sum, and on both of Chao–Wang–Jost's branches. Running
+  harmonic sums are taken in blocks of 2^20 terms; Zhang's products by `np.cumprod`, once
+  per distinct count.
+  Python 12760 passed, 2 skipped; .NET 10894 passed; conformance 8115/8115 in both. Version
+  2026.11.30.8.
 
 ## Not built
 

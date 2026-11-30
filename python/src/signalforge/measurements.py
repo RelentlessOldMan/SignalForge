@@ -7205,25 +7205,14 @@ def bonachela_entropy(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000_000:
         raise ValueError("samples must total at most 10 000 000")
-    need = {int(value) + 1 for value in vals if value > 0}
-    marks: dict[int, float] = {}
-    harm = 0.0
-    for j in range(1, int(total) + 3):
-        harm += 1.0 / j
-        if j in need:
-            marks[j] = harm
-    acc = 0.0
-    for value in vals:
-        if value > 0:
-            acc += (value + 1.0) * (harm - marks[int(value) + 1])
+    v = x[x > 0]
+    harm, marks = _harmonic(int(total) + 2, v.astype(np.int64) + 1)
+    acc = _ordered_sum((v + 1.0) * (harm - marks))
     return acc / (total + 2.0)
 
 
@@ -7246,29 +7235,21 @@ def zhang_entropy(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000:
         raise ValueError("samples must total at most 10 000")
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    inner: dict[float, float] = {}
-    acc = 0.0
-    for value in vals:
-        if value > 0:
-            if value not in inner:
-                prod = 1.0
-                part = 0.0
-                for step in range(1, int(total - value) + 1):
-                    prod *= 1.0 - (value - 1.0) / (total - step)
-                    part += prod / step
-                inner[value] = part
-            acc += value / total * inner[value]
-    return acc
+    v = x[x > 0]
+    kinds, which = np.unique(v, return_inverse=True)
+    inner = np.empty(kinds.size)
+    for i, value in enumerate(kinds.tolist()):  # once per distinct count
+        steps = np.arange(1, int(total - value) + 1)
+        prod = np.cumprod(1.0 - (value - 1.0) / (total - steps))  # multiplied in order
+        inner[i] = _ordered_sum(prod / steps)
+    return _ordered_sum(v / total * inner[which])
 
 
 def chao_wang_jost_entropy(samples: ArrayLike) -> float:
@@ -7291,36 +7272,18 @@ def chao_wang_jost_entropy(samples: ArrayLike) -> float:
         raise ValueError("samples must be at least 0")
     if np.any(x != np.floor(x)):
         raise ValueError("samples must be whole numbers")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
     if total > 10_000:
         raise ValueError("samples must total at most 10 000")
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    ones = 0
-    twos = 0
-    need: set[int] = set()
-    for value in vals:
-        if value == 1:
-            ones += 1
-        elif value == 2:
-            twos += 1
-        if 0 < value < total:
-            need.add(int(value) - 1)
-    marks: dict[int, float] = {0: 0.0}
-    harm = 0.0
-    for j in range(1, int(total)):
-        harm += 1.0 / j
-        if j in need:
-            marks[j] = harm
-    acc = 0.0
-    for value in vals:
-        if 0 < value < total:
-            acc += value / total * (harm - marks[int(value) - 1])
+    ones = int(np.count_nonzero(x == 1))
+    twos = int(np.count_nonzero(x == 2))
+    v = x[(x > 0) & (x < total)]
+    harm, marks = _harmonic(int(total) - 1, v.astype(np.int64) - 1)
+    acc = _ordered_sum(v / total * (harm - marks))
     if ones == 0:
         return acc
     if twos > 0:
@@ -7341,9 +7304,8 @@ def chao_wang_jost_entropy(samples: ArrayLike) -> float:
             m += 1
         rest = q * part
     else:
-        for step in range(1, int(total)):
-            w *= q
-            part += w / step
+        steps = np.arange(1, int(total))
+        part = _ordered_sum(np.cumprod(np.full(steps.size, q)) / steps)  # w multiplied in order
         rest = q ** (1.0 - total) * (-math.log(a) - part)
     return acc + ones / total * rest
 
@@ -7368,29 +7330,20 @@ def hill_number(samples: ArrayLike, order: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    shares = [a / total for a in vals if a > 0]
+    shares = x[x > 0] / total
     if q == 0:
-        return float(len(shares))
+        return float(shares.size)
     if q == 1:
-        acc = 0.0
-        for p in shares:
-            acc += p * math.log(p)
+        acc = _ordered_sum(shares * np.log(shares))
         return math.exp(-acc)
     if abs(q - 1.0) < 0.5:
-        s = 0.0
-        for p in shares:
-            s += p * math.expm1((q - 1.0) * math.log(p))
+        s = _ordered_sum(shares * np.expm1((q - 1.0) * np.log(shares)))
         return math.exp(math.log1p(s) / (1.0 - q))
-    m = max(shares)
-    t = 0.0
-    for p in shares:
-        t += (p / m) ** q
+    m = float(np.max(shares))
+    t = _ordered_sum(_pow(shares / m, q))
     return math.exp((q * math.log(m) + math.log(t)) / (1.0 - q))
 
 
@@ -7423,21 +7376,13 @@ def patil_taillie_diversity(samples: ArrayLike, beta: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    shares = [a / total for a in vals if a > 0]
-    acc = 0.0
+    shares = x[x > 0] / total
     if b == 0:
-        for p in shares:
-            acc += p * math.log(p)
-        return -acc
-    for p in shares:
-        acc += p * math.expm1(b * math.log(p))
-    return -acc / b
+        return -_ordered_sum(shares * np.log(shares))
+    return -_ordered_sum(shares * np.expm1(b * np.log(shares))) / b
 
 
 def renyi_diversity(samples: ArrayLike, order: float) -> float:
@@ -7460,29 +7405,20 @@ def renyi_diversity(samples: ArrayLike, order: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    shares = [a / total for a in vals if a > 0]
+    shares = x[x > 0] / total
     if q == 0:
-        return math.log(len(shares))
+        return math.log(shares.size)
     if q == 1:
-        acc = 0.0
-        for p in shares:
-            acc += p * math.log(p)
+        acc = _ordered_sum(shares * np.log(shares))
         return -acc
     if abs(q - 1.0) < 0.5:
-        s = 0.0
-        for p in shares:
-            s += p * math.expm1((q - 1.0) * math.log(p))
+        s = _ordered_sum(shares * np.expm1((q - 1.0) * np.log(shares)))
         return math.log1p(s) / (1.0 - q)
-    m = max(shares)
-    t = 0.0
-    for p in shares:
-        t += (p / m) ** q
+    m = float(np.max(shares))
+    t = _ordered_sum(_pow(shares / m, q))
     return (q * math.log(m) + math.log(t)) / (1.0 - q)
 
 
@@ -7517,22 +7453,14 @@ def tsallis_diversity(samples: ArrayLike, order: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
-    vals = [float(a) for a in x]
-    total = 0.0
-    for a in vals:
-        total += a
+    total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    shares = [a / total for a in vals if a > 0]
-    acc = 0.0
+    shares = x[x > 0] / total
     if q == 1:
-        for p in shares:
-            acc += p * math.log(p)
-        return -acc
+        return -_ordered_sum(shares * np.log(shares))
     b = q - 1.0
-    for p in shares:
-        acc += p * math.expm1(b * math.log(p))
-    return -acc / b
+    return -_ordered_sum(shares * np.expm1(b * np.log(shares))) / b
 
 
 def tsallis_evenness(samples: ArrayLike, order: float) -> float:
@@ -8984,6 +8912,22 @@ def _pow(x: np.ndarray, a: float) -> np.ndarray:
     last bit; an array of exponents makes it call pow for each value."""
     out: np.ndarray = np.power(x, np.full_like(x, a))
     return out
+
+
+def _harmonic(top: int, at: NDArray[np.int64]) -> tuple[float, NDArray[np.float64]]:
+    """``H(top)`` and ``H(j)`` for each ``j`` in ``at`` (from 0 to ``top``), ``H(j)`` the sum of
+    ``1/i`` over ``i`` from 1 to ``j`` in order, as a loop adds them; in blocks of 2^20 terms."""
+    out = np.zeros(at.shape)
+    harm = 0.0
+    for lo in range(1, top + 1, 2**20):
+        hi = min(lo + 2**20, top + 1)
+        run = 1.0 / np.arange(lo, hi)
+        run[0] = harm + run[0]
+        np.cumsum(run, out=run)
+        sel = (at >= lo) & (at < hi)
+        out[sel] = run[at[sel] - lo]
+        harm = float(run[-1])
+    return harm, out
 
 
 def _ordered_sum(t: NDArray[np.float64], start: float = 0.0) -> float:
