@@ -7,10 +7,9 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Both languages: scale probes outside the measurement module (signal arguments times
-     2^±664 and 2^±996, real and complex) flag `qpsk_demap_llr` and `psk8_demap_llr` (NaN
-     when huge). Fix as in ADRs 0624–0635, with exact power-of-2 `huge` and `tiny` vectors. The clippers, gates,
+     2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
-     faults. Done: ADRs 0633 and 0634, and every function the measurement probes flagged.
+     faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
    - Python: about 76 more in-order sums in older `measurements` functions (Kendall's W,
      Cohen's d, Glass's delta, the divergences and distances, the concentration, diversity
      and evenness indices, and others; find them with a `for v in a:` followed by `+=`) and
@@ -4412,6 +4411,13 @@ Updated with every chunk of work. Dates are absolute.
   `samples_huge` and `samples_tiny` vectors.
   Python 12670 passed, 2 skipped; .NET 10879 passed; conformance 8100/8100 in both. Version
   2026.11.26.29.
+
+- 2026-11-30: review fix, soft-demap distances against the nearest point (ADR 0636). The four
+  LLR demappers lost `ε·|y|` of relative accuracy at large symbols (59% at 1e16, NaN from
+  1e155) and underflowed near 2^−1000. The distance difference is now taken against the
+  nearest point at a power-of-2 scale of `y`. Seven new `by_hand` vectors.
+  Python 12677 passed, 2 skipped; .NET 10886 passed; conformance 8107/8107 in both. Version
+  2026.11.30.0.
 
 ## Not built
 

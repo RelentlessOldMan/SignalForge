@@ -222,25 +222,47 @@ public static class Modulation
         foreach (Complex s in symbols)
             if (!double.IsFinite(s.Real) || !double.IsFinite(s.Imaginary))
                 throw new ArgumentException("symbols must be finite", nameof(symbols));
+        // |y − p|² − |y − c|² = 2^(e+1)·f_p for c the nearest point, with y = y′·2^e and
+        // f_p = ((p + c)·2^(−e−1) − y′)·(p − c) by parts: no overflow, and no rounding of y
+        // against the points (ADR 0636).
+        int j = Math.ILogB(noiseVariance);
+        double scale = Math.ScaleB(noiseVariance, -j);
         var llr = new double[k * symbols.Length];
         Span<double> min0 = stackalloc double[k], min1 = stackalloc double[k];
         for (int n = 0; n < symbols.Length; n++)
         {
+            double top = Math.Max(Math.Abs(symbols[n].Real), Math.Abs(symbols[n].Imaginary));
+            int e = Math.Max(top > 0 ? Math.ILogB(top) : 0, -1000);
+            double yr = Math.ScaleB(symbols[n].Real, -e), yi = Math.ScaleB(symbols[n].Imaginary, -e);
+            double h = Math.ScaleB(1.0, -e - 1);
+            int c = 0;
+            double best = double.PositiveInfinity;
+            for (int m = 0; m < points.Length; m++)
+            {
+                double pr = points[m].Real, pi = points[m].Imaginary;
+                double a = (pr * h - yr) * pr + (pi * h - yi) * pi;
+                if (a < best)
+                {
+                    c = m;
+                    best = a;
+                }
+            }
+            double cr = points[c].Real, ci = points[c].Imaginary;
             min0.Fill(double.PositiveInfinity);
             min1.Fill(double.PositiveInfinity);
             for (int m = 0; m < points.Length; m++)
             {
-                double dr = symbols[n].Real - points[m].Real, di = symbols[n].Imaginary - points[m].Imaginary;
-                double d2 = dr * dr + di * di;
+                double pr = points[m].Real, pi = points[m].Imaginary;
+                double f = ((pr + cr) * h - yr) * (pr - cr) + ((pi + ci) * h - yi) * (pi - ci);
                 for (int i = 0; i < k; i++)
                 {
                     Span<double> mins = ((m >> (k - 1 - i)) & 1) == 1 ? min1 : min0;
-                    if (d2 < mins[i])
-                        mins[i] = d2;
+                    if (f < mins[i])
+                        mins[i] = f;
                 }
             }
             for (int i = 0; i < k; i++)
-                llr[n * k + i] = (min1[i] - min0[i]) / noiseVariance;
+                llr[n * k + i] = Math.ScaleB((min1[i] - min0[i]) / scale, e + 1 - j);
         }
         return llr;
     }

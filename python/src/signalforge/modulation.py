@@ -150,15 +150,27 @@ def _demap_llr(
     nv = real(noise_variance, "noise_variance")
     if not nv > 0:
         raise ValueError("noise_variance must be positive and finite")
-    dr = s.real[:, None] - points.real[None, :]
-    di = s.imag[:, None] - points.imag[None, :]
-    d2 = dr * dr + di * di
+    # |y - p|^2 - |y - c|^2 = 2^(e+1) f_p for c the nearest point, with y = y' 2^e and
+    # f_p = ((p + c) 2^(-e-1) - y') (p - c) by parts: no overflow, and no rounding of y against
+    # the points (ADR 0636)
+    top = np.maximum(np.abs(s.real), np.abs(s.imag))
+    e = np.maximum(np.where(top > 0, np.frexp(top)[1] - 1, 0), -1000)
+    yr, yi = np.ldexp(s.real, -e)[:, None], np.ldexp(s.imag, -e)[:, None]
+    h = np.ldexp(1.0, -e - 1)[:, None]
+    pr, pi = points.real[None, :], points.imag[None, :]
+    c = np.argmin((pr * h - yr) * pr + (pi * h - yi) * pi, axis=1)
+    cr, ci = points.real[c][:, None], points.imag[c][:, None]
+    f = ((pr + cr) * h - yr) * (pr - cr) + ((pi + ci) * h - yi) * (pi - ci)
+    j = math.frexp(nv)[1] - 1
+    m = math.ldexp(nv, -j)
     labels = np.arange(points.size)
     out = np.empty((s.size, k))
     for i in range(k):
         one = ((labels >> (k - 1 - i)) & 1) == 1
         if s.size:
-            out[:, i] = (d2[:, one].min(axis=1) - d2[:, ~one].min(axis=1)) / nv
+            with np.errstate(over="ignore"):  # an LLR past the largest double is ±inf, as in IEEE
+                d = (f[:, one].min(axis=1) - f[:, ~one].min(axis=1)) / m
+                out[:, i] = np.ldexp(d, e + 1 - j)
     return out.reshape(-1)
 
 

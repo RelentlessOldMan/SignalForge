@@ -2738,7 +2738,9 @@ C#: `Measurements.AmAmPm`.
   `LLR = (min_{s: bᵢ=1} |y − s|² − min_{s: bᵢ=0} |y − s|²) / noise_variance` over the
   constellation's points, so **positive means bit 0 is likelier** and the hard decision is the
   sign (0 counts as bit 0). `noise_variance` is `N0 = E|n|²` of the complex noise (both parts
-  together), positive and finite. `|y − s|²` is `Δre·Δre + Δim·Δim`. Symbols must be finite.
+  together), positive and finite. Symbols must be finite. The difference of two distances is
+  taken against the nearest point at a power-of-2 scale of `y`
+  ([ADR 0636](adr/0636-soft-demap-distances-against-the-nearest-point.md)).
   The exact LLR, `ln(Σ_{bᵢ=0} e^{−|y−s|²/N0} / Σ_{bᵢ=1} e^{−|y−s|²/N0})`, differs from this by at
   most `ln(M/2)`; for QPSK they are equal, `2√2·Re(y)/N0` and `2√2·Im(y)/N0`. **(implemented)**
 - **FSK** ([ADR 0054](adr/0054-fsk.md)): `order` `M` is 2, 4, 8 or 16, `k = log2 M` bits per
