@@ -1452,14 +1452,16 @@ rule for code not written yet.
   **(implemented)**
 - **Balanced-variation part of the Bray–Curtis dissimilarity**
   ([ADR 0582](adr/0582-bray-curtis-balanced.md); `bray_curtis_balanced(x, y)`, C#
-  `Measurements.BrayCurtisBalanced`): with both records divided by the larger of their
-  maxima, `A = Σ min(x_i, y_i)`, `B = Σ (x_i − min)`, `C = Σ (y_i − min)` in index order,
-  `min(B, C)/(A + min(B, C))`. Records as for Pianka's niche overlap. **(implemented)**
+  `Measurements.BrayCurtisBalanced`): with both records scaled by `2^−k` as for Horn's
+  overlap ([ADR 0641](adr/0641-bray-curtis-parts-far-apart.md)), `A = Σ min(x_i, y_i)`,
+  `B = Σ (x_i − min)`, `C = Σ (y_i − min)` in index order, `min(B, C)/(A + min(B, C))`.
+  Records as for Pianka's niche overlap; a record that sums to 0 at that scale is
+  `invalid_argument`. **(implemented)**
 - **Abundance-gradient part of the Bray–Curtis dissimilarity**
   ([ADR 0583](adr/0583-bray-curtis-gradient.md); `bray_curtis_gradient(x, y)`, C#
   `Measurements.BrayCurtisGradient`): with `A`, `B`, `C` as for the balanced-variation part,
-  `|B − C|·A/((2A + B + C)(A + min(B, C)))`. Records as for Pianka's niche overlap.
-  **(implemented)**
+  `(|B − C|/(2A + B + C))·(A/(A + min(B, C)))`, two ratios so no product leaves the double
+  range (ADR 0641). Records as for the balanced-variation part. **(implemented)**
 - **Podani's replacement part of the Jaccard dissimilarity**
   ([ADR 0584](adr/0584-podani-replacement.md); `podani_replacement(x, y)`, C#
   `Measurements.PodaniReplacement`): with `a` the kinds above 0 in both records and `b`, `c`

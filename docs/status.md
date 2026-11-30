@@ -16,10 +16,6 @@ Updated with every chunk of work. Dates are absolute.
      ranges chunked across values; find them with a `for v in a:` followed by `+=`) and one in
      `dsp` still loop per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
-   - Bray–Curtis balanced and gradient parts (ADR 0582, 0583): both records are divided by
-     the larger top, so `x = [5e299]`, `y = [1e−300]` makes the shared part 0 and the
-     result 0/0, `ZeroDivisionError` in Python. Check C# and the other abundance-based beta
-     indices; scale by a power of 2 only as far as needed, as Horn's overlap (ADR 0640).
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4518,6 +4514,14 @@ Updated with every chunk of work. Dates are absolute.
   inputs each. Presence counts are exact integer counts.
   Python 12802 passed, 2 skipped; .NET 10900 passed; conformance 8121/8121 in both. Version
   2026.11.30.12.
+
+- 2026-11-30: the Bray–Curtis balanced and gradient parts with values far apart in size
+  (ADR 0641): `x = [5e299]`, `y = [1e−300]` gave 0/0 (`ZeroDivisionError` in Python, NaN in
+  C#); the records are now scaled by a power of 2 only as far as needed, and the gradient
+  part is two ratios. Ružička's parts keep the division, which cannot hurt them.
+  Limitation: a record that rounds to 0 at the other's scale is `invalid_argument`.
+  Python 12810 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
+  2026.11.30.13.
 
 ## Not built
 

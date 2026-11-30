@@ -7888,11 +7888,17 @@ def bray_curtis_balanced(x: ArrayLike, y: ArrayLike) -> float:
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = max(float(np.max(xv)), float(np.max(yv)))
-    lo = np.minimum(xv, yv)
-    shared = _ordered_sum(lo / m)
-    only_x = _ordered_sum((xv - lo) / m)
-    only_y = _ordered_sum((yv - lo) / m)
+    # scaled by a power of 2, and only so far that the totals stay finite (ADR 0641)
+    top = max(float(np.max(xv)), float(np.max(yv)))
+    k = max(0, math.frexp(top)[1] + xv.size.bit_length() + 1 - 1023)
+    xs = np.ldexp(xv, -k)
+    ys = np.ldexp(yv, -k)
+    lo = np.minimum(xs, ys)
+    only_x = _ordered_sum(xs - lo)
+    only_y = _ordered_sum(ys - lo)
+    shared = _ordered_sum(lo)
+    if shared + only_x == 0 or shared + only_y == 0:
+        raise ValueError("x and y are too far apart in size: one sums to 0 at the other's scale")
     least = min(only_x, only_y)
     return least / (shared + least)
 
@@ -7921,14 +7927,21 @@ def bray_curtis_gradient(x: ArrayLike, y: ArrayLike) -> float:
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = max(float(np.max(xv)), float(np.max(yv)))
-    lo = np.minimum(xv, yv)
-    shared = _ordered_sum(lo / m)
-    only_x = _ordered_sum((xv - lo) / m)
-    only_y = _ordered_sum((yv - lo) / m)
+    # scaled by a power of 2, and only so far that the totals stay finite (ADR 0641)
+    top = max(float(np.max(xv)), float(np.max(yv)))
+    k = max(0, math.frexp(top)[1] + xv.size.bit_length() + 1 - 1023)
+    xs = np.ldexp(xv, -k)
+    ys = np.ldexp(yv, -k)
+    lo = np.minimum(xs, ys)
+    only_x = _ordered_sum(xs - lo)
+    only_y = _ordered_sum(ys - lo)
+    shared = _ordered_sum(lo)
+    if shared + only_x == 0 or shared + only_y == 0:
+        raise ValueError("x and y are too far apart in size: one sums to 0 at the other's scale")
     least = min(only_x, only_y)
-    num = abs(only_x - only_y) * shared
-    return num / ((2.0 * shared + (only_x + only_y)) * (shared + least))
+    # two ratios, so no product leaves the double range (ADR 0641)
+    gap = abs(only_x - only_y) / (2.0 * shared + (only_x + only_y))
+    return gap * (shared / (shared + least))
 
 
 def podani_replacement(x: ArrayLike, y: ArrayLike) -> float:
