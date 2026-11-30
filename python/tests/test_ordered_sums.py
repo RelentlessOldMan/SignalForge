@@ -2,8 +2,8 @@
 concentration, diversity, evenness and richness indices, entropy estimators, diversity profiles,
 overlap, selection and beta indices, Cohen's d, Glass's delta, the Brier score and log loss sum
 in record order, and the Chebyshev distance takes its largest, without a Python loop per value
-(ADR 0623), as does the moving RMS: the Python lines they run do not grow with the input, and
-each sum is bit for bit the left-to-right sum the C# library takes."""
+(ADR 0623), as do the moving RMS and average: the Python lines they run do not grow with the
+input, and each sum is bit for bit the left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
@@ -411,9 +411,10 @@ def test_rarefied_richness_matches_a_left_to_right_loop_past_one_block() -> None
     assert sf.rarefied_richness(x, draws) == acc
 
 
-def test_moving_rms_lines_do_not_grow_with_the_input() -> None:
+@pytest.mark.parametrize("name", ["moving_rms", "moving_average"])
+def test_dsp_window_lines_do_not_grow_with_the_input(name: str) -> None:
     def call(n: int) -> object:
-        return sf.moving_rms(_dists(n), 5)
+        return getattr(sf, name)(_dists(n), 5)
 
     small = _lines_in_measurements(lambda: call(8), dsp.__file__)
     large = _lines_in_measurements(lambda: call(800), dsp.__file__)
@@ -439,3 +440,21 @@ def test_moving_rms_matches_a_left_to_right_loop_past_one_block() -> None:
             acc += t * t
         want.append(math.ldexp(math.sqrt(acc / m), e))
     assert sf.moving_rms(x, m).tolist() == want
+
+
+def test_moving_average_matches_a_left_to_right_loop_past_one_block() -> None:
+    # windows of 3000 run 349 to a block of 2^20 values, so 1000 samples take three blocks;
+    # each window's sum starts from its first sample, so a window of -0 alone stays -0
+    rng = np.random.default_rng(8)
+    m = 3000
+    x = rng.normal(size=1000) * np.ldexp(1.0, rng.integers(-60, 60, 1000))
+    x[0] = -0.0
+    for c in (x, x + 1j * rng.normal(size=1000)):
+        want = []
+        for n in range(c.size):
+            acc = c[max(0, n - m + 1)]
+            for k in range(max(0, n - m + 1) + 1, n + 1):
+                acc = acc + c[k]
+            want.append(acc / m)
+        got = sf.moving_average(c, m)
+        assert got.tobytes() == np.array(want, dtype=c.dtype).tobytes()

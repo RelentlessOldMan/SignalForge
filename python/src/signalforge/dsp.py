@@ -4122,13 +4122,13 @@ def moving_average(samples: ArrayLike, length: int) -> NDArray[np.complex128] | 
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    # -0 before the start leaves each window's sum as it was, signed zeros too: -0 + v is v
+    a = np.concatenate((np.full(m - 1, -0.0, dtype=x.dtype), x))
     y: NDArray[Any] = np.empty_like(x)
-    for n in range(x.size):
-        start = max(0, n - m + 1)
-        acc = x[start]
-        for k in range(start + 1, n + 1):
-            acc = acc + x[k]
-        y[n] = acc / m
+    rows = max(1, (1 << 20) // m)
+    for b in range(0, x.size, rows):
+        w = np.lib.stride_tricks.sliding_window_view(a, m)[b : b + rows]
+        y[b : b + rows] = np.cumsum(w, axis=1)[:, -1] / m  # in order along each window
     return y
 
 

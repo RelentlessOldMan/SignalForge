@@ -11,8 +11,8 @@ Updated with every chunk of work. Dates are absolute.
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
    - Python: a few more in-order sums in older `measurements` functions (Kendall's W
-     loops once per rater row; find them with a `for v in a:` followed by `+=`) and
-     `dsp.moving_average` (every value of every window) still loop per value. Move them
+     loops once per rater row; find them with a `for v in a:` followed by `+=`) still loop
+     per value. Move them
      to `_ordered_sum` (ADR 0623) in batches, comparing results bit for bit with the old code.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
@@ -4561,6 +4561,14 @@ Updated with every chunk of work. Dates are absolute.
   for bit as before on 9000 random inputs, complex, subnormal and near-overflow among them.
   Python 12825 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
   2026.11.30.19.
+
+- 2026-11-30: the moving average, which looped over every value of every window in Python,
+  adds each window in order in blocks of about 2^20 values (ADR 0623), -0 before the start
+  standing in for the short first windows, as -0 + v is v. Bit for bit as before on 9000
+  random inputs, signed zeros, complex and overflowing sums among them; an overflow still
+  warns, now from NumPy's accumulate rather than a scalar add.
+  Python 12827 passed, 2 skipped; .NET 10908 passed; conformance 8129/8129 in both. Version
+  2026.11.30.20.
 
 ## Not built
 
