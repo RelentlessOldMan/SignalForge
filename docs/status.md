@@ -10,8 +10,8 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python: about 20 more in-order sums in older `measurements` functions (Kendall's W,
-     Cohen's d, Glass's delta, the beta and overlap indices, and others; Chao–Wang–Jost's
+   - Python: about 10 more in-order sums in older `measurements` functions (Kendall's W,
+     Cohen's d, Glass's delta, the beta indices, and others; Chao–Wang–Jost's
      singleton series runs about `total` steps in Python; Brillouin's log-factorial sums need
      ranges chunked across values; find them with a `for v in a:` followed by `+=`) and one in
      `dsp` still loop per value. Move them
@@ -4501,6 +4501,13 @@ Updated with every chunk of work. Dates are absolute.
   caller.
   Python 12766 passed, 2 skipped; .NET 10900 passed; conformance 8121/8121 in both. Version
   2026.11.30.10.
+
+- 2026-11-30: the overlap indices (Pianka, Czekanowski, Morisita–Horn, Horn, Ruzička,
+  Morisita, Schoener, Petraitis, Hurlbert) and the selection indices (Hurlbert's niche
+  breadth, Manly's alpha, Ivlev, Jacobs, Savage) sum in order without a Python loop per value
+  (ADR 0623), bit for bit as before on 9000 random inputs each, error messages included.
+  Python 12781 passed, 2 skipped; .NET 10900 passed; conformance 8121/8121 in both. Version
+  2026.11.30.11.
 
 ## Not built
 

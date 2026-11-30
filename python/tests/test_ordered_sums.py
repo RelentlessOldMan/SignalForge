@@ -1,8 +1,8 @@
 """The index functions of ADRs 0607-0620, the divergences and distances between two records,
-and the concentration, diversity, evenness and richness indices, entropy estimators and
-diversity profiles sum in record order without a Python loop per value (ADR 0623): the Python
-lines they run do not grow with the input, and each sum is bit for bit the left-to-right sum the
-C# library takes."""
+and the concentration, diversity, evenness and richness indices, entropy estimators, diversity
+profiles, and overlap and selection indices sum in record order without a Python loop per value
+(ADR 0623): the Python lines they run do not grow with the input, and each sum is bit for bit
+the left-to-right sum the C# library takes."""
 
 from __future__ import annotations
 
@@ -58,6 +58,23 @@ CALLS: dict[str, Callable[[int], object]] = {
     "cramer_von_mises": lambda n: sf.cramer_von_mises(_dists(n), _dists(n, 1)),
     "canberra_distance": lambda n: sf.canberra_distance(_dists(n), _dists(n, 1)),
     "bray_curtis": lambda n: sf.bray_curtis(_dists(n), _dists(n, 1)),
+    "pianka_overlap": lambda n: sf.pianka_overlap(_dists(n), _dists(n, 1)),
+    "czekanowski_similarity": lambda n: sf.czekanowski_similarity(_dists(n), _dists(n, 1)),
+    "morisita_horn_overlap": lambda n: sf.morisita_horn_overlap(_dists(n), _dists(n, 1)),
+    "horn_overlap": lambda n: sf.horn_overlap(_dists(n), _dists(n, 1)),
+    "ruzicka_similarity": lambda n: sf.ruzicka_similarity(_dists(n), _dists(n, 1)),
+    "schoener_overlap": lambda n: sf.schoener_overlap(_dists(n), _dists(n, 1)),
+    "petraitis_overlap": lambda n: sf.petraitis_overlap(_dists(n), _dists(n, 1)),
+    "manly_alpha": lambda n: sf.manly_alpha(_dists(n), _dists(n, 1)),
+    "ivlev_electivity": lambda n: sf.ivlev_electivity(_dists(n), _dists(n, 1)),
+    "jacobs_selectivity": lambda n: sf.jacobs_selectivity(_dists(n), _dists(n, 1)),
+    "savage_selection_ratio": lambda n: sf.savage_selection_ratio(_dists(n), _dists(n, 1)),
+    "morisita_overlap": lambda n: sf.morisita_overlap(_counts(n), _counts(n)[::-1]),
+    "hurlbert_overlap": lambda n: sf.hurlbert_overlap(_dists(n), _dists(n, 1), _dists(n, 2)),
+    "hurlbert_niche_breadth": lambda n: sf.hurlbert_niche_breadth(_dists(n), _dists(n, 1)),
+    "hurlbert_niche_breadth_standardized": lambda n: sf.hurlbert_niche_breadth(
+        _dists(n), _dists(n, 1), standardized=True
+    ),
     "minkowski_distance": lambda n: sf.minkowski_distance(_dists(n), _dists(n, 1), 3.0),
     "bonferroni_index": lambda n: sf.bonferroni_index(_dists(n)),
     "zenga_index": lambda n: sf.zenga_index(_dists(n)),

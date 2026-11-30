@@ -7507,17 +7507,13 @@ def pianka_overlap(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) / top for b in a])
+        pair.append(a / top)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    sxy = 0.0
-    sxx = 0.0
-    syy = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        sxy += a_ * b_
-        sxx += a_ * a_
-        syy += b_ * b_
+    sxy = _ordered_sum(xv * yv)
+    sxx = _ordered_sum(xv * xv)
+    syy = _ordered_sum(yv * yv)
     return min(sxy / math.sqrt(sxx * syy), 1.0)
 
 
@@ -7540,17 +7536,12 @@ def czekanowski_similarity(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        scaled = [float(b) / top for b in a]
-        total = 0.0
-        for b in scaled:
-            total += b
-        pair.append([b / total for b in scaled])
+        scaled = a / top
+        pair.append(scaled / _ordered_sum(scaled.copy()))
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    acc = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        acc += min(a_, b_)
+    acc = _ordered_sum(np.minimum(xv, yv))
     return min(acc, 1.0)
 
 
@@ -7573,21 +7564,14 @@ def morisita_horn_overlap(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        scaled = [float(b) / top for b in a]
-        total = 0.0
-        for b in scaled:
-            total += b
-        pair.append([b / total for b in scaled])
+        scaled = a / top
+        pair.append(scaled / _ordered_sum(scaled.copy()))
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    sxy = 0.0
-    sxx = 0.0
-    syy = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        sxy += a_ * b_
-        sxx += a_ * a_
-        syy += b_ * b_
+    sxy = _ordered_sum(xv * yv)
+    sxx = _ordered_sum(xv * xv)
+    syy = _ordered_sum(yv * yv)
     return min(2.0 * sxy / (sxx + syy), 1.0)
 
 
@@ -7612,13 +7596,13 @@ def horn_overlap(x: ArrayLike, y: ArrayLike) -> float:
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
         tops.append(top)
-        pair.append([float(b) for b in a])
+        pair.append(a)
     if len(pair[0]) != len(pair[1]):
         raise ValueError("x and y must have the same length")
     # scaled by a power of 2, and only so far that the totals and terms stay finite (ADR 0640)
-    k = max(0, math.frexp(max(tops))[1] + len(pair[0]).bit_length() + 1 - 1023)
-    xv = [math.ldexp(a_, -k) for a_ in pair[0]]
-    yv = [math.ldexp(b_, -k) for b_ in pair[1]]
+    k = max(0, math.frexp(max(tops))[1] + pair[0].size.bit_length() + 1 - 1023)
+    xv = np.ldexp(pair[0], -k)
+    yv = np.ldexp(pair[1], -k)
 
     def term(a_: float, b_: float) -> float:
         # (a + b) ln(a + b) - a ln a - b ln b, with no ratio past the largest double (ADR 0640)
@@ -7632,13 +7616,21 @@ def horn_overlap(x: ArrayLike, y: ArrayLike) -> float:
         second = lo * math.log1p(q) if math.isfinite(q) else lo * (math.log(hi) - math.log(lo))
         return first + second
 
-    num = 0.0
-    tx = 0.0
-    ty = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        num += term(a_, b_)
-        tx += a_
-        ty += b_
+    both = (xv != 0) & (yv != 0)
+    lo = np.minimum(xv[both], yv[both])
+    hi = np.maximum(xv[both], yv[both])
+    r = lo / hi
+    with np.errstate(over="ignore"):  # a ratio past the largest double takes the log form
+        q = hi / lo
+    big = ~np.isfinite(q)
+    q[big] = 0.0
+    second = lo * np.log1p(q)
+    second[big] = lo[big] * (np.log(hi[big]) - np.log(lo[big]))
+    terms = np.zeros(xv.size)
+    terms[both] = np.where(r < 2.0**-53, lo, hi * np.log1p(r)) + second
+    num = _ordered_sum(terms)
+    tx = _ordered_sum(xv.copy())
+    ty = _ordered_sum(yv.copy())
     if tx == 0 or ty == 0:
         raise ValueError("x and y are too far apart in size: one sums to 0 at the other's scale")
     return min(num / term(tx, ty), 1.0)
@@ -7846,16 +7838,13 @@ def ruzicka_similarity(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) for b in a])
+        pair.append(a)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    m = max(max(xv), max(yv))
-    low = 0.0
-    high = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        low += min(a_, b_) / m
-        high += max(a_, b_) / m
+    m = max(float(np.max(xv)), float(np.max(yv)))
+    low = _ordered_sum(np.minimum(xv, yv) / m)
+    high = _ordered_sum(np.maximum(xv, yv) / m)
     return low / high
 
 
@@ -7878,10 +7867,8 @@ def morisita_overlap(x: ArrayLike, y: ArrayLike) -> float:
             raise ValueError(f"{name} must be finite and at least 0")
         if np.any(a != np.floor(a)):
             raise ValueError(f"{name} must be whole numbers")
-        vals = [float(b) for b in a]
-        total = 0.0
-        for b in vals:
-            total += b
+        vals = a
+        total = _ordered_sum(a.copy())
         if total < 2:
             raise ValueError(f"{name} must total at least 2")
         if total > 10_000_000:
@@ -7890,17 +7877,11 @@ def morisita_overlap(x: ArrayLike, y: ArrayLike) -> float:
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    big_x = 0.0
-    big_y = 0.0
-    cross = 0.0
-    sx = 0.0
-    sy = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        big_x += a_
-        big_y += b_
-        cross += a_ * b_
-        sx += a_ * (a_ - 1.0)
-        sy += b_ * (b_ - 1.0)
+    big_x = _ordered_sum(xv.copy())
+    big_y = _ordered_sum(yv.copy())
+    cross = _ordered_sum(xv * yv)
+    sx = _ordered_sum(xv * (xv - 1.0))
+    sy = _ordered_sum(yv * (yv - 1.0))
     den = sx * (big_y * (big_y - 1.0)) + sy * (big_x * (big_x - 1.0))
     if not den > 0:
         raise ValueError("x or y must hold a count above 1")
@@ -8518,18 +8499,13 @@ def schoener_overlap(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) / top for b in a])
+        pair.append(a / top)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    sx = 0.0
-    sy = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        sx += a_
-        sy += b_
-    total = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        total += min(a_ / sx, b_ / sy)
+    sx = _ordered_sum(xv.copy())
+    sy = _ordered_sum(yv.copy())
+    total = _ordered_sum(np.minimum(xv / sx, yv / sy))
     return min(total, 1.0)
 
 
@@ -8552,24 +8528,19 @@ def petraitis_overlap(x: ArrayLike, y: ArrayLike) -> float:
         top = float(np.max(a))
         if not top > 0:
             raise ValueError(f"{name} must have a value above 0")
-        pair.append([float(b) / top for b in a])
+        pair.append(a / top)
     xv, yv = pair
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
-    sx = 0.0
-    sy = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        sx += a_
-        sy += b_
-    total = 0.0
-    for a_, b_ in zip(xv, yv, strict=True):
-        if a_ > 0:
-            p = a_ / sx
-            q = b_ / sy
-            if not q > 0:
-                return 0.0
-            if p > 0:  # a share that underflows to 0 adds its limit, 0
-                total += p * (math.log(q) - math.log(p))
+    sx = _ordered_sum(xv.copy())
+    sy = _ordered_sum(yv.copy())
+    used = xv > 0
+    p = xv[used] / sx
+    q = yv[used] / sy
+    if not np.all(q > 0):
+        return 0.0
+    kept = p > 0  # a share that underflows to 0 adds its limit, 0
+    total = _ordered_sum(p[kept] * (np.log(q[kept]) - np.log(p[kept])))
     return min(math.exp(total), 1.0)
 
 
@@ -8595,23 +8566,18 @@ def hurlbert_overlap(x: ArrayLike, y: ArrayLike, available: ArrayLike) -> float:
             raise ValueError(f"{name} must have a value above 0")
         if name == "available" and not np.all(a > 0):
             raise ValueError("available must be above 0 everywhere")
-        rows.append([float(b) / top for b in a])
+        rows.append(a / top)
     xv, yv, av = rows
     if len(xv) != len(yv) or len(xv) != len(av):
         raise ValueError("x, y and available must have the same length")
-    sx = 0.0
-    sy = 0.0
-    sa = 0.0
-    for a_, b_, c_ in zip(xv, yv, av, strict=True):
-        sx += a_
-        sy += b_
-        sa += c_
-    total = 0.0
-    for a_, b_, c_ in zip(xv, yv, av, strict=True):
-        share = c_ / sa
-        if not share > 0:
-            raise ValueError("available is too uneven: a share underflows to 0")
-        total += (a_ / sx) * (b_ / sy) / share
+    sx = _ordered_sum(xv.copy())
+    sy = _ordered_sum(yv.copy())
+    sa = _ordered_sum(av.copy())
+    share = av / sa
+    if not np.all(share > 0):
+        raise ValueError("available is too uneven: a share underflows to 0")
+    with np.errstate(over="ignore"):  # checked below, as a loop gives it
+        total = _ordered_sum((xv / sx) * (yv / sy) / share)
     if not math.isfinite(total):
         raise ValueError("the overlap overflows")
     return total
@@ -8642,26 +8608,21 @@ def hurlbert_niche_breadth(
             raise ValueError(f"{name} must have a value above 0")
         if name == "available" and not np.all(a > 0):
             raise ValueError("available must be above 0 everywhere")
-        rows.append([float(b) / top for b in a])
+        rows.append(a / top)
     xv, av = rows
     if len(xv) != len(av):
         raise ValueError("x and available must have the same length")
     if standardized and len(xv) < 2:
         raise ValueError("the standardized form needs at least two kinds")
-    sx = 0.0
-    sa = 0.0
-    for a_, c_ in zip(xv, av, strict=True):
-        sx += a_
-        sa += c_
-    total = 0.0
-    least = 1.0
-    for a_, c_ in zip(xv, av, strict=True):
-        share = c_ / sa
-        if not share > 0:
-            raise ValueError("available is too uneven: a share underflows to 0")
-        least = min(least, share)
-        p = a_ / sx
-        total += p * p / share
+    sx = _ordered_sum(xv.copy())
+    sa = _ordered_sum(av.copy())
+    share = av / sa
+    if not np.all(share > 0):
+        raise ValueError("available is too uneven: a share underflows to 0")
+    least = min(1.0, float(np.min(share)))
+    p = xv / sx
+    with np.errstate(over="ignore"):  # checked below, as a loop gives it
+        total = _ordered_sum(p * p / share)
     if not math.isfinite(total):
         raise ValueError("the sum overflows")
     breadth = min(1.0 / total, 1.0)
@@ -8692,27 +8653,22 @@ def manly_alpha(x: ArrayLike, available: ArrayLike) -> NDArray[np.float64]:
             raise ValueError(f"{name} must have a value above 0")
         if name == "available" and not np.all(a > 0):
             raise ValueError("available must be above 0 everywhere")
-        rows.append([float(b) / top for b in a])
+        rows.append(a / top)
     xv, av = rows
     if len(xv) != len(av):
         raise ValueError("x and available must have the same length")
-    sx = 0.0
-    sa = 0.0
-    for a_, c_ in zip(xv, av, strict=True):
-        sx += a_
-        sa += c_
-    ratios = []
-    total = 0.0
-    for a_, c_ in zip(xv, av, strict=True):
-        share = c_ / sa
-        if not share > 0:
-            raise ValueError("available is too uneven: a share underflows to 0")
-        w = a_ / sx / share
-        ratios.append(w)
-        total += w
+    sx = _ordered_sum(xv.copy())
+    sa = _ordered_sum(av.copy())
+    share = av / sa
+    if not np.all(share > 0):
+        raise ValueError("available is too uneven: a share underflows to 0")
+    with np.errstate(over="ignore"):  # checked below, as a loop gives it
+        ratios = xv / sx / share
+    total = _ordered_sum(ratios.copy())
     if not math.isfinite(total):
         raise ValueError("the sum of the ratios overflows")
-    return np.array([min(w / total, 1.0) for w in ratios], dtype=np.float64)
+    out: NDArray[np.float64] = np.minimum(ratios / total, 1.0)
+    return out
 
 
 def ivlev_electivity(x: ArrayLike, available: ArrayLike) -> NDArray[np.float64]:
@@ -8737,23 +8693,18 @@ def ivlev_electivity(x: ArrayLike, available: ArrayLike) -> NDArray[np.float64]:
             raise ValueError(f"{name} must have a value above 0")
         if name == "available" and not np.all(a > 0):
             raise ValueError("available must be above 0 everywhere")
-        rows.append([float(b) / top for b in a])
+        rows.append(a / top)
     xv, av = rows
     if len(xv) != len(av):
         raise ValueError("x and available must have the same length")
-    sx = 0.0
-    sa = 0.0
-    for a_, c_ in zip(xv, av, strict=True):
-        sx += a_
-        sa += c_
-    out = []
-    for a_, c_ in zip(xv, av, strict=True):
-        share = c_ / sa
-        if not share > 0:
-            raise ValueError("available is too uneven: a share underflows to 0")
-        p = a_ / sx
-        out.append(min(max((p - share) / (p + share), -1.0), 1.0))
-    return np.array(out, dtype=np.float64)
+    sx = _ordered_sum(xv.copy())
+    sa = _ordered_sum(av.copy())
+    share = av / sa
+    if not np.all(share > 0):
+        raise ValueError("available is too uneven: a share underflows to 0")
+    p = xv / sx
+    out: NDArray[np.float64] = np.minimum(np.maximum((p - share) / (p + share), -1.0), 1.0)
+    return out
 
 
 def jacobs_selectivity(x: ArrayLike, available: ArrayLike) -> NDArray[np.float64]:
@@ -8778,27 +8729,20 @@ def jacobs_selectivity(x: ArrayLike, available: ArrayLike) -> NDArray[np.float64
             raise ValueError(f"{name} must have a value above 0")
         if name == "available" and not np.all(a > 0):
             raise ValueError("available must be above 0 everywhere")
-        rows.append([float(b) / top for b in a])
+        rows.append(a / top)
     xv, av = rows
     if len(xv) != len(av):
         raise ValueError("x and available must have the same length")
-    sx = 0.0
-    sa = 0.0
-    for a_, c_ in zip(xv, av, strict=True):
-        sx += a_
-        sa += c_
-    out = []
-    for a_, c_ in zip(xv, av, strict=True):
-        share = c_ / sa
-        if not share > 0:
-            raise ValueError("available is too uneven: a share underflows to 0")
-        p = a_ / sx
-        if p == share:
-            out.append(0.0)
-            continue
+    sx = _ordered_sum(xv.copy())
+    sa = _ordered_sum(av.copy())
+    share = av / sa
+    if not np.all(share > 0):
+        raise ValueError("available is too uneven: a share underflows to 0")
+    p = xv / sx
+    with np.errstate(divide="ignore", invalid="ignore"):  # where p equals the share, set to 0
         d = (p - share) / (p * (1.0 - share) + share * (1.0 - p))
-        out.append(min(max(d, -1.0), 1.0))
-    return np.array(out, dtype=np.float64)
+    out: NDArray[np.float64] = np.where(p == share, 0.0, np.minimum(np.maximum(d, -1.0), 1.0))
+    return out
 
 
 def vanderploeg_scavia_electivity(x: ArrayLike, available: ArrayLike) -> NDArray[np.float64]:
@@ -8834,25 +8778,21 @@ def savage_selection_ratio(x: ArrayLike, available: ArrayLike) -> NDArray[np.flo
             raise ValueError(f"{name} must have a value above 0")
         if name == "available" and not np.all(a > 0):
             raise ValueError("available must be above 0 everywhere")
-        rows.append([float(b) / top for b in a])
+        rows.append(a / top)
     xv, av = rows
     if len(xv) != len(av):
         raise ValueError("x and available must have the same length")
-    sx = 0.0
-    sa = 0.0
-    for a_, c_ in zip(xv, av, strict=True):
-        sx += a_
-        sa += c_
-    ratios = []
-    for a_, c_ in zip(xv, av, strict=True):
-        share = c_ / sa
-        if not share > 0:
+    sx = _ordered_sum(xv.copy())
+    sa = _ordered_sum(av.copy())
+    share = av / sa
+    with np.errstate(over="ignore", divide="ignore", invalid="ignore"):  # checked below
+        ratios: NDArray[np.float64] = xv / sx / share
+    bad = ~(share > 0) | ~np.isfinite(ratios)
+    if np.any(bad):
+        if not share[int(np.argmax(bad))] > 0:  # the first fault, as a loop meets it
             raise ValueError("available is too uneven: a share underflows to 0")
-        w = a_ / sx / share
-        if not math.isfinite(w):
-            raise ValueError("a ratio overflows")
-        ratios.append(w)
-    return np.array(ratios, dtype=np.float64)
+        raise ValueError("a ratio overflows")
+    return ratios
 
 
 def strauss_selection(x: ArrayLike, available: ArrayLike) -> NDArray[np.float64]:
