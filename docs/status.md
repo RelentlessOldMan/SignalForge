@@ -10,10 +10,9 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Python `Resampler` with `down` ≥ 2^63 raises `OverflowError` where `ValueError` or a
-     result belongs (review of 2026-11-30, confirmed by probe). Its position `next·M` wraps
-     past 2^63 in both languages after about 2^63/L inputs (2^43 at L = 2^20), which is
-     theoretical; document it.
+   - C# `Resampler` forms `(count + n)·L` and `(next + i)·M` in `long`: both wrap once
+     `count·L` passes 2^63, at least 2^35 inputs even at the largest table memory allows
+     (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4633,6 +4632,14 @@ Updated with every chunk of work. Dates are absolute.
   least the record's length never wraps), so the output is the definition's. C# takes `int`.
   Python 12904 passed, 2 skipped; .NET 10948 passed; conformance 8140/8140 in both. Version
   2026.11.30.29.
+
+- 2026-11-30: Python `Resampler` with `down` past int64 raised `OverflowError` on the first
+  chunk, where the definition gives `z[0] = L·h[0]·x[0]`. Each chunk now starts its first
+  output's position, less `L` times the input number of the buffer's first sample, in
+  Python ints; that offset stays below `L·buf.size`, so int64 holds every step, and the
+  position never wraps however long the stream. C# takes `int` factors.
+  Python 12906 passed, 2 skipped; .NET 10948 passed; conformance 8140/8140 in both. Version
+  2026.11.30.30.
 
 ## Not built
 

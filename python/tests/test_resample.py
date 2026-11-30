@@ -132,3 +132,12 @@ def test_resampler_kind_is_fixed_until_reset() -> None:
 def test_resampler_bad_arguments(call) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(ValueError):
         call()
+
+
+@pytest.mark.parametrize("down", [2**63, 2**70 + 1])
+def test_resampler_takes_a_down_factor_past_int64(down: int) -> None:
+    # z[m] = L·sum_k h[k]·u[m·M - k]: with h = [h0] only m = 0 lands on an input before
+    # n·L/M reaches 1, so every chunk's outputs are z[0] = h0·x[0] and nothing more
+    r = sf.Resampler(1, down, [0.5])
+    assert r.process([4.0, 5.0, 6.0]).tolist() == [2.0]
+    assert r.process([7.0]).tolist() == []

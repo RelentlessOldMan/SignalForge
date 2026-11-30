@@ -2275,9 +2275,14 @@ class Resampler:
         buf = np.concatenate([self._hist, x])  # buf[j] is input count - (T - 1) + j
         total = self._count + x.size
         end = -(-total * self._l // self._m)
-        m = np.arange(self._next, end, dtype=np.int64) * self._m
-        base, phase = m // self._l, m % self._l
-        idx = base[:, None] - np.arange(t)[None, :] - (self._count - (t - 1))
+        # each new output m's position m·M, less L times the input number of buf[0], is
+        # below L·buf.size: start it in Python ints so neither m·M nor M has to fit int64
+        k = end - self._next
+        start = self._next * self._m - (self._count - (t - 1)) * self._l if k else 0
+        step = self._m if k > 1 else 0  # M past int64 only with one output
+        d = start + np.arange(k, dtype=np.int64) * step
+        base, phase = d // self._l, d % self._l
+        idx = base[:, None] - np.arange(t)[None, :]
         y = np.sum(self._poly[phase] * buf[idx], axis=1)
         self._hist = buf[buf.size - (t - 1) :]
         self._count, self._next = total, end
