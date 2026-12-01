@@ -45,6 +45,12 @@ add("above_nyquist", [1.0, 1.0], 4.0, [5.0], [math.sqrt(2) / 2],
 add("complex", {"re": [3.0, 0.0], "im": [4.0, 5.0]}, 4.0, [1.0], [math.sqrt(2) / 2],
     "|h|^2 = 25, 25: the same as the hand pair")
 add("impulse", [0.0, 2.0, 0.0], 10.0, [3.0], [1.0], "a single delayed impulse: |e^(-j phi)| = 1")
+add("subnormal_rate", [1.0, 1.0], 2.0 ** -1070, [0.0, 2.0 ** -1072, 2.0 ** -1071],
+    [1.0, math.sqrt(2) / 2, 0.0],
+    "the hand pair with F and fs times 2^-1072: F/fs = 1/4, 1/2 exactly (2 pi F is subnormal)")
+add("huge_rate", [1.0, 1.0], 2.0 ** 1023, [0.0, 2.0 ** 1021, 2.0 ** 1022],
+    [1.0, math.sqrt(2) / 2, 0.0],
+    "the hand pair with F and fs times 2^1021: F/fs = 1/4, 1/2 exactly (2 pi F overflows)")
 
 
 def err(cid, change, why):

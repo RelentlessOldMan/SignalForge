@@ -10757,7 +10757,7 @@ def modulation_transfer(
     n = np.arange(p.shape[0], dtype=np.float64)
     out = np.empty(fv.shape[0], dtype=np.float64)
     for k, freq in enumerate(fv):
-        phase = 2 * math.pi * float(freq) * n / fs
+        phase = 2 * math.pi * (float(freq) / fs) * n  # F/fs first: 2 pi F can overflow
         out[k] = math.hypot(float(np.sum(p * np.cos(phase))), float(np.sum(p * np.sin(phase))))
     return out / total
 

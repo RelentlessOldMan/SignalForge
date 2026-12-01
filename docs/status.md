@@ -15,9 +15,9 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Other `2π·f/fs` sites form `2πf` first: the modulation transfer function, the link's
-       offset correction. Probe each for scale invariance (same output with `f` and `fs` both
-       times `2^−1070` and `2^1016`) and form the ratio first.
+     - Other `2π·f/fs` sites form `2πf` first: the link's offset correction (`link.py`, its C#
+       twin) and the rest of `dsp.py`. Probe each for scale invariance (same output with `f` and
+       `fs` both times `2^−1070` and `2^1016`) and form the ratio first.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4773,6 +4773,13 @@ Updated with every chunk of work. Dates are absolute.
   languages now form the ratio first. 8 vectors (the same designs at `f/fs = 3/64` and `3/8`).
   Python 13004 passed, 2 skipped; .NET 11058 passed; conformance 8230/8230 in both. Version
   2026.11.30.47.
+
+- 2026-11-30: `modulation_transfer` formed `2π·F·n` before dividing by `fs`: at a subnormal
+  rate (`fs = 2^−1070`) the product rounded to a few subnormal steps (`m` off by 2e-4), and with
+  `F = 2^1022`, `fs = 2^1023` it overflowed to NaN. Both languages now form `2π·(F/fs)·n`. 2
+  vectors (the hand pair at `F/fs = 1/4, 1/2`, scaled by `2^−1072` and `2^1021`).
+  Python 13006 passed, 2 skipped; .NET 11060 passed; conformance 8232/8232 in both. Version
+  2026.11.30.48.
 ## Not built
 
 

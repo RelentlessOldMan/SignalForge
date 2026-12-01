@@ -1788,7 +1788,8 @@ rule for code not written yet.
 - **Modulation transfer function** ([ADR 0176](adr/0176-modulation-transfer.md);
   `modulation_transfer(impulse_response, sample_rate, frequencies)`, C#
   `Measurements.ModulationTransfer`): `m(F) = |Σ |h[n]|² e^{−j2πF n/fs}| / Σ |h[n]|²` from
-  index 0, the phase `2π·F·n/fs` in double without reduction; one value per frequency, in order.
+  index 0, the phase `2π·(F/fs)·n` in double without reduction (the ratio first: `2π·F` can
+  overflow or round to a subnormal); one value per frequency, in order.
   Frequencies finite and `≥ 0` (above `fs/2` allowed), non-empty; response real or complex,
   finite, not empty, not all zero; `fs` finite and positive. **(implemented)**
 - **Lateral energy fraction** ([ADR 0175](adr/0175-lateral-fraction.md); `lateral_fraction(omni,
