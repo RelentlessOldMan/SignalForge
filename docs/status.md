@@ -38,9 +38,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Subspace follow-ups.** Root-MUSIC's choice among roots tied in distance to the circle
-   (ADR 0674: 3 of 300 probes).
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
 ## Built
@@ -5181,6 +5179,11 @@ one may call the design beyond double precision where the other returns taps. Le
 with narrow bands and wide gaps (taps summing to `1e4` or more) is ill-conditioned the same way:
 the taps differ by a few percent with the same integral error. Found by a fuzz parity probe
 (2026-12-01); not a fault.
+
+Not specified: root-MUSIC's choice among candidate roots whose distances to the unit circle tie
+within rounding (ADR 0674; 3 of 300 parity probes, real records whose model does not match).
+The two eigensolvers round the roots differently, so no tie-break on the computed roots could
+make them agree; the conventions entry says so. Closed 2026-12-01 rather than fixed.
 
 ## Lessons
 
