@@ -7,8 +7,8 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Python, whole array arguments times 2^+540 (2026-11-30; the 2^-540 NaN flags are done,
-     ADRs 0654–0656; `window_stats` done, ADR 0657): NaN where the result does not depend on
-     the scale, from `inf − inf` or `inf/inf`: `spectral_moments` (frequencies),
+     ADRs 0654–0656; `window_stats`, `spectral_moments` and `spectral_shape` done, ADRs 0657,
+     0658): NaN where the result does not depend on the scale, from `inf − inf` or `inf/inf`:
      `spectral_irregularity`, `hjorth_parameters` mobility and complexity,
      `detrended_fluctuation` and `rescaled_range` (Hurst slopes), adaptive `multitaper`;
      `teager_energy` and `aggregated_variance` give NaN where `±inf` is the value. Confirm each
@@ -5006,6 +5006,12 @@ Updated with every chunk of work. Dates are absolute.
   sums and the coherent gain `2^e` after. Three vectors.
   Python 13105 passed, 2 skipped; .NET 11160 passed; conformance 8319/8319 in both. Version
   2026.11.30.74.
+
+- **Spectral moments and shape scaled** (ADR 0658): with the frequencies times `2^540`, the
+  RMS bandwidth was NaN (cubes past the doubles), and 0 at `2^−540`; skewness and kurtosis failed
+  from `2^205`. Edges past `2^±200` are now divided by `2^e` first. Five vectors.
+  Python 13110 passed, 2 skipped; .NET 11165 passed; conformance 8324/8324 in both. Version
+  2026.11.30.75.
 
 ## Not built
 

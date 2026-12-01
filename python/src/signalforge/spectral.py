@@ -2041,12 +2041,18 @@ def spectral_moments(
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
     a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    # Edges past 2^+-200 divided by 2^e, exactly, so no cube leaves the doubles; power,
+    # centroid and RMS bandwidth are times 2^e (ADR 0658).
+    e = _exponent_past_200(np.concatenate([a, b]))
+    a, b = np.ldexp(a, -e), np.ldexp(b, -e)
     total = float(np.sum(d * (b - a)))
     if not total > 0:
         raise ValueError("the band has no power")
     c = float(np.sum(d * (b - a) * (a + b) / 2)) / total
     var = float(np.sum(d * ((b - c) ** 3 - (a - c) ** 3) / 3)) / total
-    return SpectralMoments(total, c, math.sqrt(max(var, 0.0)))
+    with np.errstate(over="ignore"):
+        back = np.ldexp([total, c, math.sqrt(max(var, 0.0))], e)
+    return SpectralMoments(float(back[0]), float(back[1]), float(back[2]))
 
 
 def spectral_shape(
@@ -2063,6 +2069,9 @@ def spectral_shape(
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
     a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    # The shape does not depend on the scale: edges past 2^+-200 divided by 2^e (ADR 0658).
+    e = _exponent_past_200(np.concatenate([a, b]))
+    a, b = np.ldexp(a, -e), np.ldexp(b, -e)
     total = float(np.sum(d * (b - a)))
     if not total > 0:
         raise ValueError("the band has no power")

@@ -16,6 +16,7 @@ import sys
 from fractions import Fraction as F
 
 TOL = {"abs": 1e-12, "rel": 1e-12}
+SCALED = {"abs": 0, "rel": 1e-12}  # frequencies far from 1 Hz: relative only
 cases = []
 
 
@@ -40,14 +41,20 @@ def moments(freqs, psd, band=None, span=None):
     return p0, c, p2 / p0 - c * c
 
 
-def case(cid, args, why, want_var=None):
+def root(x):
+    """sqrt of a Fraction that may be past the doubles: by 4^k, exactly, then times 2^k."""
+    k = (x.numerator.bit_length() - x.denominator.bit_length()) // 2
+    return math.ldexp(math.sqrt(x / F(4) ** k), k)
+
+
+def case(cid, args, why, want_var=None, tol=TOL):
     p0, c, var = moments(args["frequencies"], args["psd"], args.get("band"), args.get("span"))
     if want_var is not None:
         assert var == want_var, (cid, var, want_var)
     cases.append({"id": f"spectral_moments.{cid}", "op": "spectral_moments", "args": args,
                   "expected": {"power": float(p0), "centroid": float(c),
-                               "rms_bandwidth": math.sqrt(var)},
-                  "tol": TOL, "source": why})
+                               "rms_bandwidth": root(var)},
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -73,6 +80,13 @@ case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "span": [0
 case("offset_axis", {"frequencies": [1000.0, 1001.0, 1002.0], "psd": [1.0, 4.0, 1.0]},
      "symmetric about 1001 Hz: power 6, centroid 1001, variance (4/12 + 2 x (1/12 + 1)) / 6 "
      "= 5/12", F(5, 12))
+case("asymmetric_huge",
+     {"frequencies": [math.ldexp(f, 540) for f in F4], "psd": [1.0, 2.0, 0.0, 0.0]},
+     "asymmetric with the frequencies times 2^540: power, centroid and RMS bandwidth times "
+     "2^540; (f - c)^3 passes the doubles", F(11, 36) * F(2) ** 1080, SCALED)
+case("flat_tiny", {"frequencies": [math.ldexp(f, -540) for f in F4], "psd": [1.0] * 4},
+     "flat with the frequencies times 2^-540: power, centroid and RMS bandwidth times 2^-540; "
+     "(f - c)^3 underflows", F(16, 12) / F(2) ** 1080, SCALED)
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

@@ -1919,14 +1919,21 @@ public static partial class Spectral
         var (lo, hi) = BandEdges(band, left, right);
         int n = power.Length;
         double[] a = new double[n], b = new double[n], d = new double[n];
-        double total = 0, first = 0;
         for (int k = 0; k < n; k++)
         {
             a[k] = Math.Max(left[k], lo);
             b[k] = Math.Min(right[k], hi);
+            if (b[k] > a[k])
+                d[k] = power[k] / (right[k] - left[k]);
+        }
+        // Edges past 2^±200 divided by 2^e, exactly, so no cube leaves the doubles; power,
+        // centroid and RMS bandwidth are times 2^e (ADR 0658).
+        int e = ScaleEdgesPast200(a, b);
+        double total = 0, first = 0;
+        for (int k = 0; k < n; k++)
+        {
             if (!(b[k] > a[k]))
                 continue;
-            d[k] = power[k] / (right[k] - left[k]);
             total += d[k] * (b[k] - a[k]);
             first += d[k] * (b[k] - a[k]) * (a[k] + b[k]) / 2;
         }
@@ -1938,7 +1945,29 @@ public static partial class Spectral
             if (b[k] > a[k])
                 second += d[k] * (Math.Pow(b[k] - c, 3) - Math.Pow(a[k] - c, 3)) / 3;
         }
-        return new SpectralMoments(total, c, Math.Sqrt(Math.Max(second / total, 0)));
+        return new SpectralMoments(Math.ScaleB(total, e), Math.ScaleB(c, e),
+            Math.ScaleB(Math.Sqrt(Math.Max(second / total, 0)), e));
+    }
+
+    // Divides the kept edges (b > a) by 2^e, exactly, when the largest is past 2^±200, and
+    // returns e, else 0 (ADR 0658).
+    private static int ScaleEdgesPast200(double[] a, double[] b)
+    {
+        double top = 0;
+        for (int k = 0; k < a.Length; k++)
+        {
+            if (b[k] > a[k])
+                top = Math.Max(top, Math.Max(Math.Abs(a[k]), Math.Abs(b[k])));
+        }
+        int e = top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
+        if (Math.Abs(e) <= 200)
+            return 0;
+        for (int k = 0; k < a.Length; k++)
+        {
+            a[k] = Math.ScaleB(a[k], -e);
+            b[k] = Math.ScaleB(b[k], -e);
+        }
+        return e;
     }
 
     /// <summary>
@@ -2008,14 +2037,20 @@ public static partial class Spectral
         var (lo, hi) = BandEdges(band, left, right);
         int n = power.Length;
         double[] a = new double[n], b = new double[n], d = new double[n];
-        double total = 0, first = 0;
         for (int k = 0; k < n; k++)
         {
             a[k] = Math.Max(left[k], lo);
             b[k] = Math.Min(right[k], hi);
+            if (b[k] > a[k])
+                d[k] = power[k] / (right[k] - left[k]);
+        }
+        // The shape does not depend on the scale: edges past 2^±200 divided by 2^e (ADR 0658).
+        int e = ScaleEdgesPast200(a, b);
+        double total = 0, first = 0;
+        for (int k = 0; k < n; k++)
+        {
             if (!(b[k] > a[k]))
                 continue;
-            d[k] = power[k] / (right[k] - left[k]);
             total += d[k] * (b[k] - a[k]);
             first += d[k] * (b[k] - a[k]) * (a[k] + b[k]) / 2;
         }

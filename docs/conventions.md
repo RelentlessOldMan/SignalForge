@@ -2344,8 +2344,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   (default: the whole spectrum) on `[a_k, b_k]`. `power = Σ d_k (b_k − a_k)`, `centroid = Σ d_k
   (b_k² − a_k²)/2 / power`, `rms_bandwidth = sqrt(Σ d_k ((b_k − c)³ − (a_k − c)³)/3 / power)`
   about the centroid `c`. Result `SpectralMoments(power, centroid, rms_bandwidth)`. A flat band of
-  width `B` gives `B/√12`. Band rules as for spectral flatness; `power > 0` required.
-  **(implemented)**
+  width `B` gives `B/√12`. Band rules as for spectral flatness; `power > 0` required. When the
+  largest edge `|a_k|`, `|b_k|` has exponent `e` with `|e| > 200`, the edges are first divided by
+  `2^e` and the three results multiplied by `2^e` at the end
+  ([ADR 0658](adr/0658-spectral-moments-scaled.md)). **(implemented)**
 - **Spectral rolloff** (`spectral_rolloff(frequencies, psd, fraction, band=None, span=None)`,
   [ADR 0124](adr/0124-spectral-rolloff.md)): on the step density and pieces `[a_k, b_k]` of the
   spectral moments, the target is `fraction·power`; at the first piece whose running sum `S_k`
@@ -2357,6 +2359,7 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   spectral moments, `m_j = Σ d_k ((b_k − c)^{j+1} − (a_k − c)^{j+1})/(j + 1) / power` for
   `j = 2, 3, 4`; result `SpectralShape(skewness = m3/m2^{3/2}, kurtosis = m4/m2²)`, not excess (a
   flat band gives 0 and 9/5). Band rules as for spectral flatness; `power > 0` and `m2 > 0`.
+  Edges past `2^±200` are divided by `2^e` first, as for the spectral moments (ADR 0658).
   **(implemented)**
 - **Spectral slope** (`spectral_slope(frequencies, psd, band=None, span=None, db=False)`,
   [ADR 0127](adr/0127-spectral-slope.md)): on the pieces `[a_k, b_k]` of the spectral moments,

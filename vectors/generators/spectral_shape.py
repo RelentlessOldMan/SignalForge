@@ -42,8 +42,11 @@ def central(freqs, psd, band=None, span=None):
     return [sum(comb(j, i) * e[i] * (-c) ** (j - i) for i in range(j + 1)) for j in range(5)]
 
 
-def case(cid, args, why, skew=None, kurt=None):
+def case(cid, args, why, skew=None, kurt=None, scale=0):
+    """``scale``: the frequencies are times 2^scale, so m_j is divided by 2^(j scale), exactly,
+    leaving the scale-free shape for floats to hold."""
     m = central(args["frequencies"], args["psd"], args.get("band"), args.get("span"))
+    m = [mj / F(2) ** (j * scale) for j, mj in enumerate(m)]
     k = m[4] / (m[2] * m[2])
     if skew is not None:
         assert m[3] == skew, (cid, m[3])
@@ -79,6 +82,17 @@ case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 3.0], "span": [0
      "span (0, 3) halves bins 0 and 3 at doubled density; uneven ends")
 case("offset_axis", {"frequencies": [1000.0, 1001.0, 1002.0], "psd": [1.0, 4.0, 2.0]},
      "an uneven three-bin PSD far from zero")
+case("leaning_low_huge", {"frequencies": [math.ldexp(f, 540) for f in F4],
+                          "psd": [4.0, 2.0, 1.0, 1.0]},
+     "leaning_low with the frequencies times 2^540: the same shape; (f - c)^3 and higher pass "
+     "the doubles", scale=540)
+case("flat_tiny", {"frequencies": [math.ldexp(f, -540) for f in F4], "psd": [1.0] * 4},
+     "flat with the frequencies times 2^-540 is uniform: skewness 0, kurtosis 9/5; (f - c)^3 "
+     "and higher underflow", 0, F(9, 5), scale=-540)
+case("leaning_high_past_fifth", {"frequencies": [math.ldexp(f, 210) for f in F4],
+                                 "psd": [1.0, 1.0, 2.0, 4.0]},
+     "leaning_high with the frequencies times 2^210: (f - c)^5 passes the doubles, the cube "
+     "does not", scale=210)
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")
