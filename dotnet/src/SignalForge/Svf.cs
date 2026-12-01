@@ -84,7 +84,7 @@ public static partial class Dsp
             throw new ArgumentOutOfRangeException(nameof(output), "output must be Lowpass, Bandpass, Highpass or Notch");
         if (length == 0)
             throw new ArgumentException("samples must not be empty", nameof(length));
-        return (Math.Tan(Math.PI * cutoff / sampleRate), 1 / q);
+        return (Math.Tan(Math.PI * (cutoff / sampleRate)), 1 / q); // πfc alone can overflow or be subnormal
     }
 
     private static double[] SvfRun(double[] v, double[] g, double k, SvfOutput output)

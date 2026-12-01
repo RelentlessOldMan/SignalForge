@@ -2626,7 +2626,7 @@ def svf(
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
-    g = math.tan(math.pi * fc / fs)
+    g = math.tan(math.pi * (fc / fs))  # fc/fs first: pi fc can overflow or be subnormal
     k = 1 / qq
     if np.iscomplexobj(x):
         yc: NDArray[Any] = _svf_run(x.real.tolist(), [g] * x.size, k, output) + 1j * _svf_run(

@@ -4780,6 +4780,13 @@ Updated with every chunk of work. Dates are absolute.
   vectors (the hand pair at `F/fs = 1/4, 1/2`, scaled by `2^−1072` and `2^1021`).
   Python 13006 passed, 2 skipped; .NET 11060 passed; conformance 8232/8232 in both. Version
   2026.11.30.48.
+
+- 2026-11-30: `svf` formed `π·cutoff` before dividing by `fs`: at a subnormal rate the product
+  rounded to a few subnormal steps (output off by 2e-4), and with `cutoff = 49·2^1017`,
+  `fs = 7·2^1021` it overflowed and was rejected. Both languages now take `tan(π·(cutoff/fs))`.
+  2 vectors (the band-pass at `cutoff/fs = 3/64` and `7/16`).
+  Python 13008 passed, 2 skipped; .NET 11062 passed; conformance 8234/8234 in both. Version
+  2026.11.30.49.
 ## Not built
 
 

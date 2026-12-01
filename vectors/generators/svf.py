@@ -69,6 +69,15 @@ M = [0.3, -0.7, 1.1, 0.4, -0.9, 0.2, 0.8, -0.6, 0.5, 1.3]
 add("default", M, 3000.0, 2.0, 48000.0, None, "no output named: low-pass, cutoff 3 kHz, q 2")
 add("resonant_band", M, 0.15, 8.0, 1.0, "bandpass", "cutoff 0.15 fs, q 8, band-pass")
 add("near_nyquist_high", M, 0.45, 0.5, 1.0, "highpass", "cutoff 0.45 fs, q 1/2, high-pass")
+# The filter depends only on cutoff/fs; scaling both by a power of two keeps the ratio exact.
+for cid, fc, fs, base, why in (
+        ("subnormal_rate", 3 * 2.0 ** -1070, 2.0 ** -1064, (3.0, 64.0), "3/64 (pi fc is subnormal)"),
+        ("huge_rate", 49 * 2.0 ** 1017, 7 * 2.0 ** 1021, (49.0, 112.0), "7/16 (pi fc overflows)")):
+    cases.append({"id": f"svf.{cid}", "op": "svf",
+                  "args": {"samples": M, "cutoff": fc, "q": 2.0, "sample_rate": fs,
+                           "output": "bandpass"},
+                  "expected": [float(v) for v in biquad(M, base[0], 2.0, base[1])["bandpass"]],
+                  "tol": TOL, "source": f"band-pass, q 2, the cutoff/fs = {why} design"})
 
 cre, cim = [1.0, 0.0, -2.0, 0.5, 0.25, 0.0], [0.0, 1.0, 0.5, -1.0, 2.0, 0.0]
 yr = biquad(cre, 0.2, 1.5, 1.0)["notch"]
