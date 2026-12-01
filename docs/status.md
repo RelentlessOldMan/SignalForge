@@ -4912,6 +4912,12 @@ NF beyond the Y-factor method and Friis' cascade), standards waveforms, file for
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.
 
+Not specified: which values of a result that is already non-finite come out `inf` and which
+`nan`. With an infinite sample, `convolve`, `pulse_shape` and complex `fir_filter` give NaN in
+Python and infinity in C#, and `welch_psd`, `multitaper` and `spectrogram` the reverse (NumPy's
+`|inf + nan·j|` is `inf`, C#'s `re² + im²` is NaN); the imaginary parts of `fft` of a NaN
+differ too. A NaN parity probe (2026-11-30) found raise-or-not matching everywhere else.
+
 ## Lessons
 
 - 2026-11-30: .NET's `double.LogP1` and `double.ExpM1` are not accurate near 0; use
