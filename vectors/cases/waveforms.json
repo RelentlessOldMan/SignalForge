@@ -23,6 +23,19 @@
       "source": "2*cos(pi*n/2 + pi/2) = -2*sin(pi*n/2)"
     },
     {
+      "id": "tone.subnormal_rate", "op": "tone",
+      "args": {"sample_rate": 6.3e-322, "num_samples": 8, "frequency": 8e-323},
+      "expected": {"re": [1, 0.7071067811865476, 0, -0.7071067811865476, -1, -0.7071067811865476, 0, 0.7071067811865476],
+                   "im": [0, 0.7071067811865476, 1, 0.7071067811865476, 0, -0.7071067811865476, -1, -0.7071067811865476]},
+      "source": "tone.complex.fs8.f1 with rate and frequency times 2^-1070 (exact, same ratio): exp(j*pi*n/4); n/fs overflowed"
+    },
+    {
+      "id": "tone.huge_rate", "op": "tone",
+      "args": {"sample_rate": 8.98846567431158e+307, "num_samples": 4, "frequency": 6.741349255733685e+307},
+      "expected": {"re": [1, 0, -1, 0], "im": [0, -1, 0, 1]},
+      "source": "f/fs = 3/4: exp(j*3*pi*n/2); 2*pi*f overflowed"
+    },
+    {
       "id": "tone.empty", "op": "tone",
       "args": {"sample_rate": 1000, "num_samples": 0, "frequency": 10},
       "expected": {"re": [], "im": []},

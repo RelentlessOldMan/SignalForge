@@ -34,10 +34,10 @@ public static class Waveforms
     {
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         CheckTone(frequency, amplitude, phase);
-        double w = 2.0 * Math.PI * frequency;
+        double w = 2.0 * Math.PI * (frequency / sampleRate); // f/fs first: n/fs, 2πf can overflow
         for (int n = 0; n < destination.Length; n++)
         {
-            double arg = w * (n / sampleRate) + phase;
+            double arg = w * n + phase;
             destination[n] = new Complex(amplitude * Math.Cos(arg), amplitude * Math.Sin(arg));
         }
     }
@@ -49,10 +49,10 @@ public static class Waveforms
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         ArgumentOutOfRangeException.ThrowIfNegative(numSamples);
         CheckTone(frequency, amplitude, phase);
-        double w = 2.0 * Math.PI * frequency;
+        double w = 2.0 * Math.PI * (frequency / sampleRate); // f/fs first: n/fs, 2πf can overflow
         var x = new double[numSamples];
         for (int n = 0; n < x.Length; n++)
-            x[n] = amplitude * Math.Cos(w * (n / sampleRate) + phase);
+            x[n] = amplitude * Math.Cos(w * n + phase);
         return x;
     }
 
@@ -187,13 +187,11 @@ public static class Waveforms
         Check.Finite(stop, nameof(stop));
         Check.Finite(amplitude, nameof(amplitude));
         Check.Finite(phase, nameof(phase));
-        double rate = numSamples > 0 ? (stop - start) / (2 * (numSamples / fs)) : 0;
+        // in cycles per sample, f/fs first: n/fs overflows at a subnormal rate
+        double nu0 = start / fs, nu1 = stop / fs;
         var theta = new double[numSamples];
         for (int n = 0; n < numSamples; n++)
-        {
-            double t = n / fs;
-            theta[n] = 2.0 * Math.PI * (start * t + rate * (t * t)) + phase;
-        }
+            theta[n] = 2.0 * Math.PI * (nu0 * n + (nu1 - nu0) * ((double)n * n) / (2.0 * numSamples)) + phase;
         return theta;
     }
 
@@ -378,13 +376,11 @@ public static class Waveforms
         Check.Finite(modulator, nameof(modulator));
         Check.Finite(index, nameof(index));
         Check.Finite(amplitude, nameof(amplitude));
-        double wc = 2.0 * Math.PI * carrier, wm = 2.0 * Math.PI * modulator;
+        // f/fs first: n/fs overflows at a subnormal rate and 2πf near 2^1023
+        double wc = 2.0 * Math.PI * (carrier / sampleRate), wm = 2.0 * Math.PI * (modulator / sampleRate);
         var y = new double[numSamples];
         for (int n = 0; n < numSamples; n++)
-        {
-            double t = n / sampleRate;
-            y[n] = amplitude * Math.Cos((wc * t) + (index * Math.Sin(wm * t)));
-        }
+            y[n] = amplitude * Math.Cos((wc * n) + (index * Math.Sin(wm * n)));
         return y;
     }
 

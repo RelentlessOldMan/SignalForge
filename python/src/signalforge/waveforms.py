@@ -35,7 +35,8 @@ def tone(
     num_samples = _count(num_samples, "num_samples")
     frequency, amplitude = real(frequency, "frequency"), real(amplitude, "amplitude")
     phase = real(phase, "phase")
-    arg = 2.0 * np.pi * frequency * (np.arange(num_samples) / sample_rate) + phase
+    # f/fs first: n/fs overflows at a subnormal rate and 2 pi f near 2^1023
+    arg = 2.0 * np.pi * (frequency / sample_rate) * np.arange(num_samples) + phase
     if complex:
         return np.asarray(amplitude * np.exp(1j * arg), dtype=np.complex128)
     return np.asarray(amplitude * np.cos(arg), dtype=np.float64)
@@ -101,9 +102,10 @@ def chirp(
     n = _count(num_samples, "num_samples")
     f0, f1 = real(start, "start"), real(stop, "stop")
     amp, ph = real(amplitude, "amplitude"), real(phase, "phase")
-    t = np.arange(n, dtype=np.float64) / fs
-    rate = (f1 - f0) / (2 * (n / fs)) if n else 0.0
-    arg = 2.0 * np.pi * (f0 * t + rate * (t * t)) + ph
+    # in cycles per sample, f/fs first: n/fs overflows at a subnormal rate
+    k = np.arange(n, dtype=np.float64)
+    nu0, nu1 = f0 / fs, f1 / fs
+    arg = 2.0 * np.pi * (nu0 * k + (nu1 - nu0) * (k * k) / (2 * n)) + ph
     if complex:
         return np.asarray(amp * np.exp(1j * arg), dtype=np.complex128)
     return np.asarray(amp * np.cos(arg), dtype=np.float64)
@@ -222,8 +224,10 @@ def fm_tone(
     fm = real(modulator, "modulator")
     i = real(index, "index")
     amp = real(amplitude, "amplitude")
-    t = np.arange(size) / fs
-    y: NDArray[np.float64] = amp * np.cos(2.0 * np.pi * fc * t + i * np.sin(2.0 * np.pi * fm * t))
+    k = np.arange(size)  # f/fs first: n/fs overflows at a subnormal rate, 2 pi f near 2^1023
+    y: NDArray[np.float64] = amp * np.cos(
+        2.0 * np.pi * (fc / fs) * k + i * np.sin(2.0 * np.pi * (fm / fs) * k)
+    )
     return y
 
 

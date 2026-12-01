@@ -18,8 +18,8 @@ tone by a tone; the general modulators in `modulation` handle data, not this syn
   - Real output. `carrier` and `modulator` are in Hz; `index` is the peak phase deviation in
     radians.
 - **The value.**
-  - `y[n] = A·cos(2π·fc·(n/fs) + I·sin(2π·fm·(n/fs)))`, with `2π·f` formed first and then
-    multiplied by `n/fs`, as `tone` does.
+  - `y[n] = A·cos(2π·fc·(n/fs) + I·sin(2π·fm·(n/fs)))`, computed as `2π·(f/fs)·n` as `tone`
+    does (2026-11-30: `n/fs` overflowed at a subnormal rate, `2π·f` near 2^1023).
   - By the Jacobi–Anger expansion, `y = A·Σ_k J_k(I)·cos(2π(fc + k·fm)·n/fs)`. At `I = 0` it is
     `tone`'s real form.
 - **The rules.**

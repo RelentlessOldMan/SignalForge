@@ -37,6 +37,22 @@ add("brass", 44100.0, 64, 220.0, 220.0, 5.0, "a 1 : 1 ratio, index 5")
 add("negative_index", 8000.0, 32, 1000.0, 125.0, -2.0, "a negative index flips the sidebands")
 
 
+def exact(cid, fs, fc, fm, i, y, why):
+    args = {"sample_rate": fs, "num_samples": len(y), "carrier": fc, "modulator": fm, "index": i}
+    cases.append({"id": f"fm_tone.{cid}", "op": "fm_tone", "args": args, "expected": y,
+                  "tol": TOL, "source": why})
+
+
+# fc/fs = 1/8, fm/fs = 1/4 and fc/fs = 1/2, fm/fs = 1/4 scaled exactly: the ratios fix the samples
+s = 2.0**-1070
+exact("subnormal_rate", 8 * s, s, 2 * s, 0.5,
+      [math.cos(math.pi * n / 4 + 0.5 * math.sin(math.pi * n / 2)) for n in range(4)],
+      "cos(pi n/4 + 0.5 sin(pi n/2)): fc/fs = 1/8, fm/fs = 1/4 at a subnormal rate; n/fs overflowed")
+exact("huge_rate", 2.0**1023, 2.0**1022, 2.0**1021, 0.5,
+      [math.cos(math.pi * n + 0.5 * math.sin(math.pi * n / 2)) for n in range(4)],
+      "cos(pi n + 0.5 sin(pi n/2)): fc/fs = 1/2, fm/fs = 1/4 near 2^1023; 2 pi fc overflowed")
+
+
 def err(cid, why, **args):
     base = {"sample_rate": 8000.0, "num_samples": 4, "carrier": 1000.0, "modulator": 250.0,
             "index": 1.0}

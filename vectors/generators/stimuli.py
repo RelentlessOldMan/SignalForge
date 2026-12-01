@@ -116,6 +116,14 @@ cases = [
        src="by hand: T = 1 s, theta = 2 pi (4t - 2t^2) at t = 0, 1/4, 1/2, 3/4 is 0, 7pi/4, 3pi, "
        "15pi/4; 2 cos theta = 2, sqrt 2, -2, sqrt 2"),
     ch("chirp.up_complex", 1e6, 64, -2e5, 3e5, 0.5, 1.0),
+    ch("chirp.subnormal_rate", 4 * 2.0**-1070, 4, 0.0, 4 * 2.0**-1070,
+       expected=[1 + 0j, complex(h, h), -1 + 0j, complex(h, h)],
+       src="by hand: chirp.quarter_turns with rate and frequencies times 2^-1070 (exact, same "
+       "ratios), so the same samples; n/fs overflowed"),
+    ch("chirp.huge_rate", 2.0**1023, 4, 2.0**1023, 0.0, 2.0, cplx_out=False,
+       expected=[2.0, 2 * h, -2.0, 2 * h],
+       src="by hand: chirp.down_real with rate and start times 2^1021 (exact, same ratios), so the "
+       "same samples; (f1 - f0)/(2T) overflowed"),
     ch("chirp.constant_is_a_tone", 1000.0, 16, 125.0, 125.0, cplx_out=False,
        expected=[math.cos(math.pi * k / 4) for k in range(16)],
        src="by hand: start = stop is the tone cos(2 pi 125 n/1000) = cos(pi n/4)"),

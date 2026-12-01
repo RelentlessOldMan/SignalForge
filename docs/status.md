@@ -15,10 +15,13 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - `2π·f/fs` order outside dsp, channel and link (`sync.py`, `modulation.py`, `measure.py`
-       and the rest that take a rate): probe each for scale invariance as the link tests do
-       (rate and frequency scaled exactly by `2^−1062` and near `2^1023`). The FSK link reports
-       no frequency and was unchanged under that scaling (2026-11-30).
+     - `f·(n/fs)` order, which overflows at a subnormal rate (NaN from the second sample): the
+       periodic waveforms' phase in cycles (`waveforms.py` `_cycle`, `f·(n/fs) + p`, the
+       sawtooth, square, triangle and BLEP family; DPW's `fs/(4f)`), `frequency_shift`
+       (`spectral.py`, `(2πf)·(n/fs)`), then the rest that take a rate (`sync.py`,
+       `modulation.py`, `measure.py`). Probe with rate and frequency scaled exactly by
+       `2^−1070` and near `2^1023`; form `f/fs` first. The FSK link reports no frequency and was
+       unchanged under that scaling (2026-11-30).
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4831,6 +4834,15 @@ Updated with every chunk of work. Dates are absolute.
   the unscaled one times the scale, phase within 1e-12, EVM within 1e-9.
   Python 13020 passed, 2 skipped; .NET 11074 passed; conformance 8239/8239 in both. Version
   2026.11.30.54.
+
+- 2026-11-30: `tone` (so `multitone`), `chirp` and `fm_tone` formed `n/fs` and `2π·f` first:
+  at a subnormal rate `n/fs` overflowed and every sample after the first was NaN, and near
+  2^1023 `2π·f` (`chirp`: `(stop − start)/(2T)`) overflowed to NaN. Both languages now form
+  `f/fs` first (`chirp` in cycles per sample, `ν₀·n + (ν₁ − ν₀)·n²/(2N)`; conventions: Tones,
+  ADR 0306). 6 vectors: each op at a subnormal rate and near 2^1023, expected by hand from the
+  same ratios.
+  Python 13026 passed, 2 skipped; .NET 11080 passed; conformance 8245/8245 in both. Version
+  2026.11.30.55.
 ## Not built
 
 

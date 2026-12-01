@@ -52,7 +52,8 @@ rule for code not written yet.
 
 - `tone(...)` with `complex=True` returns `A·e^{j(2π·f·t[n] + φ)}`; with `complex=False` it returns
   `A·cos(2π·f·t[n] + φ)`. `A` is the **peak** amplitude, `φ` is in radians. **(implemented)**
-- The phase is computed as `2π·f·(n / fs) + φ` with `time_origin = 0`, in double precision, so both
+- The phase is computed as `2π·(f/fs)·n + φ` with `time_origin = 0`, in double precision (`f/fs`
+  first: `n/fs` overflows at a subnormal rate and `2π·f` near 2^1023), so both
   languages agree to about 1e-12 for phases up to ~1e4 radians. Long tones accumulate rounding in the
   argument; see `docs/testing.md` for the tolerance this implies. **(implemented)**
 - **Multitone** (`multitone(sample_rate, num_samples, frequencies, amplitudes=None, phases=None,
@@ -67,11 +68,12 @@ rule for code not written yet.
   linearly from `start` Hz at the first sample to `stop` Hz at `T = num_samples/fs`, one sample
   after the last, so a chirp of `N` samples followed by another from `stop` continues without a
   frequency jump. Samples `A·e^(jθ[n])` (or `A·cos θ[n]`) with
-  `θ[n] = 2π·(start·t + (stop − start)·t²/(2T)) + φ`, `t = n/fs`. With `num_samples = 0` the result
-  is empty. Frequencies, amplitude and phase finite.
+  `θ[n] = 2π·(start·t + (stop − start)·t²/(2T)) + φ`, `t = n/fs`, computed as
+  `2π·(ν₀·n + (ν₁ − ν₀)·n²/(2N)) + φ` with `ν₀ = start/fs`, `ν₁ = stop/fs`, `N` the sample
+  count. With `num_samples = 0` the result is empty. Frequencies, amplitude and phase finite.
 - **FM tone** (`fm_tone(sample_rate, num_samples, carrier, modulator, index, amplitude=1)`,
   C# `Waveforms.FmTone`, [ADR 0306](adr/0306-fm-tone.md)): real,
-  `A·cos(2π·fc·(n/fs) + I·sin(2π·fm·(n/fs)))`, `2π·f` formed first as in `tone`. Positive
+  `A·cos(2π·(fc/fs)·n + I·sin(2π·(fm/fs)·n))`, `f/fs` formed first as in `tone`. Positive
   finite `sample_rate`; `carrier`, `modulator`, `index`, `amplitude` finite. **(implemented)**
 - **Pulse-width modulation** (`pwm(duty, sample_rate, frequency, amplitude=1, phase=0)`, C#
   `Waveforms.Pwm`, [ADR 0312](adr/0312-pwm.md)): one sample per `duty` value; `u[n]` as for the
