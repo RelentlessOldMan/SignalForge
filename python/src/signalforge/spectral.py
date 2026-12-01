@@ -1061,6 +1061,19 @@ def ar_psd(
     )
 
 
+def _parts_ldexp(a: NDArray[Any], e: int) -> NDArray[Any]:
+    """``a`` times 2^e, real and imaginary parts separately, inf past the doubles."""
+    if e == 0:
+        return a
+    with np.errstate(over="ignore"):
+        if not np.iscomplexobj(a):
+            return np.asarray(np.ldexp(a, e))
+        out = np.empty(a.shape, dtype=np.complex128)
+        out.real = np.ldexp(a.real, e)
+        out.imag = np.ldexp(a.imag, e)
+    return out
+
+
 def harmonic_f_test(
     samples: ArrayLike,
     sample_rate: float,
@@ -1083,6 +1096,11 @@ def harmonic_f_test(
     nw, k = _taper_args(n, half_bandwidth, num_tapers)
     if k < 2:
         raise ValueError("the F-test needs at least 2 tapers")
+    # times 2^-e when the largest part is past 2^+-500, so no square overflows or underflows;
+    # F and p do not depend on the scale, mu is times 2^e again (ADR 0653)
+    e = _largest_exponent(np.concatenate([np.real(x), np.imag(x)]))
+    e = e if abs(e) > 500 else 0
+    x = _parts_ldexp(x, -e)
     tapers = _dpss(n, nw / n, k)
     xs = np.array([np.fft.fft(v * x, m) for v in tapers])
     u = np.array([math.fsum(v) for v in tapers])
@@ -1093,6 +1111,7 @@ def harmonic_f_test(
     with np.errstate(divide="ignore", invalid="ignore"):
         f = np.where(resid > 0, num / resid, np.where(num > 0, math.inf, 0.0))
     p_val = np.where(np.isinf(f), 0.0, (1 + f / (k - 1)) ** -(k - 1))
+    mu = _parts_ldexp(mu, e)
     if np.iscomplexobj(x):
         sel = np.fft.fftshift(np.arange(m))
     else:

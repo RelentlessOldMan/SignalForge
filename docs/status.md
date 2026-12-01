@@ -19,10 +19,10 @@ Updated with every chunk of work. Dates are absolute.
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
    - 1e308 parity probe (2026-11-30; middle element of each array argument set to ±1e308):
      `gcc_phat` at -1e308 is not a bug (`x` becomes a negative impulse, so every lag is 0 or
-     -1 and the largest is a tie between rounding residues). Not yet triaged:
-     `instantaneous_frequency`,
-     `power_frequency_offset`, and NaN results in the `multitaper` F-test and
-     `ofdm_demodulate`. The rest were rounding at 1e291 against values near 1e307, or the
+     -1 and the largest is a tie between rounding residues). Neither is
+     `instantaneous_frequency` (where a huge impulse's analytic signal is exactly 0, the
+     phase comes from samples below the FFT's rounding). Not yet triaged:
+     `power_frequency_offset` and NaN results in `ofdm_demodulate`. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
@@ -4961,6 +4961,12 @@ Updated with every chunk of work. Dates are absolute.
   valid one. Times are now times `2^−s` and the frequencies `2^−s` again. Five vectors.
   Python 13083 passed, 2 skipped; .NET 11138 passed; conformance 8297/8297 in both. Version
   2026.11.30.69.
+
+- **Harmonic F-test scaled past 2^±500** (ADR 0653): the squares overflowed beside a sample near
+  1e308, NaN for every `F` in both languages, and underflowed near `2^−1000`, `F = 0`. Samples
+  are now times `2^−e` and `μ` times `2^e` again. Three vectors (`f_test_length_two_*`).
+  Python 13086 passed, 2 skipped; .NET 11141 passed; conformance 8300/8300 in both. Version
+  2026.11.30.70.
 
 ## Not built
 

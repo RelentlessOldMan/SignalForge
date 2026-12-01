@@ -362,6 +362,20 @@ cases = [
                      "amplitudes": {"re": [0.0] * 5, "im": [0.0] * 5},
                      "f_statistic": [0.0] * 5, "p_values": [1.0] * 5, "num_tapers": 3},
            src="by hand: all-zero input has mu = 0 and residual 0, so F = 0 and p = 1"),
+    *[{"id": f"multitaper.f_test_length_two_{name}", "op": "harmonic_f_test",
+       "args": {"samples": x, "sample_rate": 1.0, "half_bandwidth": 0.4, "num_tapers": 2},
+       "expected": {"frequencies": freqs, "amplitudes": amps, "f_statistic": f,
+                    "p_values": [1 / (1 + v) for v in f], "num_tapers": 2},
+       "tol": TOL, "source": "case f_test_length_two times " + why + " (ADR 0653): F and p do "
+       "not depend on the scale, mu scales with the samples"}
+      for name, x, freqs, amps, f, why in (
+          ("huge", [3 * 2.0**1022, 2.0**1022], [0.0, 0.5],
+           {"re": [2.0**1023, 2.0**1022], "im": [0.0, 0.0]}, [4.0, 0.25], "2^1022"),
+          ("tiny", [3 * 2.0**-1000, 2.0**-1000], [0.0, 0.5],
+           {"re": [2.0**-999, 2.0**-1000], "im": [0.0, 0.0]}, [4.0, 0.25], "2^-1000"),
+          ("huge_imaginary", {"re": [0.0, 0.0], "im": [3 * 2.0**1022, 2.0**1022]}, [-0.5, 0.0],
+           {"re": [0.0, 0.0], "im": [2.0**1022, 2.0**1023]}, [0.25, 4.0],
+           "i 2^1022, two-sided (bin -1/2 first)"))],
     removal_case("multitaper.lines_real", lined, 1.0, 3.0),
     removal_case("multitaper.lines_complex_padded", cline, 1e6, 2.5, num_tapers=4, nfft=40,
                  probability=0.01),

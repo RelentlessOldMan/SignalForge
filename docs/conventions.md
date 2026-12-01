@@ -2154,7 +2154,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `F = +∞` and `p = 0`, or `F = 0` and `p = 1` if `μ = 0` as well. `μ` is the complex amplitude of
   `μ·e^{2πi f n/fs}` with `n` counted from 0. Real input gives bins `0 … ⌊M/2⌋` with frequencies
   `b·fs/M`. Complex input gives all `M` bins on the PSD's two-sided axis. Nothing is folded or
-  scaled by `fs`. **(implemented)**
+  scaled by `fs`. When the largest real or imaginary part is `2^e` with `|e| > 500`, the samples
+  are first multiplied by `2^−e` and `μ` by `2^e` at the end, `+∞` past the doubles
+  ([ADR 0653](adr/0653-f-test-scaled.md)). **(implemented)**
 - **Multitaper line removal** (`multitaper_line_removal(samples, sample_rate, half_bandwidth, *,
   probability=None, num_tapers=None, one_sided=None, nfft=None, adaptive=False)` →
   `LineRemoval(spectrum, line_frequencies, line_amplitudes, residual)`, C# `LineRemovalResult`,

@@ -683,6 +683,21 @@ public static partial class Spectral
         var (nw, k) = TaperArgs(n, halfBandwidth, numTapers);
         if (k < 2)
             throw new ArgumentException("the F-test needs at least 2 tapers", nameof(numTapers));
+        // Times 2^-e when the largest part is past 2^±500, so no square overflows or underflows;
+        // F and p do not depend on the scale, μ is times 2^e again (ADR 0653).
+        double top = 0;
+        foreach (Complex v in x)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        if (Math.Abs(e) <= 500)
+            e = 0;
+        if (e != 0)
+        {
+            var scaled = new Complex[n];
+            for (int i = 0; i < n; i++)
+                scaled[i] = new Complex(Math.ScaleB(x[i].Real, -e), Math.ScaleB(x[i].Imaginary, -e));
+            x = scaled;
+        }
         double[][] tapers = Dpss(n, nw / n, k);
         var xs = new Complex[k][];
         var u = new double[k];
@@ -718,6 +733,8 @@ public static partial class Spectral
             f[b] = resid > 0 ? num / resid : num > 0 ? double.PositiveInfinity : 0.0;
             p[b] = double.IsPositiveInfinity(f[b]) ? 0.0 : Math.Pow(1 + (f[b] / (k - 1)), -(k - 1));
         }
+        for (int b = 0; b < m && e != 0; b++)
+            mu[b] = new Complex(Math.ScaleB(mu[b].Real, e), Math.ScaleB(mu[b].Imaginary, e));
         var g = new Segments(n, n, 1, tapers[0], sampleRate, 1.0, Detrend.None, m);
         int count = oneSided ? (m / 2) + 1 : m;
         int Bin(int i) => oneSided ? i : (i + ((m + 1) / 2)) % m; // two-sided index i holds bin i − ⌊m/2⌋
