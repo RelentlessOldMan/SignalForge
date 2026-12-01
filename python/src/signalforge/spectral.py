@@ -2646,6 +2646,59 @@ def goertzel(
     return np.asarray(phase * (s1 - turn * s2), dtype=np.complex128)
 
 
+def music_pseudospectrum(
+    samples: ArrayLike,
+    sample_rate: float,
+    frequencies: ArrayLike,
+    num_signals: int,
+    order: int,
+    *,
+    forward_backward: bool = False,
+) -> NDArray[np.float64]:
+    """The MUSIC pseudospectrum ``1 / sum |e(f)^H v_k|^2`` over the noise eigenvectors of the
+    ``order``-sample snapshot correlation matrix, at each frequency (conventions: MUSIC
+    pseudospectrum; ADR 0664)."""
+    x = _vector(samples, "samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    m = count(order, "order")
+    if m < 2:
+        raise ValueError("order must be at least 2")
+    if m > x.size:
+        raise ValueError("order must be at most the number of samples")
+    p = count(num_signals, "num_signals")
+    if not 1 <= p < m:
+        raise ValueError("num_signals must be at least 1 and below order")
+    fs = real(sample_rate, "sample_rate")
+    if not (fs > 0 and math.isfinite(fs)):
+        raise ValueError("sample_rate must be positive and finite")
+    f = _vector(frequencies, "frequencies")
+    if f.size == 0:
+        raise ValueError("frequencies must not be empty")
+    if np.iscomplexobj(f):
+        raise ValueError("frequencies must be real")
+    if not np.all(np.isfinite(f)):
+        raise ValueError("frequencies must be finite")
+    z = np.asarray(x, dtype=np.complex128)
+    top = float(max(np.max(np.abs(z.real)), np.max(np.abs(z.imag))))
+    if top == 0:
+        raise ValueError("samples must not all be 0")
+    # P does not depend on the scale: divided by 2^e first, so R cannot overflow (ADR 0664).
+    e = math.frexp(top)[1] - 1
+    z = np.ldexp(z.real, -e) + 1j * np.ldexp(z.imag, -e)
+    snaps = np.lib.stride_tricks.sliding_window_view(z, m)
+    r = snaps.T @ snaps.conj()
+    if forward_backward:
+        r = r + r.conj()[::-1, ::-1]
+    _, vecs = np.linalg.eigh(r)
+    noise = vecs[:, : m - p]
+    c = np.outer(f / fs, np.arange(m, dtype=np.float64))
+    turn = 2.0 * math.pi * (c - np.rint(c))
+    proj = (np.cos(turn) - 1j * np.sin(turn)) @ noise
+    with np.errstate(divide="ignore"):
+        return np.asarray(1.0 / np.sum(proj.real**2 + proj.imag**2, axis=1), dtype=np.float64)
+
+
 def sliding_dft(samples: ArrayLike, length: int, k: int) -> NDArray[np.complex128]:
     """DFT bin ``k`` of the ``length`` samples ending at each sample, zeros before the start, by
     the sliding-DFT recursion (conventions: Sliding DFT; ADR 0231)."""

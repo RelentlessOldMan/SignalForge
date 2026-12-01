@@ -1,0 +1,182 @@
+using System.Numerics;
+
+namespace SignalForge;
+
+public static partial class Spectral
+{
+    /// <summary>The MUSIC pseudospectrum <c>1 / Σ |e(f)ᴴ v_k|²</c> over the noise eigenvectors of the
+    /// <paramref name="order"/>-sample snapshot correlation matrix of real samples, at each frequency
+    /// (conventions: MUSIC pseudospectrum; ADR 0664).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="numSignals">Complex exponentials in the signal (a real tone is two), from 1 to
+    /// <paramref name="order"/> − 1.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One dimensionless value per frequency, at least <c>1/order</c>; +∞ where the sum is 0.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[] MusicPseudospectrum(ReadOnlySpan<double> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int numSignals, int order, bool forwardBackward = false) =>
+        MusicPseudospectrum((ReadOnlySpan<Complex>)ToComplex(samples), sampleRate, frequencies, numSignals, order, forwardBackward);
+
+    /// <summary>The MUSIC pseudospectrum <c>1 / Σ |e(f)ᴴ v_k|²</c> over the noise eigenvectors of the
+    /// <paramref name="order"/>-sample snapshot correlation matrix of complex samples, at each frequency
+    /// (conventions: MUSIC pseudospectrum; ADR 0664).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="numSignals">Complex exponentials in the signal, from 1 to <paramref name="order"/> − 1.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One dimensionless value per frequency, at least <c>1/order</c>; +∞ where the sum is 0.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[] MusicPseudospectrum(ReadOnlySpan<Complex> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int numSignals, int order, bool forwardBackward = false)
+    {
+        double top = 0;
+        foreach (Complex v in samples)
+        {
+            if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        }
+        if (order < 2)
+            throw new ArgumentOutOfRangeException(nameof(order), "order must be at least 2");
+        if (order > samples.Length)
+            throw new ArgumentOutOfRangeException(nameof(order), "order must be at most the number of samples");
+        if (numSignals < 1 || numSignals >= order)
+            throw new ArgumentOutOfRangeException(nameof(numSignals), "numSignals must be at least 1 and below order");
+        Check.PositiveFinite(sampleRate, nameof(sampleRate));
+        if (frequencies.IsEmpty)
+            throw new ArgumentException("frequencies must not be empty", nameof(frequencies));
+        foreach (double f in frequencies)
+        {
+            if (!double.IsFinite(f))
+                throw new ArgumentException("frequencies must be finite", nameof(frequencies));
+        }
+        if (top == 0)
+            throw new ArgumentException("samples must not all be 0", nameof(samples));
+
+        // P does not depend on the scale: divided by 2^e first, so R cannot overflow (ADR 0664).
+        int e = Math.ILogB(top), m = order, n = samples.Length;
+        var x = new Complex[n];
+        for (int k = 0; k < n; k++)
+            x[k] = new Complex(Math.ScaleB(samples[k].Real, -e), Math.ScaleB(samples[k].Imaginary, -e));
+        var r = new Complex[m, m];
+        for (int i = 0; i < m; i++)
+        {
+            for (int j = 0; j <= i; j++)
+            {
+                Complex s = Complex.Zero;
+                for (int k = 0; k <= n - m; k++)
+                    s += x[k + i] * Complex.Conjugate(x[k + j]);
+                r[i, j] = s;
+            }
+        }
+        if (forwardBackward)
+        {
+            // R[i, j] + conj(R[m−1−i, m−1−j]), and conj(R[m−1−i, m−1−j]) = R[m−1−j, m−1−i], in the lower triangle.
+            var b = (Complex[,])r.Clone();
+            for (int i = 0; i < m; i++)
+            {
+                for (int j = 0; j <= i; j++)
+                    r[i, j] = b[i, j] + b[m - 1 - j, m - 1 - i];
+            }
+        }
+        for (int i = 0; i < m; i++)
+        {
+            r[i, i] = new Complex(r[i, i].Real, 0);
+            for (int j = 0; j < i; j++)
+                r[j, i] = Complex.Conjugate(r[i, j]);
+        }
+
+        var (values, vectors) = HermitianEigen(r);
+        int[] idx = [.. Enumerable.Range(0, m).OrderBy(k => values[k])];
+        var result = new double[frequencies.Length];
+        var steer = new Complex[m];
+        for (int fi = 0; fi < frequencies.Length; fi++)
+        {
+            double c0 = frequencies[fi] / sampleRate;
+            for (int i = 0; i < m; i++)
+            {
+                double c = c0 * i, turn = 2.0 * Math.PI * (c - Math.Round(c, MidpointRounding.ToEven));
+                steer[i] = new Complex(Math.Cos(turn), -Math.Sin(turn)); // conj(e(f)_i)
+            }
+            double sum = 0;
+            for (int k = 0; k < m - numSignals; k++)
+            {
+                Complex proj = Complex.Zero;
+                for (int i = 0; i < m; i++)
+                    proj += steer[i] * vectors[i, idx[k]];
+                sum += proj.Real * proj.Real + proj.Imaginary * proj.Imaginary;
+            }
+            result[fi] = 1.0 / sum;
+        }
+        return result;
+    }
+
+    /// <summary>Eigenvalues and unit eigenvectors (columns) of a Hermitian matrix by cyclic complex Jacobi:
+    /// each off-diagonal element is made real by a phase on its column, then removed by a real rotation,
+    /// until a sweep rotates nothing.</summary>
+    private static (double[] Values, Complex[,] Vectors) HermitianEigen(Complex[,] a)
+    {
+        int m = a.GetLength(0);
+        var v = new Complex[m, m];
+        for (int i = 0; i < m; i++)
+            v[i, i] = Complex.One;
+        for (int sweep = 0; sweep < 100; sweep++)
+        {
+            bool rotated = false;
+            for (int p = 0; p < m - 1; p++)
+            {
+                for (int q = p + 1; q < m; q++)
+                {
+                    double mag = Complex.Abs(a[p, q]), app = a[p, p].Real, aqq = a[q, q].Real;
+                    // Below a rounding of the diagonal it cannot move an eigenvalue.
+                    if (mag == 0 || mag <= 1e-17 * Math.Sqrt(Math.Abs(app) * Math.Abs(aqq)))
+                        continue;
+                    rotated = true;
+                    // Column q times e^(−iφ) and row q times e^(iφ), φ = arg a[p, q]: a[p, q] becomes |a[p, q]|.
+                    Complex ph = Complex.Conjugate(a[p, q]) / mag;
+                    for (int k = 0; k < m; k++)
+                    {
+                        a[k, q] *= ph;
+                        v[k, q] *= ph;
+                    }
+                    for (int k = 0; k < m; k++)
+                        a[q, k] *= Complex.Conjugate(ph);
+                    // The real rotation that removes it.
+                    double theta = (aqq - app) / (2 * mag);
+                    double t = Math.Abs(theta) > 1e150 ? 0.5 / theta
+                        : (theta < 0 ? -1.0 : 1.0) / (Math.Abs(theta) + Math.Sqrt(theta * theta + 1));
+                    double c = 1 / Math.Sqrt(1 + t * t), s = t * c;
+                    for (int k = 0; k < m; k++)
+                    {
+                        Complex kp = a[k, p], kq = a[k, q];
+                        a[k, p] = c * kp - s * kq;
+                        a[k, q] = s * kp + c * kq;
+                        Complex vp = v[k, p], vq = v[k, q];
+                        v[k, p] = c * vp - s * vq;
+                        v[k, q] = s * vp + c * vq;
+                    }
+                    for (int k = 0; k < m; k++)
+                    {
+                        Complex pk = a[p, k], qk = a[q, k];
+                        a[p, k] = c * pk - s * qk;
+                        a[q, k] = s * pk + c * qk;
+                    }
+                    a[p, q] = a[q, p] = Complex.Zero;
+                    a[p, p] = new Complex(a[p, p].Real, 0);
+                    a[q, q] = new Complex(a[q, q].Real, 0);
+                }
+            }
+            if (!rotated)
+                break;
+        }
+        var values = new double[m];
+        for (int i = 0; i < m; i++)
+            values[i] = a[i, i].Real;
+        return (values, v);
+    }
+}

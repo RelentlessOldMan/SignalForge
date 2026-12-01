@@ -38,7 +38,12 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+2. **MUSIC re-review, then subspace follow-ups.** Probe `music_pseudospectrum` near the
+   limits (eigenvalue ties at the split, rank-deficient `R`, orders near N, frequencies past
+   2^52·fs, subnormal samples) and compare the C# Jacobi eigensolver with NumPy's `eigh` on
+   noisy records. Then ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
+   model-order selection (ADR 0664 lists them as not built).
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
 ## Built
@@ -5055,6 +5060,15 @@ Updated with every chunk of work. Dates are absolute.
   designs are recorded under "Not built" → "Not unique". No code change.
   Python 13133 passed, 2 skipped; .NET 11188 passed; conformance 8347/8347 in both. Version
   2026.12.1.3.
+
+- **MUSIC pseudospectrum** (2026-12-01, [ADR 0664](adr/0664-music-pseudospectrum.md)):
+  `music_pseudospectrum` / `Spectral.MusicPseudospectrum`, real or complex samples, the
+  snapshot correlation matrix with optional forward-backward averaging, scaled by a power of 2
+  first. C# gets a cyclic complex Jacobi eigensolver (no dependency); Python uses `eigh`. 22
+  vectors from closed forms (span of the tones' steering vectors), unit tests for resolving
+  tones closer than a bin.
+  Python 13163 passed, 2 skipped; .NET 11218 passed; conformance 8369/8369 in both. Version
+  2026.12.1.4.
 
 ## Not built
 

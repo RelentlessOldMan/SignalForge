@@ -680,6 +680,11 @@ public static class Conformance
             "cross_spectral_density" => CsdOp(a),
             "dpss_tapers" => Bind((a.I("length"), a.D("half_bandwidth"), a.OptInt("num_tapers")), t => Spectral.DpssTapers(t.Item1, t.Item2, t.Item3)),
             "multitaper_psd" => MultitaperOp(a),
+            "music_pseudospectrum" => a.Get("samples") is Complex[] mus
+                ? Bind((mus, a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.MusicPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6))
+                : Bind((Reals(a.Get("samples")), a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.MusicPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
             "yule_walker_psd" => YuleWalkerOp(a),
             "burg_psd" => YuleWalkerOp(a, burg: true),
             "ar_psd" => ArPsdOp(a),

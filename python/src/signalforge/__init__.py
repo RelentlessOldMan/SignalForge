@@ -698,6 +698,7 @@ from .spectral import (
     minimum_phase,
     multitaper_line_removal,
     multitaper_psd,
+    music_pseudospectrum,
     noise_power_ratio,
     occupied_bandwidth,
     odd_even_ratio,
@@ -803,7 +804,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.3"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.4"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1309,6 +1310,7 @@ __all__ = [
     "multitaper_line_removal",
     "multitaper_psd",
     "multitone",
+    "music_pseudospectrum",
     "negative_likelihood_ratio",
     "nestedness_beta",
     "newman_phases",

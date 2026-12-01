@@ -2048,6 +2048,21 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `X = e^(−iω(N−1))(s[N−1] − e^(−iω) s[N−2])`, `ω = 2π·(f/fs)` from the ratio
   (`2πf` alone can overflow or round to a subnormal). Any finite frequency. Finite, non-empty
   samples and frequencies; sample rate positive and finite. **(implemented)**
+- **MUSIC pseudospectrum** ([ADR 0664](adr/0664-music-pseudospectrum.md);
+  `music_pseudospectrum(samples, sample_rate, frequencies, num_signals, order, *,
+  forward_backward=False)`, C# `Spectral.MusicPseudospectrum`): with `m = order`, the
+  snapshots `x_n = (x[n], …, x[n+m−1])`, `n = 0 … N−m`, and `R = Σ x_n x_nᴴ` (forward-backward:
+  `R + J R̄ J`, `J` the exchange matrix), the unit eigenvectors `v_k` of the `m − p` smallest
+  eigenvalues, `p = num_signals`, span the noise subspace, and `P(f) = 1 / Σ_k |e(f)ᴴ v_k|²`,
+  `e(f)_i = e^(2πi·r_i)`, `i = 0 … m−1`, `r_i = c_i − round(c_i)`, `c_i = (f/fs)·i`
+  (unnormalized: `‖e‖² = m`, so `P ≥ 1/m`; `+inf` where the sum is 0). Dimensionless and
+  independent of the scale of the samples, which are first divided by `2^e`, `e` the exponent
+  of the largest real or imaginary part, so `R` cannot overflow. `p` counts complex
+  exponentials (a real tone is two). Real or complex samples, finite, not all 0;
+  `2 ≤ m ≤ N`; `1 ≤ p < m`; finite, non-empty frequencies; sample rate positive and finite.
+  Not specified: when the `p`th and `(p+1)`th largest eigenvalues tie, or `R` has rank below
+  `p`, which subspace is "noise" (the result then depends on the eigensolver); at the tone of
+  noise-free samples `P` is 1 over rounding. **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,
