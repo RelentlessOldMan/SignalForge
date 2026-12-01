@@ -1247,6 +1247,9 @@ def aggregated_variance(samples: ArrayLike, sizes: Sequence[int]) -> AggregatedV
         raise ValueError("sizes must be strictly increasing")
     if s[0] < 1 or 2 * s[-1] > x.shape[0]:
         raise ValueError("each size must be at least 1 and at most len(samples)/2")
+    top = float(np.max(np.abs(x)))
+    shift = math.frexp(top)[1] - 1 if top > 0 else 0
+    x = np.ldexp(x, -shift)  # exact; the values are times 2^(2 shift) after the slope (ADR 0663)
     values = np.empty(len(s))
     for i, size in enumerate(s):
         blocks = x.shape[0] // size
@@ -1258,7 +1261,9 @@ def aggregated_variance(samples: ArrayLike, sizes: Sequence[int]) -> AggregatedV
     ly = np.log(values)
     dx = lx - lx.mean()
     beta = float(np.sum(dx * (ly - ly.mean())) / np.sum(dx * dx))
-    return AggregatedVariance(np.array(s, dtype=np.int64), values, 1 + beta / 2)
+    return AggregatedVariance(
+        np.array(s, dtype=np.int64), np.ldexp(values, 2 * shift), 1 + beta / 2
+    )
 
 
 def tsallis_entropy(samples: ArrayLike, q: float, bins: int = 16) -> float:
@@ -10448,9 +10453,18 @@ def teager_energy(samples: ArrayLike) -> NDArray[np.float64]:
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    # Times 2^-e first, psi times 2^(2e) at the end, so no square leaves the doubles before the
+    # difference (ADR 0663).
+    top = max(float(np.max(np.abs(x.real))), float(np.max(np.abs(x.imag))))
+    shift = math.frexp(top)[1] - 1 if top > 0 else 0
+    if np.iscomplexobj(x):
+        x = np.ldexp(x.real, -shift) + 1j * np.ldexp(x.imag, -shift)
+    else:
+        x = np.ldexp(x, -shift)
     mid = x[1:-1]
     cross = x[:-2] * np.conj(x[2:])
-    return np.asarray(mid.real * mid.real + mid.imag * mid.imag - cross.real, dtype=np.float64)
+    psi = mid.real * mid.real + mid.imag * mid.imag - cross.real
+    return np.asarray(np.ldexp(psi, 2 * shift), dtype=np.float64)
 
 
 def gcc_phat(

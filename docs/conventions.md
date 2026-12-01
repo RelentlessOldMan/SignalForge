@@ -358,7 +358,9 @@ rule for code not written yet.
   the population variance (over `B = floor(N/s)`) of the means of the first `B` blocks of
   `s` samples; `hurst = 1 + β/2`, `β` the least-squares slope of `ln values` against `ln s`.
   Real, finite samples; at least two sizes, strictly increasing, from 1 to `N/2`; every
-  value above 0. **(implemented)**
+  value above 0. The samples are first multiplied by `2^−e`, `e` the exponent of the largest
+  `|x|`; the check and `β` use those values, which are multiplied by `2^(2e)` after
+  ([ADR 0663](adr/0663-teager-aggregated-variance-scaled.md)). **(implemented)**
 - **Tsallis entropy** ([ADR 0356](adr/0356-tsallis-entropy.md); `tsallis_entropy(samples, q,
   bins=16)`, C# `Measurements.TsallisEntropy`): the samples binned as for auto mutual
   information; over the occupied bins, `−Σ p ln p` at `q = 1`, `(1 − Σ p^q)/(q − 1)`
@@ -1749,7 +1751,9 @@ rule for code not written yet.
 - **Teager-Kaiser energy** ([ADR 0188](adr/0188-teager-energy.md); `teager_energy(samples)`, C#
   `Measurements.TeagerEnergy`): `ψ[n] = |x[n]|² − Re(x[n−1]·conj x[n+1])`, `n = 1 … N−2`, so
   `N − 2` values with no padding; real input gives `x[n]² − x[n−1]x[n+1]`. Real or complex,
-  1-D, finite, at least three samples. **(implemented)**
+  1-D, finite, at least three samples. The samples are first multiplied by `2^−e`, `e` the
+  exponent of the largest real or imaginary part, and each `ψ` by `2^(2e)` at the end
+  ([ADR 0663](adr/0663-teager-aggregated-variance-scaled.md)). **(implemented)**
 - **Signal-energy measures, scaled first**
   ([ADR 0632](adr/0632-signal-energy-measures-scaled-first.md)): the autocorrelation pitch,
   the temporal centroid and the power CCDF level scale their record, and GCC-PHAT and the

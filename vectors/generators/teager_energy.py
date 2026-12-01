@@ -18,9 +18,9 @@ TOL = {"abs": 1e-12, "rel": 1e-12}
 cases = []
 
 
-def add(cid, x, psi, why):
+def add(cid, x, psi, why, tol=TOL):
     cases.append({"id": f"teager_energy.{cid}", "op": "teager_energy", "args": {"samples": x},
-                  "expected": psi, "tol": TOL, "source": why})
+                  "expected": psi, "tol": tol, "source": why})
 
 
 a, w, p = 2.0, 0.7, 0.3
@@ -36,6 +36,19 @@ add("ramp", [0.0, 1.0, 2.0, 3.0, 4.0], [1.0, 1.0, 1.0], "n^2 - (n-1)(n+1) = 1")
 add("hand", [1.0, 2.0, 3.0, 5.0], [1.0, -1.0], "4 - 1*3 = 1; 9 - 2*5 = -1")
 add("complex_hand", {"re": [1.0, 1.0, 0.0], "im": [0.0, 1.0, 2.0]}, [2.0],
     "x = 1, 1+j, 2j: |1+j|^2 = 2; 1 * conj(2j) = -2j has real part 0; psi = 2")
+
+# The samples times 2^k: psi is times 2^(2k), exactly, from the cases above.
+add("hand_high", [math.ldexp(v, 511) for v in (1.0, 2.0, 3.0, 5.0)],
+    [math.ldexp(1.0, 1022), math.ldexp(-1.0, 1022)],
+    "hand times 2^511: psi = (1, -1) times 2^1022, though each square passes the doubles")
+add("hand_huge", [math.ldexp(v, 540) for v in (1.0, 2.0, 3.0, 5.0)], ["inf", "-inf"],
+    "hand times 2^540: psi = (1, -1) times 2^1080, past the doubles")
+a, w = 1.5, 0.4
+add("complex_tone_high", {"re": [math.ldexp(a * math.cos(w * n), 512) for n in range(10)],
+                          "im": [math.ldexp(a * math.sin(w * n), 512) for n in range(10)]},
+    [math.ldexp(2 * a * a * math.sin(w) ** 2, 1024)] * 8,
+    "complex_tone times 2^512: 4.5 sin^2 0.4 times 2^1024, though |x|^2 passes the doubles",
+    {"abs": math.ldexp(TOL["abs"], 1024), "rel": TOL["rel"]})
 
 
 def err(cid, x, why):

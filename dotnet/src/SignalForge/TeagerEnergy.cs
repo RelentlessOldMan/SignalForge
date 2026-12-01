@@ -18,11 +18,20 @@ public static partial class Measurements
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
+        // Times 2^-e first, psi times 2^(2e) at the end, so no square leaves the doubles before
+        // the difference (ADR 0663).
+        double top = 0;
+        foreach (Complex v in samples)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int shift = top > 0 ? Math.ILogB(top) : 0;
+        var x = new Complex[samples.Length];
+        for (int n = 0; n < x.Length; n++)
+            x[n] = new Complex(Math.ScaleB(samples[n].Real, -shift), Math.ScaleB(samples[n].Imaginary, -shift));
         var psi = new double[samples.Length - 2];
         for (int n = 1; n < samples.Length - 1; n++)
         {
-            Complex m = samples[n];
-            psi[n - 1] = m.Real * m.Real + m.Imaginary * m.Imaginary - (samples[n - 1] * Complex.Conjugate(samples[n + 1])).Real;
+            Complex m = x[n];
+            psi[n - 1] = Math.ScaleB(m.Real * m.Real + m.Imaginary * m.Imaginary - (x[n - 1] * Complex.Conjugate(x[n + 1])).Real, 2 * shift);
         }
         return psi;
     }
@@ -41,9 +50,14 @@ public static partial class Measurements
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int shift = top > 0 ? Math.ILogB(top) : 0;
+        samples = ScaledByPowerOf2(samples); // psi times 2^(2 shift) at the end (ADR 0663)
         var psi = new double[samples.Length - 2];
         for (int n = 1; n < samples.Length - 1; n++)
-            psi[n - 1] = samples[n] * samples[n] - samples[n - 1] * samples[n + 1];
+            psi[n - 1] = Math.ScaleB(samples[n] * samples[n] - samples[n - 1] * samples[n + 1], 2 * shift);
         return psi;
     }
 }

@@ -35,6 +35,11 @@ public static partial class Measurements
             if (i > 0 && sizes[i] <= sizes[i - 1])
                 throw new ArgumentException("sizes must be strictly increasing", nameof(sizes));
         }
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int shift = top > 0 ? Math.ILogB(top) : 0;
+        samples = ScaledByPowerOf2(samples); // exact; the values are times 2^(2 shift) after the slope (ADR 0663)
         var values = new double[sizes.Length];
         for (int f = 0; f < sizes.Length; f++)
         {
@@ -73,6 +78,9 @@ public static partial class Measurements
             sxy += dx * (Math.Log(values[f]) - my);
             sxx += dx * dx;
         }
-        return new AggregatedVariance(sizes.ToArray(), values, 1 + (sxy / sxx / 2));
+        double hurst = 1 + (sxy / sxx / 2);
+        for (int f = 0; f < sizes.Length; f++)
+            values[f] = Math.ScaleB(values[f], 2 * shift);
+        return new AggregatedVariance(sizes.ToArray(), values, hurst);
     }
 }

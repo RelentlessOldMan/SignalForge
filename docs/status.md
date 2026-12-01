@@ -6,13 +6,10 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
-   - Python, whole array arguments times 2^+540 (2026-11-30; the 2^-540 NaN flags are done,
-     ADRs 0654–0656; window figures, spectral moments, shape, irregularity, Hjorth, DFA, R/S and
-     adaptive multitaper done, ADRs 0657–0662): `teager_energy` and `aggregated_variance` give
-     NaN where `±inf` is the value.
-     Confirm each in C# first. Not faults: the amplifier models, `gain_compression`, the CMA,
-     RLS and Gardner loops, and lattice reflection (absolute thresholds or limits), and the INF
-     and zero flags (powers past the doubles, Hz alone).
+   - Sample-rate probe recheck (2026-12-01): the argument-parity probe below called every
+     sample-rate flag a genuine overflow, but adaptive `multitaper_psd` gave NaN with the rate at
+     `2^±600` (ADR 0662). Rerun it with the rate times `2^±600` and `2^±300`, and treat every
+     NaN, and every 0 or `±inf` where the true value is in range, as a lead. Confirm in C# too.
    - Both languages: scale probes outside the measurement module (signal arguments times
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
@@ -5036,6 +5033,16 @@ Updated with every chunk of work. Dates are absolute.
   `/fs`, and the PSD is divided by `fs` and times `2^(2e)` after it. Five vectors.
   Python 13127 passed, 2 skipped; .NET 11182 passed; conformance 8341/8341 in both. Version
   2026.12.1.1.
+
+- **Teager energy and aggregated variance scaled** (ADR 0663): samples times `2^540` gave NaN
+  Teager energies (`∞ − ∞`, the value is `±∞`) and a NaN Hurst exponent, `2^511` a NaN where
+  the Teager energy is finite, and `2^−540` a false "means that vary", in both languages. The
+  samples are now divided by `2^e` first and the results times `2^(2e)`. Six vectors. This
+  ends the 2^+540 probe's leads. Not faults in that probe: the amplifier models,
+  `gain_compression`, the CMA, RLS and Gardner loops and lattice reflection (absolute thresholds
+  or limits), and the INF and zero flags (powers past the doubles, Hz alone).
+  Python 13133 passed, 2 skipped; .NET 11188 passed; conformance 8347/8347 in both. Version
+  2026.12.1.2.
 
 ## Not built
 
