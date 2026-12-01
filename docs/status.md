@@ -38,8 +38,8 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Subspace follow-ups.** ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
-   model-order selection (ADR 0664 lists them as not built).
+2. **Subspace follow-ups.** Root-MUSIC frequency estimates, and the eigenvalues for
+   model-order selection (ADRs 0664 and 0670 list them as not built).
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5111,6 +5111,16 @@ Updated with every chunk of work. Dates are absolute.
   reverted fails 2 of them in both languages.
   Python 13226 passed, 2 skipped; .NET 11281 passed; conformance 8432/8432 in both. Version
   2026.12.1.9.
+
+- **ESPRIT frequencies** (2026-12-01, [ADR 0670](adr/0670-esprit-frequencies.md)):
+  `esprit_frequencies`, least-squares ESPRIT on MUSIC's correlation matrix, real and complex
+  samples, optional forward-backward. C# gets a Hessenberg + shifted-QR complex eigensolver.
+  The output range is `(−fs/2, fs/2]`, and for real samples a `λ` within `2^-30` of the real axis
+  is real; without both, 10 of 300 random records disagreed at `±fs/2`, now 300/300. 31 vectors
+  from closed forms; the subspace choice, the sort, the `−fs/2` rule and the real-axis rule
+  reverted each fail vectors in both languages.
+  Python 13265 passed, 2 skipped; .NET 11321 passed; conformance 8463/8463 in both. Version
+  2026.12.1.10.
 
 ## Not built
 

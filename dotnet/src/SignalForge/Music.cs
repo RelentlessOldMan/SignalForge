@@ -34,6 +34,45 @@ public static partial class Spectral
     public static double[] MusicPseudospectrum(ReadOnlySpan<Complex> samples, double sampleRate, ReadOnlySpan<double> frequencies,
         int numSignals, int order, bool forwardBackward = false)
     {
+        double top = CheckSubspace(samples, sampleRate, numSignals, order);
+        if (frequencies.IsEmpty)
+            throw new ArgumentException("frequencies must not be empty", nameof(frequencies));
+        foreach (double f in frequencies)
+        {
+            if (!double.IsFinite(f))
+                throw new ArgumentException("frequencies must be finite", nameof(frequencies));
+        }
+        int m = order;
+        var (values, vectors) = CorrelationEigen(samples, top, order, forwardBackward);
+        int[] idx = [.. Enumerable.Range(0, m).OrderBy(k => values[k])];
+        var result = new double[frequencies.Length];
+        var steer = new Complex[m];
+        for (int fi = 0; fi < frequencies.Length; fi++)
+        {
+            // The exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
+            double c0 = frequencies[fi] % sampleRate / sampleRate;
+            for (int i = 0; i < m; i++)
+            {
+                double c = c0 * i, turn = 2.0 * Math.PI * (c - Math.Round(c, MidpointRounding.ToEven));
+                steer[i] = new Complex(Math.Cos(turn), -Math.Sin(turn)); // conj(e(f)_i)
+            }
+            double sum = 0;
+            for (int k = 0; k < m - numSignals; k++)
+            {
+                Complex proj = Complex.Zero;
+                for (int i = 0; i < m; i++)
+                    proj += steer[i] * vectors[i, idx[k]];
+                sum += proj.Real * proj.Real + proj.Imaginary * proj.Imaginary;
+            }
+            result[fi] = 1.0 / sum;
+        }
+        return result;
+    }
+
+    /// <summary>Checks the samples, rate, signal count and order as for MUSIC and ESPRIT, and
+    /// returns the largest real or imaginary part.</summary>
+    private static double CheckSubspace(ReadOnlySpan<Complex> samples, double sampleRate, int numSignals, int order)
+    {
         double top = 0;
         foreach (Complex v in samples)
         {
@@ -48,17 +87,18 @@ public static partial class Spectral
         if (numSignals < 1 || numSignals >= order)
             throw new ArgumentOutOfRangeException(nameof(numSignals), "numSignals must be at least 1 and below order");
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
-        if (frequencies.IsEmpty)
-            throw new ArgumentException("frequencies must not be empty", nameof(frequencies));
-        foreach (double f in frequencies)
-        {
-            if (!double.IsFinite(f))
-                throw new ArgumentException("frequencies must be finite", nameof(frequencies));
-        }
+        return top;
+    }
+
+    /// <summary>Eigenvalues and unit eigenvectors of the snapshot correlation matrix of the samples
+    /// divided by a power of 2 (conventions: MUSIC pseudospectrum).</summary>
+    private static (double[] Values, Complex[,] Vectors) CorrelationEigen(ReadOnlySpan<Complex> samples, double top,
+        int order, bool forwardBackward)
+    {
         if (top == 0)
             throw new ArgumentException("samples must not all be 0", nameof(samples));
 
-        // P does not depend on the scale: divided by 2^e first, so R cannot overflow (ADR 0664).
+        // The subspaces do not depend on the scale: divided by 2^e first, so R cannot overflow (ADR 0664).
         int e = Math.ILogB(top), m = order, n = samples.Length;
         var x = new Complex[n];
         for (int k = 0; k < n; k++)
@@ -90,31 +130,7 @@ public static partial class Spectral
             for (int j = 0; j < i; j++)
                 r[j, i] = Complex.Conjugate(r[i, j]);
         }
-
-        var (values, vectors) = HermitianEigen(r);
-        int[] idx = [.. Enumerable.Range(0, m).OrderBy(k => values[k])];
-        var result = new double[frequencies.Length];
-        var steer = new Complex[m];
-        for (int fi = 0; fi < frequencies.Length; fi++)
-        {
-            // The exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
-            double c0 = frequencies[fi] % sampleRate / sampleRate;
-            for (int i = 0; i < m; i++)
-            {
-                double c = c0 * i, turn = 2.0 * Math.PI * (c - Math.Round(c, MidpointRounding.ToEven));
-                steer[i] = new Complex(Math.Cos(turn), -Math.Sin(turn)); // conj(e(f)_i)
-            }
-            double sum = 0;
-            for (int k = 0; k < m - numSignals; k++)
-            {
-                Complex proj = Complex.Zero;
-                for (int i = 0; i < m; i++)
-                    proj += steer[i] * vectors[i, idx[k]];
-                sum += proj.Real * proj.Real + proj.Imaginary * proj.Imaginary;
-            }
-            result[fi] = 1.0 / sum;
-        }
-        return result;
+        return HermitianEigen(r);
     }
 
     /// <summary>Eigenvalues and unit eigenvectors (columns) of a Hermitian matrix by cyclic complex Jacobi:

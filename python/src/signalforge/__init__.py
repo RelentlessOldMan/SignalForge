@@ -669,6 +669,7 @@ from .spectral import (
     dct,
     delta,
     dpss_tapers,
+    esprit_frequencies,
     fft,
     fft_frequencies,
     find_tones,
@@ -804,7 +805,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.9"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.10"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1088,6 +1089,7 @@ __all__ = [
     "erb_bandwidth",
     "erb_rate_to_hz",
     "erb_space",
+    "esprit_frequencies",
     "evm",
     "exceedance_levels",
     "exciter",

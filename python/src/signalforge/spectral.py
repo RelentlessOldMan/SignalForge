@@ -2648,18 +2648,10 @@ def goertzel(
     return np.asarray(phase * (s1 - turn * s2), dtype=np.complex128)
 
 
-def music_pseudospectrum(
-    samples: ArrayLike,
-    sample_rate: float,
-    frequencies: ArrayLike,
-    num_signals: int,
-    order: int,
-    *,
-    forward_backward: bool = False,
-) -> NDArray[np.float64]:
-    """The MUSIC pseudospectrum ``1 / sum |e(f)^H v_k|^2`` over the noise eigenvectors of the
-    ``order``-sample snapshot correlation matrix, at each frequency (conventions: MUSIC
-    pseudospectrum; ADR 0664)."""
+def _subspace_args(
+    samples: ArrayLike, sample_rate: float, num_signals: int, order: int
+) -> tuple[NDArray[Any], float, int, int]:
+    """The samples, rate, ``p`` and ``m`` checked as for MUSIC and ESPRIT."""
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -2674,18 +2666,20 @@ def music_pseudospectrum(
     fs = real(sample_rate, "sample_rate")
     if not (fs > 0 and math.isfinite(fs)):
         raise ValueError("sample_rate must be positive and finite")
-    f = _vector(frequencies, "frequencies")
-    if f.size == 0:
-        raise ValueError("frequencies must not be empty")
-    if np.iscomplexobj(f):
-        raise ValueError("frequencies must be real")
-    if not np.all(np.isfinite(f)):
-        raise ValueError("frequencies must be finite")
+    return x, fs, p, m
+
+
+def _correlation_eigenvectors(
+    x: NDArray[Any], m: int, forward_backward: bool
+) -> NDArray[np.complex128]:
+    """Unit eigenvectors, by ascending eigenvalue, of the snapshot correlation matrix of the
+    samples divided by a power of 2 (conventions: MUSIC pseudospectrum)."""
     z = np.asarray(x, dtype=np.complex128)
     top = float(max(np.max(np.abs(z.real)), np.max(np.abs(z.imag))))
     if top == 0:
         raise ValueError("samples must not all be 0")
-    # P does not depend on the scale: divided by 2^e first, so R cannot overflow (ADR 0664).
+    # The subspaces do not depend on the scale: divided by 2^e first, so R cannot overflow
+    # (ADR 0664).
     e = math.frexp(top)[1] - 1
     z = np.ldexp(z.real, -e) + 1j * np.ldexp(z.imag, -e)
     snaps = np.lib.stride_tricks.sliding_window_view(z, m)
@@ -2693,6 +2687,56 @@ def music_pseudospectrum(
     if forward_backward:
         r = r + r.conj()[::-1, ::-1]
     _, vecs = np.linalg.eigh(r)
+    return np.asarray(vecs, dtype=np.complex128)
+
+
+def esprit_frequencies(
+    samples: ArrayLike,
+    sample_rate: float,
+    num_signals: int,
+    order: int,
+    *,
+    forward_backward: bool = False,
+) -> NDArray[np.float64]:
+    """Least-squares ESPRIT: the ``num_signals`` frequencies in Hz, ascending, from the
+    rotation between the shifted halves of the signal subspace of the ``order``-sample snapshot
+    correlation matrix (conventions: ESPRIT frequencies; ADR 0670)."""
+    x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
+    vecs = _correlation_eigenvectors(x, m, forward_backward)
+    sig = vecs[:, m - p :]
+    e1, e2 = sig[:-1], sig[1:]
+    phi = np.linalg.solve(e1.conj().T @ e1, e1.conj().T @ e2)
+    lam = np.linalg.eigvals(phi)
+    if not np.iscomplexobj(x):
+        # Real samples: Phi is real up to the eigenvectors' phases, so a lambda within rounding
+        # of the real axis is real (ADR 0670).
+        lam = np.where(np.abs(lam.imag) <= 2.0**-30 * np.abs(lam), lam.real + 0j, lam)
+    f = fs * (np.arctan2(lam.imag, lam.real) / (2.0 * math.pi))
+    f[f == -0.5 * fs] = 0.5 * fs  # (-fs/2, fs/2]: an angle of -pi is reported as pi
+    return np.sort(np.asarray(f, dtype=np.float64))
+
+
+def music_pseudospectrum(
+    samples: ArrayLike,
+    sample_rate: float,
+    frequencies: ArrayLike,
+    num_signals: int,
+    order: int,
+    *,
+    forward_backward: bool = False,
+) -> NDArray[np.float64]:
+    """The MUSIC pseudospectrum ``1 / sum |e(f)^H v_k|^2`` over the noise eigenvectors of the
+    ``order``-sample snapshot correlation matrix, at each frequency (conventions: MUSIC
+    pseudospectrum; ADR 0664)."""
+    x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
+    f = _vector(frequencies, "frequencies")
+    if f.size == 0:
+        raise ValueError("frequencies must not be empty")
+    if np.iscomplexobj(f):
+        raise ValueError("frequencies must be real")
+    if not np.all(np.isfinite(f)):
+        raise ValueError("frequencies must be finite")
+    vecs = _correlation_eigenvectors(x, m, forward_backward)
     noise = vecs[:, : m - p]
     # The exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
     c = np.outer(np.fmod(f, fs) / fs, np.arange(m, dtype=np.float64))

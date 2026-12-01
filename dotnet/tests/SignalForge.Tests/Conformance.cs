@@ -685,6 +685,11 @@ public static class Conformance
                     t => Spectral.MusicPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6))
                 : Bind((Reals(a.Get("samples")), a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
                     t => Spectral.MusicPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
+            "esprit_frequencies" => a.Get("samples") is Complex[] esp
+                ? Bind((esp, a.D("sample_rate"), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.EspritFrequencies(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5))
+                : Bind((Reals(a.Get("samples")), a.D("sample_rate"), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.EspritFrequencies(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "yule_walker_psd" => YuleWalkerOp(a),
             "burg_psd" => YuleWalkerOp(a, burg: true),
             "ar_psd" => ArPsdOp(a),
