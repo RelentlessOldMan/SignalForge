@@ -4918,6 +4918,13 @@ Updated with every chunk of work. Dates are absolute.
   Python 13058 passed, 2 skipped; .NET 11113 passed; conformance 8272/8272 in both. Version
   2026.11.30.64.
 
+- **Power CCDF at a level past the doubles**: Python formed `10 ** (L/10)` on floats, which
+  raises `OverflowError` from about 3083 dB, while C#'s `Math.Pow` gives `+∞` and probability
+  0. Python now takes the power in NumPy with overflow ignored. Vector `extreme_levels`
+  (1e308, -1e308 and 4000 dB, by hand); found by the 1e308 parity probe.
+  Python 13059 passed, 2 skipped; .NET 11114 passed; conformance 8273/8273 in both. Version
+  2026.11.30.65.
+
 ## Not built
 
 

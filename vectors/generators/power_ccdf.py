@@ -76,6 +76,14 @@ ccdf("complex_counts", CPLX, [0.0, 1.0, 4.0, -5.0],
      "5; 4 dB (5.02): none; -5 dB (0.632): 2, 4, 1, 5")
 ccdf("constant_envelope_tie", [1.0, -1.0, 1.0, -1.0], [0.0, -0.5, 0.5],
      "by hand: every power is 1, the mean; strict, so none above 0 dB, all above -0.5 dB")
+cases.append({"id": "power_ccdf.extreme_levels", "op": "power_ccdf",
+              "args": {"samples": REAL, "levels_db": [1e308, -1e308, 4000.0]},
+              "expected": {"mean_power": 2.25, "levels_db": [1e308, -1e308, 4000.0],
+                           "probabilities": [0.0, 0.875, 0.0]},
+              "tol": TOL, "source": "by hand: 10^(L/10) is past the doubles at 1e308 and 4000 "
+              "dB, so no power is above it; at -1e308 dB the threshold is 0, and all but the "
+              "0 are above it: 7/8"})
+assert sum(1 for v in powers(REAL) if v > 0) == 7 and len(powers(REAL)) == 8
 level("real_peak", REAL, 0.1,
       "by hand: floor(0.1 x 8) = 0, the largest power 9; 10 log10(9 / 2.25) = 10 log10 4 (PAPR)")
 level("real_second", REAL, 0.125,

@@ -9345,9 +9345,9 @@ def power_ccdf(samples: ArrayLike, levels_db: ArrayLike) -> PowerCcdf:
     levels = np.asarray(levels_db, dtype=np.float64)
     if levels.ndim != 1 or levels.size == 0 or not np.all(np.isfinite(levels)):
         raise ValueError("levels_db must be a non-empty list of finite values")
-    probs = np.array(
-        [np.count_nonzero(p > mean * 10.0 ** (float(v) / 10)) / p.size for v in levels]
-    )
+    with np.errstate(over="ignore"):  # a level past the doubles is infinite: nothing above it
+        gains = np.power(10.0, levels / 10)
+    probs = np.array([np.count_nonzero(p > mean * float(g)) / p.size for g in gains])
     return PowerCcdf(mean, levels.copy(), probs)
 
 

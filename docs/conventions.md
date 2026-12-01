@@ -1880,7 +1880,7 @@ rule for code not written yet.
   level whose CCDF is at most `probability`: `10·log10(p_(m+1)/P̄)`, `p_(m+1)` the
   `(m + 1)`-th largest power, `m = ⌊probability·N⌋` (`−∞` for a zero power). Samples 1-D,
   non-empty, finite, `P̄ > 0`; levels a non-empty list of finite values; `0 < probability < 1`.
-  **(implemented)**
+  A threshold past the doubles is `+∞`, so no sample is above it. **(implemented)**
 - **DC offset** is the complex mean of the samples (real mean for real input). **(implemented)**
 - **dB from a power ratio:** `10·log10(r)`. **dB from an amplitude ratio:** `20·log10(r)`. Zero gives
   −∞; a negative ratio is an error (`ValueError` / `ArgumentOutOfRangeException`), never NaN.
