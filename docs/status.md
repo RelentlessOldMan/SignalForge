@@ -15,9 +15,9 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Other `2π·f/fs` sites form `2πf` first: the link's offset correction (`link.py`, its C#
-       twin) and the rest of `dsp.py`. Probe each for scale invariance (same output with `f` and
-       `fs` both times `2^−1070` and `2^1016`) and form the ratio first.
+     - `2π·f/fs` order: the single-carrier link's offset estimates (`link.py`
+       `f_hat = …·rs/(2π)`, then `frequency_offset` by Hz) and the FSK link. Probe as the OFDM
+       test does (rate and offset scaled exactly by `2^−1062`) and keep cycles per sample.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4812,6 +4812,14 @@ Updated with every chunk of work. Dates are absolute.
   `linewidth/fs = 1/2` is the same at scales `2^−1073` and `2^1023`.
   Python 13015 passed, 2 skipped; .NET 11069 passed; conformance 8239/8239 in both. Version
   2026.11.30.52.
+
+- 2026-11-30: the OFDM link's synchronizer formed `f̂ = −arg γ·fs/(2πN)` and then derotated by
+  `2π·f̂·n/fs`: at a subnormal symbol rate each step rounded, and with the rate and offset
+  scaled exactly by `2^−1062` the recovered phase moved by 2e-7. Both languages now keep
+  `ν = −arg γ/(2πN)` and derotate by `e^{−j2πν·n}` (ADR 0063). A test in each language
+  that the scaled link reports the unscaled phase and offset; unscaled results are unchanged.
+  Python 13016 passed, 2 skipped; .NET 11070 passed; conformance 8239/8239 in both. Version
+  2026.11.30.53.
 ## Not built
 
 

@@ -36,7 +36,8 @@ level and the expected BER have to be defined so the two languages and the theor
      block, and `Φ(d)` sums `(|r[n]|² + |r[n + N]|²)/2` over the same samples; `d₀` is the first
      maximum of `|γ(d)| − Φ(d)` (their metric with `ρ = 1`: at most 0, and 0 exactly at the true
      start when noiseless, where a bare `|γ|` can lose to a shifted window with few blocks), and
-     `f̂ = −arg γ(d₀)·fs/(2πN)`.
+     `f̂ = ν·fs` with `ν = −arg γ(d₀)/(2πN)` cycles per sample; the derotations below use
+     `ν` itself, `e^{−j2πν·n}`, so no `f̂·n/fs` is formed (it rounds at a subnormal `fs`).
      The prefix fixes the timing only within a block: with a delay longer than a block, the start
      one block early puts block 0 on the leading zeros (which add nothing to either sum) and
      every other block on its predecessor, so noiseless it ties. So the frame start is then the

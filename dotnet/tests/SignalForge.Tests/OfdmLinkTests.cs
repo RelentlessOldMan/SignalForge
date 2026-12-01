@@ -28,6 +28,19 @@ public sealed class OfdmLinkTests
     }
 
     [Fact]
+    public void DependsOnlyOnOffsetOverRate()
+    {
+        // Rate and offset times 2^-1062 stay exact and keep their ratio: the same link, so the
+        // same estimates (the offset scaled). f times something over fs, at a subnormal fs, drifted.
+        double s = Math.ScaleB(1, -1062);
+        var cfg = Ofdm() with { DelaySamples = 37, FrequencyOffsetHz = 7.25, Phase = 1.1 };
+        var b = Link.QpskLink(cfg);
+        var r = Link.QpskLink(cfg with { FrequencyOffsetHz = 7.25 * s, SymbolRate = 1000 * s });
+        Assert.True(Math.Abs(r.FrequencyOffsetHz!.Value / s / b.FrequencyOffsetHz!.Value - 1) < 1e-12);
+        Assert.True(Math.Abs(r.PhaseOffset!.Value - b.PhaseOffset!.Value) < 1e-12, $"{r.PhaseOffset} vs {b.PhaseOffset}");
+    }
+
+    [Fact]
     public void OneBlockAndAShortPrefix()
     {
         var r = Link.QpskLink(Ofdm() with

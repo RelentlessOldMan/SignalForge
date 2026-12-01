@@ -654,12 +654,13 @@ public static class Link
             if (metric > best)
                 (best, d0, gamma) = (metric, d, g);
         }
-        double f = -Math.Atan2(gamma.Imaginary, gamma.Real) * fs / (2 * Math.PI * nf);
+        double nu = -Math.Atan2(gamma.Imaginary, gamma.Real) / (2 * Math.PI * nf); // cycles per sample
+        double f = nu * fs;
         // the block: the prefix ties one block early over leading zeros; the preamble decides
         int np_ = p * (nf + cp), d1 = d0;
         var x = new Complex[np_];
         for (int i = 0; i < np_; i++)
-            x[i] = Complex.Conjugate(frame[i]) * Complex.FromPolarCoordinates(1, -2 * Math.PI * f / fs * i);
+            x[i] = Complex.Conjugate(frame[i]) * Complex.FromPolarCoordinates(1, -2 * Math.PI * nu * i);
         best = -1;
         for (int d = d0 % (nf + cp); d <= rx.Length - length; d += nf + cp)
         {
@@ -673,7 +674,9 @@ public static class Link
         // 2. back off half a prefix, derotate (phase 0 at d0) and demodulate; 3. channel from the
         // preamble blocks
         int d2 = Math.Max(d0 - cp / 2, 0), shift = d0 - d2;
-        Complex[] y = Channel.FrequencyOffset(rx.AsSpan(d2, length), -f, fs, 2 * Math.PI * f * shift / fs);
+        var y = new Complex[length];
+        for (int i = 0; i < length; i++)
+            y[i] = rx[d2 + i] * Complex.FromPolarCoordinates(1, -2 * Math.PI * nu * (i - shift));
         Complex[] zm = SignalForge.Modulation.OfdmDemodulate(y, nf, cp, k);
         // each preamble block's common phase turned to block 0's before the average: a residual
         // frequency or phase noise would otherwise smear the estimate

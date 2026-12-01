@@ -570,10 +570,11 @@ def _ofdm_link(c: QpskLinkConfig) -> QpskLinkReport:
         m = abs(g) - float(np.sum(r0.real**2 + r0.imag**2 + r1.real**2 + r1.imag**2)) / 2
         if m > best:
             best, d0, gamma = m, d, g
-    f_hat = -math.atan2(gamma.imag, gamma.real) * fs / (2 * math.pi * n_fft)
+    nu = -math.atan2(gamma.imag, gamma.real) / (2 * math.pi * n_fft)  # cycles per sample
+    f_hat = nu * fs
     # the block: the prefix ties one block early over leading zeros; the preamble decides
     x = np.conj(frame[: p * (n_fft + cp)]) * np.exp(
-        -2j * math.pi * f_hat / fs * np.arange(p * (n_fft + cp))
+        -2j * math.pi * nu * np.arange(p * (n_fft + cp))
     )
     best, d1 = -1.0, d0
     for d in range(d0 % (n_fft + cp), rx.size - length + 1, n_fft + cp):
@@ -585,7 +586,7 @@ def _ofdm_link(c: QpskLinkConfig) -> QpskLinkReport:
     # preamble blocks
     d2 = max(d0 - cp // 2, 0)
     shift = d0 - d2
-    y = frequency_offset(rx[d2 : d2 + length], -f_hat, fs, 2 * math.pi * f_hat * shift / fs)
+    y = rx[d2 : d2 + length] * np.exp(-2j * math.pi * nu * (np.arange(length) - shift))
     zm = ofdm_demodulate(y, n_fft, cp, k).reshape(b, u)
     am = a.reshape(b, u)
     # each preamble block's common phase turned to block 0's before the average: a residual

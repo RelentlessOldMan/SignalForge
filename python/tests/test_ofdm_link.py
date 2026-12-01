@@ -34,6 +34,20 @@ def test_noiseless_recovers_everything(delay: int, f: float, phase: float) -> No
     assert r.ber_theory is None
 
 
+def test_depends_only_on_offset_over_rate() -> None:
+    # Rate and offset times 2^-1062 stay exact and keep their ratio: the same link, so the same
+    # estimates (the offset scaled). f times something over fs, at a subnormal fs, drifted.
+    s = 2.0**-1062
+    base = qpsk_link(_ofdm(delay_samples=37, frequency_offset_hz=7.25, phase=1.1))
+    r = qpsk_link(
+        _ofdm(delay_samples=37, frequency_offset_hz=7.25 * s, phase=1.1, symbol_rate=1000.0 * s)
+    )
+    assert base.frequency_offset_hz is not None and r.frequency_offset_hz is not None
+    assert base.phase_offset is not None and r.phase_offset is not None
+    assert r.frequency_offset_hz / s == pytest.approx(base.frequency_offset_hz, rel=1e-12)
+    assert abs(r.phase_offset - base.phase_offset) < 1e-12
+
+
 def test_one_block_and_a_short_prefix() -> None:
     sc = (-3, -1, 2, 3)
     r = qpsk_link(
