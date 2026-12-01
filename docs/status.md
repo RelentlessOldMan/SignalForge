@@ -5198,6 +5198,15 @@ Updated with every chunk of work. Dates are absolute.
   equations, `[1, 2, 3]` pinned to fractions. Parity probe: 300/300 random records agree.
   Python 13552 passed, 2 skipped; .NET 11603 passed; conformance 8682/8682 in both. Version
   2026.12.1.20.
+- **Blackman-Tukey PSD** (2026-12-01, [ADR 0681](adr/0681-blackman-tukey-psd.md)):
+  `blackman_tukey_psd`, the correlogram: the biased autocorrelation to `max_lag`, times a named
+  symmetric lag window of length `2L + 1` (default `hann`), transformed on `nfft ≥ 2L + 1` bins
+  and folded as Welch; `enbw_hz` is the spectral window's width. Negative values are kept. 28
+  vectors from stdlib sums, with impulse, periodogram and a hand-negative `[1, 1, 1]` case.
+  Python's own `max_lag` check is shadowed by `autocorrelation`'s (an equivalent mutant). Parity
+  probe: 300/300 random records, all seven windows, scales `2^−600` to `2^520`.
+  Python 13592 passed, 2 skipped; .NET 11642 passed; conformance 8710/8710 in both. Version
+  2026.12.1.21.
 
 ## Not built
 

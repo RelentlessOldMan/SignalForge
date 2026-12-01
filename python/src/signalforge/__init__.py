@@ -658,6 +658,7 @@ from .spectral import (
     analytic_signal,
     ar_psd,
     band_energy_ratio,
+    blackman_tukey_psd,
     burg_psd,
     capon_spectrum,
     cepstral_lifter,
@@ -814,7 +815,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.20"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.21"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -962,6 +963,7 @@ __all__ = [
     "bit_errors",
     "bitcrush",
     "biweight_midcorrelation",
+    "blackman_tukey_psd",
     "blit",
     "block_leq",
     "blomqvist_beta",

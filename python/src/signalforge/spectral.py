@@ -94,6 +94,9 @@ def window(
     return w
 
 
+_window_by_name = window
+
+
 @dataclass(frozen=True)
 class WindowStats:
     """Coherent gain ``sum(w)/N`` and equivalent noise bandwidth in bins ``N*sum(w^2)/sum(w)^2``."""
@@ -1040,6 +1043,64 @@ def burg_psd(
         one_sided=bool(one_sided),
         bin_width=sample_rate / m,
         enbw_hz=sample_rate / n,
+        nfft=m,
+    )
+
+
+def blackman_tukey_psd(
+    samples: ArrayLike,
+    sample_rate: float,
+    max_lag: int,
+    *,
+    window: str = "hann",
+    beta: float | None = None,
+    nfft: int | None = None,
+    one_sided: bool | None = None,
+) -> SpectralDensity:
+    """The Blackman-Tukey correlogram ``Re sum w_l r_l e^(-2 pi i l k/M) / fs`` over lags
+    ``|l| <= max_lag``, ``r`` the biased autocorrelation and ``w`` the symmetric named window of
+    length ``2 max_lag + 1``, folded as Welch (conventions: Blackman-Tukey PSD; ADR 0681)."""
+    from .dsp import autocorrelation
+
+    x = _vector(samples, "samples")
+    if x.size == 0:
+        raise ValueError("samples must not be empty")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    if not real(sample_rate, "sample_rate") > 0:
+        raise ValueError("sample_rate must be positive and finite")
+    is_complex = np.iscomplexobj(x)
+    if one_sided is None:
+        one_sided = not is_complex
+    elif one_sided and is_complex:
+        raise ValueError("a one-sided PSD needs real samples")
+    n = x.size
+    lag = count(max_lag, "max_lag")
+    if lag > n - 1:
+        raise ValueError("max_lag must be at most len(samples) - 1")
+    w = _window_by_name(window, 2 * lag + 1, symmetric=True, beta=beta)
+    m = 2 * lag + 1 if nfft is None else count(nfft, "nfft")
+    if m < 2 * lag + 1:
+        raise ValueError("nfft must be at least 2 max_lag + 1")
+    top = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag))))
+    e = 0 if top == 0 else math.frexp(top)[1] - 1
+    z = np.ldexp(x.real, -e) + 1j * np.ldexp(x.imag, -e) if is_complex else np.ldexp(x, -e)
+    r = autocorrelation(z, lag)
+    v = np.zeros(m, dtype=np.complex128)
+    v[: lag + 1] = w[lag:] * r
+    v[m - lag :] = w[:lag] * np.conj(r[lag:0:-1])
+    with np.errstate(over="ignore"):  # a density past the largest double is +inf
+        two = np.ldexp(np.fft.fft(v).real / sample_rate, 2 * e)
+    g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
+    return SpectralDensity(
+        frequencies=g.frequencies(sample_rate),
+        psd=np.asarray(g.fold(two), dtype=np.float64),
+        sample_rate=float(sample_rate),
+        nperseg=n,
+        num_segments=1,
+        one_sided=bool(one_sided),
+        bin_width=sample_rate / m,
+        enbw_hz=sample_rate * float(w[lag]) / float(np.sum(w)),
         nfft=m,
     )
 

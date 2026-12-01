@@ -2175,6 +2175,17 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `bin_width = enbw_hz = fs/M`. Filter finite with `a[0] = 1`; error and sample rate positive and
   finite; `nfft ≥ order + 1`; `A_k ≠ 0` on every bin; one-sided needs real coefficients.
   **(implemented)**
+- **Blackman-Tukey PSD** ([ADR 0681](adr/0681-blackman-tukey-psd.md);
+  `blackman_tukey_psd(samples, sample_rate, max_lag, *, window="hann", beta=None, nfft=None,
+  one_sided=None)`, C# `Spectral.BlackmanTukeyPsd`): the correlogram. `r_l` is the biased
+  autocorrelation (`1/N`, no mean removal) for `0 ≤ l ≤ L = max_lag`, `r_−l = r_l*`; `w` is the
+  named window of length `2L + 1`, symmetric, `w_l` its entry `L + l`. Two-sided
+  `P_k = Re Σ_(|l|≤L) w_l r_l e^(−2πi lk/M) / fs`, folded as Welch. `nfft = M ≥ 2L + 1`, default
+  `2L + 1`; `0 ≤ L ≤ N − 1`. `nperseg = N`, `num_segments = 1`, `bin_width = fs/M`, and
+  `enbw_hz = fs·w_0/Σ w_l`, the width of the spectral window (its area over its peak). Computed
+  from the samples divided by `2^e` and multiplied back by `4^e`; all-zero samples give zeros.
+  The density can be negative where the window's transform is; it is not clipped.
+  **(implemented)**
 - **Covariance-method AR PSD** ([ADR 0680](adr/0680-covariance-method-psd.md);
   `covariance_method_psd(samples, sample_rate, order, *, modified=False, nfft=None,
   one_sided=None)`, C# `Spectral.CovarianceMethodPsd`): the AR coefficients `a₁ … a_p`

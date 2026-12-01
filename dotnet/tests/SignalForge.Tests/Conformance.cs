@@ -724,6 +724,7 @@ public static class Conformance
             "yule_walker_psd" => YuleWalkerOp(a),
             "burg_psd" => YuleWalkerOp(a, burg: true),
             "covariance_method_psd" => CovarianceMethodOp(a),
+            "blackman_tukey_psd" => BlackmanTukeyOp(a),
             "ar_psd" => ArPsdOp(a),
             "sliding_dft" => a.Get("samples") is Complex[] sds
                 ? Bind((sds, a.I("length"), a.I("k")), t => Spectral.SlidingDft(t.Item1, t.Item2, t.Item3))
@@ -1553,6 +1554,22 @@ public static class Conformance
         double[] x = Reals(samples);
         bool oneSided = a.Flag("one_sided", dflt: true);
         return () => Spectral.CovarianceMethodPsd(x, fs, order, modified, nfft, oneSided);
+    }
+
+    private static Func<object?> BlackmanTukeyOp(Args a)
+    {
+        object? samples = a.Get("samples");
+        var (fs, lag, nfft, beta) = (a.D("sample_rate"), a.I("max_lag"), a.OptInt("nfft"), a.OptD("beta"));
+        var window = a.Has("window") ? WindowName(a.Get("window")) : WindowType.Hann;
+        if (samples is Complex[] cs)
+        {
+            if (a.Flag("one_sided"))
+                throw new InvalidDataException("one_sided=true with complex samples has no C# form");
+            return () => Spectral.BlackmanTukeyPsd(cs, fs, lag, window, beta, nfft);
+        }
+        double[] x = Reals(samples);
+        bool oneSided = a.Flag("one_sided", dflt: true);
+        return () => Spectral.BlackmanTukeyPsd(x, fs, lag, window, beta, nfft, oneSided);
     }
 
     private static Func<object?> MultitaperOp(Args a)
