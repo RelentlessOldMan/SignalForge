@@ -2007,8 +2007,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
 - **Goertzel** ([ADR 0224](adr/0224-goertzel.md); `goertzel(samples, sample_rate, frequencies)`,
   C# `Spectral.Goertzel`): unscaled DTFT `X(f) = Σ x[n] e^(−2πi f n/fs)`, `n` from 0 (equal to FFT
   bin `k` at `f = k fs/N`); `s[n] = x[n] + 2cos ω s[n−1] − s[n−2]`,
-  `X = e^(−iω(N−1))(s[N−1] − e^(−iω) s[N−2])`. Any finite frequency. Finite, non-empty samples
-  and frequencies; sample rate positive and finite. **(implemented)**
+  `X = e^(−iω(N−1))(s[N−1] − e^(−iω) s[N−2])`, `ω = 2π·(f/fs)` from the ratio
+  (`2πf` alone can overflow or round to a subnormal). Any finite frequency. Finite, non-empty
+  samples and frequencies; sample rate positive and finite. **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,
@@ -3405,7 +3406,8 @@ and `SignalForge.IirFilter`.
   by `Π Ω/√(Ω² + ω²)` (high-pass) and `ω/√(Ω² + ω²)` (low-pass) at `Ω = K tan(π·1000/fs)`, so
   the gain at 1 kHz is exactly 1. `fs` finite and `> 2000`. **(implemented)**
 - **Frequency response** (`sos_response(sos, frequencies, sample_rate)`): the complex
-  `H(f) = Π_i H_i(e^(j2π·f/fs))` at each frequency. Frequencies finite.
+  `H(f) = Π_i H_i(e^(j2π·f/fs))` at each frequency, the angle formed from the ratio `f/fs`.
+  Frequencies finite.
 - **Group delay** (`sos_group_delay(sos, frequencies, sample_rate)`,
   [ADR 0028](adr/0028-group-delay.md)): the sum over sections of `τ_B − τ_A`, each by the FIR
   rule (FIR filters, Group delay) for `B = b0 + b1·e^(−jω) + b2·e^(−j2ω)` and `A` likewise, after

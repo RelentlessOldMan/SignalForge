@@ -1540,7 +1540,8 @@ public static partial class Dsp
         {
             if (!double.IsFinite(frequencies[i]))
                 throw new ArgumentException("frequencies must be finite", nameof(frequencies));
-            Complex zi = Complex.FromPolarCoordinates(1, -2 * Math.PI * frequencies[i] / fs);
+            // z^-1; the angle from f/fs, so 2πf can neither overflow nor round to a subnormal.
+            Complex zi = Complex.FromPolarCoordinates(1, -2 * Math.PI * (frequencies[i] / fs));
             Complex r = Complex.One;
             foreach (double[] c in s)
                 r *= (c[0] + zi * (c[1] + zi * c[2])) / (c[3] + zi * (c[4] + zi * c[5]));

@@ -1364,6 +1364,14 @@ cases = [
     resp("sos_response.a0_divided", [[2.0, 0.0, 0.0, 2.0, -1.0, 0.0]], [0.0, 0.5], 1.0,
          expected=[2 + 0j, 2 / 3 + 0j],
          src="by hand: the row divided by a0 = 2 is 1/(1 - 0.5 z^-1): 2 at DC, 2/3 at fs/2"),
+    resp("sos_response.subnormal_rate", pole_half, [0.0, 5e-324, 1e-323], 1e-323,
+         expected=[2 + 0j, 2 / 3 + 0j, 2 + 0j],
+         src="by hand: H = 1/(1 - 0.5 z^-1) at f/fs = 0, 1/2, 1 exactly (2 pi f alone rounds to a "
+         "subnormal): 2, 2/3, 2"),
+    resp("sos_response.huge_rate", pole_half, [1.5e308, 1.5e308 / 4, -1.5e308 / 2], 1.5e308,
+         expected=[2 + 0j, 1 / (1 + 0.5j), 2 / 3 + 0j],
+         src="by hand: H = 1/(1 - 0.5 z^-1) at f/fs = 1, 1/4, -1/2 exactly (2 pi f alone overflows): "
+         "2, 1/(1 + 0.5j), 2/3"),
     resp("sos_response.butterworth_lowpass_4", lp4, edges, 8000.0),
     resp("sos_response.butterworth_highpass_3", hp3, [0.0, 0.05, 0.15, 0.3, 0.5], 1.0),
     err("sos_response.a0_zero", "sos_response",

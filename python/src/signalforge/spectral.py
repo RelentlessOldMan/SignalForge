@@ -2542,7 +2542,7 @@ def goertzel(
         raise ValueError("frequencies must be real")
     if not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be finite")
-    w = 2.0 * math.pi * f / fs
+    w = 2.0 * math.pi * (f / fs)  # from f/fs: 2 pi f can overflow or round to a subnormal
     c = 2.0 * np.cos(w)
     s1 = np.zeros(f.size, dtype=x.dtype)
     s2 = np.zeros(f.size, dtype=x.dtype)

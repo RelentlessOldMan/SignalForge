@@ -2080,7 +2080,8 @@ def sos_response(
     f = raw.astype(np.float64)
     if f.ndim != 1 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array")
-    zi = np.exp(-2j * np.pi * f / fs)  # z^-1
+    # z^-1; the angle from f/fs, so 2 pi f can neither overflow nor round to a subnormal
+    zi = np.exp(-2j * np.pi * (f / fs))
     h = np.ones(f.size, dtype=np.complex128)
     for b0, b1, b2, a0, a1, a2 in s:
         h *= (b0 + zi * (b1 + zi * b2)) / (a0 + zi * (a1 + zi * a2))

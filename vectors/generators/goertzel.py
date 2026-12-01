@@ -59,6 +59,24 @@ add("complex", [1 + 1j, -0.5j, 0.25 - 0.5j, 2.0 + 0j], 4.0, [0.0, 1.0, -1.0, 0.6
     "complex samples: positive and negative frequencies differ")
 
 
+def add_scaled(cid, x, fs, freqs, why):
+    # The DTFT depends only on f/fs: these ratios are exact, so it is computed at fs = 1.
+    ratios = [f / fs for f in freqs]
+    assert all(r * 4 == round(r * 4) for r in ratios)
+    out = [complex(dtft(x, 1.0, r)) for r in ratios]
+    cases.append({"id": f"goertzel.{cid}", "op": "goertzel",
+                  "args": {"samples": enc(x), "sample_rate": fs, "frequencies": freqs},
+                  "expected": {"re": [v.real for v in out], "im": [v.imag for v in out]},
+                  "tol": TOL, "source": why})
+
+
+short = [0.5, -1.0, 2.0, 0.25]
+add_scaled("subnormal_rate", short, 1e-323, [5e-324, 1e-323, 0.0],
+           "f/fs = 1/2, 1, 0 exactly; the DTFT at fs = 1 (2 pi f alone rounds to a subnormal)")
+add_scaled("huge_rate", short, 1.5e308, [1.5e308, 1.5e308 / 4, -1.5e308 / 2],
+           "f/fs = 1, 1/4, -1/2 exactly; the DTFT at fs = 1 (2 pi f alone overflows)")
+
+
 def err(cid, why, **args):
     cases.append({"id": f"goertzel.{cid}", "op": "goertzel", "args": args,
                   "error": "invalid_argument", "source": why})

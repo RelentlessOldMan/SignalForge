@@ -15,8 +15,9 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Both languages return NaN silently for sample rate `5e-324` in Welch and Goertzel:
-       consistent, not yet decided.
+     - Other `2π·f/fs` sites form `2πf` first: the EQ, shelving and tilt designs, the
+       modulation transfer function, the link's offset correction. Probe each for scale
+       invariance (same output at `(f, fs)·10^−320` and `·10^305`) and form the ratio first.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4757,6 +4758,13 @@ Updated with every chunk of work. Dates are absolute.
   (Wilson-Hilferty above 10^7, the closed form below).
   Python 12992 passed, 2 skipped; .NET 11046 passed; conformance 8218/8218 in both. Version
   2026.11.30.45.
+
+- 2026-11-30: `goertzel` and `sos_response` formed the angle as `2π·f/fs` with `2πf` first: at
+  a subnormal rate (`fs = 1e-323`) `2πf` rounded to a few subnormal steps (Goertzel gave
+  15.5 + 26.6j for `Σx = 0.03`, `sos_response` NaN), and near `1.5e308` it overflowed to NaN.
+  Both languages now form `2π·(f/fs)`. 4 vectors (exact `f/fs`, values by hand or at `fs = 1`).
+  Python 12996 passed, 2 skipped; .NET 11050 passed; conformance 8222/8222 in both. Version
+  2026.11.30.46.
 ## Not built
 
 

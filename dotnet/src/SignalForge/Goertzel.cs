@@ -42,7 +42,8 @@ public static partial class Spectral
         var result = new Complex[frequencies.Length];
         for (int i = 0; i < frequencies.Length; i++)
         {
-            double w = 2.0 * Math.PI * frequencies[i] / sampleRate;
+            // From f/fs: 2πf can overflow or round to a subnormal.
+            double w = 2.0 * Math.PI * (frequencies[i] / sampleRate);
             double c = 2.0 * Math.Cos(w);
             Complex s1 = Complex.Zero, s2 = Complex.Zero;
             foreach (Complex v in samples)
