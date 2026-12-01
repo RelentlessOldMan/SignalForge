@@ -60,6 +60,13 @@ y = add("triangle", "eighth", 8000.0, 12, 1000.0, "eight samples a cycle, from t
 assert y[:8] == [1.0, 0.5, 0.0, -0.5, -1.0, -0.5, 0.0, 0.5]
 add("triangle", "non_dyadic", 48000.0, 40, 440.0, "440 Hz at 48 kHz", amplitude=0.7,
     phase=0.2)
+# the rate and frequency of the "eighth" cases times 2^-1070 (exact): only f/fs matters, and
+# n/fs overflowed at a subnormal rate
+S = 2.0**-1070
+add("sawtooth", "subnormal_rate", 8 * S, 12, S, "sawtooth.eighth at a subnormal rate",
+    phase=0.0625)
+add("square", "subnormal_rate", 8 * S, 12, S, "square.half at a subnormal rate", phase=0.0625)
+add("triangle", "subnormal_rate", 8 * S, 12, S, "triangle.eighth at a subnormal rate")
 
 
 def err(op, cid, why, **args):

@@ -15,10 +15,9 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - `f·(n/fs)` order, which overflows at a subnormal rate (NaN from the second sample): the
-       periodic waveforms' phase in cycles (`waveforms.py` `_cycle`, `f·(n/fs) + p`, the
-       sawtooth, square, triangle and BLEP family; DPW's `fs/(4f)`), `frequency_shift`
-       (`spectral.py`, `(2πf)·(n/fs)`), then the rest that take a rate (`sync.py`,
+     - `f·(n/fs)` order, which overflows at a subnormal rate (NaN from the second sample):
+       `frequency_shift` (`spectral.py`, `(2πf)·(n/fs)`, C# `AnalyticSignal.cs`), then the
+       rest that take a rate (`sync.py`,
        `modulation.py`, `measure.py`). Probe with rate and frequency scaled exactly by
        `2^−1070` and near `2^1023`; form `f/fs` first. The FSK link reports no frequency and was
        unchanged under that scaling (2026-11-30).
@@ -4843,6 +4842,17 @@ Updated with every chunk of work. Dates are absolute.
   same ratios.
   Python 13026 passed, 2 skipped; .NET 11080 passed; conformance 8245/8245 in both. Version
   2026.11.30.55.
+
+- 2026-11-30: the oscillators' phase in cycles, `t = f·(n/fs) + phase` (sawtooth, square,
+  triangle, and every waveform built on it: band-limited, PolyBLEP, PWM, hard sync, BLIT,
+  wavetable, supersaw, phase distortion, feedback FM), overflowed `n/fs` at a subnormal rate,
+  so every sample after the first was NaN; `dpw_sawtooth` also formed `−1/fs` (the same) and
+  `4·f` (overflowed at `f = fs/2` near 2^1023, so the output was 0). Both languages now form
+  `f/fs` first and take `fs/f/4` (conventions: Oscillators, DPW sawtooth; ADRs 0305, 0317).
+  5 vectors from the exact-fraction generators: sawtooth, square, triangle and DPW at a
+  subnormal rate, DPW at `fs/2` near 2^1023.
+  Python 13031 passed, 2 skipped; .NET 11085 passed; conformance 8250/8250 in both. Version
+  2026.11.30.56.
 ## Not built
 
 

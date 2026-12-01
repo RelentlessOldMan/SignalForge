@@ -158,7 +158,8 @@ def _cycle(
     f = real(frequency, "frequency")
     amp = real(amplitude, "amplitude")
     p = real(phase, "phase")
-    t = f * (np.arange(size) / fs) + p
+    # f/fs first: n/fs overflows at a subnormal rate
+    t = (f / fs) * np.arange(size, dtype=np.float64) + p
     return t - np.floor(t), amp
 
 
@@ -340,10 +341,10 @@ def dpw_sawtooth(
     if f == 0:
         y: NDArray[np.float64] = amp * x
         return y
-    t = f * (-1 / sample_rate) + phase
+    t = -(f / sample_rate) + phase  # -1/fs overflows at a subnormal rate
     before = 2 * (t - math.floor(t)) - 1
     prev = np.concatenate(([before], x[:-1]))
-    y = amp * ((x * x - prev * prev) * (sample_rate / (4 * f)))
+    y = amp * ((x * x - prev * prev) * (sample_rate / f / 4))  # 4f overflows at fs/2 near 2^1023
     return y
 
 

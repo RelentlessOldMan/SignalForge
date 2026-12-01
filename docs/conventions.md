@@ -98,8 +98,8 @@ rule for code not written yet.
 - **DPW sawtooth** (`dpw_sawtooth(sample_rate, num_samples, frequency, amplitude=1,
   phase=0)`, C# `Waveforms.DpwSawtooth`, [ADR 0317](adr/0317-dpw-sawtooth.md)): `u[n]` as for
   the oscillators, also at `n = −1`; `x = 2·u − 1`;
-  `y[n] = A·((x[n]·x[n] − x[n−1]·x[n−1])·(fs/(4·f)))`; at `f = 0`, `y = A·x`. Rules of the
-  PolyBLEP sawtooth. **(implemented)**
+  `y[n] = A·((x[n]·x[n] − x[n−1]·x[n−1])·(fs/f/4))` (`4·f` overflows at `fs/2` near 2^1023);
+  at `f = 0`, `y = A·x`. Rules of the PolyBLEP sawtooth. **(implemented)**
 - **Supersaw** (`supersaw(sample_rate, num_samples, frequency, detune, voices=7,
   amplitude=1)`, C# `Waveforms.Supersaw`, [ADR 0316](adr/0316-supersaw.md)): voice `k` of `V`
   at `c_k = detune·(2·k/(V − 1) − 1)` cents (0 when `V = 1`), `f_k = f·2^(c_k/1200)`, the
@@ -155,7 +155,8 @@ rule for code not written yet.
 - **Oscillators** (`sawtooth(sample_rate, num_samples, frequency, amplitude=1, phase=0)`,
   `square(…, frequency, duty=0.5, amplitude=1, phase=0)`, `triangle(…)`, C#
   `Waveforms.Sawtooth`, `Square`, `Triangle`, [ADR 0305](adr/0305-oscillators.md)): real;
-  `phase` in **cycles**; `t = f·(n/fs) + phase`, `u = t − floor(t)`; sawtooth `A·(2u − 1)`;
+  `phase` in **cycles**; `t = (f/fs)·n + phase` (`f/fs` first: `n/fs` overflows at a subnormal
+  rate), `u = t − floor(t)`; sawtooth `A·(2u − 1)`;
   square `A` for `u < duty`, else `−A`; triangle `A·(4·|u − 1/2| − 1)`. Naive (they alias).
   Positive finite `sample_rate`; finite `frequency`, `amplitude`, `phase`; `duty` in [0, 1].
   **(implemented)**

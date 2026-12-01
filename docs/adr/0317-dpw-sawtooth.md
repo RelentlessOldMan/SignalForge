@@ -22,7 +22,8 @@ costs a square and a subtraction a sample, against the PolyBLEP form's branch (A
   - `u[n]` is the oscillators' phase, built the same way for `n = −1`, so the first sample has
     a true predecessor and no start-up transient.
   - `x[n] = 2·u[n] − 1`.
-  - `y[n] = A·((x[n]·x[n] − x[n−1]·x[n−1])·(fs/(4·f)))`.
+  - `y[n] = A·((x[n]·x[n] − x[n−1]·x[n−1])·(fs/(4·f)))`, computed with `fs/f/4` (2026-11-30:
+    `4·f` overflowed at `f = fs/2` near 2^1023, and `u[−1]` from `−(f/fs)`, not `f·(−1/fs)`).
   - At `f = 0` the output is the naive `A·x[n]`, the limit as `f → 0`.
   - The sign of `f` cancels between the difference and the scale, so a negative frequency
     gives the falling sawtooth.

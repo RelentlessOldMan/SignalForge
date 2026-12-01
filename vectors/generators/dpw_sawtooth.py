@@ -49,6 +49,10 @@ add("non_dyadic", 44100.0, 64, 1234.5, "1234.5 Hz at 44.1 kHz", amplitude=0.6, p
 add("falling", 48000.0, 48, -2500.0, "a negative frequency: the falling sawtooth")
 add("nyquist", 8000.0, 8, 4000.0, "f = fs/2: x alternates, y is 0", phase=0.25)
 add("still", 8000.0, 4, 0.0, "f = 0: the naive shape", phase=0.75)
+add("subnormal_rate", 8 * 2.0**-1070, 9, 2.0**-1070, "dpw_sawtooth.eighth at a subnormal rate "
+    "(exact): only f/fs matters; -1/fs overflowed")
+add("huge_rate", 2.0**1023, 4, 2.0**1022, "f = fs/2 near 2^1023: x alternates -1, 0, so y is "
+    "1/2, -1/2; 4f overflowed")
 
 
 def err(cid, why, **args):

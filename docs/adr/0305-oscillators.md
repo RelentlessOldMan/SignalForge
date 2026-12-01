@@ -21,7 +21,8 @@ item.
   - The output is real. Unlike `tone`, `phase` is in **cycles**, not radians, because the
     shapes are defined on a cycle.
 - **The value.**
-  - `t = f·(n/fs) + phase` and `u = t − floor(t)`, in [0, 1), in that order in both languages.
+  - `t = f·(n/fs) + phase` and `u = t − floor(t)`, in [0, 1), in that order in both languages;
+    `t` is computed as `(f/fs)·n + phase` (2026-11-30: `n/fs` overflowed at a subnormal rate).
   - Sawtooth: `A·(2u − 1)`, rising from −A at the start of a cycle.
   - Square: `A` for `u < duty`, `−A` otherwise. `duty = 0` gives `−A` throughout and `duty = 1`
     gives `A`.
