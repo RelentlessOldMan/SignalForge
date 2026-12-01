@@ -6,10 +6,17 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
-   - Sample-rate probe recheck (2026-12-01): the argument-parity probe below called every
-     sample-rate flag a genuine overflow, but adaptive `multitaper_psd` gave NaN with the rate at
-     `2^±600` (ADR 0662). Rerun it with the rate times `2^±600` and `2^±300`, and treat every
-     NaN, and every 0 or `±inf` where the true value is in range, as a lead. Confirm in C# too.
+   - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
+     times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
+     times `2^(jk)`, then the same cases in C# against Python. Clean after ADR 0662: the dBc/Hz
+     shift by `10·log10(2^k)`, and the C# differences are rounding residues (line-removal PSDs
+     of 1e-31, a carrier 4e-16·fs from 0).
+   - Phase and fuzz probes (2026-12-01), done: complex signals times `e^{0.7j}` flag only
+     phase-dependent ops (demappers, carrier and phase estimators, equalizers, IQ imbalance,
+     quantize) and one hand-made tie (`power_ccdf`). Every case's float arguments times
+     `1 ± 2%`, `30%` and `100%` (Python's result as expected, run in C#): no exception other
+     than `ValueError`, and only the bootstrap's random draws, a `gcc_phat` tie of residues and
+     the designs under "Not unique" below differ.
    - Both languages: scale probes outside the measurement module (signal arguments times
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
@@ -5044,6 +5051,11 @@ Updated with every chunk of work. Dates are absolute.
   Python 13133 passed, 2 skipped; .NET 11188 passed; conformance 8347/8347 in both. Version
   2026.12.1.2.
 
+- **Sample-rate, phase and fuzz probes** (2026-12-01): no new faults; the non-unique FIR
+  designs are recorded under "Not built" → "Not unique". No code change.
+  Python 13133 passed, 2 skipped; .NET 11188 passed; conformance 8347/8347 in both. Version
+  2026.12.1.3.
+
 ## Not built
 
 
@@ -5059,6 +5071,14 @@ Not specified: which values of a result that is already non-finite come out `inf
 Python and infinity in C#, and `welch_psd`, `multitaper` and `spectrogram` the reverse (NumPy's
 `|inf + nan·j|` is `inf`, C#'s `re² + im²` is NaN); the imaginary parts of `fft` of a NaN
 differ too. A NaN parity probe (2026-11-30) found raise-or-not matching everywhere else.
+
+Not unique: FIR designs whose optimum is at rounding. A one-band equiripple differentiator
+(`[0, e]`, `e` up to about `0.3·fs`, 16–64 taps) has a minimax error near `1e-15` relative, so
+the two languages return different taps, each within `1e-12` of the target, and near that limit
+one may call the design beyond double precision where the other returns taps. Least squares
+with narrow bands and wide gaps (taps summing to `1e4` or more) is ill-conditioned the same way:
+the taps differ by a few percent with the same integral error. Found by a fuzz parity probe
+(2026-12-01); not a fault.
 
 ## Lessons
 
