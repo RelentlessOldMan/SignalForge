@@ -1706,7 +1706,8 @@ rule for code not written yet.
   `p_n = |x[n]|²` at `t_n = n / fs` (sample 0 at t = 0); `centroid = Σ p t / Σ p` and
   `spread = sqrt(Σ p (t − centroid)² / Σ p)`, both in seconds, computed in samples and divided by
   `fs` (times in seconds squared overflow at a tiny rate and underflow at a huge one). Gives
-  `TemporalCentroid(centroid, spread)`. Real or complex, finite, at least one sample, energy above 0; `sample_rate` finite
+  `TemporalCentroid(centroid, spread)`. Real or complex, finite, at least one sample, energy
+  above 0; `sample_rate` finite
   and positive. **(implemented)**
 - **GCC-PHAT delay** ([ADR 0191](adr/0191-gcc-phat.md); `gcc_phat(x, y, sample_rate, *,
   max_delay=None)`, C# `Measurements.GccPhat`): pad both to `L = N + M − 1`; `G = X·conj Y`,
