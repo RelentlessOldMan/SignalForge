@@ -38,11 +38,10 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Signals at frequencies past `fs`.** ADR 0666 reduced `f/fs` by the exact remainder in the
-   response evaluators. The signal producers still form `2π·(f/fs)·n` unreduced:
-   `frequency_offset` is NaN at `offset/fs = 1e308` and wrong at `2^60`; check `frequency_shift`,
-   `tone`, `chirp`, FM, ring modulation and the LFO effects, and whether their conventions
-   (Tones: "the phase is computed as `2π·(f/fs)·n + φ`") make that a fault or a limitation.
+2. **Oscillators and chirps past `fs`.** ADR 0667 reduced `f/fs` by the exact remainder in
+   `tone`, `fm_tone`, `frequency_offset` and `frequency_shift`. `chirp`, `sawtooth`, `square`,
+   `triangle` and `pwm` still form their phase and BLEP step from `f/fs` unreduced: check what
+   they give at `f/fs = 2^60` and `1e308`, and whether their conventions make that a fault.
 3. **Subspace follow-ups.** ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
    model-order selection (ADR 0664 lists them as not built).
 4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -5083,12 +5082,22 @@ Updated with every chunk of work. Dates are absolute.
   2026.12.1.5.
 
 - **Responses at frequencies past fs** (2026-12-01,
-  [ADR 0666](adr/0666-frequency-exact-remainder.md)): `goertzel`, `fir_response`, `fir_group_delay`, `sos_response`, `sos_group_delay` and
+  [ADR 0666](adr/0666-frequency-exact-remainder.md)): `goertzel`, `fir_response`,
+  `fir_group_delay`, `sos_response`, `sos_group_delay` and
   `modulation_transfer` formed `2π·(f/fs)·n` unreduced: NaN at `f/fs = 1e308` or past the
   doubles, up to 40% off at `2^60`, in both languages. They now take `fmod(f, fs)/fs`; nothing
   changes below `fs`. 12 vectors from the defining sums at the exact alias.
   Python 13177 passed, 2 skipped; .NET 11232 passed; conformance 8383/8383 in both. Version
   2026.12.1.6.
+
+- **Signals at frequencies past fs** (2026-12-01,
+  [ADR 0667](adr/0667-signal-exact-remainder.md)): `tone`, `multitone`, `fm_tone`,
+  `frequency_offset` and `frequency_shift` formed `2π·(f/fs)·n` unreduced: silent NaN at
+  `f/fs = 1e308` or past the doubles, wrong samples at `2^60`, in both languages. They now take
+  `fmod(f, fs)/fs`; nothing changes below `fs`. 27 vectors from the formulas at the exact alias;
+  each site reverted alone fails them in both languages.
+  Python 13204 passed, 2 skipped; .NET 11259 passed; conformance 8410/8410 in both. Version
+  2026.12.1.7.
 
 ## Not built
 

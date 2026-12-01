@@ -1,7 +1,7 @@
 """Writes vectors/cases/frequency_ratio.json, stdlib only.
 
-Responses evaluated at frequencies far past the sample rate (ADR 0666): each is periodic in fs,
-so its value at f is its value at the alias nu = frac(f/fs) of the exact ratio. f/fs = 2^40 + 1/4
+Responses evaluated at, and signals produced at, frequencies far past the sample rate (ADR 0666,
+ADR 0667): each is periodic in fs, so its value at f is its value at the alias nu = frac(f/fs) of the exact ratio. f/fs = 2^40 + 1/4
 has alias 1/4; 2^60, 1e308 and -1.7e308 are whole numbers (alias 0, though 2 pi (f/fs) n
 overflows at 1e308); f/fs = +-2^2000/3 at fs = 3 * 2^-1000 overflows, alias +-1/3 exactly
 (4^1000 = 1 mod 3). Expected values are the defining sums evaluated directly at the alias.
@@ -81,10 +81,43 @@ for tag, fs, freqs, alias, why in [("big", 1.0, BIG, BIG_ALIAS, WHY_BIG),
         [abs(poly(p, nu)) / sum(p) for _, nu in pos],
         "modulation_transfer: |sum h^2 e^(-2 pi i nu n)| / sum h^2; " + why)
 
+# signal producers (ADR 0667)
+XR = [math.cos(2 * math.pi * k / 16) + 0.3 * math.sin(2 * math.pi * 3 * k / 16) for k in range(16)]
+for tag, fs, freqs, alias, why in [("big", 1.0, BIG, BIG_ALIAS, WHY_BIG),
+                                   ("overflow", TINY_RATE, OVER, OVER_ALIAS, WHY_OVER)]:
+    for f, nu in zip(freqs, alias):
+        k = BIG.index(f) if tag == "big" else OVER.index(f)
+        sub = f"{tag}{k}"
+        add(f"tone_{sub}", "tone",
+            {"sample_rate": fs, "num_samples": 6, "frequency": f, "amplitude": 1.5, "phase": 0.3},
+            [1.5 * cmath.exp(1j * (2 * math.pi * nu * n + 0.3)) for n in range(6)],
+            "tone: A e^(j(2 pi nu n + phase)); " + why)
+        add(f"real_tone_{sub}", "tone",
+            {"sample_rate": fs, "num_samples": 6, "frequency": f, "amplitude": 1.5, "phase": 0.3,
+             "complex": False},
+            [1.5 * math.cos(2 * math.pi * nu * n + 0.3) for n in range(6)],
+            "real tone: A cos(2 pi nu n + phase); " + why)
+        add(f"frequency_offset_{sub}", "frequency_offset",
+            {"samples": {"re": X, "im": [0.25] * len(X)}, "offset_hz": f, "sample_rate": fs,
+             "phase": -0.7},
+            [complex(v, 0.25) * cmath.exp(1j * (2 * math.pi * nu * n - 0.7))
+             for n, v in enumerate(X)],
+            "frequency_offset: x[n] e^(j(2 pi nu n + phase)); " + why)
+        add(f"fm_tone_{sub}", "fm_tone",
+            {"sample_rate": fs, "num_samples": 6, "carrier": f, "modulator": f / 2 if nu == 0 else f,
+             "index": 0.8},
+            [math.cos(2 * math.pi * nu * n + 0.8 * math.sin(2 * math.pi * nu * n)) for n in range(6)],
+            "fm_tone: cos(2 pi nu_c n + I sin(2 pi nu_m n)), the modulator a whole-number ratio too "
+            "where the carrier's is; " + why)
+        if nu == 0:
+            add(f"frequency_shift_{sub}", "frequency_shift",
+                {"samples": XR, "shift": f, "sample_rate": fs}, XR,
+                "frequency_shift by a whole number of turns per sample: Re(z) = x; " + why)
+
 doc = {
     "schema": 1,
     "suite": "frequency_ratio",
-    "description": "Responses at frequencies far past the sample rate (ADR 0666).",
+    "description": "Responses and signals at frequencies far past the sample rate (ADR 0666, 0667).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "frequency_ratio.json"

@@ -86,8 +86,8 @@ public static partial class Spectral
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         Complex[] z = AnalyticSignal(samples);
         var y = new double[z.Length];
-        // shift/fs first: n/fs overflows at a subnormal rate, 2 pi shift near 2^1023
-        double w = 2 * Math.PI * (shift / sampleRate);
+        // The exact remainder first (ADR 0667): n/fs and shift/fs can overflow
+        double w = 2 * Math.PI * (shift % sampleRate / sampleRate);
         for (int n = 0; n < y.Length; n++)
         {
             double theta = w * n;

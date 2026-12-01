@@ -67,8 +67,10 @@ def frequency_offset(
         raise ValueError("sample_rate must be positive and finite")
     if not (math.isfinite(offset_hz) and math.isfinite(phase)):
         raise ValueError("offset_hz and phase must be finite")
-    # offset/fs first: 2 pi offset can overflow, and n/fs does at a subnormal rate.
-    arg = 2.0 * np.pi * (offset_hz / sample_rate) * np.arange(x.size) + phase
+    # The exact remainder first (ADR 0667): 2 pi offset and offset/fs can overflow, and n/fs does
+    # at a subnormal rate.
+    nu = math.fmod(offset_hz, sample_rate) / sample_rate
+    arg = 2.0 * np.pi * nu * np.arange(x.size) + phase
     return np.asarray(x * np.exp(1j * arg), dtype=np.complex128)
 
 

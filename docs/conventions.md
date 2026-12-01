@@ -52,8 +52,8 @@ rule for code not written yet.
 
 - `tone(...)` with `complex=True` returns `A·e^{j(2π·f·t[n] + φ)}`; with `complex=False` it returns
   `A·cos(2π·f·t[n] + φ)`. `A` is the **peak** amplitude, `φ` is in radians. **(implemented)**
-- The phase is computed as `2π·(f/fs)·n + φ` with `time_origin = 0`, in double precision (`f/fs`
-  first: `n/fs` overflows at a subnormal rate and `2π·f` near 2^1023), so both
+- The phase is computed as `2π·ν·n + φ`, `ν = fmod(f, fs)/fs` (exact, `|ν| < 1`, `ν = f/fs` for
+  `|f| < fs`; ADR 0667), with `time_origin = 0`, in double precision, so both
   languages agree to about 1e-12 for phases up to ~1e4 radians. Long tones accumulate rounding in the
   argument; see `docs/testing.md` for the tolerance this implies. **(implemented)**
 - **Multitone** (`multitone(sample_rate, num_samples, frequencies, amplitudes=None, phases=None,
@@ -73,7 +73,7 @@ rule for code not written yet.
   count. With `num_samples = 0` the result is empty. Frequencies, amplitude and phase finite.
 - **FM tone** (`fm_tone(sample_rate, num_samples, carrier, modulator, index, amplitude=1)`,
   C# `Waveforms.FmTone`, [ADR 0306](adr/0306-fm-tone.md)): real,
-  `A·cos(2π·(fc/fs)·n + I·sin(2π·(fm/fs)·n))`, `f/fs` formed first as in `tone`. Positive
+  `A·cos(2π·νc·n + I·sin(2π·νm·n))`, each `ν = fmod(f, fs)/fs` as in `tone`. Positive
   finite `sample_rate`; `carrier`, `modulator`, `index`, `amplitude` finite. **(implemented)**
 - **Pulse-width modulation** (`pwm(duty, sample_rate, frequency, amplitude=1, phase=0)`, C#
   `Waveforms.Pwm`, [ADR 0312](adr/0312-pwm.md)): one sample per `duty` value; `u[n]` as for the
@@ -2558,8 +2558,8 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   ([ADR 0633](adr/0633-phase-steps-at-a-power-of-2-scale.md)). **(implemented)**
 - **Frequency shifter** (`frequency_shift(samples, shift, sample_rate)`, C#
   `Spectral.FrequencyShift`, [ADR 0301](adr/0301-frequency-shift.md)): with
-  `z = analytic_signal(x)` and `θ[n] = (2π·(shift/fs))·n` (the ratio first: `n/fs` overflows at a
-  subnormal rate, `2π·shift` near 2^1023), `y[n] = Re z[n]·cos θ[n] − Im z[n]·sin θ[n]`.
+  `z = analytic_signal(x)` and `θ[n] = (2π·ν)·n`, `ν = fmod(shift, fs)/fs` as in `tone`
+  (ADR 0667), `y[n] = Re z[n]·cos θ[n] − Im z[n]·sin θ[n]`.
   Samples as for `analytic_signal`; finite `shift`; finite
   `sample_rate > 0`. **(implemented)**
 - **Instantaneous frequency** (`instantaneous_frequency(samples, sample_rate)`, C#
@@ -3939,8 +3939,8 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   Es/N0, around −3000 dB, is rejected); a very high one gives zero noise. The seed (an integer, or in Python a `numpy.random.Generator`; in C# an
   integer or a `Random`) is required. **(implemented)**
 - **Frequency offset** (`frequency_offset(samples, offset_hz, sample_rate, phase=0)`):
-  `y[n] = x[n]·e^{j(2π·Δf·n/fs + φ)}`, the angle formed as `2π·(Δf/fs)·n + φ` (`2π·Δf`
-  alone can overflow, `n/fs` at a subnormal rate); a positive offset moves the spectrum up (see
+  `y[n] = x[n]·e^{j(2π·Δf·n/fs + φ)}`, the angle formed as `2π·ν·n + φ`, `ν = fmod(Δf, fs)/fs` as in
+  `tone` (ADR 0667); a positive offset moves the spectrum up (see
   Complex baseband). **(implemented)**
 - **IQ imbalance** (`iq_imbalance(samples, gain_db, phase)`, [ADR 0034](adr/0034-iq-impairments.md)):
   the error is on the Q branch. With `g = 10^(gain_db/20)` and `φ` in radians,

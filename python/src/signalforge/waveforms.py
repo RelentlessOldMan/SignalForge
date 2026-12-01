@@ -35,8 +35,9 @@ def tone(
     num_samples = _count(num_samples, "num_samples")
     frequency, amplitude = real(frequency, "frequency"), real(amplitude, "amplitude")
     phase = real(phase, "phase")
-    # f/fs first: n/fs overflows at a subnormal rate and 2 pi f near 2^1023
-    arg = 2.0 * np.pi * (frequency / sample_rate) * np.arange(num_samples) + phase
+    # The exact remainder first (ADR 0667): n/fs overflows at a subnormal rate, f/fs past 2^1023
+    nu = math.fmod(frequency, sample_rate) / sample_rate
+    arg = 2.0 * np.pi * nu * np.arange(num_samples) + phase
     if complex:
         return np.asarray(amplitude * np.exp(1j * arg), dtype=np.complex128)
     return np.asarray(amplitude * np.cos(arg), dtype=np.float64)
@@ -225,10 +226,9 @@ def fm_tone(
     fm = real(modulator, "modulator")
     i = real(index, "index")
     amp = real(amplitude, "amplitude")
-    k = np.arange(size)  # f/fs first: n/fs overflows at a subnormal rate, 2 pi f near 2^1023
-    y: NDArray[np.float64] = amp * np.cos(
-        2.0 * np.pi * (fc / fs) * k + i * np.sin(2.0 * np.pi * (fm / fs) * k)
-    )
+    k = np.arange(size)  # the exact remainders first (ADR 0667): n/fs and f/fs can overflow
+    nc, nm = math.fmod(fc, fs) / fs, math.fmod(fm, fs) / fs
+    y: NDArray[np.float64] = amp * np.cos(2.0 * np.pi * nc * k + i * np.sin(2.0 * np.pi * nm * k))
     return y
 
 

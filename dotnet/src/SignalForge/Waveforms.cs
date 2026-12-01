@@ -34,7 +34,7 @@ public static class Waveforms
     {
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         CheckTone(frequency, amplitude, phase);
-        double w = 2.0 * Math.PI * (frequency / sampleRate); // f/fs first: n/fs, 2πf can overflow
+        double w = 2.0 * Math.PI * (frequency % sampleRate / sampleRate); // the exact remainder first (ADR 0667)
         for (int n = 0; n < destination.Length; n++)
         {
             double arg = w * n + phase;
@@ -49,7 +49,7 @@ public static class Waveforms
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         ArgumentOutOfRangeException.ThrowIfNegative(numSamples);
         CheckTone(frequency, amplitude, phase);
-        double w = 2.0 * Math.PI * (frequency / sampleRate); // f/fs first: n/fs, 2πf can overflow
+        double w = 2.0 * Math.PI * (frequency % sampleRate / sampleRate); // the exact remainder first (ADR 0667)
         var x = new double[numSamples];
         for (int n = 0; n < x.Length; n++)
             x[n] = amplitude * Math.Cos(w * n + phase);
@@ -377,8 +377,8 @@ public static class Waveforms
         Check.Finite(modulator, nameof(modulator));
         Check.Finite(index, nameof(index));
         Check.Finite(amplitude, nameof(amplitude));
-        // f/fs first: n/fs overflows at a subnormal rate and 2πf near 2^1023
-        double wc = 2.0 * Math.PI * (carrier / sampleRate), wm = 2.0 * Math.PI * (modulator / sampleRate);
+        // The exact remainders first (ADR 0667): n/fs overflows at a subnormal rate, f/fs past 2^1023
+        double wc = 2.0 * Math.PI * (carrier % sampleRate / sampleRate), wm = 2.0 * Math.PI * (modulator % sampleRate / sampleRate);
         var y = new double[numSamples];
         for (int n = 0; n < numSamples; n++)
             y[n] = amplitude * Math.Cos((wc * n) + (index * Math.Sin(wm * n)));

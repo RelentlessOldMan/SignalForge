@@ -80,8 +80,9 @@ public static class Channel
             throw new ArgumentOutOfRangeException(nameof(phase), phase, "must be finite");
         // offset/fs first: 2π·offset can overflow, and n/fs does at a subnormal rate.
         var y = new Complex[samples.Length];
+        double w = 2 * Math.PI * (offsetHz % sampleRate / sampleRate); // the exact remainder first (ADR 0667)
         for (int n = 0; n < y.Length; n++)
-            y[n] = samples[n] * Complex.FromPolarCoordinates(1, 2 * Math.PI * (offsetHz / sampleRate) * n + phase);
+            y[n] = samples[n] * Complex.FromPolarCoordinates(1, w * n + phase);
         return y;
     }
 
