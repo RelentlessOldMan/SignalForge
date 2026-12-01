@@ -2664,7 +2664,8 @@ def auto_wah(
     x = _vector(samples, "samples")
     e = envelope_follower(x, attack, release)
     k = 1 / qq
-    gs = [math.tan(math.pi * (lo + (hi - lo) * min(v, 1.0)) / fs) for v in e.tolist()]
+    # fc/fs first: pi fc can overflow or round to a subnormal.
+    gs = [math.tan(math.pi * ((lo + (hi - lo) * min(v, 1.0)) / fs)) for v in e.tolist()]
     if np.iscomplexobj(x):
         wet: NDArray[Any] = k * _svf_run(x.real.tolist(), gs, k, "bandpass") + 1j * (
             k * _svf_run(x.imag.tolist(), gs, k, "bandpass")

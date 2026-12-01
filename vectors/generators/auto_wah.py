@@ -107,6 +107,16 @@ add("swept", M, 0.02, 0.3, 4.0, 0.25, 0.75, 1.0, 0.7,
 add("loud", [2.0, -3.0, 2.5, -2.0, 4.0, -1.5, 3.0, -2.5], 100.0, 2000.0, 1.5, 0.0, 0.9, 8000.0,
     0.5, "envelope above 1 from the start: the cutoff sits at high, 2 kHz at 8 kHz")
 add("dry", [0.5, -1.0, 2.0], 0.1, 0.2, 1.0, 0.5, 0.5, 1.0, 0.0, "mix 0: the dry signal")
+# The filter depends only on fc/fs; with low = high the cutoff is exact, and scaling it and fs by
+# a power of two keeps the ratio exact.
+for cid, fc, fs, base, why in (
+        ("subnormal_rate", 3 * 2.0 ** -1070, 2.0 ** -1064, (3.0, 64.0), "3/64 (pi fc is subnormal)"),
+        ("huge_rate", 49 * 2.0 ** 1017, 7 * 2.0 ** 1021, (49.0, 112.0), "7/16 (pi fc overflows)")):
+    cases.append({"id": f"auto_wah.{cid}", "op": "auto_wah",
+                  "args": {"samples": M, "low": fc, "high": fc, "q": 2.0, "attack": 0.5,
+                           "release": 0.5, "sample_rate": fs, "mix": 1.0},
+                  "expected": run(M, None, base[0], base[0], 2.0, 0.5, 0.5, base[1], 1.0)[0],
+                  "tol": TOL, "source": f"low = high, q 2, wet: the fc/fs = {why} design"})
 
 cre, cim = [1.0, 0.0, -0.5, 0.25, 0.75, -0.25], [0.0, 1.0, 0.5, -1.0, 0.0, 0.5]
 yr, yi = run(cre, cim, 0.05, 0.25, 3.0, 0.5, 0.5, 1.0, 0.5)

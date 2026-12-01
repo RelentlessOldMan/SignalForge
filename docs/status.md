@@ -4787,6 +4787,14 @@ Updated with every chunk of work. Dates are absolute.
   2 vectors (the band-pass at `cutoff/fs = 3/64` and `7/16`).
   Python 13008 passed, 2 skipped; .NET 11062 passed; conformance 8234/8234 in both. Version
   2026.11.30.49.
+
+- 2026-11-30: `auto_wah` formed `π·fc` before dividing by `fs`, as `svf` did: off by 5e-4 at a
+  subnormal rate, rejected with `fc = 49·2^1017`, `fs = 7·2^1021`. Both languages now take
+  `tan(π·(fc/fs))`. 2 vectors (`low = high`, so `fc` is exact, at `fc/fs = 3/64` and `7/16`).
+  `vocoder` goes through `svf`; its band centres `low·(high/low)^…` round at a subnormal rate on
+  their own, which is the input's resolution, not this bug.
+  Python 13010 passed, 2 skipped; .NET 11064 passed; conformance 8236/8236 in both. Version
+  2026.11.30.50.
 ## Not built
 
 

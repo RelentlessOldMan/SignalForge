@@ -3714,7 +3714,7 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   part. `0 < cutoff < fs/2`, finite `q > 0`. **(implemented)**
 - **Auto-wah** (`auto_wah(samples, low, high, q, attack, release, sample_rate, mix)`, C#
   `Dsp.AutoWah`, [ADR 0280](adr/0280-auto-wah.md)): `e = envelope_follower(samples, attack,
-  release)`, `fc = low + (high − low)·min(e, 1)`, `g = tan((π·fc)/fs)` per sample; the SVF
+  release)`, `fc = low + (high − low)·min(e, 1)`, `g = tan(π·(fc/fs))` per sample; the SVF
   recursion with `a1`, `a2`, `a3` recomputed each sample and the state carried; wet `k·v1`;
   `y = x·(1 − mix) + wet·mix` (complex: part by part, one envelope). `0 < low ≤ high < fs/2`;
   finite `q > 0`; finite `mix` in `[0, 1]`. **(implemented)**

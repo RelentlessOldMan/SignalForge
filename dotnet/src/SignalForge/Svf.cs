@@ -195,7 +195,7 @@ public static partial class Dsp
     {
         var g = new double[env.Length];
         for (int n = 0; n < g.Length; n++)
-            g[n] = Math.Tan(Math.PI * (low + (high - low) * Math.Min(env[n], 1.0)) / sampleRate);
+            g[n] = Math.Tan(Math.PI * ((low + (high - low) * Math.Min(env[n], 1.0)) / sampleRate)); // fc/fs first
         return g;
     }
 
