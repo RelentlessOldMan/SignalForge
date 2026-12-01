@@ -1249,8 +1249,11 @@ rule for code not written yet.
   order. Records as for the Gini coefficient. **(implemented)**
 - **Alatalo's evenness** ([ADR 0537](adr/0537-alatalo-evenness.md);
   `alatalo_evenness(samples)`, C# `Measurements.AlataloEvenness`): `(N₂ − 1)/(N₁ − 1)`,
-  formed as `(1/Σᵢ sᵢ² − 1)/(exp(−Σᵢ sᵢ ln sᵢ) − 1)`, `0·ln 0 = 0`; both sums in one pass in
-  record order. Real, finite, every value at least 0, at least 2 positive shares.
+  formed without subtracting from 1 ([ADR 0649](adr/0649-alatalo-without-cancellation.md)):
+  `rᵢ` the sum of all values but `xᵢ` (the sum before it in order plus the sum after it from
+  the end), `T` the total; `(Σᵢ sᵢ·(rᵢ/T)/Σᵢ sᵢ²)/expm1(Σᵢ sᵢ·gᵢ)`, `gᵢ = log1p(rᵢ/xᵢ)` when
+  `rᵢ < xᵢ`, else `ln T − ln xᵢ`; zero shares left out of the last sum; sums in record
+  order. Real, finite, every value at least 0, at least 2 positive shares.
   **(implemented)**
 - **Sheldon's evenness** ([ADR 0538](adr/0538-sheldon-evenness.md);
   `sheldon_evenness(samples)`, C# `Measurements.SheldonEvenness`): `exp(−Σᵢ sᵢ ln sᵢ)/n`,

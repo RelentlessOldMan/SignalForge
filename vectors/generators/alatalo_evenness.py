@@ -1,7 +1,7 @@
 """Writes vectors/cases/alatalo_evenness.json, stdlib only.
 
 Alatalo's evenness (conventions: Alatalo's evenness; ADR 0537): the shares of dyadic
-values formed exactly, the logarithms and exponential in 50-digit decimal.
+values formed exactly, the logarithms and exponential in 700-digit decimal.
 
 Run from the repo root: python vectors/generators/alatalo_evenness.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -15,7 +15,7 @@ import sys
 from decimal import Decimal as D
 from fractions import Fraction as Fr
 
-decimal.getcontext().prec = 50
+decimal.getcontext().prec = 700  # shares near 2^-1000 next to one near 1
 TOL = {"abs": 1e-14, "rel": 1e-13}
 cases = []
 
@@ -65,6 +65,16 @@ add(
     [1e308, 9e307, 1e300],
     "values whose sum overflows a double: the result is that of the values scaled down",
 )
+add("dominant_2_60", [1.0, 2.0**60, 1.0],
+    "one share within 2^-59 of 1: 1/sum s^2 - 1 and e^H - 1 are both near 2^-58, below the "
+    "rounding of 1")
+add("dominant_2_1000", [1.0, 1.0, 2.0**1000, 1.0],
+    "three shares near 2^-1000: both differences from 1 are far below the rounding of 1, "
+    "but the ratio is near 6/(3 (1000 ln 2 + 1)), finite")
+q = add("subnormal_share", [1.0, 2.0**-1025],
+        "a share of 2^-1025: 1 over it overflows a double, but -ln s = 1025 ln 2; the ratio "
+        "is 2/(1025 ln 2 + 1) to far better than a double")
+assert abs(q / (2 / (1025 * D(2).ln() + 1)) - 1) < D("1e-300")
 
 
 def err(cid, why, **args):

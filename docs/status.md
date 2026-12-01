@@ -21,9 +21,6 @@ Updated with every chunk of work. Dates are absolute.
      Python raises `OverflowError` in `lomb_scargle`, `generalized_lomb_scargle`,
      `lomb_scargle_bootstrap` and `lomb_scargle_multiterm` (`cov(y, c) ** 2` on floats), where
      C# gives inf or NaN; the standard normalization is scale-free, so it should be finite.
-     `alatalo_evenness` with one share near 1 and the rest near 1e-308: Python
-     `ZeroDivisionError`, C# NaN; `1/Σp² − 1` and `e^H − 1` both cancel to 0, though the true
-     value is finite (about 0.0028 for `[1, 1, 1e308, 1]`).
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -4931,6 +4928,14 @@ Updated with every chunk of work. Dates are absolute.
   (1e308, -1e308 and 4000 dB, by hand); found by the 1e308 parity probe.
   Python 13059 passed, 2 skipped; .NET 11114 passed; conformance 8273/8273 in both. Version
   2026.11.30.65.
+
+- **Alatalo's evenness beside a dominant share** (ADR 0649): `1/Σs² − 1` and `e^H − 1` both
+  cancelled when one share was near 1, so `[1, 1, 1e308, 1]` raised `ZeroDivisionError` in
+  Python and gave NaN in C# (true value 0.002816), and `[1, 2^60, 1]` was wrong in both. Now
+  formed from the sum of the other values, with `log1p` and `expm1`. Vectors `dominant_2_60`,
+  `dominant_2_1000` and `subnormal_share`; the generator works in 700-digit decimal.
+  Python 13062 passed, 2 skipped; .NET 11117 passed; conformance 8276/8276 in both. Version
+  2026.11.30.66.
 
 ## Not built
 

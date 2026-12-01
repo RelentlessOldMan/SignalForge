@@ -6466,17 +6466,24 @@ def alatalo_evenness(samples: ArrayLike) -> float:
     if not top > 0:
         raise ValueError("samples must not all be 0")
     x = x / top
-    total = _ordered_sum(x.copy())
+    fwd = np.cumsum(x)  # in record order (ADR 0623)
+    total = float(fwd[-1])
     if not total > 0:
         raise ValueError("samples must not all be 0")
+    # the sum of every value but x[i], before it in order and after it from the end, so
+    # 1 - s and -ln s never subtract from 1 next to a dominant share (ADR 0649)
+    rest = np.concatenate(([0.0], fwd[:-1])) + np.concatenate((np.cumsum(x[::-1])[::-1][1:], [0.0]))
     share = x / total
     sq = _ordered_sum(share * share)
-    share = share[share > 0]
-    ent = _ordered_sum(share * np.log(share))
-    positive = share.size
-    if positive < 2:
+    num = _ordered_sum(share * (rest / total))
+    pos = share > 0
+    if np.count_nonzero(pos) < 2:
         raise ValueError("samples must have at least 2 values above 0")
-    return (1.0 / sq - 1.0) / (math.exp(-ent) - 1.0)
+    xs, rs = x[pos], rest[pos]
+    with np.errstate(over="ignore", divide="ignore"):
+        nl = np.where(rs >= xs, math.log(total) - np.log(xs), np.log1p(rs / xs))
+    ent = _ordered_sum(share[pos] * nl)
+    return (num / sq) / math.expm1(ent)
 
 
 def sheldon_evenness(samples: ArrayLike) -> float:
