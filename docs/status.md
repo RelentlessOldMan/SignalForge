@@ -5174,6 +5174,14 @@ Updated with every chunk of work. Dates are absolute.
   (min-norm's symmetric noise vector, `+inf` exactly); rank below `p` differs as for MUSIC.
   Python 13443 passed, 2 skipped; .NET 11499 passed; conformance 8608/8608 in both. Version
   2026.12.1.17.
+- **Capon spectrum** (2026-12-01, [ADR 0678](adr/0678-capon-spectrum.md)): `capon_spectrum`,
+  the minimum-variance power `1/(e(f)ᴴ R̂⁻¹ e(f))`, `R̂` the mean snapshot correlation, in
+  sample units squared (`|A|² + σ²/m` at a tone in white noise), through the eigenpairs with
+  the eigenvector method's `λ_min/λ_k` weights. Fewer than `m` snapshots is rejected by count.
+  28 vectors from a stdlib Cholesky solve of `R̂`, with the impulse (`1/m²`) and `m = 2`
+  closed forms. Parity probe: all 234 non-singular random records agree within `10⁻⁹`.
+  Python 13480 passed, 2 skipped; .NET 11536 passed; conformance 8636/8636 in both. Version
+  2026.12.1.18.
 
 ## Not built
 

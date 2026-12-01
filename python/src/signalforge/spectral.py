@@ -2940,6 +2940,34 @@ def eigenvector_pseudospectrum(
         return np.asarray(np.ldexp(low / s, 2 * e), dtype=np.float64)
 
 
+def capon_spectrum(
+    samples: ArrayLike,
+    sample_rate: float,
+    frequencies: ArrayLike,
+    order: int,
+    *,
+    forward_backward: bool = False,
+) -> NDArray[np.float64]:
+    """Capon's minimum-variance spectrum ``1 / (e(f)^H R^-1 e(f))``, ``R`` the mean
+    ``order``-sample snapshot correlation, in sample units squared (conventions: Capon spectrum;
+    ADR 0678)."""
+    x, fs, _, m = _subspace_args(samples, sample_rate, 1, order)
+    k = (x.size - m + 1) * (2 if forward_backward else 1)
+    if k < m:
+        raise ValueError("there must be at least order snapshots")
+    steer = _conjugate_steering(frequencies, fs, m)
+    r, e = _scaled_correlation(x, m, forward_backward)
+    lam, vecs = np.linalg.eigh(r)
+    low = float(lam[0])
+    if not low > 0:
+        raise ValueError("the correlation matrix is singular (ADR 0678)")
+    proj = steer @ vecs
+    # R^-1 = sum v_k v_k^H / lambda_k, weighted by lambda_min/lambda_k as in ADR 0677.
+    s = (proj.real**2 + proj.imag**2) @ (low / lam)
+    with np.errstate(divide="ignore", over="ignore", under="ignore"):
+        return np.asarray(np.ldexp(low / s / k, 2 * e), dtype=np.float64)
+
+
 def sliding_dft(samples: ArrayLike, length: int, k: int) -> NDArray[np.complex128]:
     """DFT bin ``k`` of the ``length`` samples ending at each sample, zeros before the start, by
     the sliding-DFT recursion (conventions: Sliding DFT; ADR 0231)."""

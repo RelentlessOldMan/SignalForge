@@ -659,6 +659,7 @@ from .spectral import (
     ar_psd,
     band_energy_ratio,
     burg_psd,
+    capon_spectrum,
     cepstral_lifter,
     channel_power,
     coherence,
@@ -811,7 +812,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.17"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.18"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -984,6 +985,7 @@ __all__ = [
     "c_weighting_sos",
     "camargo_evenness",
     "canberra_distance",
+    "capon_spectrum",
     "cassie_index",
     "centre_time",
     "cepstral_distance",

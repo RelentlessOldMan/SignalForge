@@ -212,6 +212,66 @@ public static partial class Spectral
         return result;
     }
 
+    /// <summary>Capon's minimum-variance spectrum <c>1 / (e(f)ᴴ R̂⁻¹ e(f))</c>, <c>R̂</c> the mean
+    /// <paramref name="order"/>-sample snapshot correlation matrix of real samples, at each frequency
+    /// (conventions: Capon spectrum; ADR 0678).</summary>
+    /// <param name="samples">Finite samples, not all 0, giving at least <paramref name="order"/> snapshots
+    /// (N − order + 1, twice that with forward-backward).</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One value per frequency in sample units squared.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, there are fewer snapshots than
+    /// <paramref name="order"/>, or the correlation matrix is singular.</exception>
+    public static double[] CaponSpectrum(ReadOnlySpan<double> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int order, bool forwardBackward = false) =>
+        CaponSpectrum((ReadOnlySpan<Complex>)ToComplex(samples), sampleRate, frequencies, order, forwardBackward);
+
+    /// <summary>Capon's minimum-variance spectrum <c>1 / (e(f)ᴴ R̂⁻¹ e(f))</c>, <c>R̂</c> the mean
+    /// <paramref name="order"/>-sample snapshot correlation matrix of complex samples, at each frequency
+    /// (conventions: Capon spectrum; ADR 0678).</summary>
+    /// <param name="samples">Finite samples, not all 0, giving at least <paramref name="order"/> snapshots
+    /// (N − order + 1, twice that with forward-backward).</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One value per frequency in sample units squared.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, there are fewer snapshots than
+    /// <paramref name="order"/>, or the correlation matrix is singular.</exception>
+    public static double[] CaponSpectrum(ReadOnlySpan<Complex> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int order, bool forwardBackward = false)
+    {
+        double top = CheckSubspace(samples, sampleRate, 1, order);
+        int m = order, snapshots = (samples.Length - m + 1) * (forwardBackward ? 2 : 1);
+        if (snapshots < m)
+            throw new ArgumentException("there must be at least order snapshots", nameof(samples));
+        CheckFrequencies(frequencies);
+        int e = Math.ILogB(top); // CorrelationEigen divided the samples by 2^e
+        var (values, vectors) = CorrelationEigen(samples, top, order, forwardBackward);
+        double low = values.Min();
+        if (!(low > 0))
+            throw new ArgumentException("the correlation matrix is singular (ADR 0678)", nameof(samples));
+        var result = new double[frequencies.Length];
+        var steer = new Complex[m];
+        for (int fi = 0; fi < frequencies.Length; fi++)
+        {
+            ConjugateSteering(frequencies[fi], sampleRate, steer);
+            double sum = 0;
+            for (int k = 0; k < m; k++)
+            {
+                Complex proj = Complex.Zero;
+                for (int i = 0; i < m; i++)
+                    proj += steer[i] * vectors[i, k];
+                // R⁻¹ = Σ v_k v_kᴴ/λ_k, weighted by λ_min/λ_k as in ADR 0677.
+                sum += (proj.Real * proj.Real + proj.Imaginary * proj.Imaginary) * (low / values[k]);
+            }
+            result[fi] = Math.ScaleB(low / sum / snapshots, 2 * e);
+        }
+        return result;
+    }
+
     /// <summary>The <paramref name="order"/> eigenvalues of the snapshot correlation matrix of the MUSIC
     /// pseudospectrum of real samples, largest first, in sample units squared: their spread separates signal
     /// from noise when choosing the signal count (conventions: correlation eigenvalues; ADR 0672).</summary>

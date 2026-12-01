@@ -2138,6 +2138,21 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   that overflows before the `4^e` (a sum below `λ_min/2^1024`, at an exact null), and values
   that are `+inf` exactly but come out as 1 over rounding, as for the minimum-norm
   pseudospectrum. **(implemented)**
+- **Capon spectrum** ([ADR 0678](adr/0678-capon-spectrum.md); `capon_spectrum(samples,
+  sample_rate, frequencies, order, *, forward_backward=False)`, C# `Spectral.CaponSpectrum`):
+  the minimum-variance (Capon) power estimate `1 / (e(f)ᴴ R̂⁻¹ e(f))`, `R̂` the mean snapshot
+  correlation: MUSIC's `R` divided by `K = N − m + 1` (forward-backward: `R + J R̄ J` divided by
+  `2K`), and `e(f)` as for MUSIC. In sample units squared: the output power of the length-`m`
+  filter that passes `e(f)` with gain 1 and has the least output power; for a tone of amplitude
+  `A` in white noise of power `σ²` (`R̂ = |A|² e₀e₀ᴴ + σ²I`) it is `|A|² + σ²/m` at the tone.
+  Computed from the eigenpairs of the scaled `R` as `λ_min / Σ_k |e(f)ᴴ v_k|²(λ_min/λ_k)` over
+  all `m`, as for the eigenvector pseudospectrum, the quotient divided by `K` (or `2K`) before
+  the `4^e`. Real or complex samples, finite, not all 0; `2 ≤ m ≤ N`; at least `m` snapshots
+  (`K ≥ m`, or `2K ≥ m` with forward-backward; fewer make `R` singular); finite, non-empty
+  frequencies; sample rate positive and finite. A smallest eigenvalue that is not positive
+  (`R` singular, as for a record of fewer than `m` exponentials) is `invalid_argument`. Not
+  specified: a smallest eigenvalue within rounding of 0, and a quotient that overflows or
+  underflows before the `4^e`. **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,
