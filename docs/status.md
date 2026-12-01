@@ -5134,9 +5134,6 @@ Updated with every chunk of work. Dates are absolute.
   the overflow check fails vectors in both languages; parity probe 300/300.
   Python 13295 passed, 2 skipped; .NET 11351 passed; conformance 8484/8484 in both. Version
   2026.12.1.12.
-
-## Not built
-
 - **Signal count selection** (2026-12-01, [ADR 0673](adr/0673-signal-count-selection.md)):
   `signal_count_selection`, Wax and Kailath's AIC and MDL on the correlation eigenvalues and the
   count minimizing each. 14 vectors (`L_k` by hand: equal values, powers of 2, `2^±1000`,
@@ -5162,13 +5159,16 @@ Updated with every chunk of work. Dates are absolute.
   overflowing `|e(f)ᴴ d|²` to 0 when `u₁` is nearly in the signal subspace; computed as
   `(first/|e(f)ᴴ w|)²` instead.
   Python 13408 passed, 2 skipped; .NET 11464 passed; conformance 8582/8582 in both. Version
+  2026.12.1.16.
 - Min-norm parity probe (2026-12-01): 300 noisy records (complex, or real; `2^±300`; both
   forms; 23 frequencies each), Python's values run in C#. 264 of the 266 records with at least
   `p` snapshots agree within `10⁻⁹`; the other two differ only at `fs/2`, a real
   forward-backward record whose one noise vector is symmetric, so the value is `+inf` exactly
   and each language gives 1 over its rounding (about `1e30`). The 34 records with fewer
   snapshots than `p` differ in MUSIC as well (rank below `p`, not specified).
-  2026.12.1.16.
+
+## Not built
+
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
   is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 
