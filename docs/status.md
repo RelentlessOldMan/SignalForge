@@ -6,6 +6,13 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
+   - Both languages, whole array arguments times 2^-540 (2026-11-30; squares underflow, the
+     values do not): `power_stats` gives `peak_amplitude` 0, `peak_index` 0 and `papr_db` NaN
+     (the peak should be found on the values, not their squares); `coherence`,
+     `complex_cross_spectra` H1 and `energy_separation` give NaN where they are scale-free.
+     Python probe, C# confirmed on one case each. Also triage the same probe at 2^+540 (the
+     probe script overflowed in `math.ldexp` before finishing) and its zero flags: most are
+     absolute thresholds, results proportional to a square, or Hz scaled alone.
    - Both languages: scale probes outside the measurement module (signal arguments times
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
