@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Reflection;
 using Xunit;
 
 namespace SignalForge.Tests;
@@ -143,5 +144,22 @@ public class ResampleTests
         Assert.ThrowsAny<ArgumentException>(() => new Resampler(1, 0));
         Assert.ThrowsAny<ArgumentException>(() => new Resampler(2, 1, []));
         Assert.ThrowsAny<ArgumentException>(() => new Resampler(2, 1, [1.0, double.NaN]));
+    }
+
+    [Fact]
+    public void CountsPast2To63OverLDoNotWrap()
+    {
+        // 2^62 inputs at L = 3, M = 2 is phase-aligned (2^62 is a multiple of M and the 3·2^61
+        // outputs so far a multiple of L), so the next chunk comes out as from a fresh
+        // resampler; count·L and next·M pass 2^63, which wrapped in long. Counts set directly:
+        // reaching them would take 2^62 inputs.
+        var x = new double[] { 0.5, -1.0, 2.0, 0.25, -0.75, 1.5, 1.0, -0.5 };
+        double[] want = new Resampler(3, 2).Process(x);
+        var r = new Resampler(3, 2);
+        typeof(Resampler).GetField("_count", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(r, 1L << 62);
+        typeof(Resampler).GetField("_next", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(r, 3L << 61);
+        Assert.Equal(want, r.Process(x));
     }
 }

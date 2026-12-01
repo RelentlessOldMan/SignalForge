@@ -111,14 +111,15 @@ public sealed class Resampler
             throw new ArgumentException($"this resampler takes {(_complex.Value ? "complex" : "real")} samples until Reset()", paramName);
     }
 
-    /// <summary>How many outputs a chunk of <paramref name="n"/> inputs completes.</summary>
-    private int Outputs(int n) => (int)(((_count + n) * _l + _m - 1) / _m - _next);
+    /// <summary>How many outputs a chunk of <paramref name="n"/> inputs completes. The products
+    /// are in Int128: count·L and next·M pass 2^63 long before the counts do.</summary>
+    private int Outputs(int n) => (int)((((Int128)(_count + n) * _l) + _m - 1) / _m - _next);
 
     /// <summary>The phase of the i-th new output and the buffer index of its last input; the buffer
     /// starts T − 1 samples before the chunk.</summary>
     private (int Phase, int At) Position(int i)
     {
-        long mm = (_next + i) * _m;
+        Int128 mm = (Int128)(_next + i) * _m;
         return ((int)(mm % _l), (int)(mm / _l - _count + _t - 1));
     }
 

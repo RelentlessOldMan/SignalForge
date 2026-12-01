@@ -10,9 +10,6 @@ Updated with every chunk of work. Dates are absolute.
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
      faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - C# `Resampler` forms `(count + n)·L` and `(next + i)·M` in `long`: both wrap once
-     `count·L` passes 2^63, at least 2^35 inputs even at the largest table memory allows
-     (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30): the `f·(n/fs)` order is done.
      A probe ran up to three vector cases of every op that takes `sample_rate` with the rate
      and its Hz arguments times 2^−1062 and 2^(1023 − exponent of fs). Every remaining flag is
@@ -4878,6 +4875,14 @@ Updated with every chunk of work. Dates are absolute.
   `abs` 1e-12 let 0 pass for `2^−701`). Centre time already divided last.
   Python 13050 passed, 2 skipped; .NET 11104 passed; conformance 8269/8269 in both. Version
   2026.11.30.59.
+
+- 2026-11-30: C# `Resampler` formed `(count + n)·L` and `(next + i)·M` in `long`, which wrap
+  once `count·L` passes 2^63 (at least 2^35 inputs at the largest table memory allows), and
+  then indexed outside its buffer. Both products are now `Int128`; Python's integers never
+  wrapped. A C# test sets the counts to a phase-aligned 2^62 inputs by reflection and checks
+  the next chunk matches a fresh resampler's.
+  Python 13050 passed, 2 skipped; .NET 11105 passed; conformance 8269/8269 in both. Version
+  2026.11.30.60.
 ## Not built
 
 
