@@ -96,6 +96,16 @@ add("just_below_nyquist",
     [(-1) ** k * cmath.exp(2j * math.pi * EPS * k) for k in range(10)], 8.0, 1, 3, [4.0],
     "nu = -1/2 + 2^-60: f = -4 + 8 * 2^-60 is -fs/2 to double precision (the angle of "
     "lambda = -e^(2 pi i 2^-60) rounds to -pi), reported as fs/2")
+graded = [  # widely spread dampings and amplitudes: Phi is badly graded and must be balanced
+    ("graded_three", 21, 7, [(-0.4732, 2.0**-3, 2.0**-3.5, 0.7), (-0.2157, 2.0**-9, 2.0**-1.25, 2.1),
+                             (-0.0106, 2.0**23, 2.0**-38.5, -1.3)]),
+    ("graded_two", 18, 4, [(-0.4291, 2.0**-11, 2.0**-39.5, 0.4), (-0.3052, 2.0**-36, 2.0**-4.5, -2.5)]),
+]
+for cid, n, m, parts in graded:
+    add(cid, exps(n, 1.0, [(f, a * cmath.exp(1j * ph), rho) for f, a, rho, ph in parts]), 1.0,
+        len(parts), m, [f for f, _, _, _ in parts],
+        "exponentials with dampings from 2^-39.5 to 2^-1.25 and amplitudes from 2^-36 to 2^23: "
+        "the frequencies they were built from")
 
 ok = {"samples": [1.0, 0.5, -0.25, 0.75], "sample_rate": 1.0, "num_signals": 1, "order": 2}
 err("order_one", "order must be at least 2", **{**ok, "order": 1})

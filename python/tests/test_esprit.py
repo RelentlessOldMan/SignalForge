@@ -69,3 +69,25 @@ def test_rejects(kwargs: dict[str, object], what: str) -> None:
     args.update(kwargs)
     with pytest.raises(ValueError, match=what):
         sf.esprit_frequencies(**args)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("spread", [20, 1000])
+def test_records_with_zeros_and_wide_range_give_values_or_value_error(spread: int) -> None:
+    # Up to 30% zero samples, magnitudes 2^-spread..2^spread: ESPRIT returns frequencies in
+    # (-fs/2, fs/2] or raises ValueError, nothing else (ADR 0671).
+    rng = np.random.default_rng(1)
+    for _ in range(1500):
+        n = int(rng.integers(3, 30))
+        m = int(rng.integers(2, n + 1))
+        p = int(rng.integers(1, m))
+        x = np.ldexp(rng.random(n) - 0.5, rng.integers(-spread, spread + 1, n))
+        x = x * (rng.random(n) >= 0.3)
+        if rng.random() < 0.5:
+            x = x + 1j * np.ldexp(rng.random(n) - 0.5, rng.integers(-spread, spread + 1, n))
+        if not np.any(x):
+            x[0] = 1.0
+        try:
+            f = sf.esprit_frequencies(x, 8.0, p, m, forward_backward=bool(rng.random() < 0.5))
+        except ValueError:
+            continue
+        assert np.all((f > -4.0) & (f <= 4.0))

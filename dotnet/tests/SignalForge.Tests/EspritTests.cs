@@ -58,6 +58,39 @@ public class EspritTests
         }
     }
 
+    // Up to 30% zero samples, magnitudes 2^-spread..2^spread: ESPRIT returns frequencies in (−fs/2, fs/2] or throws
+    // ArgumentException, nothing else. The QR iteration used to stall on Φ near a defective cluster at 0, on a
+    // non-finite Φ, after balancing shrank Φ, and on subnormal Householder columns (ADR 0671).
+    [Theory]
+    [InlineData(20)]
+    [InlineData(1000)]
+    [InlineData(1022)]
+    public void RecordsWithZerosAndWideRangeGiveValuesOrArgumentException(int spread)
+    {
+        var rng = new Random(1);
+        double Draw() => Math.ScaleB(rng.NextDouble() - 0.5, rng.Next(-spread, spread + 1));
+        for (int t = 0; t < 20000; t++)
+        {
+            int n = rng.Next(3, 30), m = rng.Next(2, n + 1), p = rng.Next(1, m);
+            bool complex = rng.NextDouble() < 0.5, fb = rng.NextDouble() < 0.5;
+            Complex[] x = [.. Enumerable.Range(0, n).Select(_ => rng.NextDouble() < 0.3 ? Complex.Zero
+                : new Complex(Draw(), complex ? Draw() : 0))];
+            if (x.All(v => v == Complex.Zero))
+                x[0] = 1;
+            double[] f;
+            try
+            {
+                f = complex ? Spectral.EspritFrequencies(x, 8.0, p, m, fb)
+                    : Spectral.EspritFrequencies([.. x.Select(v => v.Real)], 8.0, p, m, fb);
+            }
+            catch (ArgumentException)
+            {
+                continue;
+            }
+            Assert.All(f, v => Assert.True(v > -4.0 && v <= 4.0, $"{v}"));
+        }
+    }
+
     [Theory]
     [InlineData(0, 3)]
     [InlineData(3, 3)]

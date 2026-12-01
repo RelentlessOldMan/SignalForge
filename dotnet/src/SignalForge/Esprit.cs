@@ -61,7 +61,13 @@ public static partial class Spectral
                 b[i, j] = sb;
             }
         }
-        Complex[] lambda = GeneralEigenvalues(Solve(g, b));
+        Complex[,] phi = Solve(g, b);
+        foreach (Complex z in phi)
+        {
+            if (!double.IsFinite(z.Real) || !double.IsFinite(z.Imaginary))
+                throw new ArgumentException("the shifted signal subspace has rank below numSignals");
+        }
+        Complex[] lambda = GeneralEigenvalues(phi);
         var f = new double[p];
         for (int k = 0; k < p; k++)
         {
@@ -119,12 +125,76 @@ public static partial class Spectral
         return x;
     }
 
-    /// <summary>The eigenvalues of a general complex matrix: Householder reduction to Hessenberg form, then
-    /// single-shift QR with Wilkinson shifts and deflation.</summary>
+    /// <summary>Scales <paramref name="a"/> in place by a power of 2 so its largest real or imaginary part is in
+    /// [1/2, 1).</summary>
+    private static void ScaleToOne(Complex[,] a)
+    {
+        double big = 0;
+        foreach (Complex z in a)
+            big = Math.Max(big, Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary)));
+        if (big == 0)
+            return;
+        int e = -Math.ILogB(big) - 1;
+        for (int i = 0; i < a.GetLength(0); i++)
+        {
+            for (int j = 0; j < a.GetLength(1); j++)
+                a[i, j] = new Complex(Math.ScaleB(a[i, j].Real, e), Math.ScaleB(a[i, j].Imaginary, e));
+        }
+    }
+
+    /// <summary>Balances <paramref name="a"/> in place (Parlett and Reinsch, as LAPACK's zgebal scales): a
+    /// diagonal similarity by powers of 2 that brings each row's and column's off-diagonal norms together, so the
+    /// small eigenvalues of a graded matrix keep their accuracy. The eigenvalues are unchanged.</summary>
+    private static void Balance(Complex[,] a)
+    {
+        int n = a.GetLength(0);
+        for (bool done = false; !done;)
+        {
+            done = true;
+            for (int i = 0; i < n; i++)
+            {
+                double c = 0, r = 0;
+                for (int j = 0; j < n; j++)
+                {
+                    if (j == i)
+                        continue;
+                    c += Math.Abs(a[j, i].Real) + Math.Abs(a[j, i].Imaginary);
+                    r += Math.Abs(a[i, j].Real) + Math.Abs(a[i, j].Imaginary);
+                }
+                if (c == 0 || r == 0)
+                    continue;
+                double s = c + r;
+                int e = 0;
+                while (Math.ScaleB(c, 2 * e) < r / 2)
+                    e++;
+                while (Math.ScaleB(c, 2 * e) > r * 2)
+                    e--;
+                if (e == 0 || (Math.ScaleB(c, e) + Math.ScaleB(r, -e)) >= 0.95 * s)
+                    continue;
+                done = false;
+                for (int j = 0; j < n; j++)
+                {
+                    a[i, j] = new Complex(Math.ScaleB(a[i, j].Real, -e), Math.ScaleB(a[i, j].Imaginary, -e));
+                    a[j, i] = new Complex(Math.ScaleB(a[j, i].Real, e), Math.ScaleB(a[j, i].Imaginary, e));
+                }
+            }
+        }
+    }
+
+    /// <summary>The eigenvalues of a general complex matrix, up to a positive factor: scaling by powers of 2 and
+    /// balancing, Householder
+    /// reduction to Hessenberg form, then single-shift QR with Wilkinson shifts, deflating a subdiagonal element
+    /// within 2.2e-16 of the matrix's norm (backward stable; a test relative to the neighbouring diagonal stalls on
+    /// a near-defective cluster at 0).</summary>
     private static Complex[] GeneralEigenvalues(Complex[,] a0)
     {
         int n = a0.GetLength(0);
         var a = (Complex[,])a0.Clone();
+        // Powers of 2 change no eigenvalue's angle (the only use here): scale so balancing's sums cannot overflow,
+        // then again, since balancing can shrink the matrix far below 1, where the shifts' products underflow.
+        ScaleToOne(a);
+        Balance(a);
+        ScaleToOne(a);
         for (int k = 0; k < n - 2; k++)
         {
             double norm = 0;
@@ -138,28 +208,28 @@ public static partial class Spectral
             v[k + 1] = x0 - alpha;
             for (int i = k + 2; i < n; i++)
                 v[i] = a[i, k];
-            double vv = 0;
+            double vn = 0; // |v| without squares, which underflow for a column near 2^-1000
             for (int i = k + 1; i < n; i++)
-                vv += v[i].Real * v[i].Real + v[i].Imaginary * v[i].Imaginary;
-            if (vv == 0)
+                vn = double.Hypot(vn, Complex.Abs(v[i]));
+            if (vn == 0)
                 continue;
-            for (int j = 0; j < n; j++) // A = H A, H = I − 2 v vᴴ / vᴴv
+            for (int i = k + 1; i < n; i++)
+                v[i] /= vn;
+            for (int j = 0; j < n; j++) // A = H A, H = I − 2 v vᴴ
             {
                 Complex s = Complex.Zero;
                 for (int i = k + 1; i < n; i++)
                     s += Complex.Conjugate(v[i]) * a[i, j];
-                s *= 2 / vv;
                 for (int i = k + 1; i < n; i++)
-                    a[i, j] -= v[i] * s;
+                    a[i, j] -= 2 * v[i] * s;
             }
             for (int i = 0; i < n; i++) // A = A H
             {
                 Complex s = Complex.Zero;
                 for (int j = k + 1; j < n; j++)
                     s += a[i, j] * v[j];
-                s *= 2 / vv;
                 for (int j = k + 1; j < n; j++)
-                    a[i, j] -= s * Complex.Conjugate(v[j]);
+                    a[i, j] -= 2 * s * Complex.Conjugate(v[j]);
             }
         }
         double hnorm = 0;
@@ -177,8 +247,7 @@ public static partial class Spectral
             int lo = hi;
             while (lo > 0)
             {
-                double d = Complex.Abs(a[lo, lo]) + Complex.Abs(a[lo - 1, lo - 1]);
-                if (Complex.Abs(a[lo, lo - 1]) <= 2.2e-16 * (d > 0 ? d : hnorm))
+                if (Complex.Abs(a[lo, lo - 1]) <= 2.2e-16 * hnorm)
                     break;
                 lo--;
             }

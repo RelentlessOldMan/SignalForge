@@ -5121,6 +5121,14 @@ Updated with every chunk of work. Dates are absolute.
   reverted each fail vectors in both languages.
   Python 13265 passed, 2 skipped; .NET 11321 passed; conformance 8463/8463 in both. Version
   2026.12.1.10.
+- **ESPRIT eigensolver convergence** (2026-12-01,
+  [ADR 0671](adr/0671-esprit-eigensolver-convergence.md)):
+  C# threw "did not converge" on 9 of 20000 ordinary records with zeros. Deflation is now
+  norm-wise, the Hessenberg reflector is normalized without squares, Φ is scaled and balanced
+  by powers of 2, and a non-finite Φ is the rank error. Fuzz tests in both languages, 2 graded
+  vectors; each change reverted fails a test except the rescale before balancing (a guard).
+  Python 13269 passed, 2 skipped; .NET 11326 passed; conformance 8465/8465 in both. Version
+  2026.12.1.11.
 
 ## Not built
 
