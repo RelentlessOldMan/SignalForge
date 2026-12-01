@@ -2889,6 +2889,9 @@ def spectral_irregularity(
         raise ValueError("the band must hold at least two bins")
     if not float(np.sum(d * w)) > 0:
         raise ValueError("the band has no power")
+    # The ratio does not depend on the PSD's scale: divided by 2^e, the exponent of the largest
+    # density, exactly, so no square leaves the doubles (ADR 0659).
+    d = np.ldexp(d, -_largest_exponent(d))
     jumps = float(np.sum(np.diff(d) ** 2 * (w[:-1] + w[1:]) / 2))
     return jumps / float(np.sum(d * d * w))
 

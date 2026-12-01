@@ -3150,20 +3150,28 @@ public static partial class Spectral
         }
         if (pieces.Count < 2)
             throw new ArgumentException("the band must hold at least two bins", nameof(band));
-        double total = 0, norm = 0, jumps = 0;
-        for (int k = 0; k < pieces.Count; k++)
+        double total = 0, top = 0;
+        foreach (var (w, d) in pieces)
         {
-            var (w, d) = pieces[k];
             total += d * w;
-            norm += d * d * w;
-            if (k + 1 < pieces.Count)
-            {
-                double step = pieces[k + 1].D - d;
-                jumps += step * step * (w + pieces[k + 1].W) / 2;
-            }
+            top = Math.Max(top, Math.Abs(d));
         }
         if (!(total > 0))
             throw new ArgumentException("the band has no power", nameof(psd));
+        // The ratio does not depend on the PSD's scale: divided by 2^e, the exponent of the
+        // largest density, exactly, so no square leaves the doubles (ADR 0659).
+        int e = double.IsFinite(top) ? Math.ILogB(top) : 0;
+        double norm = 0, jumps = 0;
+        for (int k = 0; k < pieces.Count; k++)
+        {
+            double w = pieces[k].W, d = Math.ScaleB(pieces[k].D, -e);
+            norm += d * d * w;
+            if (k + 1 < pieces.Count)
+            {
+                double step = Math.ScaleB(pieces[k + 1].D, -e) - d;
+                jumps += step * step * (w + pieces[k + 1].W) / 2;
+            }
+        }
         return jumps / norm;
     }
 

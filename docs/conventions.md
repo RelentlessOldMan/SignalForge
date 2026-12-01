@@ -2395,7 +2395,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   span=None)`, [ADR 0132](adr/0132-spectral-irregularity.md)): on the spectral moments' pieces
   with density `d_k` and width `w_k`, `irregularity = Σ_k (d_k − d_{k+1})² (w_k + w_{k+1})/2 /
   Σ_k d_k² w_k`; on uncut bins this is Jensen's `Σ (P_k − P_{k+1})² / Σ P_k²`. Band rules as for
-  spectral flatness; at least two pieces and positive power. **(implemented)**
+  spectral flatness; at least two pieces and positive power. The densities are first divided by
+  `2^e`, `e` the exponent of the largest ([ADR 0659](adr/0659-spectral-irregularity-scaled.md)).
+  **(implemented)**
 - **Spectral contrast** (`spectral_contrast(frequencies, psd, band=None, span=None,
   fraction=0.2)`, [ADR 0133](adr/0133-spectral-contrast.md)): on the spectral moments' pieces
   with density `d_k` and width `w_k`, band width `W = Σ w_k`; sorted by density, `peak` is the

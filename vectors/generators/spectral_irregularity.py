@@ -10,6 +10,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import sys
 from fractions import Fraction as F
@@ -63,6 +64,13 @@ case("cut_band", {"frequencies": F4, "psd": [1.0, 2.0, 3.0, 4.0], "band": [0.25,
 case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "span": [0.0, 3.0]},
      F(3, 4), "span (0, 3): densities 4, 1, 1, 4 on widths 1/2, 1, 1, 1/2; jumps 9 x 3/4 twice "
      "= 27/2 over 8 + 1 + 1 + 8 = 18")
+case("ramp_huge", {"frequencies": F4, "psd": [math.ldexp(p, 540) for p in (1, 2, 3, 4)]},
+     F(1, 10), "the ramp times 2^540: still 1/10; the squared densities pass the doubles")
+case("ramp_tiny", {"frequencies": F4, "psd": [math.ldexp(p, -540) for p in (1, 2, 3, 4)]},
+     F(1, 10), "the ramp times 2^-540: still 1/10; the squared densities underflow")
+case("cut_band_top", {"frequencies": F4, "psd": [math.ldexp(p, 1020) for p in (1, 2, 3, 4)],
+                      "band": [0.25, 3.0]},
+     F(19, 170), "cut_band times 2^1020: still 19/170; the densities themselves are near the top")
 
 err("one_piece", {"frequencies": F4, "psd": [1.0] * 4, "band": [0.0, 0.4]},
     "the band holds one bin")
