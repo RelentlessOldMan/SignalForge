@@ -2138,6 +2138,22 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   that overflows before the `4^e` (a sum below `λ_min/2^1024`, at an exact null), and values
   that are `+inf` exactly but come out as 1 over rounding, as for the minimum-norm
   pseudospectrum. **(implemented)**
+- **Exponential amplitudes** ([ADR 0679](adr/0679-exponential-amplitudes.md);
+  `exponential_amplitudes(samples, sample_rate, frequencies)`, C# `Spectral.ExponentialAmplitudes`):
+  the complex amplitudes `a_k` that minimize `Σ_n |x[n] − Σ_k a_k e^(2πi·r_kn)|²` over
+  `n = 0 … N−1`, `r_kn` MUSIC's exact reduced phase for `f_k` and `i = n` (time 0 at the first
+  sample), one per frequency, in the given order: the least-squares fit of the samples by
+  complex exponentials at known frequencies, such as those of ESPRIT or root-MUSIC. Complex for
+  real samples too: `A cos(2πf n/fs + φ)` fitted at `±f` gives `(A/2)e^(±iφ)`. The samples are
+  first divided by `2^e`, `e` the exponent of the largest real or imaginary part, and the
+  amplitudes multiplied back, so the fit cannot overflow; all-zero samples give zeros. Finite
+  samples, at least as many as frequencies; finite, non-empty frequencies; sample rate positive
+  and finite. Two frequencies whose remainders `fmod(f, fs)` are equal or differ by `fs` (the
+  difference rounded, so a near alias within rounding is rejected too) make the fit singular and
+  are `invalid_argument`. Not specified: frequencies within
+  rounding of an alias of each other, or otherwise so close that the fit is ill-conditioned
+  (closer than about `fs/N`, the results then disagree in proportion to the condition number),
+  and amplitudes that overflow when multiplied back. **(implemented)**
 - **Capon spectrum** ([ADR 0678](adr/0678-capon-spectrum.md); `capon_spectrum(samples,
   sample_rate, frequencies, order, *, forward_backward=False)`, C# `Spectral.CaponSpectrum`):
   the minimum-variance (Capon) power estimate `1 / (e(f)ᴴ R̂⁻¹ e(f))`, `R̂` the mean snapshot

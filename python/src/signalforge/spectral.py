@@ -2968,6 +2968,43 @@ def capon_spectrum(
         return np.asarray(np.ldexp(low / s / k, 2 * e), dtype=np.float64)
 
 
+def exponential_amplitudes(
+    samples: ArrayLike, sample_rate: float, frequencies: ArrayLike
+) -> NDArray[np.complex128]:
+    """The complex amplitudes of exponentials at the given frequencies that fit the samples best
+    in least squares, time 0 at the first sample (conventions: exponential amplitudes;
+    ADR 0679)."""
+    x = _vector(samples, "samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    fs = real(sample_rate, "sample_rate")
+    if not (fs > 0 and math.isfinite(fs)):
+        raise ValueError("sample_rate must be positive and finite")
+    f = _vector(frequencies, "frequencies")
+    if f.size == 0:
+        raise ValueError("frequencies must not be empty")
+    if np.iscomplexobj(f):
+        raise ValueError("frequencies must be real")
+    if not np.all(np.isfinite(f)):
+        raise ValueError("frequencies must be finite")
+    if f.size > x.size:
+        raise ValueError("there must be at least as many samples as frequencies")
+    u = np.fmod(f, fs)
+    d = np.abs(u[:, None] - u[None, :])
+    if np.any(((d == 0) | (d == fs)) & ~np.eye(f.size, dtype=bool)):
+        raise ValueError("two frequencies are aliases of each other (ADR 0679)")
+    z = np.asarray(x, dtype=np.complex128)
+    top = float(max(np.max(np.abs(z.real)), np.max(np.abs(z.imag))))
+    if top == 0:
+        return np.zeros(f.size, dtype=np.complex128)
+    e = math.frexp(top)[1] - 1
+    z = np.ldexp(z.real, -e) + 1j * np.ldexp(z.imag, -e)
+    cols = _conjugate_steering(f, fs, x.size).conj().T
+    a = np.linalg.lstsq(cols, z, rcond=None)[0]
+    with np.errstate(over="ignore"):
+        return np.asarray(np.ldexp(a.real, e) + 1j * np.ldexp(a.imag, e), dtype=np.complex128)
+
+
 def sliding_dft(samples: ArrayLike, length: int, k: int) -> NDArray[np.complex128]:
     """DFT bin ``k`` of the ``length`` samples ending at each sample, zeros before the start, by
     the sliding-DFT recursion (conventions: Sliding DFT; ADR 0231)."""

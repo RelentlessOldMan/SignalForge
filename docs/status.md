@@ -5182,6 +5182,14 @@ Updated with every chunk of work. Dates are absolute.
   closed forms. Parity probe: all 234 non-singular random records agree within `10⁻⁹`.
   Python 13480 passed, 2 skipped; .NET 11536 passed; conformance 8636/8636 in both. Version
   2026.12.1.18.
+- **Exponential amplitudes** (2026-12-01, [ADR 0679](adr/0679-exponential-amplitudes.md)):
+  `exponential_amplitudes`, the least-squares complex amplitudes of exponentials at given
+  frequencies (such as ESPRIT's), time 0 at the first sample; `numpy.linalg.lstsq` in Python,
+  Householder QR in C#. Exact aliases (remainders equal or `fs` apart) are rejected. 23 vectors
+  from a stdlib Cholesky solve of the normal equations, with noiseless, Euler and DFT-bin closed
+  forms. Parity probe: all 300 well-separated random fits agree within `10⁻⁹`.
+  Python 13511 passed, 2 skipped; .NET 11567 passed; conformance 8659/8659 in both. Version
+  2026.12.1.19.
 
 ## Not built
 

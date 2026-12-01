@@ -674,6 +674,7 @@ from .spectral import (
     dpss_tapers,
     eigenvector_pseudospectrum,
     esprit_frequencies,
+    exponential_amplitudes,
     fft,
     fft_frequencies,
     find_tones,
@@ -812,7 +813,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.18"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.19"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1106,6 +1107,7 @@ __all__ = [
     "exciter",
     "expand",
     "expander_gain",
+    "exponential_amplitudes",
     "extremal_dependence_index",
     "extreme_dependency_score",
     "eyraud_coefficient",
