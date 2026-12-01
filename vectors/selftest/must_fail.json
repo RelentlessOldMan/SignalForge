@@ -267,6 +267,37 @@
         2
       ],
       "source": "deliberately wrong"
+    },
+    {
+      "id": "band_not_a_pair",
+      "why": "a band of three edges (crashed the C# run)",
+      "op": "spectral_flatness",
+      "args": {
+        "frequencies": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "psd": [
+          1.0,
+          4.0,
+          4.0,
+          1.0
+        ],
+        "band": [
+          0.0,
+          1.0,
+          2.0
+        ]
+      },
+      "expected": {
+        "geometric_mean": 2.8284271247461903,
+        "arithmetic_mean": 3.25,
+        "flatness": 0.8702852691526739,
+        "flatness_db": -0.603383674829025
+      },
+      "source": "deliberately wrong"
     }
   ]
 }

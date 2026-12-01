@@ -1204,7 +1204,7 @@ public static class Conformance
     private static Func<object?> Bind<T, TResult>(T args, Func<T, TResult> f) => () => f(args);
 
     private static (double, double)? Pair(double[] v) =>
-        v.Length == 2 ? (v[0], v[1]) : throw new ArgumentException("must be a pair", nameof(v));
+        v.Length == 2 ? (v[0], v[1]) : throw new InvalidDataException("not representable as a pair: " + v.Length + " values");
 
     private static QpskLinkConfig LinkConfig(Args a)
     {

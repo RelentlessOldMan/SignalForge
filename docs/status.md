@@ -4902,6 +4902,14 @@ Updated with every chunk of work. Dates are absolute.
   cases, which both runners fail.
   Python 13055 passed, 2 skipped; .NET 11110 passed; conformance 8270/8270 in both. Version
   2026.11.30.62.
+
+- 2026-11-30: the C# conformance runner threw `ArgumentException` while binding a `band` that
+  was not two values, outside the library call, so it ended the whole run; it is now a bad
+  case, like a count that is not an integer. Found by an empty-array parity probe (every
+  array argument of up to three cases per op set to `[]`, both runners), which otherwise
+  matched: same raises, same results. 1 selftest case.
+  Python 13056 passed, 2 skipped; .NET 11111 passed; conformance 8270/8270 in both. Version
+  2026.11.30.63.
 ## Not built
 
 
