@@ -18,11 +18,8 @@ Updated with every chunk of work. Dates are absolute.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
    - 1e308 parity probe (2026-11-30; middle element of each array argument set to ±1e308):
-     the histogram-based measures (`auto_mutual_information`, `distribution_entropy`,
-     `renyi_entropy`, `tsallis_entropy`) raise NumPy's `bincount` error "'list' argument must
-     have no negative elements" in Python, where C# returns a value: the range likely
-     overflows. Also check `lomb_scargle_frequencies` with `oversampling_1` and times near
-     1e308 (Python raises, C# returns an empty grid). The other differences were rounding at
+     check `lomb_scargle_frequencies` with `oversampling_1` and times near 1e308 (Python
+     raises, C# returns an empty grid). The other differences were rounding at
      1e291 against values near 1e307, or the bootstrap's random draws, which differ by
      language.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4948,6 +4945,14 @@ Updated with every chunk of work. Dates are absolute.
   `+∞` past the doubles. Eight vectors (`huge_standard`, `large_power`, `overflowing_power`).
   Python 13070 passed, 2 skipped; .NET 11125 passed; conformance 8284/8284 in both. Version
   2026.11.30.67.
+
+- **Equal-width histograms scaled near the top of the doubles** (ADR 0651): distribution
+  entropy, auto mutual information, Rényi and Tsallis entropy formed `(v − lo)·B`, which
+  overflowed beside a sample near 1e308: a `bincount` `ValueError` in Python, everything in the
+  top bin in C#. Samples are now times `2^−24` when the largest is at least `2^1000`; exact.
+  Eight vectors (`*_near_max`).
+  Python 13078 passed, 2 skipped; .NET 11133 passed; conformance 8292/8292 in both. Version
+  2026.11.30.68.
 
 ## Not built
 

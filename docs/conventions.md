@@ -356,6 +356,11 @@ rule for code not written yet.
   information; over the occupied bins, `−Σ p ln p` at `q = 1`, `(1 − Σ p^q)/(q − 1)`
   otherwise. Real, finite, not all equal; `q` finite, `≥ 0`; `2 ≤ bins ≤ 4096`.
   **(implemented)**
+- **Equal-width histograms, scaled** ([ADR 0651](adr/0651-histogram-binning-scaled.md)):
+  distribution entropy, auto mutual information, Rényi entropy and Tsallis entropy multiply
+  the samples by `2^−24` first when their largest magnitude is at least `2^1000`, so that
+  `(v − lo)·B` and `hi − lo` cannot overflow; exact, so the bins are unchanged.
+  **(implemented)**
 - **Scale-free time-series statistics, scaled first**
     ([ADR 0629](adr/0629-time-series-tests-scaled-first.md),
   [ADR 0631](adr/0631-entropies-and-ljung-box-scaled-first.md)): the time irreversibility,

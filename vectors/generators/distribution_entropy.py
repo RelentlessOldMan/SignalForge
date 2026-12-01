@@ -77,6 +77,20 @@ doc = {
     "description": "Distribution entropy (conventions: Distribution entropy; ADR 0348).",
     "cases": cases,
 }
+
+def scaled_top(cid, base, why):
+    """Case ``base`` with its samples times the power of 2 that puts the largest magnitude in
+    [2^1023, 2^1024): an exact scaling moves no sample across a bin edge, so the same value."""
+    c = next(c for c in cases if c["id"] == f"{c['op']}.{base}")
+    k = 1024 - math.frexp(max(abs(v) for v in c["args"]["samples"]))[1]
+    samples = [math.ldexp(v, k) for v in c["args"]["samples"]]
+    assert all(math.ldexp(a, -k) == b for a, b in zip(samples, c["args"]["samples"])), cid
+    cases.append({**c, "id": f"{c['op']}.{cid}", "args": {**c["args"], "samples": samples},
+                  "source": why})
+
+scaled_top("mixed_near_max", "mixed", "case mixed with the samples times a power of 2 that puts the largest near 2^1023: the same bins, so the same value")
+scaled_top("noise_default_bins_near_max", "noise_default_bins", "case noise_default_bins with the samples times a power of 2 that puts the largest near 2^1023: the same bins, so the same value")
+
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "distribution_entropy.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)
 head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, indent=2)[:-2]

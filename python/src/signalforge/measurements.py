@@ -937,6 +937,14 @@ def slope_entropy(samples: ArrayLike, m: int, gamma: float = 1.0, delta: float =
     return float(-np.sum(p * np.log(p)))
 
 
+def _histogram_scaled(x: NDArray[np.float64]) -> NDArray[np.float64]:
+    """``x`` times 2^-24 when its largest magnitude is at least 2^1000, so that equal-width
+    binning cannot overflow; exact, so no value changes bins (ADR 0651)."""
+    if x.size and float(np.max(np.abs(x))) >= 2.0**1000:
+        return np.ldexp(x, -24)
+    return x
+
+
 def distribution_entropy(samples: ArrayLike, m: int, bins: int = 512) -> float:
     """Li et al.'s distribution entropy: the Shannon entropy of the histogram of Chebyshev
     distances between windows, over ``ln(bins)`` (conventions: Distribution entropy;
@@ -958,6 +966,7 @@ def distribution_entropy(samples: ArrayLike, m: int, bins: int = 512) -> float:
     windows = x.shape[0] - k + 1
     if windows < 2:
         raise ValueError("samples must be at least m + 1 long")
+    x = _histogram_scaled(x)
     w = np.lib.stride_tricks.sliding_window_view(x, k)
     d = np.concatenate([np.max(np.abs(w[i + 1 :] - w[i]), axis=1) for i in range(windows - 1)])
     lo, hi = float(np.min(d)), float(np.max(d))
@@ -1114,6 +1123,7 @@ def auto_mutual_information(
         raise ValueError("lags must have at least one entry")
     if any(t > x.shape[0] - 1 for t in taus):
         raise ValueError("each lag must be at most len(samples) - 1")
+    x = _histogram_scaled(x)
     lo, hi = float(np.min(x)), float(np.max(x))
     if not hi > lo:
         raise ValueError("samples must not all be equal")
@@ -1148,6 +1158,7 @@ def renyi_entropy(samples: ArrayLike, alpha: float, bins: int = 16) -> float:
     x = real_values(x, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    x = _histogram_scaled(x)
     lo, hi = float(np.min(x)), float(np.max(x))
     if not hi > lo:
         raise ValueError("samples must not all be equal")
@@ -1257,6 +1268,7 @@ def tsallis_entropy(samples: ArrayLike, q: float, bins: int = 16) -> float:
     x = real_values(x, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    x = _histogram_scaled(x)
     lo, hi = float(np.min(x)), float(np.max(x))
     if not hi > lo:
         raise ValueError("samples must not all be equal")

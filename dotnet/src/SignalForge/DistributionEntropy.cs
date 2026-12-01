@@ -21,6 +21,7 @@ public static partial class Measurements
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
+        samples = HistogramScaled(samples);
         int windows = samples.Length - m + 1;
         if (windows < 2)
             throw new ArgumentException("samples must be at least m + 1 long", nameof(samples));

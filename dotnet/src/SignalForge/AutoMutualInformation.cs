@@ -14,6 +14,7 @@ public static partial class Measurements
     {
         if (bins < 2 || bins > 4096)
             throw new ArgumentOutOfRangeException(nameof(bins), bins, "must be from 2 to 4096");
+        samples = HistogramScaled(samples);
         double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
         foreach (double v in samples)
         {

@@ -16,6 +16,7 @@ public static partial class Measurements
             throw new ArgumentOutOfRangeException(nameof(alpha), alpha, "must be finite and at least 0");
         if (bins < 2 || bins > 4096)
             throw new ArgumentOutOfRangeException(nameof(bins), bins, "must be from 2 to 4096");
+        samples = HistogramScaled(samples);
         double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
         foreach (double v in samples)
         {
@@ -45,5 +46,20 @@ public static partial class Measurements
         if (alpha == 1)
             return shannon;
         return Math.Log(power) / (1 - alpha);
+    }
+
+    /// <summary>The samples times 2^-24 when their largest magnitude is at least 2^1000, so that
+    /// equal-width binning cannot overflow; exact, so no value changes bins (ADR 0651).</summary>
+    internal static ReadOnlySpan<double> HistogramScaled(ReadOnlySpan<double> samples)
+    {
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        if (!(top >= Math.ScaleB(1.0, 1000)) || double.IsInfinity(top))
+            return samples;
+        var scaled = new double[samples.Length];
+        for (int i = 0; i < scaled.Length; i++)
+            scaled[i] = Math.ScaleB(samples[i], -24);
+        return scaled;
     }
 }
