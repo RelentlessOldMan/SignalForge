@@ -2863,6 +2863,16 @@ def music_pseudospectrum(
     ``order``-sample snapshot correlation matrix, at each frequency (conventions: MUSIC
     pseudospectrum; ADR 0664)."""
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
+    steer = _conjugate_steering(frequencies, fs, m)
+    vecs = _correlation_eigenvectors(x, m, forward_backward)
+    proj = steer @ vecs[:, : m - p]
+    with np.errstate(divide="ignore"):
+        return np.asarray(1.0 / np.sum(proj.real**2 + proj.imag**2, axis=1), dtype=np.float64)
+
+
+def _conjugate_steering(frequencies: ArrayLike, fs: float, m: int) -> NDArray[np.complex128]:
+    """Rows conj(e(f)) for the checked frequencies, the exact remainder first (ADR 0665): f/fs
+    can overflow, and (f/fs)·i can."""
     f = _vector(frequencies, "frequencies")
     if f.size == 0:
         raise ValueError("frequencies must not be empty")
@@ -2870,14 +2880,38 @@ def music_pseudospectrum(
         raise ValueError("frequencies must be real")
     if not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be finite")
-    vecs = _correlation_eigenvectors(x, m, forward_backward)
-    noise = vecs[:, : m - p]
-    # The exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
     c = np.outer(np.fmod(f, fs) / fs, np.arange(m, dtype=np.float64))
     turn = 2.0 * math.pi * (c - np.rint(c))
-    proj = (np.cos(turn) - 1j * np.sin(turn)) @ noise
-    with np.errstate(divide="ignore"):
-        return np.asarray(1.0 / np.sum(proj.real**2 + proj.imag**2, axis=1), dtype=np.float64)
+    return np.asarray(np.cos(turn) - 1j * np.sin(turn), dtype=np.complex128)
+
+
+def min_norm_pseudospectrum(
+    samples: ArrayLike,
+    sample_rate: float,
+    frequencies: ArrayLike,
+    num_signals: int,
+    order: int,
+    *,
+    forward_backward: bool = False,
+) -> NDArray[np.float64]:
+    """The minimum-norm pseudospectrum ``1 / |e(f)^H d|^2``, ``d`` the vector of the noise
+    subspace with first element 1 and the least norm (conventions: minimum-norm pseudospectrum;
+    ADR 0676)."""
+    x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
+    steer = _conjugate_steering(frequencies, fs, m)
+    vecs = _correlation_eigenvectors(x, m, forward_backward)
+    noise = vecs[:, : m - p]
+    # The noise projector's first column, P u1 = sum v_k conj(v_k[0]); its first element is
+    # sum |v_k[0]|^2, real and 0 only when u1 lies in the signal subspace.
+    w = noise @ noise[0].conj()
+    first = float(np.sum(noise[0].real ** 2 + noise[0].imag ** 2))
+    if first == 0.0:
+        raise ValueError("the first unit vector lies in the signal subspace (ADR 0676)")
+    # 1/|e(f)^H d|^2 with d = w/first, as (first/|e(f)^H w|)^2: d itself can overflow when first
+    # is tiny, and the value is at least first/m.
+    with np.errstate(divide="ignore", over="ignore"):
+        r = first / np.abs(steer @ w)
+        return np.asarray(r * r, dtype=np.float64)
 
 
 def sliding_dft(samples: ArrayLike, length: int, k: int) -> NDArray[np.complex128]:

@@ -5156,6 +5156,13 @@ Updated with every chunk of work. Dates are absolute.
   `(0, −∞)`); the shift's root is now taken scaled.
   Python 13380 passed, 2 skipped; .NET 11436 passed; conformance 8558/8558 in both. Version
   2026.12.1.15.
+- **Minimum-norm pseudospectrum** (2026-12-01, [ADR 0676](adr/0676-min-norm-pseudospectrum.md)):
+  `min_norm_pseudospectrum`, Kumaresan and Tufts' `1/|e(f)ᴴ d|²`, `d` the least-norm noise
+  vector with first element 1. 24 vectors from the analytic noise projector. The fuzz found `d`
+  overflowing `|e(f)ᴴ d|²` to 0 when `u₁` is nearly in the signal subspace; computed as
+  `(first/|e(f)ᴴ w|)²` instead.
+  Python 13408 passed, 2 skipped; .NET 11464 passed; conformance 8582/8582 in both. Version
+  2026.12.1.16.
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
   is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 

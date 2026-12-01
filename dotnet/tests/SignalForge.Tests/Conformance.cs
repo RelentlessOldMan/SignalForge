@@ -685,6 +685,11 @@ public static class Conformance
                     t => Spectral.MusicPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6))
                 : Bind((Reals(a.Get("samples")), a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
                     t => Spectral.MusicPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
+            "min_norm_pseudospectrum" => a.Get("samples") is Complex[] mnp
+                ? Bind((mnp, a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.MinNormPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6))
+                : Bind((Reals(a.Get("samples")), a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.MinNormPseudospectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
             "esprit_frequencies" => a.Get("samples") is Complex[] esp
                 ? Bind((esp, a.D("sample_rate"), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false), a.Flag("total_least_squares", false)),
                     t => Spectral.EspritFrequencies(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6))

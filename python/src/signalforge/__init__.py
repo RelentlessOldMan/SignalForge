@@ -698,6 +698,7 @@ from .spectral import (
     lomb_scargle_multiterm,
     mel_filterbank,
     mfcc,
+    min_norm_pseudospectrum,
     minimum_phase,
     multitaper_line_removal,
     multitaper_psd,
@@ -809,7 +810,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.15"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.16"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1299,6 +1300,7 @@ __all__ = [
     "mid_side_decode",
     "mid_side_encode",
     "miller_madow_entropy",
+    "min_norm_pseudospectrum",
     "minimum_phase",
     "minkowski_distance",
     "modified_allan_deviation",

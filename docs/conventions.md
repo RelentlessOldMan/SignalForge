@@ -2113,6 +2113,15 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `−fs/2` reported as `fs/2`, ascending. Not specified: the choice among roots whose distances
   to the circle tie within rounding (real samples whose model does not match), and the last
   digits when `R` has a repeated eigenvalue. **(implemented)**
+- **Minimum-norm pseudospectrum** ([ADR 0676](adr/0676-min-norm-pseudospectrum.md);
+  `min_norm_pseudospectrum(samples, sample_rate, frequencies, num_signals, order, *,
+  forward_backward=False)`, C# `Spectral.MinNormPseudospectrum`): arguments, checks, `R`, its
+  scaling, the noise eigenvectors `v_k` and `e(f)` as for the MUSIC pseudospectrum. With
+  `P = Σ v_k v_kᴴ` (the noise projector) and `u₁ = (1, 0, …, 0)`, `d = P u₁ / (u₁ᴴ P u₁)`, the
+  vector of the noise subspace with `d[0] = 1` and the least norm, and the value is
+  `1/|e(f)ᴴ d|²`, dimensionless, `+inf` where `e(f)ᴴ d` is 0 or the value overflows.
+  `u₁ᴴ P u₁ = Σ |v_k[0]|²` exactly 0 is `invalid_argument`. Not specified: what the MUSIC entry
+  leaves unspecified, and `u₁ᴴ P u₁` within rounding of 0. **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,

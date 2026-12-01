@@ -42,13 +42,7 @@ public static partial class Spectral
         int numSignals, int order, bool forwardBackward = false)
     {
         double top = CheckSubspace(samples, sampleRate, numSignals, order);
-        if (frequencies.IsEmpty)
-            throw new ArgumentException("frequencies must not be empty", nameof(frequencies));
-        foreach (double f in frequencies)
-        {
-            if (!double.IsFinite(f))
-                throw new ArgumentException("frequencies must be finite", nameof(frequencies));
-        }
+        CheckFrequencies(frequencies);
         int m = order;
         var (values, vectors) = CorrelationEigen(samples, top, order, forwardBackward);
         int[] idx = [.. Enumerable.Range(0, m).OrderBy(k => values[k])];
@@ -56,13 +50,7 @@ public static partial class Spectral
         var steer = new Complex[m];
         for (int fi = 0; fi < frequencies.Length; fi++)
         {
-            // The exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
-            double c0 = frequencies[fi] % sampleRate / sampleRate;
-            for (int i = 0; i < m; i++)
-            {
-                double c = c0 * i, turn = 2.0 * Math.PI * (c - Math.Round(c, MidpointRounding.ToEven));
-                steer[i] = new Complex(Math.Cos(turn), -Math.Sin(turn)); // conj(e(f)_i)
-            }
+            ConjugateSteering(frequencies[fi], sampleRate, steer);
             double sum = 0;
             for (int k = 0; k < m - numSignals; k++)
             {
@@ -72,6 +60,94 @@ public static partial class Spectral
                 sum += proj.Real * proj.Real + proj.Imaginary * proj.Imaginary;
             }
             result[fi] = 1.0 / sum;
+        }
+        return result;
+    }
+
+    private static void CheckFrequencies(ReadOnlySpan<double> frequencies)
+    {
+        if (frequencies.IsEmpty)
+            throw new ArgumentException("frequencies must not be empty", nameof(frequencies));
+        foreach (double f in frequencies)
+        {
+            if (!double.IsFinite(f))
+                throw new ArgumentException("frequencies must be finite", nameof(frequencies));
+        }
+    }
+
+    // conj(e(f)) into steer, the exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
+    private static void ConjugateSteering(double f, double sampleRate, Complex[] steer)
+    {
+        double c0 = f % sampleRate / sampleRate;
+        for (int i = 0; i < steer.Length; i++)
+        {
+            double c = c0 * i, turn = 2.0 * Math.PI * (c - Math.Round(c, MidpointRounding.ToEven));
+            steer[i] = new Complex(Math.Cos(turn), -Math.Sin(turn));
+        }
+    }
+
+    /// <summary>The minimum-norm pseudospectrum <c>1 / |e(f)ᴴ d|²</c> of real samples, <c>d</c> the vector of
+    /// the noise subspace with first element 1 and the least norm, at each frequency (conventions: minimum-norm
+    /// pseudospectrum; ADR 0676).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="numSignals">Complex exponentials in the signal (a real tone is two), from 1 to
+    /// <paramref name="order"/> − 1.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One dimensionless value per frequency; +∞ where <c>e(f)ᴴ d</c> is 0.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the first unit vector lies in the
+    /// signal subspace.</exception>
+    public static double[] MinNormPseudospectrum(ReadOnlySpan<double> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int numSignals, int order, bool forwardBackward = false) =>
+        MinNormPseudospectrum((ReadOnlySpan<Complex>)ToComplex(samples), sampleRate, frequencies, numSignals, order, forwardBackward);
+
+    /// <summary>The minimum-norm pseudospectrum <c>1 / |e(f)ᴴ d|²</c> of complex samples, <c>d</c> the vector of
+    /// the noise subspace with first element 1 and the least norm, at each frequency (conventions: minimum-norm
+    /// pseudospectrum; ADR 0676).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="numSignals">Complex exponentials in the signal, from 1 to <paramref name="order"/> − 1.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One dimensionless value per frequency; +∞ where <c>e(f)ᴴ d</c> is 0.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the first unit vector lies in the
+    /// signal subspace.</exception>
+    public static double[] MinNormPseudospectrum(ReadOnlySpan<Complex> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int numSignals, int order, bool forwardBackward = false)
+    {
+        double top = CheckSubspace(samples, sampleRate, numSignals, order);
+        CheckFrequencies(frequencies);
+        int m = order;
+        var (values, vectors) = CorrelationEigen(samples, top, order, forwardBackward);
+        int[] idx = [.. Enumerable.Range(0, m).OrderBy(k => values[k])];
+        // The noise projector's first column, P u1 = Σ v_k conj(v_k[0]); its first element is Σ |v_k[0]|²,
+        // real and 0 only when u1 lies in the signal subspace.
+        double first = 0;
+        var w = new Complex[m];
+        for (int k = 0; k < m - numSignals; k++)
+        {
+            Complex v0 = vectors[0, idx[k]];
+            first += v0.Real * v0.Real + v0.Imaginary * v0.Imaginary;
+            for (int i = 0; i < m; i++)
+                w[i] += vectors[i, idx[k]] * Complex.Conjugate(v0);
+        }
+        if (first == 0)
+            throw new ArgumentException("the first unit vector lies in the signal subspace (ADR 0676)", nameof(samples));
+        // 1/|e(f)ᴴ d|² with d = w/first, as (first/|e(f)ᴴ w|)²: d itself can overflow when first is tiny, and
+        // the value is at least first/m.
+        var result = new double[frequencies.Length];
+        var steer = new Complex[m];
+        for (int fi = 0; fi < frequencies.Length; fi++)
+        {
+            ConjugateSteering(frequencies[fi], sampleRate, steer);
+            Complex proj = Complex.Zero;
+            for (int i = 0; i < m; i++)
+                proj += steer[i] * w[i];
+            double r = first / Complex.Abs(proj);
+            result[fi] = r * r;
         }
         return result;
     }
