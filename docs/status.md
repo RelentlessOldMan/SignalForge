@@ -38,8 +38,8 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Subspace follow-ups.** Root-MUSIC frequency estimates, and the eigenvalues for
-   model-order selection (ADRs 0664 and 0670 list them as not built).
+2. **Subspace follow-ups.** Root-MUSIC frequency estimates (ADRs 0664 and 0670 list it as not
+   built); MDL or AIC signal counts from `correlation_eigenvalues` (ADR 0672).
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5129,6 +5129,13 @@ Updated with every chunk of work. Dates are absolute.
   vectors; each change reverted fails a test except the rescale before balancing (a guard).
   Python 13269 passed, 2 skipped; .NET 11326 passed; conformance 8465/8465 in both. Version
   2026.12.1.11.
+- **Correlation eigenvalues** (2026-12-01, [ADR 0672](adr/0672-correlation-eigenvalues.md)):
+  `correlation_eigenvalues`, the eigenvalues of MUSIC's correlation matrix, largest first, in
+  sample units squared, for choosing the signal count. 19 vectors from closed forms (impulses,
+  orthogonal exponentials, 2 × 2 by hand); dropping the `4^e` rescale, the descending order or
+  the overflow check fails vectors in both languages; parity probe 300/300.
+  Python 13295 passed, 2 skipped; .NET 11351 passed; conformance 8484/8484 in both. Version
+  2026.12.1.12.
 
 ## Not built
 

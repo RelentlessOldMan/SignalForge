@@ -2080,6 +2080,15 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   snapshots, `f_k = ν_k·fs` up to rounding. Not specified: what the MUSIC entry leaves
   unspecified, `E₁` of rank below `p`, and which side of `fs/2` a `λ` whose angle is within
   rounding of `±π` falls (real samples with odd `p` often have one). **(implemented)**
+- **Correlation eigenvalues** ([ADR 0672](adr/0672-correlation-eigenvalues.md);
+  `correlation_eigenvalues(samples, order, *, forward_backward=False)`, C#
+  `Spectral.CorrelationEigenvalues`): the `m = order` eigenvalues of the MUSIC pseudospectrum's
+  `R = Σ x_n x_nᴴ` (forward-backward: `R + J R̄ J`), largest first, in sample units squared:
+  not divided by the number of snapshots, so they sum to `trace R`. Computed from the samples
+  divided by `2^e` as for MUSIC, then multiplied by `4^e`; an eigenvalue that overflows is
+  `invalid_argument`, one that underflows is rounded. Real or complex samples, finite, not all
+  0; `2 ≤ m ≤ N`. Not specified: values within rounding of `eps·λ_max` (a value that is 0
+  exactly can come out slightly negative). **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,

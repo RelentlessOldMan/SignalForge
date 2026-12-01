@@ -690,6 +690,11 @@ public static class Conformance
                     t => Spectral.EspritFrequencies(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5))
                 : Bind((Reals(a.Get("samples")), a.D("sample_rate"), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
                     t => Spectral.EspritFrequencies(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
+            "correlation_eigenvalues" => a.Get("samples") is Complex[] cev
+                ? Bind((cev, a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.CorrelationEigenvalues(t.Item1, t.Item2, t.Item3))
+                : Bind((Reals(a.Get("samples")), a.I("order"), a.Flag("forward_backward", false)),
+                    t => Spectral.CorrelationEigenvalues(t.Item1, t.Item2, t.Item3)),
             "yule_walker_psd" => YuleWalkerOp(a),
             "burg_psd" => YuleWalkerOp(a, burg: true),
             "ar_psd" => ArPsdOp(a),

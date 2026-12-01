@@ -2669,11 +2669,11 @@ def _subspace_args(
     return x, fs, p, m
 
 
-def _correlation_eigenvectors(
+def _scaled_correlation(
     x: NDArray[Any], m: int, forward_backward: bool
-) -> NDArray[np.complex128]:
-    """Unit eigenvectors, by ascending eigenvalue, of the snapshot correlation matrix of the
-    samples divided by a power of 2 (conventions: MUSIC pseudospectrum)."""
+) -> tuple[NDArray[np.complex128], int]:
+    """The snapshot correlation matrix of the samples divided by ``2^e``, and ``e``
+    (conventions: MUSIC pseudospectrum)."""
     z = np.asarray(x, dtype=np.complex128)
     top = float(max(np.max(np.abs(z.real)), np.max(np.abs(z.imag))))
     if top == 0:
@@ -2686,8 +2686,38 @@ def _correlation_eigenvectors(
     r = snaps.T @ snaps.conj()
     if forward_backward:
         r = r + r.conj()[::-1, ::-1]
-    _, vecs = np.linalg.eigh(r)
+    return np.asarray(r, dtype=np.complex128), e
+
+
+def _correlation_eigenvectors(
+    x: NDArray[Any], m: int, forward_backward: bool
+) -> NDArray[np.complex128]:
+    """Unit eigenvectors, by ascending eigenvalue, of the snapshot correlation matrix of the
+    samples divided by a power of 2 (conventions: MUSIC pseudospectrum)."""
+    _, vecs = np.linalg.eigh(_scaled_correlation(x, m, forward_backward)[0])
     return np.asarray(vecs, dtype=np.complex128)
+
+
+def correlation_eigenvalues(
+    samples: ArrayLike, order: int, *, forward_backward: bool = False
+) -> NDArray[np.float64]:
+    """The ``order`` eigenvalues of the snapshot correlation matrix of the MUSIC pseudospectrum,
+    largest first, in sample units squared: their spread separates signal from noise when
+    choosing ``num_signals`` (conventions: correlation eigenvalues; ADR 0672)."""
+    x = _vector(samples, "samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    m = count(order, "order")
+    if m < 2:
+        raise ValueError("order must be at least 2")
+    if m > x.size:
+        raise ValueError("order must be at most the number of samples")
+    r, e = _scaled_correlation(x, m, forward_backward)
+    with np.errstate(over="ignore"):
+        lam = np.ldexp(np.linalg.eigvalsh(r)[::-1], 2 * e)
+    if not np.all(np.isfinite(lam)):
+        raise ValueError("the eigenvalues overflow")
+    return np.asarray(lam, dtype=np.float64)
 
 
 def esprit_frequencies(

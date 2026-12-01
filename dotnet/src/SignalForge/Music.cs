@@ -69,6 +69,36 @@ public static partial class Spectral
         return result;
     }
 
+    /// <summary>The <paramref name="order"/> eigenvalues of the snapshot correlation matrix of the MUSIC
+    /// pseudospectrum of real samples, largest first, in sample units squared: their spread separates signal
+    /// from noise when choosing the signal count (conventions: correlation eigenvalues; ADR 0672).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns><paramref name="order"/> eigenvalues, descending.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an eigenvalue overflows.</exception>
+    public static double[] CorrelationEigenvalues(ReadOnlySpan<double> samples, int order, bool forwardBackward = false) =>
+        CorrelationEigenvalues((ReadOnlySpan<Complex>)ToComplex(samples), order, forwardBackward);
+
+    /// <summary>The <paramref name="order"/> eigenvalues of the snapshot correlation matrix of the MUSIC
+    /// pseudospectrum of complex samples, largest first, in sample units squared: their spread separates signal
+    /// from noise when choosing the signal count (conventions: correlation eigenvalues; ADR 0672).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns><paramref name="order"/> eigenvalues, descending.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an eigenvalue overflows.</exception>
+    public static double[] CorrelationEigenvalues(ReadOnlySpan<Complex> samples, int order, bool forwardBackward = false)
+    {
+        double top = CheckSubspace(samples, 1.0, 1, order); // no rate or signal count to check
+        var (values, _) = CorrelationEigen(samples, top, order, forwardBackward);
+        int e = Math.ILogB(top); // CorrelationEigen divided the samples by 2^e
+        double[] lam = [.. values.OrderDescending().Select(v => Math.ScaleB(v, 2 * e))];
+        if (lam.Any(v => !double.IsFinite(v)))
+            throw new ArgumentException("the eigenvalues overflow", nameof(samples));
+        return lam;
+    }
+
     /// <summary>Checks the samples, rate, signal count and order as for MUSIC and ESPRIT, and
     /// returns the largest real or imaginary part.</summary>
     private static double CheckSubspace(ReadOnlySpan<Complex> samples, double sampleRate, int numSignals, int order)

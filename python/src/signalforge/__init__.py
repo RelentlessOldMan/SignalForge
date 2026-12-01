@@ -664,6 +664,7 @@ from .spectral import (
     coherence_confidence_interval,
     coherence_threshold,
     coherent_output_power,
+    correlation_eigenvalues,
     cross_spectral_density,
     db_bandwidth,
     dct,
@@ -805,7 +806,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.11"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.12"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1034,6 +1035,7 @@ __all__ = [
     "concentration_ratio",
     "consonni_todeschini_coefficient",
     "convolve",
+    "correlation_eigenvalues",
     "correlation_sum",
     "cosine_similarity_entropy",
     "cramer_von_mises",
