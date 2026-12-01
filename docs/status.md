@@ -13,13 +13,11 @@ Updated with every chunk of work. Dates are absolute.
    - C# `Resampler` forms `(count + n)·L` and `(next + i)·M` in `long`: both wrap once
      `count·L` passes 2^63, at least 2^35 inputs even at the largest table memory allows
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
-   - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
-     per function set to extremes in both runners). Worst first:
-     - `f·(n/fs)` order, which overflows at a subnormal rate (NaN from the second sample):
-       the rest that take a rate (`sync.py`,
-       `modulation.py`, `measure.py`). Probe with rate and frequency scaled exactly by
-       `2^−1070` and near `2^1023`; form `f/fs` first. The FSK link reports no frequency and was
-       unchanged under that scaling (2026-11-30).
+   - Argument-parity review of dsp and spectral (2026-11-30): the `f·(n/fs)` order is done.
+     A probe ran up to three vector cases of every op that takes `sample_rate` with the rate
+     and its Hz arguments times 2^−1062 and 2^(1023 − exponent of fs). Every remaining flag is
+     a genuine overflow (densities per Hz, times in seconds, group delays in seconds) or a
+     design in absolute Hz or seconds (weightings, mel, gammatone, room acoustics), not a bug.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
