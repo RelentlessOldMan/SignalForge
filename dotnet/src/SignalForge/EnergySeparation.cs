@@ -32,17 +32,24 @@ public static partial class Measurements
         double scale = sampleRate / (2 * Math.PI);
         for (int i = 0; i < count; i++)
         {
-            int n = i + 2;
-            double px = samples[n] * samples[n] - samples[n - 1] * samples[n + 1];
-            double y0 = samples[n] - samples[n - 2];
-            double y1 = samples[n + 1] - samples[n - 1];
-            double y2 = samples[n + 2] - samples[n];
+            // The five samples divided by 2^e, the exponent of their largest, exactly (ADR 0656).
+            double top = 0;
+            for (int k = 0; k < 5; k++)
+                top = Math.Max(top, Math.Abs(samples[i + k]));
+            int e = top > 0 ? Math.ILogB(top) : 0;
+            double a = Math.ScaleB(samples[i], -e), b = Math.ScaleB(samples[i + 1], -e);
+            double m = Math.ScaleB(samples[i + 2], -e);
+            double d = Math.ScaleB(samples[i + 3], -e), f = Math.ScaleB(samples[i + 4], -e);
+            double px = m * m - b * d;
+            double y0 = m - a;
+            double y1 = d - b;
+            double y2 = f - m;
             double py = y1 * y1 - y0 * y2;
             if (px > 0 && py > 0)
             {
                 double c = Math.Clamp(1 - py / (2 * px), -1.0, 1.0);
                 freq[i] = 0.5 * Math.Acos(c) * scale;
-                amp[i] = 2 * px / Math.Sqrt(py);
+                amp[i] = Math.ScaleB(2 * px / Math.Sqrt(py), e);
             }
             else
             {

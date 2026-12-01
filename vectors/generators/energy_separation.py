@@ -48,6 +48,29 @@ add("fibonacci", [1.0, 1.0, 2.0, 3.0, 5.0, 8.0], 12.0, [2.0, "nan"], [1.0, "nan"
     "y[1..4] = 1, 2, 3, 5. n = 2: psi[x] = 4 - 1*3 = 1, psi[y] = 2^2 - 1*3 = 1, c = 1/2: "
     "pi/6 * 12/(2 pi) = 1 Hz, amplitude 2. n = 3: psi[x] = 9 - 2*5 = -1: NaN")
 
+REL = {"abs": 0, "rel": 1e-10}
+L = math.ldexp
+add("impulse_tiny", [0.0, 0.0, L(1, -540), 0.0, 0.0], 12.0, [L(1, -539)], [1.0],
+    "impulse times 2^-540: psi[x] = 2^-1080 is below the doubles, but c = 1/2 does not depend on "
+    "the scale, so 1 Hz, and the amplitude is 2 * 2^-540 (ADR 0656)")
+cases[-1]["tol"] = REL
+add("impulse_huge", [0.0, 0.0, L(1, 1022), 0.0, 0.0], 12.0, [L(1, 1023)], [1.0],
+    "impulse times 2^1022: psi[x] = 2^2044 is past the doubles; 1 Hz and amplitude 2 * 2^1022 "
+    "(ADR 0656)")
+cases[-1]["tol"] = REL
+a, w, p, n_ = 2.0, 0.7, 0.3, 16
+add("cosine_tiny", [L(a * math.cos(w * n + p), -540) for n in range(n_)], 1000.0,
+    [L(a, -540)] * (n_ - 4), [w * 1000.0 / (2 * math.pi)] * (n_ - 4),
+    "cosine times 2^-540: the frequency does not depend on the scale and the amplitude is "
+    "2 * 2^-540 at every n (ADR 0656)")
+cases[-1]["tol"] = REL
+add("impulses_far_apart", [0.0, 0.0, L(1, 600), 0.0, 0.0, 0.0, 0.0, L(1, -600), 0.0, 0.0], 12.0,
+    [L(1, 601), "nan", "nan", "nan", "nan", L(1, -599)], [1.0, "nan", "nan", "nan", "nan", 1.0],
+    "impulses 2^600 at n = 2 and 2^-600 at n = 7, each alone in its five samples: 1 Hz and "
+    "amplitude 2 * 2^+-600 there; n = 3 ... 6 see psi[x] = 0: NaN. Each window is scaled on its "
+    "own, so neither impulse's square leaves the doubles (ADR 0656)")
+cases[-1]["tol"] = REL
+
 
 def err(cid, x, fs, why):
     cases.append({"id": f"energy_separation.{cid}", "op": "energy_separation",

@@ -10498,15 +10498,21 @@ def energy_separation(samples: ArrayLike, sample_rate: float) -> EnergySeparatio
     x = real_values(x, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
-    px = x[2:-2] ** 2 - x[1:-3] * x[3:-1]
-    y = x[2:] - x[:-2]
-    py = y[1:-1] ** 2 - y[:-2] * y[2:]
+    # Each five samples divided by 2^e, the exponent of their largest, exactly (ADR 0656).
+    w = np.lib.stride_tricks.sliding_window_view(x, 5)
+    top = np.max(np.abs(w), axis=1)
+    e = np.where(top > 0, np.frexp(top)[1] - 1, 0)
+    w = np.ldexp(w, -e[:, None])
+    px = w[:, 2] ** 2 - w[:, 1] * w[:, 3]
+    y0, y1, y2 = w[:, 2] - w[:, 0], w[:, 3] - w[:, 1], w[:, 4] - w[:, 2]
+    py = y1**2 - y0 * y2
     ok = (px > 0) & (py > 0)
     safe_px = np.where(ok, px, 1.0)
     safe_py = np.where(ok, py, 1.0)
     c = np.clip(1 - safe_py / (2 * safe_px), -1.0, 1.0)
     freq = np.where(ok, 0.5 * np.arccos(c) * (fs / (2 * math.pi)), math.nan)
-    amp = np.where(ok, 2 * safe_px / np.sqrt(safe_py), math.nan)
+    with np.errstate(over="ignore"):
+        amp = np.where(ok, np.ldexp(2 * safe_px / np.sqrt(safe_py), e), math.nan)
     return EnergySeparation(np.asarray(amp, dtype=np.float64), np.asarray(freq, dtype=np.float64))
 
 

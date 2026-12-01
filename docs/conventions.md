@@ -1736,7 +1736,10 @@ rule for code not written yet.
   `ψ[x] > 0` and `ψ[y] > 0`, `c = 1 − ψ[y]/(2ψ[x])` clamped to `[−1, 1]`, frequency
   `½·arccos(c)·fs/(2π)` in `[0, fs/4]`, amplitude `2ψ[x]/√ψ[y]`; elsewhere both NaN. Result
   `EnergySeparation(amplitude, frequency)`, `N − 4` values for `n = 2 … N−3`. Real, 1-D,
-  finite, at least five samples; `sample_rate` finite and positive. **(implemented)**
+  finite, at least five samples; `sample_rate` finite and positive. The five samples
+  `x[n−2] … x[n+2]` are first multiplied by `2^−e`, `e` the exponent of their largest (0 when all
+  are 0), and the amplitude by `2^e` at the end
+  ([ADR 0656](adr/0656-energy-separation-scaled.md)). **(implemented)**
 - **Teager-Kaiser energy** ([ADR 0188](adr/0188-teager-energy.md); `teager_energy(samples)`, C#
   `Measurements.TeagerEnergy`): `ψ[n] = |x[n]|² − Re(x[n−1]·conj x[n+1])`, `n = 1 … N−2`, so
   `N − 2` values with no padding; real input gives `x[n]² − x[n−1]x[n+1]`. Real or complex,

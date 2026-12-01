@@ -6,12 +6,10 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
-   - Both languages, whole array arguments times 2^-540 (2026-11-30; squares underflow, the
-     values do not): `energy_separation` gives NaN where it is scale-free (`power_stats`,
-     `coherence` and complex H1, the same probe, done: ADRs 0654, 0655).
-     Python probe, C# confirmed on one case each. Also triage the same probe at 2^+540 (the
-     probe script overflowed in `math.ldexp` before finishing) and its zero flags: most are
-     absolute thresholds, results proportional to a square, or Hz scaled alone.
+   - Both languages, whole array arguments times 2^-540 (2026-11-30): the NaN flags are done
+     (ADRs 0654–0656). Still to triage: the same probe at 2^+540 (the probe script overflowed
+     in `math.ldexp` before finishing) and its zero flags: most are absolute thresholds,
+     results proportional to a square, or Hz scaled alone.
    - Both languages: scale probes outside the measurement module (signal arguments times
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
@@ -4991,6 +4989,12 @@ Updated with every chunk of work. Dates are absolute.
   vectors.
   Python 13098 passed, 2 skipped; .NET 11153 passed; conformance 8312/8312 in both. Version
   2026.11.30.72.
+
+- **Energy separation scaled per five samples** (ADR 0656): DESA-2's energies underflowed near
+  `2^−540` and overflowed near the top of the doubles, NaN for every value in both languages.
+  Each output's five samples are now times `2^−e` and the amplitude `2^e` again. Four vectors.
+  Python 13102 passed, 2 skipped; .NET 11157 passed; conformance 8316/8316 in both. Version
+  2026.11.30.73.
 
 ## Not built
 
