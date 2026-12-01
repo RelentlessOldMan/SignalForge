@@ -2098,6 +2098,19 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `aic_count`/`mdl_count` minimize each, the lowest `k` on a tie. Eigenvalues finite and `> 0`,
   at least one; `N ≥ 1` is the caller's (`N − m + 1` for `correlation_eigenvalues`; for
   forward-backward the right `N` is not settled). **(implemented)**
+- **Root-MUSIC frequencies** ([ADR 0674](adr/0674-root-music-frequencies.md);
+  `root_music_frequencies(samples, sample_rate, num_signals, order, *, forward_backward=False)`,
+  C# `Spectral.RootMusicFrequencies`): arguments and noise subspace `E` as for MUSIC. With
+  `C = E Eᴴ` and `d_l = Σ_i C[i, i + l]` for `l = 0 … m − 1`, the polynomial
+  `Σ_{l=−(m−1)}^{m−1} d_l z^(l+m−1)` with `d_−l = conj(d_l)` and `d_0` real; while its leading
+  coefficient is exactly 0, the leading and the constant coefficients are dropped; fewer than `p`
+  roots left is `invalid_argument`. Roots: eigenvalues of the companion matrix. `p` times: take
+  the root nearest the unit circle (`|1 − |z||`), drop it and the remaining root `w` nearest
+  `1/conj(z)`, report the angle of `z + w/|w|²` (`z` if no `w` is left, or `w` or the sum is
+  0). Real samples: a value within `2^−30·|z|` of the real axis is real. `f = fs·angle/2π`,
+  `−fs/2` reported as `fs/2`, ascending. Not specified: the choice among roots whose distances
+  to the circle tie within rounding (real samples whose model does not match), and the last
+  digits when `R` has a repeated eigenvalue. **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,

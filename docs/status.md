@@ -38,8 +38,8 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Subspace follow-ups.** Root-MUSIC frequency estimates (ADRs 0664 and 0670 list it as not
-   built).
+2. **Subspace follow-ups.** Total-least-squares ESPRIT (ADR 0670 lists it as not built);
+   root-MUSIC's choice among roots tied in distance to the circle (ADR 0674: 3 of 300 probes).
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5145,6 +5145,12 @@ Updated with every chunk of work. Dates are absolute.
   `1e308`); dropping the sort or taking the logs unshifted fails vectors in both languages.
   Python 13313 passed, 2 skipped; .NET 11368 passed; conformance 8498/8498 in both. Version
   2026.12.1.13.
+- **Root-MUSIC frequencies** (2026-12-01, [ADR 0674](adr/0674-root-music-frequencies.md)):
+  `root_music_frequencies`, the roots of the MUSIC denominator polynomial nearest the circle,
+  each paired with its mirror. 37 vectors (ESPRIT's records without the graded ones, and real
+  Nyquist splits); the C# eigensolver now returns the eigenvalues unscaled. Parity 296/300.
+  Python 13353 passed, 2 skipped; .NET 11408 passed; conformance 8535/8535 in both. Version
+  2026.12.1.14.
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
   is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 

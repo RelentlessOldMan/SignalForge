@@ -708,6 +708,7 @@ from .spectral import (
     peak_widths,
     psd_confidence_interval,
     real_cepstrum,
+    root_music_frequencies,
     signal_count_selection,
     sliding_dft,
     spectral_contrast,
@@ -808,7 +809,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.13"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.14"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1451,6 +1452,7 @@ __all__ = [
     "roc_auc",
     "rogers_tanimoto_coefficient",
     "rogot_goldberg_coefficient",
+    "root_music_frequencies",
     "rotary",
     "routledge_exponential_beta",
     "routledge_information_beta",

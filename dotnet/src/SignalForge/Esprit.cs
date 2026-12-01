@@ -126,20 +126,21 @@ public static partial class Spectral
     }
 
     /// <summary>Scales <paramref name="a"/> in place by a power of 2 so its largest real or imaginary part is in
-    /// [1/2, 1).</summary>
-    private static void ScaleToOne(Complex[,] a)
+    /// [1/2, 1), and returns the exponent.</summary>
+    private static int ScaleToOne(Complex[,] a)
     {
         double big = 0;
         foreach (Complex z in a)
             big = Math.Max(big, Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary)));
         if (big == 0)
-            return;
+            return 0;
         int e = -Math.ILogB(big) - 1;
         for (int i = 0; i < a.GetLength(0); i++)
         {
             for (int j = 0; j < a.GetLength(1); j++)
                 a[i, j] = new Complex(Math.ScaleB(a[i, j].Real, e), Math.ScaleB(a[i, j].Imaginary, e));
         }
+        return e;
     }
 
     /// <summary>Balances <paramref name="a"/> in place (Parlett and Reinsch, as LAPACK's zgebal scales): a
@@ -181,7 +182,7 @@ public static partial class Spectral
         }
     }
 
-    /// <summary>The eigenvalues of a general complex matrix, up to a positive factor: scaling by powers of 2 and
+    /// <summary>The eigenvalues of a general complex matrix: scaling by powers of 2 (undone at the end) and
     /// balancing, Householder
     /// reduction to Hessenberg form, then single-shift QR with Wilkinson shifts, deflating a subdiagonal element
     /// within 2.2e-16 of the matrix's norm (backward stable; a test relative to the neighbouring diagonal stalls on
@@ -190,11 +191,11 @@ public static partial class Spectral
     {
         int n = a0.GetLength(0);
         var a = (Complex[,])a0.Clone();
-        // Powers of 2 change no eigenvalue's angle (the only use here): scale so balancing's sums cannot overflow,
-        // then again, since balancing can shrink the matrix far below 1, where the shifts' products underflow.
-        ScaleToOne(a);
+        // Scale by powers of 2 so balancing's sums cannot overflow, then again, since balancing can shrink the matrix
+        // far below 1, where the shifts' products underflow; the eigenvalues are scaled back at the end.
+        int scale = ScaleToOne(a);
         Balance(a);
-        ScaleToOne(a);
+        scale += ScaleToOne(a);
         for (int k = 0; k < n - 2; k++)
         {
             double norm = 0;
@@ -319,6 +320,8 @@ public static partial class Spectral
             for (int i = lo; i <= hi; i++)
                 a[i, i] += mu;
         }
+        for (int k = 0; k < eig.Length; k++)
+            eig[k] = new Complex(Math.ScaleB(eig[k].Real, -scale), Math.ScaleB(eig[k].Imaginary, -scale));
         return eig;
     }
 }

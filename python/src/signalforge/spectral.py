@@ -2792,6 +2792,54 @@ def esprit_frequencies(
     return np.sort(np.asarray(f, dtype=np.float64))
 
 
+def root_music_frequencies(
+    samples: ArrayLike,
+    sample_rate: float,
+    num_signals: int,
+    order: int,
+    *,
+    forward_backward: bool = False,
+) -> NDArray[np.float64]:
+    """Root-MUSIC: the ``num_signals`` frequencies in Hz, ascending, from the roots nearest the
+    unit circle of the MUSIC denominator ``e(z)^H E E^H e(z)`` as a polynomial in ``z``
+    (conventions: root-MUSIC frequencies; ADR 0674)."""
+    x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
+    vecs = _correlation_eigenvectors(x, m, forward_backward)
+    noise = vecs[:, : m - p]
+    c = noise @ noise.conj().T
+    # d_l = sum of C[i, i + l]; d_-l = conj(d_l) exactly, so the roots pair as z and 1/conj(z).
+    d = [complex(np.trace(c, offset=lag)) for lag in range(m)]
+    coef = [v.conjugate() for v in d[:0:-1]] + [complex(d[0].real)] + d[1:]
+    while coef[-1] == 0:  # roots at infinity, paired with roots at 0: neither is a tone
+        coef = coef[1:-1]
+    n = len(coef) - 1
+    if n < p:
+        raise ValueError("the noise polynomial has fewer than num_signals roots")
+    comp = np.zeros((n, n), dtype=np.complex128)
+    comp[0, :] = -np.asarray(coef[-2::-1]) / coef[-1]
+    comp[np.arange(1, n), np.arange(n - 1)] = 1.0
+    roots = list(np.linalg.eigvals(comp))
+    picked = []
+    for _ in range(p):
+        i = min(range(len(roots)), key=lambda j: abs(1.0 - abs(roots[j])))
+        z = roots.pop(i)
+        if roots and z != 0:
+            # z's partner is the root nearest 1/conj(z); the sum of z and the partner's mirror is
+            # 2z for a pair off the circle and the bisector of a double root split along it.
+            mirror = z / abs(z) ** 2
+            w = roots.pop(min(range(len(roots)), key=lambda j: abs(roots[j] - mirror)))
+            if w != 0 and z + w / abs(w) ** 2 != 0:
+                z = z + w / abs(w) ** 2
+        picked.append(z)
+    lam = np.asarray(picked, dtype=np.complex128)
+    if not np.iscomplexobj(x):
+        # Real samples: within rounding of the real axis is real, as for ESPRIT (ADR 0670).
+        lam = np.where(np.abs(lam.imag) <= 2.0**-30 * np.abs(lam), lam.real + 0j, lam)
+    f = fs * (np.arctan2(lam.imag, lam.real) / (2.0 * math.pi))
+    f[f == -0.5 * fs] = 0.5 * fs  # (-fs/2, fs/2]: an angle of -pi is reported as pi
+    return np.sort(np.asarray(f, dtype=np.float64))
+
+
 def music_pseudospectrum(
     samples: ArrayLike,
     sample_rate: float,

@@ -462,6 +462,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "esprit_frequencies": spectral.esprit_frequencies,
     "correlation_eigenvalues": spectral.correlation_eigenvalues,
     "signal_count_selection": spectral.signal_count_selection,
+    "root_music_frequencies": spectral.root_music_frequencies,
     "sliding_dft": spectral.sliding_dft,
     "psd_confidence_interval": spectral.psd_confidence_interval,
     "coherence_threshold": spectral.coherence_threshold,
