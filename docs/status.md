@@ -7,14 +7,13 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Python, whole array arguments times 2^+540 (2026-11-30; the 2^-540 NaN flags are done,
-     ADRs 0654–0656; window figures, spectral moments, shape and irregularity done, ADRs
-     0657–0659): NaN where the result does not depend on the scale, from `inf − inf` or
-     `inf/inf`: `hjorth_parameters` mobility and complexity, `detrended_fluctuation` and
-     `rescaled_range` (Hurst slopes), adaptive `multitaper`; `teager_energy` and
-     `aggregated_variance` give NaN where `±inf` is the value. Confirm each in C# first. Not
-     faults: the amplifier models, `gain_compression`, the CMA, RLS and Gardner loops, and
-     lattice reflection (absolute thresholds or limits), and the INF and zero flags (powers past
-     the doubles, Hz alone).
+     ADRs 0654–0656; window figures, spectral moments, shape, irregularity and Hjorth done, ADRs
+     0657–0660): NaN where the result does not depend on the scale, from `inf − inf` or
+     `inf/inf`: `detrended_fluctuation` and `rescaled_range` (Hurst slopes), adaptive
+     `multitaper`; `teager_energy` and `aggregated_variance` give NaN where `±inf` is the value.
+     Confirm each in C# first. Not faults: the amplifier models, `gain_compression`, the CMA,
+     RLS and Gardner loops, and lattice reflection (absolute thresholds or limits), and the INF
+     and zero flags (powers past the doubles, Hz alone).
    - Both languages: scale probes outside the measurement module (signal arguments times
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
@@ -5018,6 +5017,12 @@ Updated with every chunk of work. Dates are absolute.
   the exponent of the largest, first. Three vectors.
   Python 13113 passed, 2 skipped; .NET 11168 passed; conformance 8327/8327 in both. Version
   2026.11.30.76.
+
+- **Hjorth parameters scaled** (ADR 0660): samples times `2^540` gave NaN mobility and
+  complexity, `2^−540` raised "must vary", and `2^511` gave a `+∞` complexity, in both languages.
+  The samples are now divided by `2^e` first and the activity times `2^(2e)`. Three vectors.
+  Python 13116 passed, 2 skipped; .NET 11171 passed; conformance 8330/8330 in both. Version
+  2026.11.30.77.
 
 ## Not built
 

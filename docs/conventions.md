@@ -1714,7 +1714,9 @@ rule for code not written yet.
   variance; `d[n] = x[n+1] − x[n]`, `dd[n] = d[n+1] − d[n]`; `activity = var(x)`,
   `mobility = sqrt(var(d)/var(x))`, `complexity = sqrt(var(dd)/var(d)) / mobility`; per sample,
   not per second. Gives `HjorthParameters(activity, mobility, complexity)`. Real, finite, at
-  least 3 samples, `var(x) > 0` and `var(d) > 0`. **(implemented)**
+  least 3 samples, `var(x) > 0` and `var(d) > 0`. The samples are first multiplied by `2^−e`,
+  `e` the exponent of the largest `|x|`, and the activity by `2^(2e)` at the end
+  ([ADR 0660](adr/0660-hjorth-scaled.md)). **(implemented)**
 - **Temporal centroid** ([ADR 0147](adr/0147-temporal-centroid.md);
   `temporal_centroid(samples, sample_rate)`, C# `Measurements.TemporalCentroid`): weights
   `p_n = |x[n]|²` at `t_n = n / fs` (sample 0 at t = 0); `centroid = Σ p t / Σ p` and

@@ -317,17 +317,26 @@ public static partial class Measurements
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
-        var d = new double[samples.Length - 1];
+        // Divided by 2^e, the exponent of the largest |x|, exactly: mobility and complexity do not
+        // depend on the scale, the activity is times 2^(2e) at the end (ADR 0660).
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int e = PowerStatsExponent(top);
+        var x = new double[samples.Length];
+        for (int n = 0; n < x.Length; n++)
+            x[n] = Math.ScaleB(samples[n], -e);
+        var d = new double[x.Length - 1];
         for (int n = 0; n < d.Length; n++)
-            d[n] = samples[n + 1] - samples[n];
+            d[n] = x[n + 1] - x[n];
         var dd = new double[d.Length - 1];
         for (int n = 0; n < dd.Length; n++)
             dd[n] = d[n + 1] - d[n];
-        double v0 = PopulationVariance(samples), v1 = PopulationVariance(d), v2 = PopulationVariance(dd);
+        double v0 = PopulationVariance(x), v1 = PopulationVariance(d), v2 = PopulationVariance(dd);
         if (!(v0 > 0 && v1 > 0))
             throw new ArgumentException("the samples and their differences must vary", nameof(samples));
         double mobility = Math.Sqrt(v1 / v0);
-        return new HjorthParameters(v0, mobility, Math.Sqrt(v2 / v1) / mobility);
+        return new HjorthParameters(Math.ScaleB(v0, 2 * e), mobility, Math.Sqrt(v2 / v1) / mobility);
     }
 
     private static double PopulationVariance(ReadOnlySpan<double> v)

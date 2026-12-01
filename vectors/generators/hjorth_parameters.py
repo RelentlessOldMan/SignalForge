@@ -28,16 +28,24 @@ def diff(v):
     return [v[n + 1] - v[n] for n in range(len(v) - 1)]
 
 
-def add(cid, x, why):
+def add(cid, x, why, tol=TOL):
     q = [Fr(v) for v in x]
     d = diff(q)
     v0, v1, v2 = var(q), var(d), var(diff(d))
     mobility = math.sqrt(v1 / v0)
-    expected = {"activity": float(v0), "mobility": mobility,
+    try:
+        activity = float(v0)
+    except OverflowError:  # past the doubles
+        activity = "inf"
+    expected = {"activity": activity, "mobility": mobility,
                 "complexity": math.sqrt(v2 / v1) / mobility}
     cases.append({"id": f"hjorth_parameters.{cid}", "op": "hjorth_parameters",
-                  "args": {"samples": x}, "expected": expected, "tol": TOL, "source": why})
+                  "args": {"samples": x}, "expected": expected, "tol": tol, "source": why})
     return expected
+
+
+def scaled(x, k):
+    return [math.ldexp(v, k) for v in x]
 
 
 e = add("alternating", [1.0, -1.0, 1.0, -1.0, 1.0, -1.0],
@@ -50,6 +58,17 @@ add("square", [1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0],
     "a square wave of period 4")
 add("mixed", [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25],
     "eight arbitrary dyadic samples")
+
+ALT = [1.0, -1.0, 1.0, -1.0, 1.0, -1.0]
+MIXED = [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25]
+add("alternating_high", scaled(ALT, 511),
+    "alternating times 2^511: activity 2^1022, mobility and complexity as alternating; var(dd) = "
+    "2^1026 passes the doubles", {"abs": 0, "rel": 1e-12})
+add("mixed_tiny", scaled(MIXED, -540),
+    "mixed times 2^-540: mobility and complexity as mixed; the variances underflow (activity "
+    "rounds to 0)")
+add("square_huge", scaled([1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0], 540),
+    "square times 2^540: activity past the doubles (+inf), mobility and complexity as square")
 
 
 def err(cid, x, why):

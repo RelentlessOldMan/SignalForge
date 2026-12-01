@@ -9258,6 +9258,10 @@ def hjorth_parameters(samples: ArrayLike) -> HjorthParameters:
     x = real_values(x, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    # Divided by 2^e, the exponent of the largest |x|, exactly: mobility and complexity do not
+    # depend on the scale, the activity is times 2^(2e) at the end (ADR 0660).
+    e = spectral._largest_exponent(x)
+    x = np.ldexp(x, -e)
     d = np.diff(x)
     v0 = float(np.var(x))
     v1 = float(np.var(d))
@@ -9265,7 +9269,9 @@ def hjorth_parameters(samples: ArrayLike) -> HjorthParameters:
     if not (v0 > 0 and v1 > 0):
         raise ValueError("the samples and their differences must vary")
     mobility = math.sqrt(v1 / v0)
-    return HjorthParameters(v0, mobility, math.sqrt(v2 / v1) / mobility)
+    with np.errstate(over="ignore"):
+        activity = float(np.ldexp(v0, 2 * e))
+    return HjorthParameters(activity, mobility, math.sqrt(v2 / v1) / mobility)
 
 
 def temporal_centroid(samples: ArrayLike, sample_rate: float) -> TemporalCentroid:
