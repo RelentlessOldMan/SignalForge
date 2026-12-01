@@ -455,7 +455,7 @@ public static partial class Dsp
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
         double[] y = new double[samples.Length];
-        double nu = rate / sampleRate; // rate/fs first: n/fs overflows at a subnormal rate
+        double nu = rate % sampleRate / sampleRate; // the exact remainder first (ADR 0669)
         for (int n = 0; n < y.Length; n++)
         {
             double v = samples[n];

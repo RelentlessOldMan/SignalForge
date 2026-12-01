@@ -3870,8 +3870,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   Σ_k C_k·envelope_follower(M_k, attack, release)`. Real, finite, non-empty signals of one
   length; `bands` from 1 to 1000; `0 < low < high < fs/2`. **(implemented)**
 - **Slicer** (`slicer(samples, rate, duty, sample_rate)`, C# `Dsp.Slicer`,
-  [ADR 0294](adr/0294-slicer.md)): with `t = (rate/fs)·n` (the ratio first: `n/fs` overflows at a
-  subnormal rate) and `p = t − floor(t)`, `y[n] = x[n]`
+  [ADR 0294](adr/0294-slicer.md)): with `t = ν·n`, `ν = fmod(rate, fs)/fs` as in `tone`
+  (ADR 0669), and `p = t − floor(t)`, `y[n] = x[n]`
   where `p < duty` and 0 otherwise. Real, finite, non-empty samples; `rate` finite and at least
   0; `duty` in [0, 1]. **(implemented)**
 - **Schroeder reverberator** (`schroeder_reverb(samples, combs, comb_gains, allpasses,

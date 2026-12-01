@@ -1,7 +1,8 @@
 """Writes vectors/cases/frequency_ratio.json, stdlib only.
 
 Responses evaluated at, and signals produced at, frequencies far past the sample rate (ADR 0666,
-ADR 0667, ADR 0668): each is periodic in fs, so its value at f is its value at the alias nu = frac(f/fs) of the exact ratio. f/fs = 2^40 + 1/4
+ADR 0667, ADR 0668,
+ADR 0669): each is periodic in fs, so its value at f is its value at the alias nu = frac(f/fs) of the exact ratio. f/fs = 2^40 + 1/4
 has alias 1/4; 2^60, 1e308 and -1.7e308 are whole numbers (alias 0, though 2 pi (f/fs) n
 overflows at 1e308); f/fs = +-2^2000/3 at fs = 3 * 2^-1000 overflows, alias +-1/3 exactly
 (4^1000 = 1 mod 3). Expected values are the defining sums evaluated directly at the alias.
@@ -133,10 +134,24 @@ for tag, fs, freqs, alias, why in [("big", 1.0, BIG, BIG_ALIAS, WHY_BIG),
         add(f"triangle_{tag}{k}", "triangle", args, [1.5 * (4 * abs(u - 0.5) - 1) for u in us],
             "triangle: A (4|u - 1/2| - 1), u = frac(nu n + 1/4) exactly; " + why)
 
+# slicer (ADR 0669): p = frac(nu n), y = x where p < duty
+for tag, fs, freqs, alias, why in [("big", 1.0, BIG, BIG_ALIAS, WHY_BIG),
+                                   ("overflow", TINY_RATE, OVER, OVER_ALIAS, WHY_OVER)]:
+    for k, (f, nu) in enumerate(zip(freqs, alias)):
+        if f < 0:
+            continue  # rate must be at least 0
+        want = []
+        for n, v in enumerate(XR[:8]):
+            t = ALIAS_Q[nu] * n
+            want.append(v if t - math.floor(t) < fractions.Fraction(1, 2) else 0.0)
+        add(f"slicer_{tag}{k}", "slicer",
+            {"samples": XR[:8], "rate": f, "duty": 0.5, "sample_rate": fs}, want,
+            "slicer: x where frac(nu n) < 1/2, else 0, exactly; " + why)
+
 doc = {
     "schema": 1,
     "suite": "frequency_ratio",
-    "description": "Responses and signals at frequencies far past the sample rate (ADR 0666, 0667, 0668).",
+    "description": "Responses and signals at frequencies far past the sample rate (ADR 0666 to 0669).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "frequency_ratio.json"

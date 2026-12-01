@@ -3380,7 +3380,8 @@ def slicer(samples: ArrayLike, rate: float, duty: float, sample_rate: float) -> 
         raise ValueError("duty must be in [0, 1]")
     fs = _rate(sample_rate)
     x = _mono(samples)
-    t = (f / fs) * np.arange(x.size)  # f/fs first: n/fs overflows at a subnormal rate
+    # The exact remainder first (ADR 0669): n/fs and f/fs, or (f/fs)·n, can overflow
+    t = (math.fmod(f, fs) / fs) * np.arange(x.size)
     y: NDArray[np.float64] = np.where(t - np.floor(t) < d, x, 0.0)
     return y
 

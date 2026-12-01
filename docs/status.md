@@ -5104,6 +5104,14 @@ Updated with every chunk of work. Dates are absolute.
   Python 13222 passed, 2 skipped; .NET 11277 passed; conformance 8428/8428 in both. Version
   2026.12.1.8.
 
+- **Slicer at rates past fs** (2026-12-01, [ADR 0669](adr/0669-slicer-exact-remainder.md)):
+  `slicer` formed `(rate/fs)·n` unreduced and silently zeroed samples at `rate/fs = 1e308` or
+  past the doubles, in both languages; the LFO effects reject there, the slicer had no such
+  rule. It now takes `fmod(rate, fs)/fs`. 4 vectors with the gate exact in fractions; the fix
+  reverted fails 2 of them in both languages.
+  Python 13226 passed, 2 skipped; .NET 11281 passed; conformance 8432/8432 in both. Version
+  2026.12.1.9.
+
 ## Not built
 
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
