@@ -9258,10 +9258,12 @@ def temporal_centroid(samples: ArrayLike, sample_rate: float) -> TemporalCentroi
     total = float(np.sum(p))
     if not total > 0:
         raise ValueError("the samples' energy must be more than 0")
-    t = np.arange(x.shape[0], dtype=np.float64) / fs
-    centroid = float(np.sum(p * t)) / total
-    spread = math.sqrt(float(np.sum(p * (t - centroid) ** 2)) / total)
-    return TemporalCentroid(centroid, spread)
+    # The moments in samples, then over fs: times in seconds can overflow or underflow when
+    # squared although the results are finite.
+    n = np.arange(x.shape[0], dtype=np.float64)
+    centroid = float(np.sum(p * n)) / total
+    spread = math.sqrt(float(np.sum(p * (n - centroid) ** 2)) / total)
+    return TemporalCentroid(centroid / fs, spread / fs)
 
 
 def autocorrelation_pitch(

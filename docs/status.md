@@ -4872,6 +4872,14 @@ Updated with every chunk of work. Dates are absolute.
   `rate_overflows` error cases had a finite phase, so each now overflows for real.
   Python 13048 passed, 2 skipped; .NET 11102 passed; conformance 8267/8267 in both. Version
   2026.11.30.58.
+
+- 2026-11-30: `temporal_centroid` squared times in seconds, so at `fs = 2^−700` the spread
+  overflowed to infinity and at `fs = 2^700` it underflowed to 0, though both are finite and
+  normal (`2^699` and `2^−701` s). Both languages now take the moments in samples and divide by
+  `fs` (conventions: Temporal centroid). 2 vectors with a relative-only tolerance (the shared
+  `abs` 1e-12 let 0 pass for `2^−701`). Centre time already divided last.
+  Python 13050 passed, 2 skipped; .NET 11104 passed; conformance 8269/8269 in both. Version
+  2026.11.30.59.
 ## Not built
 
 

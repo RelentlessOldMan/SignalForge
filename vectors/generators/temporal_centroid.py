@@ -26,17 +26,20 @@ def definition(re, im, fs):
     return c, var
 
 
-def case(cid, samples, fs, centroid, variance, why, im=None):
+def case(cid, samples, fs, centroid, variance, why, im=None, spread=None, tol=TOL):
     re = samples
     got = definition(re, im if im is not None else [0] * len(re), fs)
     assert got == (centroid, variance), (cid, got)
-    spread = math.sqrt(variance.numerator) / math.sqrt(variance.denominator)
+    if spread is None:
+        spread = math.sqrt(variance.numerator) / math.sqrt(variance.denominator)
+    else:  # an exact square root, for a variance a float can't hold
+        assert F(spread) ** 2 == variance, cid
     arg = [float(v) for v in re] if im is None else {
         "re": [float(v) for v in re], "im": [float(v) for v in im]}
     cases.append({"id": f"temporal_centroid.{cid}", "op": "temporal_centroid",
                   "args": {"samples": arg, "sample_rate": float(fs)},
                   "expected": {"centroid": float(centroid), "spread": spread},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, samples, fs, why):
@@ -56,6 +59,14 @@ case("complex", [3, 0, 0], 1, F(1, 13), F(25, 169),
      "4/26 = 2/13, less 1/169, is 25/169", im=[4, 0, 1])
 case("sample_rate", [1, 1, 1, 1], 4, F(3, 8), F(5, 64),
      "equal energies at t = 0, 1/4, 1/2, 3/4: mean 3/8; variance of n is 5/4, over 4^2 is 5/64")
+# Times in seconds overflow or underflow when squared, though the results are finite and normal:
+# the moments are taken in samples and divided by fs.
+case("tiny_rate", [1, 1], F(1, 2**700), F(2**699), F(2**1398),
+     "t = 0, 2^700 s: centroid and spread 2^699 s; (t - c)^2 = 2^1398 overflowed",
+     spread=2.0**699, tol={"abs": 0.0, "rel": 1e-12})
+case("huge_rate", [1, 1], 2**700, F(1, 2**701), F(1, 2**1402),
+     "t = 0, 2^-700 s: centroid and spread 2^-701 s; (t - c)^2 = 2^-1402 underflowed to 0",
+     spread=2.0**-701, tol={"abs": 0.0, "rel": 1e-12})
 
 err("empty", [], 1.0, "needs at least one sample")
 err("silent", [0.0, 0.0], 1.0, "the energy is 0")

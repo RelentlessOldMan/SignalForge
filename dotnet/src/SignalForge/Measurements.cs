@@ -392,17 +392,19 @@ public static partial class Measurements
         for (int n = 0; n < samples.Length; n++)
         {
             total += samples[n];
-            moment += samples[n] * (n / sampleRate);
+            moment += samples[n] * n;
         }
         if (!(total > 0))
             throw new ArgumentException("the samples' energy must be more than 0", nameof(samples));
+        // The moments in samples, then over fs: times in seconds can overflow or underflow when
+        // squared although the results are finite.
         double centroid = moment / total, square = 0;
         for (int n = 0; n < samples.Length; n++)
         {
-            double d = n / sampleRate - centroid;
+            double d = n - centroid;
             square += samples[n] * d * d;
         }
-        return new TemporalCentroid(centroid, Math.Sqrt(square / total));
+        return new TemporalCentroid(centroid / sampleRate, Math.Sqrt(square / total) / sampleRate);
     }
 
     /// <summary>The fraction of adjacent sample pairs whose signs differ, a sample being positive
