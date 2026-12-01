@@ -44,9 +44,8 @@ public static partial class Spectral
                     throw new ArgumentException("two frequencies are aliases of each other (ADR 0679)", nameof(frequencies));
             }
         }
-        var result = new Complex[k];
         if (top == 0)
-            return result;
+            return new Complex[k];
         int e = Math.ILogB(top);
         var a = new Complex[n, k];
         var steer = new Complex[n];
@@ -59,7 +58,20 @@ public static partial class Spectral
         var b = new Complex[n];
         for (int i = 0; i < n; i++)
             b[i] = new Complex(Math.ScaleB(samples[i].Real, -e), Math.ScaleB(samples[i].Imaginary, -e));
-        // Householder QR: Qᴴ applied to a and b in place, leaving R above the diagonal of a.
+        Complex[] result = LeastSquares(a, b) ?? throw new ArgumentException("the fit is singular (ADR 0679)", nameof(frequencies));
+        for (int j = 0; j < k; j++)
+            result[j] = new Complex(Math.ScaleB(result[j].Real, e), Math.ScaleB(result[j].Imaginary, e));
+        return result;
+    }
+
+    /// <summary>The least-squares solution of <c>a·x = b</c> (<c>a</c> n × k, n ≥ k) by Householder QR, or null if a
+    /// diagonal entry of <c>R</c> is exactly 0; <paramref name="a"/> and <paramref name="b"/> are overwritten
+    /// (ADRs 0679 and 0680).</summary>
+    private static Complex[]? LeastSquares(Complex[,] a, Complex[] b)
+    {
+        int n = a.GetLength(0), k = a.GetLength(1);
+        var result = new Complex[k];
+        // Qᴴ applied to a and b in place, leaving R above the diagonal of a.
         var v = new Complex[n];
         for (int j = 0; j < k; j++)
         {
@@ -100,10 +112,10 @@ public static partial class Spectral
             Complex s = b[j];
             for (int c = j + 1; c < k; c++)
                 s -= a[j, c] * result[c];
+            if (a[j, j] == Complex.Zero)
+                return null;
             result[j] = s / a[j, j];
         }
-        for (int j = 0; j < k; j++)
-            result[j] = new Complex(Math.ScaleB(result[j].Real, e), Math.ScaleB(result[j].Imaginary, e));
         return result;
     }
 }

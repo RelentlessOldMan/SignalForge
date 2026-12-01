@@ -5190,6 +5190,14 @@ Updated with every chunk of work. Dates are absolute.
   forms. Parity probe: all 300 well-separated random fits agree within `10⁻⁹`.
   Python 13511 passed, 2 skipped; .NET 11567 passed; conformance 8659/8659 in both. Version
   2026.12.1.19.
+- **Covariance-method AR PSD** (2026-12-01, [ADR 0680](adr/0680-covariance-method-psd.md)):
+  `covariance_method_psd`, the AR coefficients fitted in least squares to the forward prediction
+  errors, and with `modified` the backward ones too (Marple), by Householder QR in both languages;
+  the C# QR is now shared with the exponential amplitudes. More equations than `order` are
+  required (exactly `order` fit exactly). 23 vectors from a stdlib Cholesky solve of the normal
+  equations, `[1, 2, 3]` pinned to fractions. Parity probe: 300/300 random records agree.
+  Python 13552 passed, 2 skipped; .NET 11603 passed; conformance 8682/8682 in both. Version
+  2026.12.1.20.
 
 ## Not built
 

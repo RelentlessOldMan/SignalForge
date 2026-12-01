@@ -667,6 +667,7 @@ from .spectral import (
     coherence_threshold,
     coherent_output_power,
     correlation_eigenvalues,
+    covariance_method_psd,
     cross_spectral_density,
     db_bandwidth,
     dct,
@@ -813,7 +814,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.19"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.20"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1047,6 +1048,7 @@ __all__ = [
     "correlation_eigenvalues",
     "correlation_sum",
     "cosine_similarity_entropy",
+    "covariance_method_psd",
     "cramer_von_mises",
     "cronbach_alpha",
     "cross_correlation",

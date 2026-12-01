@@ -1044,6 +1044,79 @@ def burg_psd(
     )
 
 
+def covariance_method_psd(
+    samples: ArrayLike,
+    sample_rate: float,
+    order: int,
+    *,
+    modified: bool = False,
+    nfft: int | None = None,
+    one_sided: bool | None = None,
+) -> SpectralDensity:
+    """The covariance-method AR PSD ``sigma^2 / (fs |A|^2)``, the coefficients fitted in least
+    squares to the forward prediction errors (and the backward ones with ``modified``), folded as
+    Welch (conventions: covariance-method AR PSD; ADR 0680)."""
+    x = _vector(samples, "samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    if not real(sample_rate, "sample_rate") > 0:
+        raise ValueError("sample_rate must be positive and finite")
+    is_complex = np.iscomplexobj(x)
+    if one_sided is None:
+        one_sided = not is_complex
+    elif one_sided and is_complex:
+        raise ValueError("a one-sided PSD needs real samples")
+    n = x.size
+    p = count(order, "order")
+    if p < 1:
+        raise ValueError("order must be at least 1")
+    rows = (n - p) * (2 if modified else 1)
+    if rows <= p:
+        raise ValueError("there must be more prediction errors than order")
+    m = n if nfft is None else count(nfft, "nfft")
+    if m < p + 1:
+        raise ValueError("nfft must be at least order + 1")
+    top = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag))))
+    if top == 0:
+        raise ValueError("the error energy is 0")
+    e = math.frexp(top)[1] - 1
+    z = np.ldexp(x.real, -e) + 1j * np.ldexp(x.imag, -e) if is_complex else np.ldexp(x, -e)
+    y = z[np.arange(p, n)[:, None] - np.arange(1, p + 1)[None, :]]
+    t = -z[p:]
+    if modified:
+        y = np.vstack([y, z[np.arange(n - p)[:, None] + np.arange(1, p + 1)[None, :]].conj()])
+        t = np.concatenate([t, -z[: n - p].conj()])
+    q, r = np.linalg.qr(y)
+    if np.any(np.diag(r) == 0):
+        raise ValueError("the prediction equations have rank below order")
+    c = np.linalg.solve(r, q.conj().T @ t)
+    if not np.all(np.isfinite(c)):
+        raise ValueError("the prediction equations have rank below order")
+    res = y @ c - t
+    energy = float(np.sum(res.real**2 + res.imag**2))
+    if energy == 0:
+        raise ValueError("the error energy is 0")
+    spectrum = np.fft.fft(np.concatenate([[1.0], c]), m)
+    with np.errstate(over="ignore"):  # an infinite |A|^2 gives a density of 0
+        den = spectrum.real**2 + spectrum.imag**2
+    if np.any(den == 0):
+        raise ValueError("the filter must not vanish on a frequency bin")
+    with np.errstate(over="ignore"):  # a density past the largest double is +inf
+        two = np.ldexp(energy / rows / (sample_rate * den), 2 * e)
+    g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
+    return SpectralDensity(
+        frequencies=g.frequencies(sample_rate),
+        psd=np.asarray(g.fold(two), dtype=np.float64),
+        sample_rate=float(sample_rate),
+        nperseg=n,
+        num_segments=1,
+        one_sided=bool(one_sided),
+        bin_width=sample_rate / m,
+        enbw_hz=sample_rate / n,
+        nfft=m,
+    )
+
+
 def ar_psd(
     coefficients: ArrayLike,
     error: float,

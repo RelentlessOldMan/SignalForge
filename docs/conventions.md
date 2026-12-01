@@ -2175,6 +2175,19 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `bin_width = enbw_hz = fs/M`. Filter finite with `a[0] = 1`; error and sample rate positive and
   finite; `nfft ≥ order + 1`; `A_k ≠ 0` on every bin; one-sided needs real coefficients.
   **(implemented)**
+- **Covariance-method AR PSD** ([ADR 0680](adr/0680-covariance-method-psd.md);
+  `covariance_method_psd(samples, sample_rate, order, *, modified=False, nfft=None,
+  one_sided=None)`, C# `Spectral.CovarianceMethodPsd`): the AR coefficients `a₁ … a_p`
+  (`a₀ = 1`) minimize the forward prediction errors `e_n = Σ_j a_j x_(n−j)`, `n = p … N−1`, in
+  least squares; with `modified` also the backward errors `Σ_j a_j x*_(n−p+j)`, the same `n`.
+  `σ²` is the least error energy divided by the number of errors (`N − p`, or `2(N − p)`), then
+  the density and fields are Yule-Walker's. Computed from the samples divided by `2^e`, `e` the
+  exponent of the largest part, with `σ²` multiplied back by `4^e`. Rules: `order ≥ 1`, more
+  than `order` errors (`N > 2p`, or `2(N − p) > p`), `nfft ≥ order + 1`; all-zero samples, a zero
+  error energy, an exactly zero diagonal of the QR factor of the error equations (a column that
+  is all zero), and an `A` that vanishes on a bin are `invalid_argument`. Not specified: records
+  the model fits to within rounding (the error energy is then a rounding residue) and nearly
+  rank-deficient equations. **(implemented)**
 - **Burg AR PSD** ([ADR 0204](adr/0204-burg-psd.md); `burg_psd(samples, sample_rate, order, *,
   nfft=None, one_sided=None)`, C# `Spectral.BurgPsd`): `f = b = x`, `σ² = mean |x|²`; per order
   `k = −2 Σ F·B*/Σ(|F|² + |B|²)` with `F = f[1:]`, `B = b[:-1]`, `f ← F + k·B`, `b ← B + k*·F`,

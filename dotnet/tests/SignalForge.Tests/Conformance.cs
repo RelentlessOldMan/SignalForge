@@ -723,6 +723,7 @@ public static class Conformance
                     t => Spectral.CorrelationEigenvalues(t.Item1, t.Item2, t.Item3)),
             "yule_walker_psd" => YuleWalkerOp(a),
             "burg_psd" => YuleWalkerOp(a, burg: true),
+            "covariance_method_psd" => CovarianceMethodOp(a),
             "ar_psd" => ArPsdOp(a),
             "sliding_dft" => a.Get("samples") is Complex[] sds
                 ? Bind((sds, a.I("length"), a.I("k")), t => Spectral.SlidingDft(t.Item1, t.Item2, t.Item3))
@@ -1537,6 +1538,21 @@ public static class Conformance
         double[] x = Reals(samples);
         bool oneSided = a.Flag("one_sided", dflt: true);
         return () => burg ? Spectral.BurgPsd(x, fs, order, nfft, oneSided) : Spectral.YuleWalkerPsd(x, fs, order, nfft, oneSided);
+    }
+
+    private static Func<object?> CovarianceMethodOp(Args a)
+    {
+        object? samples = a.Get("samples");
+        var (fs, order, nfft, modified) = (a.D("sample_rate"), a.I("order"), a.OptInt("nfft"), a.Flag("modified"));
+        if (samples is Complex[] cs)
+        {
+            if (a.Flag("one_sided"))
+                throw new InvalidDataException("one_sided=true with complex samples has no C# form");
+            return () => Spectral.CovarianceMethodPsd(cs, fs, order, modified, nfft);
+        }
+        double[] x = Reals(samples);
+        bool oneSided = a.Flag("one_sided", dflt: true);
+        return () => Spectral.CovarianceMethodPsd(x, fs, order, modified, nfft, oneSided);
     }
 
     private static Func<object?> MultitaperOp(Args a)

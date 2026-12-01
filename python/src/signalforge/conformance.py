@@ -456,6 +456,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "welch_dof": spectral.welch_dof,
     "yule_walker_psd": spectral.yule_walker_psd,
     "burg_psd": spectral.burg_psd,
+    "covariance_method_psd": spectral.covariance_method_psd,
     "ar_psd": spectral.ar_psd,
     "goertzel": spectral.goertzel,
     "music_pseudospectrum": spectral.music_pseudospectrum,
