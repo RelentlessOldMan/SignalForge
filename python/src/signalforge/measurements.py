@@ -467,6 +467,9 @@ def detrended_fluctuation(samples: ArrayLike, scales: Sequence[int]) -> Detrende
         raise ValueError("scales must be strictly increasing")
     if sizes[0] < 4 or sizes[-1] > size:
         raise ValueError("each scale must be at least 4 and at most len(samples)")
+    top = float(np.max(np.abs(x)))
+    shift = math.frexp(top)[1] - 1 if top > 0 else 0
+    x = np.ldexp(x, -shift)  # exact; F is times 2^shift again at the end (ADR 0661)
     profile = np.cumsum(x - x.mean())
     fluctuations = np.empty(len(sizes))
     for i, s in enumerate(sizes):
@@ -483,7 +486,9 @@ def detrended_fluctuation(samples: ArrayLike, scales: Sequence[int]) -> Detrende
     ly = np.log(fluctuations)
     dx = lx - lx.mean()
     alpha = float(np.sum(dx * (ly - ly.mean())) / np.sum(dx * dx))
-    return DetrendedFluctuation(np.array(sizes, dtype=np.int64), fluctuations, alpha)
+    return DetrendedFluctuation(
+        np.array(sizes, dtype=np.int64), np.ldexp(fluctuations, shift), alpha
+    )
 
 
 def approximate_entropy(samples: ArrayLike, m: int, r: float) -> float:
@@ -697,6 +702,7 @@ def rescaled_range(samples: ArrayLike, scales: Sequence[int]) -> RescaledRange:
         raise ValueError("scales must be strictly increasing")
     if sizes[0] < 4 or sizes[-1] > x.shape[0]:
         raise ValueError("each scale must be at least 4 and at most len(samples)")
+    x = _by_power_of_2(x)  # R/S does not depend on the scale (ADR 0661)
     values = np.empty(len(sizes))
     for i, s in enumerate(sizes):
         boxes = x.shape[0] // s

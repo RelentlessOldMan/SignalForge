@@ -230,7 +230,9 @@ rule for code not written yet.
   `Y[i] = Σ_{j≤i} (x[j] − x̄)`; for scale `s`, `B = floor(N/s)` boxes from the start, a
   least-squares line over `t = 0 … s−1` removed in each; `F(s) = sqrt(Σ r² / (B·s))`; `α` the
   least-squares slope of `ln F` against `ln s`. Result `(scales, fluctuations, alpha)`. Real,
-  finite; at least two strictly increasing integer scales, `4 ≤ s ≤ N`; every `F(s) > 0`.
+  finite; at least two strictly increasing integer scales, `4 ≤ s ≤ N`; every `F(s) > 0`. The
+  samples are first multiplied by `2^−e`, `e` the exponent of the largest `|x|`, and the
+  fluctuations by `2^e` after `α` ([ADR 0661](adr/0661-dfa-rescaled-range-scaled.md)).
   **(implemented)**
 - **Approximate entropy** ([ADR 0333](adr/0333-approximate-entropy.md);
   `approximate_entropy(samples, m, r)`, C# `Measurements.ApproximateEntropy`): Pincus's
@@ -271,7 +273,9 @@ rule for code not written yet.
   `Z_t = Σ_{u≤t} (x_u − mean)`, `R = max Z − min Z`, `S` the population standard deviation; the
   value is the mean `R/S`; `hurst` the least-squares slope of `ln` value against `ln s`. No
   small-sample correction. Result `(scales, values, hurst)`. At least two strictly increasing
-  integer scales, `4 ≤ s ≤ N`; every box `S > 0`. **(implemented)**
+  integer scales, `4 ≤ s ≤ N`; every box `S > 0`. The samples are first multiplied by `2^−e`,
+  `e` the exponent of the largest `|x|` ([ADR 0661](adr/0661-dfa-rescaled-range-scaled.md)).
+  **(implemented)**
 - **Dispersion entropy** ([ADR 0341](adr/0341-dispersion-entropy.md);
   `dispersion_entropy(samples, m, classes, delay=1)`, C# `Measurements.DispersionEntropy`):
   `y = Φ((x − μ)/σ)`, `σ` the population standard deviation; class `min(c, floor(c·y) + 1)`;

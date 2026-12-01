@@ -35,6 +35,11 @@ public static partial class Measurements
             if (i > 0 && scales[i] <= scales[i - 1])
                 throw new ArgumentException("scales must be strictly increasing", nameof(scales));
         }
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int shift = top > 0 ? Math.ILogB(top) : 0;
+        samples = ScaledByPowerOf2(samples); // exact; F is times 2^shift again at the end (ADR 0661)
         double mean = 0;
         foreach (double v in samples)
             mean += v;
@@ -92,6 +97,9 @@ public static partial class Measurements
             sxy += dx * (Math.Log(fluctuations[f]) - my);
             sxx += dx * dx;
         }
-        return new DetrendedFluctuation(scales.ToArray(), fluctuations, sxy / sxx);
+        double alpha = sxy / sxx;
+        for (int f = 0; f < scales.Length; f++)
+            fluctuations[f] = Math.ScaleB(fluctuations[f], shift);
+        return new DetrendedFluctuation(scales.ToArray(), fluctuations, alpha);
     }
 }

@@ -34,6 +34,7 @@ public static partial class Measurements
             if (i > 0 && scales[i] <= scales[i - 1])
                 throw new ArgumentException("scales must be strictly increasing", nameof(scales));
         }
+        samples = ScaledByPowerOf2(samples); // R/S does not depend on the scale (ADR 0661)
         var values = new double[scales.Length];
         for (int f = 0; f < scales.Length; f++)
         {

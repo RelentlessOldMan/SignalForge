@@ -38,8 +38,10 @@ def f_squared(x, s):
     return total / (boxes * s)
 
 
-def add(cid, x, scales, why):
-    f2 = [f_squared(x, s) for s in scales]
+def add(cid, x, scales, why, scale=0, tol=TOL):
+    """``scale``: the samples are times 2^scale, so F^2 is divided by 4^scale, exactly, before
+    floats; the fluctuations are times 2^scale again and alpha needs nothing."""
+    f2 = [f_squared(x, s) / Fr(4) ** scale for s in scales]
     lx = [math.log(s) for s in scales]
     ly = [0.5 * math.log(v) for v in f2]
     mx, my = math.fsum(lx) / len(lx), math.fsum(ly) / len(ly)
@@ -47,9 +49,9 @@ def add(cid, x, scales, why):
              / math.fsum((a - mx) ** 2 for a in lx))
     cases.append({"id": f"detrended_fluctuation.{cid}", "op": "detrended_fluctuation",
                   "args": {"samples": x, "scales": scales},
-                  "expected": {"scales": scales, "fluctuations": [math.sqrt(v) for v in f2],
+                  "expected": {"scales": scales, "fluctuations": [math.ldexp(math.sqrt(v), scale) for v in f2],
                                "alpha": alpha},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
     return f2
 
 
@@ -61,6 +63,24 @@ add("mixed", [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25,
     "23 arbitrary dyadic samples, leftovers at the end of most scales")
 add("walk", [float(v) for v in (0, 1, 3, 2, 4, 5, 3, 6, 8, 7, 9, 12, 10, 11, 14, 13)], [4, 8, 16],
     "an integer walk with drift, one box at s = 16")
+
+
+
+def scaled(x, k):
+    return [math.ldexp(v, k) for v in x]
+
+
+RELATIVE = {"abs": 0, "rel": 1e-11}
+add("alternating_huge", scaled([1.0, -1.0] * 4, 540), [4, 8],
+    "alternating times 2^540: the fluctuations times 2^540, alpha as alternating; the squared "
+    "residuals pass the doubles", 540, RELATIVE)
+add("mixed_tiny", scaled([0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75,
+                          0.0, 1.5, -0.75, 2.0, 0.5, -1.0, 1.25, 0.625, -2.0, 0.25, 1.75], -540),
+    [4, 5, 7, 11, 23], "mixed times 2^-540: the fluctuations times 2^-540, alpha as mixed; the "
+    "squared residuals underflow", -540, RELATIVE)
+add("walk_high", scaled([float(v) for v in (0, 1, 3, 2, 4, 5, 3, 6, 8, 7, 9, 12, 10, 11, 14, 13)],
+                        1000), [4, 8, 16],
+    "walk times 2^1000: the fluctuations times 2^1000, alpha as walk", 1000, RELATIVE)
 
 
 def err(cid, why, **args):

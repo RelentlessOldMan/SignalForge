@@ -20,8 +20,8 @@ TOL = {"abs": 1e-12, "rel": 1e-12}
 cases = []
 
 
-def rs(x, s):
-    q = [Fr(v) for v in x]
+def rs(x, s, scale=0):
+    q = [Fr(v) / Fr(2) ** scale for v in x]  # R/S does not depend on the scale
     ratios = []
     for b in range(len(q) // s):
         box = q[b * s:(b + 1) * s]
@@ -38,8 +38,9 @@ def rs(x, s):
     return math.fsum(ratios) / len(ratios)
 
 
-def add(cid, x, scales, why):
-    values = [rs(x, s) for s in scales]
+def add(cid, x, scales, why, scale=0):
+    """``scale``: the samples are times 2^scale, divided out exactly before floats."""
+    values = [rs(x, s, scale) for s in scales]
     lx = [math.log(s) for s in scales]
     ly = [math.log(v) for v in values]
     mx, my = math.fsum(lx) / len(lx), math.fsum(ly) / len(ly)
@@ -59,10 +60,24 @@ v = add("ramp", [float(i) for i in range(8)], [4, 8], "a ramp: at s = 4, y = -1.
         "Z = -1.5, -2, -1.5, 0, R = 2, S^2 = 5/4")
 assert abs(v[0] - 2 / math.sqrt(1.25)) < 1e-15, v
 rng = random.Random(340)
-add("noise", [rng.randint(-16, 16) / 8 for _ in range(64)], [4, 8, 16, 32, 64],
+NOISE = [rng.randint(-16, 16) / 8 for _ in range(64)]
+add("noise", NOISE, [4, 8, 16, 32, 64],
     "64 random eighth-integers from random.Random(340)")
 add("leftover", [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75,
                  0.0, 1.5, -0.75], [5, 7], "fifteen arbitrary samples; s = 7 leaves one over")
+
+
+
+def scaled(x, k):
+    return [math.ldexp(v, k) for v in x]
+
+
+add("alternating_huge", scaled([1.0, -1.0] * 8, 540), [4, 8, 16],
+    "alternating times 2^540: values 1, hurst 0; the squares pass the doubles", 540)
+add("noise_tiny", scaled(NOISE, -540), [4, 8, 16, 32, 64],
+    "noise times 2^-540: as noise; the squares underflow", -540)
+add("ramp_high", scaled([float(i) for i in range(8)], 1019), [4, 8],
+    "the ramp times 2^1019: as ramp; the squares pass the doubles", 1019)
 
 
 def err(cid, why, **args):
