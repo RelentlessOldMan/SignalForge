@@ -2773,15 +2773,25 @@ def esprit_frequencies(
     order: int,
     *,
     forward_backward: bool = False,
+    total_least_squares: bool = False,
 ) -> NDArray[np.float64]:
-    """Least-squares ESPRIT: the ``num_signals`` frequencies in Hz, ascending, from the
-    rotation between the shifted halves of the signal subspace of the ``order``-sample snapshot
-    correlation matrix (conventions: ESPRIT frequencies; ADR 0670)."""
+    """ESPRIT: the ``num_signals`` frequencies in Hz, ascending, from the rotation between the
+    shifted halves of the signal subspace of the ``order``-sample snapshot correlation matrix,
+    by least squares or total least squares (conventions: ESPRIT frequencies; ADRs 0670 and
+    0675)."""
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
     vecs = _correlation_eigenvectors(x, m, forward_backward)
     sig = vecs[:, m - p :]
     e1, e2 = sig[:-1], sig[1:]
-    phi = np.linalg.solve(e1.conj().T @ e1, e1.conj().T @ e2)
+    if total_least_squares:
+        # V: eigenvectors of [E1 E2]^H [E1 E2], largest eigenvalue first; Phi = -V12 V22^-1 has
+        # the eigenvalues of its transpose, X with V22^T X = -V12^T (ADR 0675).
+        e12 = np.hstack([e1, e2])
+        _, v = np.linalg.eigh(e12.conj().T @ e12)
+        v = v[:, ::-1]
+        phi = np.linalg.solve(v[p:, p:].T, -v[:p, p:].T)
+    else:
+        phi = np.linalg.solve(e1.conj().T @ e1, e1.conj().T @ e2)
     lam = np.linalg.eigvals(phi)
     if not np.iscomplexobj(x):
         # Real samples: Phi is real up to the eigenvectors' phases, so a lambda within rounding

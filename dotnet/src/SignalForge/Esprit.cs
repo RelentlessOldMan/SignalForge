@@ -13,11 +13,12 @@ public static partial class Spectral
     /// <paramref name="order"/> − 1.</param>
     /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
     /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <param name="totalLeastSquares">Solve for the rotation by total least squares (ADR 0675).</param>
     /// <returns><paramref name="numSignals"/> frequencies in Hz in (−fs/2, fs/2], ascending.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] EspritFrequencies(ReadOnlySpan<double> samples, double sampleRate, int numSignals, int order,
-        bool forwardBackward = false) =>
-        Esprit(ToComplex(samples), sampleRate, numSignals, order, forwardBackward, real: true);
+        bool forwardBackward = false, bool totalLeastSquares = false) =>
+        Esprit(ToComplex(samples), sampleRate, numSignals, order, forwardBackward, totalLeastSquares, real: true);
 
     /// <summary>Least-squares ESPRIT frequencies of complex samples: the eigenvalues of the rotation between the
     /// shifted halves of the signal subspace of the <paramref name="order"/>-sample snapshot correlation matrix
@@ -27,15 +28,16 @@ public static partial class Spectral
     /// <param name="numSignals">Complex exponentials in the signal, from 1 to <paramref name="order"/> − 1.</param>
     /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
     /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <param name="totalLeastSquares">Solve for the rotation by total least squares (ADR 0675).</param>
     /// <returns><paramref name="numSignals"/> frequencies in Hz in (−fs/2, fs/2], ascending.</returns>
     /// <exception cref="ArgumentException">An argument is out of range, or the shifted signal subspace has rank
     /// below <paramref name="numSignals"/>.</exception>
     public static double[] EspritFrequencies(ReadOnlySpan<Complex> samples, double sampleRate, int numSignals, int order,
-        bool forwardBackward = false) =>
-        Esprit(samples, sampleRate, numSignals, order, forwardBackward, real: false);
+        bool forwardBackward = false, bool totalLeastSquares = false) =>
+        Esprit(samples, sampleRate, numSignals, order, forwardBackward, totalLeastSquares, real: false);
 
     private static double[] Esprit(ReadOnlySpan<Complex> samples, double sampleRate, int numSignals, int order,
-        bool forwardBackward, bool real)
+        bool forwardBackward, bool totalLeastSquares, bool real)
     {
         double top = CheckSubspace(samples, sampleRate, numSignals, order);
         var (values, vectors) = CorrelationEigen(samples, top, order, forwardBackward);
@@ -61,7 +63,7 @@ public static partial class Spectral
                 b[i, j] = sb;
             }
         }
-        Complex[,] phi = Solve(g, b);
+        Complex[,] phi = totalLeastSquares ? TotalLeastSquaresRotation(vectors, idx, m, p) : Solve(g, b);
         foreach (Complex z in phi)
         {
             if (!double.IsFinite(z.Real) || !double.IsFinite(z.Imaginary))
@@ -81,6 +83,38 @@ public static partial class Spectral
         }
         Array.Sort(f);
         return f;
+    }
+
+    /// <summary>The transpose of the total-least-squares rotation <c>Φ = −V12 V22⁻¹</c>, which has the same
+    /// eigenvalues: <c>V</c> the eigenvectors of <c>[E1 E2]ᴴ[E1 E2]</c>, largest eigenvalue first (ADR 0675).</summary>
+    private static Complex[,] TotalLeastSquaresRotation(Complex[,] vectors, int[] idx, int m, int p)
+    {
+        var gram = new Complex[2 * p, 2 * p];
+        for (int i = 0; i < 2 * p; i++)
+        {
+            int ci = idx[m - p + (i % p)], oi = i / p;
+            for (int j = 0; j < 2 * p; j++)
+            {
+                int cj = idx[m - p + (j % p)], oj = j / p;
+                Complex sum = Complex.Zero;
+                for (int r = 0; r < m - 1; r++)
+                    sum += Complex.Conjugate(vectors[r + oi, ci]) * vectors[r + oj, cj];
+                gram[i, j] = sum;
+            }
+        }
+        var (values, v) = HermitianEigen(gram);
+        int[] order = [.. Enumerable.Range(0, 2 * p).OrderByDescending(k => values[k])];
+        var v22t = new Complex[p, p];
+        var v12t = new Complex[p, p];
+        for (int i = 0; i < p; i++)
+        {
+            for (int j = 0; j < p; j++)
+            {
+                v22t[i, j] = v[p + j, order[p + i]];
+                v12t[i, j] = -v[j, order[p + i]];
+            }
+        }
+        return Solve(v22t, v12t);
     }
 
     /// <summary>X with G X = B, by Gaussian elimination with partial pivoting.</summary>
@@ -123,6 +157,18 @@ public static partial class Spectral
             }
         }
         return x;
+    }
+
+    /// <summary>The principal square root of <paramref name="z"/>, scaled by an even power of 2 first:
+    /// <see cref="Complex.Sqrt"/> returns an infinite part for some subnormal arguments, such as (0, −5e-324).</summary>
+    private static Complex ScaledSqrt(Complex z)
+    {
+        double big = Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary));
+        if (big == 0 || !double.IsFinite(big))
+            return Complex.Sqrt(z);
+        int k = Math.ILogB(big) / 2;
+        Complex w = Complex.Sqrt(new Complex(Math.ScaleB(z.Real, -2 * k), Math.ScaleB(z.Imaginary, -2 * k)));
+        return new Complex(Math.ScaleB(w.Real, k), Math.ScaleB(w.Imaginary, k));
     }
 
     /// <summary>Scales <paramref name="a"/> in place by a power of 2 so its largest real or imaginary part is in
@@ -270,7 +316,7 @@ public static partial class Spectral
             {
                 // The eigenvalue of the trailing 2×2 nearer its last diagonal element (Wilkinson).
                 Complex p = a[hi - 1, hi - 1], q = a[hi - 1, hi], r = a[hi, hi - 1], s = a[hi, hi];
-                Complex half = (p + s) / 2, disc = Complex.Sqrt((p - s) * (p - s) / 4 + q * r);
+                Complex half = (p + s) / 2, disc = ScaledSqrt((p - s) * (p - s) / 4 + q * r);
                 Complex m1 = half + disc, m2 = half - disc;
                 mu = Complex.Abs(m1 - s) <= Complex.Abs(m2 - s) ? m1 : m2;
             }

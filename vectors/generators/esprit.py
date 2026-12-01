@@ -1,6 +1,6 @@
 """Writes vectors/cases/esprit.json, stdlib only.
 
-ESPRIT frequencies (conventions: ESPRIT frequencies; ADR 0670). For p noise-free complex
+ESPRIT frequencies (conventions: ESPRIT frequencies; ADRs 0670 and 0675). For p noise-free complex
 exponentials z_k^n, z_k = rho_k e^(2 pi i nu_k), with distinct nu_k and at least p snapshots, the
 signal subspace is the span of the vectors a_k = (1, z_k, ..., z_k^(m-1)); their last m - 1 rows
 are their first m - 1 rows times z_k, so Phi is similar to diag(z_k) and the frequencies are
@@ -118,6 +118,12 @@ err("inf_sample", "samples must be finite", **{**ok, "samples": [1.0, "inf", 0.5
 err("zero_rate", "sample_rate must be positive", **{**ok, "sample_rate": 0.0})
 err("negative_rate", "sample_rate must be positive", **{**ok, "sample_rate": -1.0})
 err("inf_rate", "sample_rate must be finite", **{**ok, "sample_rate": "inf"})
+
+# Total least squares (ADR 0675): for noise-free records [E1 E2] has rank p, so TLS and LS give
+# the same Phi up to similarity and the same frequencies.
+cases += [{**c, "id": c["id"] + "_tls", "args": {**c["args"], "total_least_squares": True},
+           "source": c["source"] + "; total least squares, the same frequencies"}
+          for c in list(cases) if "expected" in c]
 
 doc = {
     "schema": 1,

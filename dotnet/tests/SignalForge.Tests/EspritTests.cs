@@ -15,11 +15,13 @@ public class EspritTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ResolvesTonesCloserThanABin(bool forwardBackward)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ResolvesTonesCloserThanABin(bool forwardBackward, bool totalLeastSquares)
     {
-        double[] f = Spectral.EspritFrequencies(TwoCloseTones(32), 1.0, 2, 12, forwardBackward);
+        double[] f = Spectral.EspritFrequencies(TwoCloseTones(32), 1.0, 2, 12, forwardBackward, totalLeastSquares);
         Assert.True(Math.Abs(f[0] - 0.2) < 0.003, $"{f[0]}");
         Assert.True(Math.Abs(f[1] - 0.23) < 0.003, $"{f[1]}");
     }
@@ -60,12 +62,16 @@ public class EspritTests
 
     // Up to 30% zero samples, magnitudes 2^-spread..2^spread: ESPRIT returns frequencies in (−fs/2, fs/2] or throws
     // ArgumentException, nothing else. The QR iteration used to stall on Φ near a defective cluster at 0, on a
-    // non-finite Φ, after balancing shrank Φ, and on subnormal Householder columns (ADR 0671).
+    // non-finite Φ, after balancing shrank Φ, on subnormal Householder columns (ADR 0671), and on a subnormal
+    // Wilkinson shift (ADR 0675).
     [Theory]
-    [InlineData(20)]
-    [InlineData(1000)]
-    [InlineData(1022)]
-    public void RecordsWithZerosAndWideRangeGiveValuesOrArgumentException(int spread)
+    [InlineData(20, false)]
+    [InlineData(1000, false)]
+    [InlineData(1022, false)]
+    [InlineData(20, true)]
+    [InlineData(1000, true)]
+    [InlineData(1022, true)]
+    public void RecordsWithZerosAndWideRangeGiveValuesOrArgumentException(int spread, bool totalLeastSquares)
     {
         var rng = new Random(1);
         double Draw() => Math.ScaleB(rng.NextDouble() - 0.5, rng.Next(-spread, spread + 1));
@@ -80,8 +86,8 @@ public class EspritTests
             double[] f;
             try
             {
-                f = complex ? Spectral.EspritFrequencies(x, 8.0, p, m, fb)
-                    : Spectral.EspritFrequencies([.. x.Select(v => v.Real)], 8.0, p, m, fb);
+                f = complex ? Spectral.EspritFrequencies(x, 8.0, p, m, fb, totalLeastSquares)
+                    : Spectral.EspritFrequencies([.. x.Select(v => v.Real)], 8.0, p, m, fb, totalLeastSquares);
             }
             catch (ArgumentException)
             {

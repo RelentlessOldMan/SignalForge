@@ -2068,18 +2068,20 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `p`, which subspace is "noise" (the result then depends on the eigensolver); at the tone of
   noise-free samples `P` is 1 over rounding. **(implemented)**
 - **ESPRIT frequencies** ([ADR 0670](adr/0670-esprit-frequencies.md);
-  `esprit_frequencies(samples, sample_rate, num_signals, order, *, forward_backward=False)`,
-  C# `Spectral.EspritFrequencies`): `R`, the scaling, `m`, `p` and the sample and rate rules
-  as for the MUSIC pseudospectrum. `E` is the `m × p` matrix of unit eigenvectors of the `p`
-  largest eigenvalues (the signal subspace), `E₁` its first `m − 1` rows and `E₂` its last
-  `m − 1` rows; `Φ = (E₁ᴴE₁)⁻¹ E₁ᴴE₂` (least squares), and its eigenvalues `λ_k` give
+  `esprit_frequencies(samples, sample_rate, num_signals, order, *, forward_backward=False,
+  total_least_squares=False)`,
+  C# `Spectral.EspritFrequencies`): `R`, the scaling, `m`, `p` and the sample and rate rules as for
+  the MUSIC pseudospectrum. `E` is the `m × p` matrix of unit eigenvectors of the `p` largest
+  eigenvalues (the signal subspace), `E₁` its first `m − 1` rows and `E₂` its last `m − 1` rows;
+  `Φ = (E₁ᴴE₁)⁻¹ E₁ᴴE₂` (least squares; total least squares, [ADR 0675](adr/0675-tls-esprit.md):
+  `Φ = −V₁₂V₂₂⁻¹` with `V` the unit eigenvectors of `[E₁ E₂]ᴴ[E₁ E₂]`, largest eigenvalue first, and
+  `V₁₂`, `V₂₂` its top-right and bottom-right `p × p` blocks), and its eigenvalues `λ_k` give
   `f_k = fs·atan2(Im λ_k, Re λ_k)/(2π)`, in Hz, `−fs/2` reported as `fs/2` so they lie in
-  `(−fs/2, fs/2]`, `p` values in ascending order. The `λ_k` do not depend on the basis chosen
-  for the subspace. For `p` noise-free
-  complex exponentials `e^(2πi·ν_k·n)` (damped or not, distinct `ν_k`) with at least `p`
-  snapshots, `f_k = ν_k·fs` up to rounding. Not specified: what the MUSIC entry leaves
-  unspecified, `E₁` of rank below `p`, and which side of `fs/2` a `λ` whose angle is within
-  rounding of `±π` falls (real samples with odd `p` often have one). **(implemented)**
+  `(−fs/2, fs/2]`, `p` values in ascending order. The `λ_k` do not depend on the basis chosen for
+  the subspace. For `p` noise-free complex exponentials `e^(2πi·ν_k·n)` (damped or not, distinct
+  `ν_k`) with at least `p` snapshots, `f_k = ν_k·fs` up to rounding. Not specified: what the MUSIC
+  entry leaves unspecified, `E₁` of rank below `p`, and which side of `fs/2` a `λ` whose angle is
+  within rounding of `±π` falls (real samples with odd `p` often have one). **(implemented)**
 - **Correlation eigenvalues** ([ADR 0672](adr/0672-correlation-eigenvalues.md);
   `correlation_eigenvalues(samples, order, *, forward_backward=False)`, C#
   `Spectral.CorrelationEigenvalues`): the `m = order` eigenvalues of the MUSIC pseudospectrum's

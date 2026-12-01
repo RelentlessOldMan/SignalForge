@@ -15,9 +15,12 @@ def _two_close_tones(n: int) -> np.ndarray:
     return np.exp(2j * np.pi * 0.2 * k) + 0.8 * np.exp(2j * np.pi * 0.23 * k + 1.0) + noise
 
 
+@pytest.mark.parametrize("tls", [False, True])
 @pytest.mark.parametrize("fb", [False, True])
-def test_resolves_tones_closer_than_a_bin(fb: bool) -> None:
-    f = sf.esprit_frequencies(_two_close_tones(32), 1.0, 2, 12, forward_backward=fb)
+def test_resolves_tones_closer_than_a_bin(fb: bool, tls: bool) -> None:
+    f = sf.esprit_frequencies(
+        _two_close_tones(32), 1.0, 2, 12, forward_backward=fb, total_least_squares=tls
+    )
     assert abs(f[0] - 0.2) < 0.003
     assert abs(f[1] - 0.23) < 0.003
 
@@ -71,8 +74,11 @@ def test_rejects(kwargs: dict[str, object], what: str) -> None:
         sf.esprit_frequencies(**args)  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("tls", [False, True])
 @pytest.mark.parametrize("spread", [20, 1000])
-def test_records_with_zeros_and_wide_range_give_values_or_value_error(spread: int) -> None:
+def test_records_with_zeros_and_wide_range_give_values_or_value_error(
+    spread: int, tls: bool
+) -> None:
     # Up to 30% zero samples, magnitudes 2^-spread..2^spread: ESPRIT returns frequencies in
     # (-fs/2, fs/2] or raises ValueError, nothing else (ADR 0671).
     rng = np.random.default_rng(1)
@@ -87,7 +93,9 @@ def test_records_with_zeros_and_wide_range_give_values_or_value_error(spread: in
         if not np.any(x):
             x[0] = 1.0
         try:
-            f = sf.esprit_frequencies(x, 8.0, p, m, forward_backward=bool(rng.random() < 0.5))
+            f = sf.esprit_frequencies(
+                x, 8.0, p, m, forward_backward=bool(rng.random() < 0.5), total_least_squares=tls
+            )
         except ValueError:
             continue
         assert np.all((f > -4.0) & (f <= 4.0))

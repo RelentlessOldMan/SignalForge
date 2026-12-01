@@ -38,8 +38,8 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Subspace follow-ups.** Total-least-squares ESPRIT (ADR 0670 lists it as not built);
-   root-MUSIC's choice among roots tied in distance to the circle (ADR 0674: 3 of 300 probes).
+2. **Subspace follow-ups.** Root-MUSIC's choice among roots tied in distance to the circle
+   (ADR 0674: 3 of 300 probes).
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5151,6 +5151,13 @@ Updated with every chunk of work. Dates are absolute.
   Nyquist splits); the C# eigensolver now returns the eigenvalues unscaled. Parity 296/300.
   Python 13353 passed, 2 skipped; .NET 11408 passed; conformance 8535/8535 in both. Version
   2026.12.1.14.
+- **Total-least-squares ESPRIT** (2026-12-01, [ADR 0675](adr/0675-tls-esprit.md)):
+  `esprit_frequencies(..., total_least_squares=True)`, `Φ = −V₁₂V₂₂⁻¹` from the eigenvectors of
+  `[E₁ E₂]ᴴ[E₁ E₂]`. 23 vectors (a copy of each ESPRIT value case). The fuzz found the C# QR
+  iteration failing on a subnormal Wilkinson shift (`Complex.Sqrt` of `(0, −5e-324)` is
+  `(0, −∞)`); the shift's root is now taken scaled.
+  Python 13380 passed, 2 skipped; .NET 11436 passed; conformance 8558/8558 in both. Version
+  2026.12.1.15.
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
   is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 
