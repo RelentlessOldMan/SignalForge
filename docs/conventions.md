@@ -2487,8 +2487,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   ([ADR 0633](adr/0633-phase-steps-at-a-power-of-2-scale.md)). **(implemented)**
 - **Frequency shifter** (`frequency_shift(samples, shift, sample_rate)`, C#
   `Spectral.FrequencyShift`, [ADR 0301](adr/0301-frequency-shift.md)): with
-  `z = analytic_signal(x)` and `θ[n] = (2π·shift)·(n/fs)`, `y[n] = Re z[n]·cos θ[n] −
-  Im z[n]·sin θ[n]`. Samples as for `analytic_signal`; finite `shift`; finite
+  `z = analytic_signal(x)` and `θ[n] = (2π·(shift/fs))·n` (the ratio first: `n/fs` overflows at a
+  subnormal rate, `2π·shift` near 2^1023), `y[n] = Re z[n]·cos θ[n] − Im z[n]·sin θ[n]`.
+  Samples as for `analytic_signal`; finite `shift`; finite
   `sample_rate > 0`. **(implemented)**
 - **Instantaneous frequency** (`instantaneous_frequency(samples, sample_rate)`, C#
   `Spectral.InstantaneousFrequency`, [ADR 0187](adr/0187-instantaneous-frequency.md)): `f[n] =

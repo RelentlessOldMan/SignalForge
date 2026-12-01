@@ -86,10 +86,11 @@ public static partial class Spectral
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         Complex[] z = AnalyticSignal(samples);
         var y = new double[z.Length];
-        double w = 2 * Math.PI * shift;
+        // shift/fs first: n/fs overflows at a subnormal rate, 2 pi shift near 2^1023
+        double w = 2 * Math.PI * (shift / sampleRate);
         for (int n = 0; n < y.Length; n++)
         {
-            double theta = w * (n / sampleRate);
+            double theta = w * n;
             y[n] = (z[n].Real * Math.Cos(theta)) - (z[n].Imaginary * Math.Sin(theta));
         }
         return y;

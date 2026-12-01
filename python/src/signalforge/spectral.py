@@ -3057,7 +3057,8 @@ def frequency_shift(samples: ArrayLike, shift: float, sample_rate: float) -> NDA
     if not fs > 0:
         raise ValueError("sample_rate must be positive and finite")
     z = analytic_signal(samples)
-    theta = (2 * math.pi * f) * (np.arange(z.shape[0]) / fs)
+    # shift/fs first: n/fs overflows at a subnormal rate, 2 pi shift near 2^1023
+    theta = (2 * math.pi * (f / fs)) * np.arange(z.shape[0], dtype=np.float64)
     y: NDArray[np.float64] = z.real * np.cos(theta) - z.imag * np.sin(theta)
     return y
 

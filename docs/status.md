@@ -16,8 +16,7 @@ Updated with every chunk of work. Dates are absolute.
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
      - `f·(n/fs)` order, which overflows at a subnormal rate (NaN from the second sample):
-       `frequency_shift` (`spectral.py`, `(2πf)·(n/fs)`, C# `AnalyticSignal.cs`), then the
-       rest that take a rate (`sync.py`,
+       the rest that take a rate (`sync.py`,
        `modulation.py`, `measure.py`). Probe with rate and frequency scaled exactly by
        `2^−1070` and near `2^1023`; form `f/fs` first. The FSK link reports no frequency and was
        unchanged under that scaling (2026-11-30).
@@ -4853,6 +4852,14 @@ Updated with every chunk of work. Dates are absolute.
   subnormal rate, DPW at `fs/2` near 2^1023.
   Python 13031 passed, 2 skipped; .NET 11085 passed; conformance 8250/8250 in both. Version
   2026.11.30.56.
+
+- 2026-11-30: `frequency_shift` formed `θ[n] = (2π·shift)·(n/fs)`: at a subnormal rate `n/fs`
+  overflowed and every sample after the first was NaN, and with `shift` near 2^1023 `2π·shift`
+  overflowed to an all-NaN output. Both languages now form `(2π·(shift/fs))·n` (conventions:
+  Frequency shifter; ADR 0301). 2 vectors: the `up` case with `shift` and `fs` times 2^−1070, and
+  bin 2 of 16 shifted by `fs/2` with `fs = 2^1023`.
+  Python 13033 passed, 2 skipped; .NET 11087 passed; conformance 8252/8252 in both. Version
+  2026.11.30.57.
 ## Not built
 
 

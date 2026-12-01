@@ -22,8 +22,9 @@ def theta(n, shift, fs):
     return (2 * math.pi * shift) * (n / fs)
 
 
-def add(cid, size, parts, dc, nyq, shift, fs, why):
-    """parts: (amplitude, bin, phase) cosines; dc and nyq: the DC and Nyquist amplitudes."""
+def add(cid, size, parts, dc, nyq, shift, fs, why, scale=1.0):
+    """parts: (amplitude, bin, phase) cosines; dc and nyq: the DC and Nyquist amplitudes. scale,
+    a power of 2, multiplies shift and fs in the arguments only: shift/fs, and so y, is exact."""
     x, y = [], []
     for n in range(size):
         t = theta(n, shift, fs)
@@ -36,7 +37,7 @@ def add(cid, size, parts, dc, nyq, shift, fs, why):
         x.append(xv)
         y.append(yv)
     cases.append({"id": f"frequency_shift.{cid}", "op": "frequency_shift",
-                  "args": {"samples": x, "shift": shift, "sample_rate": fs},
+                  "args": {"samples": x, "shift": shift * scale, "sample_rate": fs * scale},
                   "expected": y, "tol": TOL, "source": why})
 
 
@@ -51,6 +52,11 @@ add("fractional", 40, [(0.7, 6, -0.3)], 0.0, 0.0, 0.37, 10.0,
 add("dc_nyquist", 16, [(0.6, 2, 0.2)], 0.25, -0.4, 1.0, 16.0,
     "DC and Nyquist are amplitude-modulated by cos theta; bin 2 shifts")
 add("zero", 16, [(1.0, 5, 0.9)], 0.1, 0.0, 0.0, 16.0, "shift 0: the input")
+add("subnormal_rate", 32, [(1.0, 3, 0.0)], 0.0, 0.0, 2.0, 32.0,
+    "frequency_shift.up with shift and fs times 2^-1070: only shift/fs matters; n/fs overflowed",
+    scale=2.0**-1070)
+add("huge_rate", 16, [(0.6, 2, 0.2)], 0.0, 0.0, 8.0, 16.0,
+    "bin 2 of 16 shifted by fs/2, with fs = 2^1023: 2 pi shift overflowed", scale=2.0**1019)
 
 
 def err(cid, why, **args):

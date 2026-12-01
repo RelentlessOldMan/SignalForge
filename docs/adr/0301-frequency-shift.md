@@ -18,7 +18,8 @@ modulation of the analytic signal. The analytic signal exists (ADR 0185). Ring m
   - C#: `Spectral.FrequencyShift(samples, shift, sampleRate)`.
   - Real samples in, real samples out.
 - **The value.**
-  - `z = analytic_signal(x)`, `θ[n] = (2π·shift)·(n/fs)`.
+  - `z = analytic_signal(x)`, `θ[n] = (2π·shift)·(n/fs)`, computed as `(2π·(shift/fs))·n`
+    (2026-11-30: `n/fs` overflowed at a subnormal rate, `2π·shift` near 2^1023).
   - `y[n] = Re(z[n]·e^{jθ[n]}) = Re z[n]·cos θ[n] − Im z[n]·sin θ[n]`, written out that way in
     both languages.
   - A component at `f` with `0 < f < fs/2` moves to `f + shift`. A shift that takes it past
