@@ -2089,6 +2089,15 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `invalid_argument`, one that underflows is rounded. Real or complex samples, finite, not all
   0; `2 ≤ m ≤ N`. Not specified: values within rounding of `eps·λ_max` (a value that is 0
   exactly can come out slightly negative). **(implemented)**
+- **Signal count selection** ([ADR 0673](adr/0673-signal-count-selection.md);
+  `signal_count_selection(eigenvalues, num_snapshots)`, C# `Spectral.SignalCountSelection`):
+  Wax and Kailath's (1985) criteria for complex data. The `m` values sorted largest first; for
+  `k = 0 … m − 1` with `n = m − k`, `L_k = mean ln(l_i/l_k) − ln(Σ (l_i/l_k)/n)` over the `n`
+  smallest (both relative to the largest of them, so equal values give `L_k = 0` exactly and the
+  sum cannot overflow); `AIC_k = −2 N n L_k + 2k(2m − k)`, `MDL_k = −N n L_k + k(2m − k) ln N/2`.
+  `aic_count`/`mdl_count` minimize each, the lowest `k` on a tie. Eigenvalues finite and `> 0`,
+  at least one; `N ≥ 1` is the caller's (`N − m + 1` for `correlation_eigenvalues`; for
+  forward-backward the right `N` is not settled). **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,

@@ -637,6 +637,7 @@ from .spectral import (
     OccupiedBandwidth,
     PeakEstimate,
     PeakWidth,
+    SignalCountSelection,
     SpectralContrast,
     SpectralCrest,
     SpectralDensity,
@@ -707,6 +708,7 @@ from .spectral import (
     peak_widths,
     psd_confidence_interval,
     real_cepstrum,
+    signal_count_selection,
     sliding_dft,
     spectral_contrast,
     spectral_crest,
@@ -806,7 +808,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.12"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.13"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -870,6 +872,7 @@ __all__ = [
     "Schur",
     "Sfdr",
     "Signal",
+    "SignalCountSelection",
     "Snht",
     "SpectralContrast",
     "SpectralCrest",
@@ -1477,6 +1480,7 @@ __all__ = [
     "shape_difference",
     "sharma_mittal_diversity",
     "sheldon_evenness",
+    "signal_count_selection",
     "simple_matching_coefficient",
     "simpson_beta",
     "simpson_diversity",

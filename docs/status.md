@@ -39,7 +39,7 @@ Updated with every chunk of work. Dates are absolute.
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
 2. **Subspace follow-ups.** Root-MUSIC frequency estimates (ADRs 0664 and 0670 list it as not
-   built); MDL or AIC signal counts from `correlation_eigenvalues` (ADR 0672).
+   built).
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5139,6 +5139,12 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Not built
 
+- **Signal count selection** (2026-12-01, [ADR 0673](adr/0673-signal-count-selection.md)):
+  `signal_count_selection`, Wax and Kailath's AIC and MDL on the correlation eigenvalues and the
+  count minimizing each. 14 vectors (`L_k` by hand: equal values, powers of 2, `2^±1000`,
+  `1e308`); dropping the sort or taking the logs unshifted fails vectors in both languages.
+  Python 13313 passed, 2 skipped; .NET 11368 passed; conformance 8498/8498 in both. Version
+  2026.12.1.13.
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
   is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 

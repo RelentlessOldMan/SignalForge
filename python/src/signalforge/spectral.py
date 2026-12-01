@@ -2720,6 +2720,52 @@ def correlation_eigenvalues(
     return np.asarray(lam, dtype=np.float64)
 
 
+@dataclass(frozen=True, eq=False)
+class SignalCountSelection:
+    """Wax and Kailath's AIC and MDL for signal counts ``0 ... m - 1`` and the count minimizing
+    each (conventions: signal count selection; ADR 0673)."""
+
+    aic: NDArray[np.float64]
+    mdl: NDArray[np.float64]
+    aic_count: int
+    mdl_count: int
+
+
+def signal_count_selection(eigenvalues: ArrayLike, num_snapshots: int) -> SignalCountSelection:
+    """AIC ``-2 N n L_k + 2k(2m - k)`` and MDL ``-N n L_k + k(2m - k) ln(N)/2``, ``L_k`` the log
+    of the geometric over the arithmetic mean of the ``n = m - k`` smallest eigenvalues
+    (conventions: signal count selection; ADR 0673)."""
+    a = np.asarray(eigenvalues)
+    if np.iscomplexobj(a):
+        raise ValueError("eigenvalues must be real")
+    lam = real_values(a, "eigenvalues")
+    if lam.ndim != 1 or lam.shape[0] == 0:
+        raise ValueError("eigenvalues must be a non-empty one-dimensional array")
+    if not np.all(np.isfinite(lam)):
+        raise ValueError("eigenvalues must be finite")
+    if not np.all(lam > 0):
+        raise ValueError("eigenvalues must be positive")
+    n_snap = count(num_snapshots, "num_snapshots")
+    if n_snap < 1:
+        raise ValueError("num_snapshots must be at least 1")
+    lam = np.sort(lam)[::-1]
+    m = lam.size
+    aic = np.empty(m)
+    mdl = np.empty(m)
+    for k in range(m):
+        noise = lam[k:]
+        n = m - k
+        # Both means relative to the largest noise value: the sum cannot overflow, and equal
+        # values give 0 exactly.
+        top = float(noise[0])
+        ell = float(np.mean(np.log(noise) - math.log(top))) - math.log(
+            float(np.sum(noise / top)) / n
+        )
+        aic[k] = -2.0 * n_snap * n * ell + 2.0 * k * (2 * m - k)
+        mdl[k] = -float(n_snap) * n * ell + k * (2 * m - k) * math.log(n_snap) / 2
+    return SignalCountSelection(aic, mdl, int(np.argmin(aic)), int(np.argmin(mdl)))
+
+
 def esprit_frequencies(
     samples: ArrayLike,
     sample_rate: float,

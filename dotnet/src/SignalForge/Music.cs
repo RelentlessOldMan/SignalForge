@@ -2,6 +2,13 @@ using System.Numerics;
 
 namespace SignalForge;
 
+/// <summary>Wax and Kailath's AIC and MDL for each signal count and the count minimizing each (conventions: signal count selection; ADR 0673).</summary>
+/// <param name="Aic">The AIC for counts <c>0 … m − 1</c>.</param>
+/// <param name="Mdl">The MDL for counts <c>0 … m − 1</c>.</param>
+/// <param name="AicCount">The count minimizing the AIC, the lowest on a tie.</param>
+/// <param name="MdlCount">The count minimizing the MDL, the lowest on a tie.</param>
+public sealed record SignalCountSelection(double[] Aic, double[] Mdl, int AicCount, int MdlCount);
+
 public static partial class Spectral
 {
     /// <summary>The MUSIC pseudospectrum <c>1 / Σ |e(f)ᴴ v_k|²</c> over the noise eigenvectors of the
@@ -101,6 +108,64 @@ public static partial class Spectral
 
     /// <summary>Checks the samples, rate, signal count and order as for MUSIC and ESPRIT, and
     /// returns the largest real or imaginary part.</summary>
+    /// <summary>
+    /// Wax and Kailath's AIC <c>−2·N·n·L_k + 2k(2m − k)</c> and MDL <c>−N·n·L_k + k(2m − k)·ln(N)/2</c> for signal
+    /// counts <c>k = 0 … m − 1</c>, <c>L_k</c> the log of the geometric over the arithmetic mean of the <c>n = m − k</c>
+    /// smallest eigenvalues, and the count minimizing each, the lowest on a tie (conventions: signal count selection;
+    /// ADR 0673).
+    /// </summary>
+    /// <param name="eigenvalues">The correlation eigenvalues, such as <see cref="CorrelationEigenvalues(ReadOnlySpan{Complex}, int, bool)"/> returns; any order, finite and positive.</param>
+    /// <param name="numSnapshots">The number of snapshots <c>N</c> behind them, at least 1.</param>
+    /// <returns>The criteria and the counts.</returns>
+    /// <exception cref="ArgumentException">No eigenvalues, one not finite or not positive, or <paramref name="numSnapshots"/> below 1.</exception>
+    public static SignalCountSelection SignalCountSelection(ReadOnlySpan<double> eigenvalues, int numSnapshots)
+    {
+        if (eigenvalues.IsEmpty)
+        {
+            throw new ArgumentException("at least one eigenvalue is needed", nameof(eigenvalues));
+        }
+
+        foreach (double v in eigenvalues)
+        {
+            if (!double.IsFinite(v))
+            {
+                throw new ArgumentException("eigenvalues must be finite", nameof(eigenvalues));
+            }
+
+            if (!(v > 0))
+            {
+                throw new ArgumentException("eigenvalues must be positive", nameof(eigenvalues));
+            }
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(numSnapshots, 1);
+        double[] lam = [.. eigenvalues.ToArray().OrderDescending()];
+        int m = lam.Length;
+        double[] aic = new double[m];
+        double[] mdl = new double[m];
+        for (int k = 0; k < m; k++)
+        {
+            int n = m - k;
+
+            // Both means relative to the largest noise value: the sum cannot overflow, and equal values give 0 exactly.
+            double top = lam[k];
+            double logTop = Math.Log(top);
+            double meanLog = 0;
+            double sum = 0;
+            for (int i = k; i < m; i++)
+            {
+                meanLog += Math.Log(lam[i]) - logTop;
+                sum += lam[i] / top;
+            }
+
+            double ell = (meanLog / n) - Math.Log(sum / n);
+            aic[k] = (-2.0 * numSnapshots * n * ell) + (2.0 * k * ((2 * m) - k));
+            mdl[k] = (-(double)numSnapshots * n * ell) + (k * ((2 * m) - k) * Math.Log(numSnapshots) / 2);
+        }
+
+        return new SignalCountSelection(aic, mdl, Array.IndexOf(aic, aic.Min()), Array.IndexOf(mdl, mdl.Min()));
+    }
+
     private static double CheckSubspace(ReadOnlySpan<Complex> samples, double sampleRate, int numSignals, int order)
     {
         double top = 0;

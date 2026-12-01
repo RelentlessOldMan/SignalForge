@@ -690,6 +690,8 @@ public static class Conformance
                     t => Spectral.EspritFrequencies(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5))
                 : Bind((Reals(a.Get("samples")), a.D("sample_rate"), a.I("num_signals"), a.I("order"), a.Flag("forward_backward", false)),
                     t => Spectral.EspritFrequencies(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
+            "signal_count_selection" => Bind((Reals(a.Get("eigenvalues")), a.I("num_snapshots")),
+                t => Spectral.SignalCountSelection(t.Item1, t.Item2)),
             "correlation_eigenvalues" => a.Get("samples") is Complex[] cev
                 ? Bind((cev, a.I("order"), a.Flag("forward_backward", false)),
                     t => Spectral.CorrelationEigenvalues(t.Item1, t.Item2, t.Item3))
