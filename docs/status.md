@@ -18,10 +18,10 @@ Updated with every chunk of work. Dates are absolute.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
    - 1e308 parity probe (2026-11-30; middle element of each array argument set to ±1e308):
-     check `lomb_scargle_frequencies` with `oversampling_1` and times near 1e308 (Python
-     raises, C# returns an empty grid). The other differences were rounding at
-     1e291 against values near 1e307, or the bootstrap's random draws, which differ by
-     language.
+     not yet triaged: `gcc_phat` at -1e308, `instantaneous_frequency`,
+     `power_frequency_offset`, and NaN results in the `multitaper` F-test and
+     `ofdm_demodulate`. The rest were rounding at 1e291 against values near 1e307, or the
+     bootstrap's random draws, which differ by language.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -4953,6 +4953,12 @@ Updated with every chunk of work. Dates are absolute.
   Eight vectors (`*_near_max`).
   Python 13078 passed, 2 skipped; .NET 11133 passed; conformance 8292/8292 in both. Version
   2026.11.30.68.
+
+- **Lomb-Scargle frequency grid scaled near the top of the doubles** (ADR 0652): `2T`, `T` or
+  `oversampling·T` overflowed, so Python raised and C# returned an empty grid or rejected a
+  valid one. Times are now times `2^−s` and the frequencies `2^−s` again. Five vectors.
+  Python 13083 passed, 2 skipped; .NET 11138 passed; conformance 8297/8297 in both. Version
+  2026.11.30.69.
 
 ## Not built
 

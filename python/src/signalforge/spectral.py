@@ -1578,11 +1578,19 @@ def lomb_scargle_frequencies(
     t = _finite_reals(times, "times")
     if t.size < 2:
         raise ValueError("times must have at least 2 values")
-    span = float(np.max(t) - np.min(t))
-    if not span > 0:
+    lo, hi = float(np.min(t)), float(np.max(t))
+    if not hi > lo:
         raise ValueError("times must not all be equal")
     os_ = real(oversampling, "oversampling")
-    fmax = t.size / (2 * span) if max_frequency is None else real(max_frequency, "max_frequency")
+    # times times 2^-s, so that T, 2T and oversampling*T cannot overflow; frequencies 2^s (ADR 0652)
+    et = _largest_exponent(t)
+    s = max(0, et - 1019, et + math.frexp(os_)[1] - 1015) if os_ > 0 else 0
+    span = math.ldexp(hi, -s) - math.ldexp(lo, -s)
+    if max_frequency is None:
+        fmax = t.size / (2 * span)
+    else:
+        with np.errstate(over="ignore"):
+            fmax = float(np.ldexp(real(max_frequency, "max_frequency"), s))
     if os_ <= 0 or fmax <= 0:
         raise ValueError("oversampling and max_frequency must be positive")
     df = 1 / (os_ * span)
@@ -1591,7 +1599,7 @@ def lomb_scargle_frequencies(
     if not ratio < 10**7 + 1:  # also catches an infinite ratio
         raise ValueError("the grid would have more than 10^7 frequencies")
     k = math.floor(ratio)
-    return np.arange(1, k + 1, dtype=np.float64) * df
+    return np.ldexp(np.arange(1, k + 1, dtype=np.float64) * df, -s)
 
 
 def _median_bias(k: int) -> float:

@@ -265,6 +265,31 @@ err(FR, "oversampling_overflows", {"times": [0, 3], "oversampling": 1e308},
 add(FR, "oversampling_tiny", {"times": [0, 3], "oversampling": 5e-324}, [],
     "df = 1/(5e-324*3) > f_max = 1/3 (it overflows to inf): no frequencies")
 
+
+
+def grid(times, oversampling, k, why, max_frequency=None):
+    """Frequencies j/(oversampling*T), j = 1..k, rounded once from the exact rationals."""
+    t = [Fraction(v) for v in times]
+    span = max(t) - min(t)
+    args = {"times": times, "oversampling": oversampling}
+    if max_frequency is not None:
+        args["max_frequency"] = max_frequency
+    add(FR, why[0], args, [float(j / (Fraction(oversampling) * span)) for j in range(1, k + 1)],
+        why[1])
+
+
+# times near the top of the doubles (ADR 0652): T, 2T and oversampling*T must not overflow
+grid([0, 1, 2.0**1023, 3], 5, 10, ("huge_times", "T = 2^1023, df = 1/(5 T), f_max = 4/(2T) = "
+     "10 df: k = 1..10; 2T overflows"))
+grid([-(2.0**1023), 0, 2.0**1023], 1, 1, ("overflowing_span", "T = 2^1024 (overflows), "
+     "df = 2^-1024, f_max = 3/(2T) = 1.5 df: k = 1"))
+grid([0, 2.0**1023], 4, 32, ("oversampling_span_overflows", "T = 2^1023, oversampling*T = "
+     "2^1025 overflows, df = 2^-1025, f_max = 2^-1020 = 32 df: k = 1..32"), 2.0**-1020)
+grid([0, 2.0**30], 2.0**1000, 3, ("huge_oversampling", "T = 2^30, oversampling*T = 2^1030 "
+     "overflows, df = 2^-1030, f_max = 3 df: k = 1..3"), 3 * 2.0**-1030)
+grid([-(2.0**1023), 2.0**1023], 2.0**-10, 3, ("overflowing_span_small_oversampling", "T = 2^1024 "
+     "(overflows), oversampling*T = 2^1014, df = 2^-1014, f_max = 3 df: k = 1..3"), 3 * 2.0**-1014)
+
 doc = {
     "schema": 1,
     "suite": "lomb_scargle_fap",

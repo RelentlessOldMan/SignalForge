@@ -1540,18 +1540,21 @@ public static partial class Spectral
             lo = Math.Min(lo, t);
             hi = Math.Max(hi, t);
         }
-        double span = hi - lo;
-        if (!(span > 0))
+        if (!(hi > lo))
             throw new ArgumentException("times must not all be equal", nameof(times));
         Check.PositiveFinite(oversampling, nameof(oversampling));
-        double fmax = maxFrequency is { } m ? Check.PositiveFinite(m, nameof(maxFrequency)) : times.Length / (2 * span);
+        // Times times 2^-s, so that T, 2T and oversampling·T cannot overflow; frequencies 2^s (ADR 0652).
+        int et = Math.ILogB(Math.Max(Math.Abs(lo), Math.Abs(hi)));
+        int s = Math.Max(0, Math.Max(et - 1019, et + Math.ILogB(oversampling) - 1014));
+        double span = Math.ScaleB(hi, -s) - Math.ScaleB(lo, -s);
+        double fmax = maxFrequency is { } m ? Math.ScaleB(Check.PositiveFinite(m, nameof(maxFrequency)), s) : times.Length / (2 * span);
         double df = 1 / (oversampling * span);
         double ratio = fmax / df + 1e-9;
         if (!(ratio < 1e7 + 1))
             throw new ArgumentException("the grid would have more than 10^7 frequencies", nameof(oversampling));
         var out_ = new double[(int)Math.Floor(ratio)];
         for (int k = 0; k < out_.Length; k++)
-            out_[k] = (k + 1) * df;
+            out_[k] = Math.ScaleB((k + 1) * df, -s);
         return out_;
     }
 

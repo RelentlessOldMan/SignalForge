@@ -2255,7 +2255,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   max_frequency=None)`): `T = max(t) − min(t)`, which must be `> 0`; `Δ = 1/(oversampling·T)`
   (that product, then its reciprocal); the frequencies are `k·Δ` for `k = 1 … K`,
   `K = ⌊f_max/Δ + 1e-9⌋`, default `f_max = N/(2T)`. `oversampling` and `f_max` positive and finite,
-  times finite (at least 2), `K ≤ 10⁷`; `K = 0` gives an empty grid. **(implemented)**
+  times finite (at least 2), `K ≤ 10⁷`; `K = 0` gives an empty grid. Near the top of the doubles
+  the times are first multiplied by `2^−s`, `s = max(0, e_t − 1019, e_t + e_o − 1014)` from the
+  exponents of the largest time and of `oversampling`, `f_max` by `2^s` and each frequency by
+  `2^−s` ([ADR 0652](adr/0652-lomb-scargle-grid-scaled.md)). **(implemented)**
 - **PSD units:** W/Hz when the samples are volts and an impedance is known (divide by the
   impedance), otherwise sample-units²/Hz. The functions above work in sample units. **(defined)**
 - **Bins as rectangles:** OBW and channel power treat PSD bin `k` (center `f_k`, uniform spacing
