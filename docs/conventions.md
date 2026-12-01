@@ -2121,7 +2121,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   vector of the noise subspace with `d[0] = 1` and the least norm, and the value is
   `1/|e(f)ᴴ d|²`, dimensionless, `+inf` where `e(f)ᴴ d` is 0 or the value overflows.
   `u₁ᴴ P u₁ = Σ |v_k[0]|²` exactly 0 is `invalid_argument`. Not specified: what the MUSIC entry
-  leaves unspecified, and `u₁ᴴ P u₁` within rounding of 0. **(implemented)**
+  leaves unspecified, `u₁ᴴ P u₁` within rounding of 0, and values that are `+inf` exactly but
+  come out as 1 over rounding (a tone of noise-free samples; `fs/2` for real samples with
+  forward-backward and one symmetric noise vector, `m` even). **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,
