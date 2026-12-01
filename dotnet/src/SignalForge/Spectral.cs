@@ -1060,6 +1060,7 @@ public static partial class Spectral
             if (!(double.IsFinite(v) && v > 0)) throw new ArgumentException("frequencies must be finite and positive", nameof(frequencies));
         if (normalization is not (LombScargleNormalization.Standard or LombScargleNormalization.Power))
             throw new ArgumentException($"unknown normalization {normalization}", nameof(normalization));
+        values = ByLargestPowerOf2(values, out int e);
         double mean = 0;
         if (center)
         {
@@ -1099,7 +1100,7 @@ public static partial class Spectral
             double p = (cc >= small ? yc * yc / cc : 0) + (ss >= small ? ys * ys / ss : 0);
             out_[k] = normalization == LombScargleNormalization.Standard ? p / total : p / 2;
         }
-        return out_;
+        return normalization == LombScargleNormalization.Standard ? out_ : PowerRescaled(out_, e);
     }
 
     /// <summary>
@@ -1148,7 +1149,7 @@ public static partial class Spectral
             bigW += v;
         for (int i = 0; i < n; i++)
             w[i] /= bigW;
-        var y = values.ToArray();
+        var y = ByLargestPowerOf2(values, out int e).ToArray();
         double yy = Cov(w, y, y);
         if (normalization == LombScargleNormalization.Standard && !(yy > 0))
             throw new ArgumentException("the standard normalization needs values that are not all equal", nameof(values));
@@ -1177,7 +1178,7 @@ public static partial class Spectral
                 p += Cov(w, y, s_) * Cov(w, y, s_) / ss;
             out_[k] = normalization == LombScargleNormalization.Standard ? p / yy : bigW * p / 2;
         }
-        return out_;
+        return normalization == LombScargleNormalization.Standard ? out_ : PowerRescaled(out_, e);
     }
 
     /// <summary>
@@ -1229,6 +1230,7 @@ public static partial class Spectral
             bigW += v;
         for (int i = 0; i < n; i++)
             w[i] /= bigW;
+        values = ByLargestPowerOf2(values, out int e);
         var yc = new double[n];
         double mean = Dot(w, values.ToArray());
         for (int i = 0; i < n; i++)
@@ -1272,7 +1274,33 @@ public static partial class Spectral
             }
             out_[j] = normalization == LombScargleNormalization.Standard ? explained / yy : bigW * explained / 2;
         }
-        return out_;
+        return normalization == LombScargleNormalization.Standard ? out_ : PowerRescaled(out_, e);
+    }
+
+    /// <summary>The values times 2^−e, exactly, with 2^e ≤ the largest magnitude &lt; 2^(e + 1);
+    /// the values and e = 0 when they are all 0. Lomb-Scargle works on these so no square
+    /// overflows (ADR 0650).</summary>
+    private static ReadOnlySpan<double> ByLargestPowerOf2(ReadOnlySpan<double> values, out int e)
+    {
+        double top = 0;
+        foreach (double v in values)
+            top = Math.Max(top, Math.Abs(v));
+        e = top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
+        if (e == 0)
+            return values;
+        double[] scaled = new double[values.Length];
+        for (int i = 0; i < scaled.Length; i++)
+            scaled[i] = Math.ScaleB(values[i], -e);
+        return scaled;
+    }
+
+    /// <summary><paramref name="power"/> times 2^(2e), exactly, ∞ past the doubles: the power
+    /// normalization of values that were divided by 2^e (ADR 0650).</summary>
+    private static double[] PowerRescaled(double[] power, int e)
+    {
+        for (int i = 0; i < power.Length; i++)
+            power[i] = Math.ScaleB(power[i], 2 * e);
+        return power;
     }
 
     /// <summary>Σ w a.</summary>

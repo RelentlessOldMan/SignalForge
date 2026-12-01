@@ -144,6 +144,32 @@ doc = {
     "Spectra, Generalized Lomb-Scargle; ADR 0081).",
     "cases": cases,
 }
+
+def scaled(cid, base, k, why):
+    """Case ``base`` with its values times 2**k, exact: the standard normalization is
+    scale-free, and the power normalization scales by 2**(2k), inf once that is past the
+    doubles."""
+    c = next(c for c in cases if c["id"] == f"{c['op']}.{base}")
+    s = 2.0**k
+    values = [v * s for v in c["args"]["values"]]
+    assert all(a / s == b for a, b in zip(values, c["args"]["values"])), cid
+    args, expected, tol = {**c["args"], "values": values}, c["expected"], c.get("tol", TOL)
+    if c["args"].get("normalization", "standard") == "power":
+        if k > 512:  # only the bins whose power overflows: a zero bin's rounding would too
+            keep = [i for i, e in enumerate(expected) if e * 2.0 ** (2 * k - 1024) >= 1]
+            assert keep, cid
+            args["frequencies"] = [args["frequencies"][i] for i in keep]
+            expected = ["inf"] * len(keep)
+        else:  # the absolute tolerance scales with the power
+            expected = [e * 2.0**k * 2.0**k for e in expected]
+            tol = {**tol, "abs": tol["abs"] * 2.0**k * 2.0**k}
+    cases.append({**c, "id": f"{c['op']}.{cid}", "args": args, "expected": expected,
+                  "tol": tol, "source": why})
+
+scaled("huge_standard", "uneven_standard", 1020, "case uneven_standard with the values times 2^1020, exact: the same values")
+scaled("large_power", "uneven_power", 500, "case uneven_power with the values times 2^500, exact: the power times 2^1000")
+scaled("overflowing_power", "uneven_power", 1020, "case uneven_power with the values times 2^1020, exact: the power times 2^2040, past the doubles: inf at the bins where it is not 0")
+
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "generalized_lomb_scargle.json"
 
 

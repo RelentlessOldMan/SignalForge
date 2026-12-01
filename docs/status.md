@@ -18,9 +18,13 @@ Updated with every chunk of work. Dates are absolute.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
    - 1e308 parity probe (2026-11-30; middle element of each array argument set to ±1e308):
-     Python raises `OverflowError` in `lomb_scargle`, `generalized_lomb_scargle`,
-     `lomb_scargle_bootstrap` and `lomb_scargle_multiterm` (`cov(y, c) ** 2` on floats), where
-     C# gives inf or NaN; the standard normalization is scale-free, so it should be finite.
+     the histogram-based measures (`auto_mutual_information`, `distribution_entropy`,
+     `renyi_entropy`, `tsallis_entropy`) raise NumPy's `bincount` error "'list' argument must
+     have no negative elements" in Python, where C# returns a value: the range likely
+     overflows. Also check `lomb_scargle_frequencies` with `oversampling_1` and times near
+     1e308 (Python raises, C# returns an empty grid). The other differences were rounding at
+     1e291 against values near 1e307, or the bootstrap's random draws, which differ by
+     language.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -4936,6 +4940,14 @@ Updated with every chunk of work. Dates are absolute.
   `dominant_2_1000` and `subnormal_share`; the generator works in 700-digit decimal.
   Python 13062 passed, 2 skipped; .NET 11117 passed; conformance 8276/8276 in both. Version
   2026.11.30.66.
+
+- **Lomb-Scargle values scaled by a power of 2** (ADR 0650): the classic, generalized and
+  multiterm forms squared sums of the values, so a value near 1e308 raised `OverflowError` in
+  Python and gave inf or NaN in C#, though the standard normalization is scale-free. Values
+  are now divided by `2^e`, exactly; the power normalization is multiplied back by `2^(2e)`,
+  `+∞` past the doubles. Eight vectors (`huge_standard`, `large_power`, `overflowing_power`).
+  Python 13070 passed, 2 skipped; .NET 11125 passed; conformance 8284/8284 in both. Version
+  2026.11.30.67.
 
 ## Not built
 

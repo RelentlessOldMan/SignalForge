@@ -1248,6 +1248,21 @@ def _finite_reals(x: ArrayLike, what: str) -> NDArray[np.float64]:
     return f
 
 
+def _largest_exponent(a: NDArray[np.float64]) -> int:
+    """The ``e`` with ``2**e <= max|a| < 2**(e + 1)``, 0 when ``a`` is all 0: Lomb-Scargle
+    divides its values by ``2**e``, exactly, so no square overflows (ADR 0650)."""
+    top = float(np.max(np.abs(a))) if a.size else 0.0
+    return math.frexp(top)[1] - 1 if 0 < top < math.inf else 0
+
+
+def _power_rescaled(out: NDArray[np.float64], e: int) -> NDArray[np.float64]:
+    """``out`` times ``2**(2e)``, exactly, ``inf`` past the doubles: the power normalization
+    of values that were divided by ``2**e`` (ADR 0650)."""
+    with np.errstate(over="ignore"):
+        back: NDArray[np.float64] = np.ldexp(out, 2 * e)
+    return back
+
+
 def lomb_scargle(
     times: ArrayLike,
     values: ArrayLike,
@@ -1267,6 +1282,8 @@ def lomb_scargle(
         raise ValueError("frequencies must be positive")
     if normalization not in ("standard", "power"):
         raise ValueError('normalization must be "standard" or "power"')
+    e = _largest_exponent(y)
+    y = np.ldexp(y, -e)
     if center:
         y = y - np.mean(y)
     out = np.empty(f.size)
@@ -1288,6 +1305,8 @@ def lomb_scargle(
         if not total > 0:
             raise ValueError("the standard normalization needs values that are not all equal")
         out = out * 2 / total
+    else:
+        out = _power_rescaled(out, e)
     return out
 
 
@@ -1320,6 +1339,8 @@ def generalized_lomb_scargle(
         raise ValueError('normalization must be "standard" or "power"')
     big_w = float(np.sum(inv))
     w = inv / big_w
+    e = _largest_exponent(y)
+    y = np.ldexp(y, -e)
     mean = float(np.dot(w, y))
     yy = float(np.dot(w, y * y)) - mean * mean
     if normalization == "standard" and not yy > 0:
@@ -1341,7 +1362,7 @@ def generalized_lomb_scargle(
         if ss >= 1e-12:
             p += cov(y, s) ** 2 / ss
         out[i] = p / yy if normalization == "standard" else big_w * p / 2
-    return out
+    return out if normalization == "standard" else _power_rescaled(out, e)
 
 
 def lomb_scargle_multiterm(
@@ -1377,6 +1398,8 @@ def lomb_scargle_multiterm(
         raise ValueError('normalization must be "standard" or "power"')
     big_w = float(np.sum(inv))
     w = inv / big_w
+    e = _largest_exponent(y)
+    y = np.ldexp(y, -e)
     yc = y - float(np.dot(w, y))
     yy = float(np.dot(w, yc * yc))
     # the weights need not sum to exactly 1, so equal values can leave a tiny yy
@@ -1399,7 +1422,7 @@ def lomb_scargle_multiterm(
                 kept.append((q, qq))
                 explained += float(np.dot(w, yc * q)) ** 2 / qq
         out[i] = explained / yy if normalization == "standard" else big_w * explained / 2
-    return out
+    return out if normalization == "standard" else _power_rescaled(out, e)
 
 
 def lomb_scargle_false_alarm(

@@ -2202,6 +2202,11 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   centered values), `"standard"` returns `S/YY` (needs values not all equal) and `"power"` `½·W·S`. That is
   `(χ²₀ − χ²)/χ²₀` and `½(χ²₀ − χ²)`. `terms = 1` is the generalized form to rounding.
   **(implemented)**
+- **Lomb-Scargle values, scaled first** ([ADR 0650](adr/0650-lomb-scargle-scaled-values.md)):
+  the classic, generalized and multiterm forms multiply `values` by `2^−e`, exactly, once the
+  arguments are checked, `2^e ≤ max |y| < 2^(e + 1)` (`e = 0` when every value is 0). The power
+  normalization is then multiplied by `2^(2e)` with `ldexp` (C# `Math.ScaleB`), `+∞` past the
+  doubles. **(implemented)**
 - **Lomb-Scargle false-alarm probability** (`lomb_scargle_false_alarm(power, num_samples,
   num_frequencies=1, center=True)`, [ADR 0062](adr/0062-lomb-scargle-significance.md)), for the
   standard normalization: `P₁ = (1 − z)^((N − d)/2)` with `d = 3` centered, `2` not (the Beta
