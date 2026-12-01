@@ -67,7 +67,8 @@ def frequency_offset(
         raise ValueError("sample_rate must be positive and finite")
     if not (math.isfinite(offset_hz) and math.isfinite(phase)):
         raise ValueError("offset_hz and phase must be finite")
-    arg = 2.0 * np.pi * offset_hz * (np.arange(x.size) / sample_rate) + phase
+    # offset/fs first: 2 pi offset can overflow, and n/fs does at a subnormal rate.
+    arg = 2.0 * np.pi * (offset_hz / sample_rate) * np.arange(x.size) + phase
     return np.asarray(x * np.exp(1j * arg), dtype=np.complex128)
 
 
@@ -92,7 +93,7 @@ def phase_noise(
         if isinstance(seed, np.random.Generator)
         else np.random.default_rng(count(seed, "seed"))
     )
-    sigma = math.sqrt(2 * math.pi * linewidth_hz / sample_rate)
+    sigma = math.sqrt(2 * math.pi * (linewidth_hz / sample_rate))  # 2 pi linewidth can overflow
     steps = sigma * rng.standard_normal(max(x.size - 1, 0))
     phi = np.concatenate([[0.0], np.cumsum(steps)])[: x.size]
     return np.asarray(x * np.exp(1j * phi), dtype=np.complex128)

@@ -78,9 +78,10 @@ public static class Channel
             throw new ArgumentOutOfRangeException(nameof(offsetHz), offsetHz, "must be finite");
         if (!double.IsFinite(phase))
             throw new ArgumentOutOfRangeException(nameof(phase), phase, "must be finite");
+        // offset/fs first: 2π·offset can overflow, and n/fs does at a subnormal rate.
         var y = new Complex[samples.Length];
         for (int n = 0; n < y.Length; n++)
-            y[n] = samples[n] * Complex.FromPolarCoordinates(1, 2 * Math.PI * offsetHz * (n / sampleRate) + phase);
+            y[n] = samples[n] * Complex.FromPolarCoordinates(1, 2 * Math.PI * (offsetHz / sampleRate) * n + phase);
         return y;
     }
 
@@ -105,7 +106,7 @@ public static class Channel
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         if (!(linewidthHz >= 0 && double.IsFinite(linewidthHz)))
             throw new ArgumentOutOfRangeException(nameof(linewidthHz), linewidthHz, "must be finite and not negative");
-        double sigma = Math.Sqrt(2 * Math.PI * linewidthHz / sampleRate);
+        double sigma = Math.Sqrt(2 * Math.PI * (linewidthHz / sampleRate)); // 2π·linewidth can overflow
         var y = new Complex[samples.Length];
         double phi = 0;
         for (int n = 0; n < y.Length; n++)

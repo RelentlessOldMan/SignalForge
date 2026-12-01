@@ -4803,6 +4803,15 @@ Updated with every chunk of work. Dates are absolute.
   convention says, even at `rate = 0` (0·∞).
   Python 13011 passed, 2 skipped; .NET 11065 passed; conformance 8237/8237 in both. Version
   2026.11.30.51.
+
+- 2026-11-30: `frequency_offset` formed `2π·Δf·(n/fs)` and `phase_noise` `2π·linewidth/fs`:
+  at a subnormal rate `n/fs` overflowed and the offset output was all NaN, and the walk's step
+  rounded on the subnormal grid; with `Δf = 2^1022`, `fs = 2^1023` (or that linewidth) `2π·Δf`
+  overflowed to NaN. Both languages now form the ratio first. 2 vectors (`quarter_rate` scaled
+  by `2^−1072`; `fs/2` at `2^1023`) and a test in each language that the seeded walk at
+  `linewidth/fs = 1/2` is the same at scales `2^−1073` and `2^1023`.
+  Python 13015 passed, 2 skipped; .NET 11069 passed; conformance 8239/8239 in both. Version
+  2026.11.30.52.
 ## Not built
 
 

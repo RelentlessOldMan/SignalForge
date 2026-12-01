@@ -3856,8 +3856,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   Es/N0, around −3000 dB, is rejected); a very high one gives zero noise. The seed (an integer, or in Python a `numpy.random.Generator`; in C# an
   integer or a `Random`) is required. **(implemented)**
 - **Frequency offset** (`frequency_offset(samples, offset_hz, sample_rate, phase=0)`):
-  `y[n] = x[n]·e^{j(2π·Δf·n/fs + φ)}`; a positive offset moves the spectrum up (see Complex
-  baseband). **(implemented)**
+  `y[n] = x[n]·e^{j(2π·Δf·n/fs + φ)}`, the angle formed as `2π·(Δf/fs)·n + φ` (`2π·Δf`
+  alone can overflow, `n/fs` at a subnormal rate); a positive offset moves the spectrum up (see
+  Complex baseband). **(implemented)**
 - **IQ imbalance** (`iq_imbalance(samples, gain_db, phase)`, [ADR 0034](adr/0034-iq-impairments.md)):
   the error is on the Q branch. With `g = 10^(gain_db/20)` and `φ` in radians,
   `y = I + j·g·(Q·cos φ + I·sin φ)`: for `x = e^{jθ}` the output is `cos θ + j·g·sin(θ + φ)`,
@@ -3871,9 +3872,10 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
 - **Phase noise** (`phase_noise(samples, linewidth_hz, sample_rate, *, seed)`,
   [ADR 0036](adr/0036-phase-noise.md)): Wiener (random-walk) phase, `y[n] = x[n]·e^{jφ[n]}` with
   `φ[0] = 0` and `φ[n] = φ[n−1] + Δ[n]`, the `Δ[n]` independent Gaussian of mean 0 and variance
-  `σ² = 2π·linewidth_hz/sample_rate`. That is the oscillator whose spectrum is a Lorentzian of
-  full 3 dB width `linewidth_hz`; `E[e^{jφ[n]}] = e^{−nσ²/2}`. `linewidth_hz` finite and `≥ 0`
-  (0 is the identity); seeded as for AWGN, with streams that differ between languages.
+  `σ² = 2π·(linewidth_hz/sample_rate)` (the ratio first). That is the oscillator whose spectrum
+  is a Lorentzian of full 3 dB width `linewidth_hz`; `E[e^{jφ[n]}] = e^{−nσ²/2}`.
+  `linewidth_hz` finite and `≥ 0` (0 is the identity); seeded as for AWGN, with streams that
+  differ between languages.
   **(implemented)**
 - **Colored noise** (`color_noise(white, exponent)`, C# `Channel.ColorNoise`,
   [ADR 0318](adr/0318-color-noise.md)): `X = DFT(white)`; bin `k` scaled by

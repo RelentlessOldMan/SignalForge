@@ -24,6 +24,20 @@ public class PhaseNoiseTests
         return a.Sum(x => (x - mean) * (x - mean)) / a.Length;
     }
 
+    [Theory]
+    [InlineData(-1073)]
+    [InlineData(1023)]
+    public void TheWalkDependsOnlyOnLinewidthOverRate(int exponent)
+    {
+        // The same seed draws the same normals, so linewidth/fs = 1/2 at any scale is the same
+        // walk; 2π·linewidth alone is subnormal or overflows at these scales.
+        double scale = Math.ScaleB(1, exponent);
+        Complex[] expected = Channel.PhaseNoise(Ones(6), 0.5, 1, 3);
+        Complex[] got = Channel.PhaseNoise(Ones(6), 0.5 * scale, scale, 3);
+        for (int i = 0; i < 6; i++)
+            Assert.True(Complex.Abs(got[i] - expected[i]) <= 1e-15, $"{i}: {got[i]} vs {expected[i]}");
+    }
+
     [Fact]
     public void IncrementsHaveTheLinewidthsVariance()
     {

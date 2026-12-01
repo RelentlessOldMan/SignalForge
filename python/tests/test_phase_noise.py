@@ -26,6 +26,16 @@ def test_increments_have_the_linewidths_variance() -> None:
     assert np.var(phi[lag:] - phi[:-lag]) == pytest.approx(lag * sigma2, rel=0.05)
 
 
+@pytest.mark.parametrize("scale", [2.0**-1073, 2.0**1023])
+def test_the_walk_depends_only_on_linewidth_over_rate(scale: float) -> None:
+    # The same seed draws the same normals, so linewidth/fs = 1/2 at any scale is the same walk;
+    # 2 pi linewidth alone is subnormal or overflows at these scales.
+    x = np.ones(6, complex)
+    expected = sf.phase_noise(x, 0.5, 1.0, seed=3)
+    got = sf.phase_noise(x, 0.5 * scale, scale, seed=3)
+    np.testing.assert_allclose(got, expected, rtol=0, atol=1e-15)
+
+
 def test_the_mean_phasor_decays_as_theory_says() -> None:
     fs, linewidth, n, runs = 1000.0, 10.0, 40, 4000
     rng = np.random.default_rng(2)
