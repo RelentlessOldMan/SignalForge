@@ -67,13 +67,38 @@ def err(cid, why, **args):
 
 
 err("sample_rate_zero", "sample_rate must be positive", sample_rate=0.0)
-err("frequency_overflows", "2 pi frequency overflows: the oscillator phase (2 pi frequency)(n/fs) is not finite", frequency=1e308)
+err("frequency_overflows", "the oscillator phase (2 pi frequency/fs) n is not finite at n = 1: "
+    "2 pi 1e308 overflows", frequency=1e308, sample_rate=1.0, samples=[1.0, 1.0])
 err("phase_overflows", "(2 pi frequency)((N - 1)/fs) overflows: the oscillator phase is not finite at the last sample", samples=[1.0, 1.0],
     sample_rate=5e-324)
 err("frequency_inf", "frequency must be finite", frequency="inf")
 err("phase_nan", "phase must be finite", phase="nan")
 err("empty", "samples must not be empty", samples=[])
 err("nan_sample", "samples must be finite", samples=[1.0, "nan"])
+
+# Scale invariance: rate and fs times a power of 2 move neither rate/fs nor the output. At a
+# subnormal rate n/fs overflowed; near 2^1023, 2 pi rate did (the phase itself is finite).
+def scaled(src, cid, k, why):
+    c = next(c for c in cases if c["id"] == f"ring_modulate.{src}")
+    a = c["args"]
+    args = dict(a, frequency=math.ldexp(a["frequency"], k), sample_rate=math.ldexp(a["sample_rate"], k))
+    assert all(math.ldexp(v, -k) == a[n] for n, v in args.items() if n not in ("samples",)
+               and isinstance(v, float) and v != a[n]), "scaling must be exact"
+    cases.append({**c, "id": f"ring_modulate.{cid}", "args": args,
+                  "source": f"ring_modulate.{src} with frequency and fs times {why}: only frequency/fs matters"})
+
+
+def top(c):
+    return 1024 - math.frexp(c["args"]["sample_rate"])[1]
+
+
+scaled("general", "subnormal_rate", -1060, "2^-1060")
+big = next((c for c in cases if "expected" in c
+           and math.isinf(2 * math.pi * math.ldexp(c["args"]["frequency"], top(c)))), None)
+if big is not None:  # none of the cases has rate/fs large enough
+    scaled(big["id"].split(".", 1)[1], "huge_rate", top(big),
+           "a power of 2, fs just under 2^1024")
+
 
 doc = {
     "schema": 1,

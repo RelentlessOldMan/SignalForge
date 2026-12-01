@@ -17,7 +17,8 @@ notches are not evenly spaced in frequency.
   - C#: `Dsp.Phaser(samples, stages, low, high, rate, sampleRate, mix)`.
   - Real and complex; the output is the same kind.
 - **The sweep.**
-  - `fc[n] = low + (high − low)·((1 − cos((2π·rate)·(n/fs)))/2)`, so it starts at `low`.
+  - `fc[n] = low + (high − low)·((1 − cos((2π·rate)·(n/fs)))/2)` (computed as a ratio to `fs`
+    since 2026-11-30: see conventions, Phaser), so it starts at `low`.
   - `t[n] = tan((π·fc[n])/fs)` and `c[n] = (t[n] − 1)/(t[n] + 1)`: the first-order allpass
     coefficient of ADR 0033 at `fc[n]`.
 - **The chain.**

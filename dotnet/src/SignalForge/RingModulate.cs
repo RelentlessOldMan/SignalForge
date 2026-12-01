@@ -50,11 +50,12 @@ public static partial class Dsp
         return y;
     }
 
-    // The phase (2 pi f)(n/fs) + phase is linear in n, so finite at the last sample means finite
-    // everywhere (conventions: Ring modulator).
+    // The phase (2 pi (f/fs)) n + phase is linear in n, so finite at the last sample means finite
+    // everywhere (conventions: Ring modulator). f/fs first: n/fs overflows at a subnormal rate and
+    // 2 pi f near 2^1023.
     private static void CheckLfoPhase(double frequency, double sampleRate, int length, double phase)
     {
-        if (!double.IsFinite(2.0 * Math.PI * frequency * (Math.Max(length - 1, 0) / sampleRate) + phase))
+        if (!double.IsFinite(2.0 * Math.PI * (frequency / sampleRate) * Math.Max(length - 1, 0) + phase))
             throw new ArgumentOutOfRangeException(nameof(frequency), "the oscillator phase (2 pi rate)(n / sample_rate) overflows");
     }
 
@@ -67,10 +68,10 @@ public static partial class Dsp
         if (!double.IsFinite(phase))
             throw new ArgumentOutOfRangeException(nameof(phase), "phase must be finite");
         CheckLfoPhase(frequency, sampleRate, length, phase);
-        double w = 2.0 * Math.PI * frequency;
+        double w = 2.0 * Math.PI * (frequency / sampleRate);
         var c = new double[length];
         for (int n = 0; n < length; n++)
-            c[n] = Math.Cos(w * (n / sampleRate) + phase);
+            c[n] = Math.Cos(w * n + phase);
         return c;
     }
 
@@ -405,12 +406,14 @@ public static partial class Dsp
         if (length == 0)
             throw new ArgumentException("samples must not be empty", nameof(length));
         CheckLfoPhase(rate, sampleRate, length, 0);
-        double w = 2.0 * Math.PI * rate;
+        // Everything as a ratio to fs: n/fs overflows at a subnormal rate, 2πf and πfc near
+        // 2^1023, and a subnormal fc keeps too few bits.
+        double w = 2.0 * Math.PI * (rate / sampleRate);
+        double nl = low / sampleRate, nh = high / sampleRate;
         var c = new double[length];
         for (int n = 0; n < length; n++)
         {
-            double fc = low + (high - low) * ((1 - Math.Cos(w * (n / sampleRate))) / 2);
-            double t = Math.Tan(Math.PI * (fc / sampleRate)); // πfc alone can overflow
+            double t = Math.Tan(Math.PI * (nl + (nh - nl) * ((1 - Math.Cos(w * n)) / 2)));
             c[n] = (t - 1) / (t + 1);
         }
         return c;
@@ -452,12 +455,13 @@ public static partial class Dsp
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
         double[] y = new double[samples.Length];
+        double nu = rate / sampleRate; // rate/fs first: n/fs overflows at a subnormal rate
         for (int n = 0; n < y.Length; n++)
         {
             double v = samples[n];
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
-            double t = rate * (n / sampleRate);
+            double t = nu * n;
             y[n] = t - Math.Floor(t) < duty ? v : 0.0;
         }
         return y;

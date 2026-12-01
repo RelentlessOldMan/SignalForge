@@ -17,7 +17,9 @@ both languages must build the argument the same way as the tone (`tone`, convent
   - Real or complex in, the same kind out.
 - **The value.**
   - `y[n] = x[n]·cos(2π·f·(n/fs) + φ)`, with `n` from 0.
-  - The argument is built as for `tone`: `(2π·f)·(n/fs) + φ`, in that order.
+  - The argument is built as for `tone`: `(2π·f)·(n/fs) + φ`, in that order. Amended
+    2026-11-30, as for `tone`: computed as `(2π·(f/fs))·n + φ`, since `n/fs` overflowed at a
+    subnormal rate and `2π·f` near 2^1023; the same for every effect's oscillator.
   - A complex sample is scaled part by part by the real carrier.
 - **The rules.**
   - `sample_rate` must be finite and `> 0`.

@@ -74,12 +74,37 @@ def err(cid, why, **args):
                   "error": "invalid_argument", "source": why})
 
 
-err("rate_overflows", "2 pi rate overflows: the oscillator phase (2 pi rate)(n/fs) is not finite", rate=1e308)
+err("rate_overflows", "the oscillator phase (2 pi rate/fs) n is not finite at n = 3: "
+    "2 pi (1e308/8) 3 overflows", rate=1e308, samples=[1.0] * 4)
 err("phase_overflows", "(2 pi rate)((N - 1)/fs) overflows: the oscillator phase is not finite at the last sample", sample_rate=5e-324)
 err("mix_high", "mix must be at most 1", mix=1.5)
 err("mix_negative", "mix must be at least 0", mix=-0.25)
 err("depth_above_delay", "depth must be at most delay", depth=3.0)
 err("empty", "samples must not be empty", samples=[])
+
+# Scale invariance: rate and fs times a power of 2 move neither rate/fs nor the output. At a
+# subnormal rate n/fs overflowed; near 2^1023, 2 pi rate did (the phase itself is finite).
+def scaled(src, cid, k, why):
+    c = next(c for c in cases if c["id"] == f"flanger.{src}")
+    a = c["args"]
+    args = dict(a, rate=math.ldexp(a["rate"], k), sample_rate=math.ldexp(a["sample_rate"], k))
+    assert all(math.ldexp(v, -k) == a[n] for n, v in args.items() if n not in ("samples",)
+               and isinstance(v, float) and v != a[n]), "scaling must be exact"
+    cases.append({**c, "id": f"flanger.{cid}", "args": args,
+                  "source": f"flanger.{src} with rate and fs times {why}: only rate/fs matters"})
+
+
+def top(c):
+    return 1024 - math.frexp(c["args"]["sample_rate"])[1]
+
+
+scaled("wet", "subnormal_rate", -1060, "2^-1060")
+big = next((c for c in cases if "expected" in c
+           and math.isinf(2 * math.pi * math.ldexp(c["args"]["rate"], top(c)))), None)
+if big is not None:  # none of the cases has rate/fs large enough
+    scaled(big["id"].split(".", 1)[1], "huge_rate", top(big),
+           "a power of 2, fs just under 2^1024")
+
 
 doc = {
     "schema": 1,

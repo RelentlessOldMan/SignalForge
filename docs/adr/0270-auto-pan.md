@@ -16,7 +16,8 @@ as the ring modulator and tremolo carrier (ADR 0260), so all three share one con
   - C#: `Dsp.AutoPan(samples, rate, depth, sampleRate, law = PanLaw.ConstantPower)`.
   - Real samples only.
 - **The value.**
-  - `p[n] = depth·cos((2π·rate)·(n/fs))`, evaluated in that order.
+  - `p[n] = depth·cos((2π·rate)·(n/fs))`, evaluated in that order; amended 2026-11-30 to
+    `depth·cos((2π·(rate/fs))·n)` (ADR 0260).
   - The gains at `p[n]` follow the panner's law:
     - constant power: `θ = (p + 1)·(π/4)`, `gL = cos θ`, `gR = sin θ`;
     - linear: `gL = (1 − p)/2`, `gR = (1 + p)/2`.

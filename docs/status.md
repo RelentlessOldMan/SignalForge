@@ -4860,6 +4860,18 @@ Updated with every chunk of work. Dates are absolute.
   bin 2 of 16 shifted by `fs/2` with `fs = 2^1023`.
   Python 13033 passed, 2 skipped; .NET 11087 passed; conformance 8252/8252 in both. Version
   2026.11.30.57.
+
+- 2026-11-30: the LFO effects (ring modulator, tremolo, vibrato, chorus, flanger, phaser,
+  slicer, auto-pan) formed their phase as `(2π·rate)·(n/fs)`: at a subnormal rate `n/fs`
+  overflowed (NaN from the second sample, or the phase check refused it), and near 2^1023
+  `2π·rate` overflowed although the phase itself was finite, so the check raised. The phaser
+  also swept a subnormal `fc`, which kept too few bits. Both languages now form
+  `(2π·(rate/fs))·n` and the phaser sweeps `fc/fs` (conventions: Ring modulator, Phaser,
+  Slicer). 13 vectors scale existing cases by a power of 2 (every effect at a subnormal rate;
+  ring modulator, tremolo, vibrato, phaser and auto-pan with `fs` just under 2^1024). The
+  `rate_overflows` error cases had a finite phase, so each now overflows for real.
+  Python 13048 passed, 2 skipped; .NET 11102 passed; conformance 8267/8267 in both. Version
+  2026.11.30.58.
 ## Not built
 
 

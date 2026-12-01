@@ -3199,9 +3199,10 @@ def _vibrato_args(
 
 
 def _check_lfo_phase(f: float, fs: float, size: int, phase: float = 0.0) -> None:
-    # The phase (2 pi f)(n/fs) + phase is linear in n, so finite at the last sample means finite
-    # everywhere (conventions: Ring modulator).
-    if not math.isfinite(2.0 * math.pi * f * (max(size - 1, 0) / fs) + phase):
+    # The phase (2 pi (f/fs)) n + phase is linear in n, so finite at the last sample means finite
+    # everywhere (conventions: Ring modulator). f/fs first: n/fs overflows at a subnormal rate and
+    # 2 pi f near 2^1023.
+    if not math.isfinite(2.0 * math.pi * (f / fs) * max(size - 1, 0) + phase):
         raise ValueError("the oscillator phase (2 pi rate)(n / sample_rate) overflows")
 
 
@@ -3210,7 +3211,7 @@ def _vibrato_read(
 ) -> NDArray[Any]:
     _check_lfo_phase(f, fs, x.size, phase)
     n = np.arange(x.size)
-    d = dl + dp * np.cos(2.0 * np.pi * f * (n / fs) + phase)
+    d = dl + dp * np.cos(2.0 * np.pi * (f / fs) * n + phase)
     p = n - d
     i = np.floor(p).astype(np.int64)
     frac = p - i
@@ -3327,11 +3328,13 @@ def phaser(
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
     _check_lfo_phase(f, fs, x.size)
-    w = 2.0 * math.pi * f
+    # Everything as a ratio to fs: n/fs overflows at a subnormal rate, 2 pi f and pi fc near
+    # 2^1023, and a subnormal fc keeps too few bits.
+    w = 2.0 * math.pi * (f / fs)
+    nl, nh = lo / fs, hi / fs
     c = []
     for n in range(x.size):
-        fc = lo + (hi - lo) * ((1 - math.cos(w * (n / fs))) / 2)
-        t = math.tan(math.pi * (fc / fs))  # fc/fs first: pi fc can overflow
+        t = math.tan(math.pi * (nl + (nh - nl) * ((1 - math.cos(w * n)) / 2)))
         c.append((t - 1) / (t + 1))
     if np.iscomplexobj(x):
         wet: NDArray[Any] = _phaser_chain(x.real.tolist(), c, ns) + 1j * _phaser_chain(
@@ -3358,7 +3361,7 @@ def tremolo(
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
     _check_lfo_phase(f, fs, x.size)
-    c = np.cos(2.0 * np.pi * f * (np.arange(x.size) / fs))
+    c = np.cos(2.0 * np.pi * (f / fs) * np.arange(x.size))
     y: NDArray[Any] = x * (1 - d * (1 - c) / 2)
     return y
 
@@ -3374,7 +3377,7 @@ def slicer(samples: ArrayLike, rate: float, duty: float, sample_rate: float) -> 
         raise ValueError("duty must be in [0, 1]")
     fs = _rate(sample_rate)
     x = _mono(samples)
-    t = f * (np.arange(x.size) / fs)
+    t = (f / fs) * np.arange(x.size)  # f/fs first: n/fs overflows at a subnormal rate
     y: NDArray[np.float64] = np.where(t - np.floor(t) < d, x, 0.0)
     return y
 
@@ -3444,7 +3447,7 @@ def ring_modulate(
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
     _check_lfo_phase(f, fs, x.size, ph)
-    arg = 2.0 * np.pi * f * (np.arange(x.size) / fs) + ph
+    arg = 2.0 * np.pi * (f / fs) * np.arange(x.size) + ph
     y: NDArray[Any] = x * np.cos(arg)
     return y
 
@@ -3609,8 +3612,8 @@ def auto_pan(
     _check_law(law)
     x = _mono(samples)
     _check_lfo_phase(f, fs, x.size)
-    w = 2.0 * math.pi * f
-    gains = [_pan_gains(d * math.cos(w * (n / fs)), law) for n in range(x.size)]
+    w = 2.0 * math.pi * (f / fs)
+    gains = [_pan_gains(d * math.cos(w * n), law) for n in range(x.size)]
     g = np.array(gains, dtype=np.float64).reshape(x.size, 2)
     return LeftRight(x * g[:, 0], x * g[:, 1])
 

@@ -60,6 +60,8 @@ add("fixed", X, 1, 0.5, 0.5, 3.0, 8.0, 1.0, "one fixed allpass at fs/16, wet onl
 add("swept", [0.3, -0.7, 1.1, 0.4, -0.9, 0.2, 0.8, -0.6, 0.5, 1.3, -0.1, 0.05],
     4, 0.2, 3.5, 0.9, 10.0, 0.5, "4 stages swept 0.2 to 3.5 Hz at 0.9 Hz, fs 10 Hz, mix 1/2")
 add("dry", X, 3, 1.0, 3.0, 1.0, 8.0, 0.0, "mix 0: the dry signal")
+add("swept_dyadic", X, 2, 1.0, 3.0, 1.5, 8.0, 0.5,
+    "2 stages swept 1 to 3 Hz at 1.5 Hz, fs 8, mix 1/2: every argument dyadic")
 # With low = high the cutoff is exact and the allpass depends only on fc/fs: fc = 49 * 2^1017,
 # fs = 7 * 2^1021 is the fc = 49, fs = 112 design (pi fc alone overflows).
 cases.append({"id": "phaser.huge_rate", "op": "phaser",
@@ -87,7 +89,8 @@ def err(cid, why, **args):
                   "error": "invalid_argument", "source": why})
 
 
-err("rate_overflows", "2 pi rate overflows: the oscillator phase (2 pi rate)(n/fs) is not finite", rate=1e308)
+err("rate_overflows", "the oscillator phase (2 pi rate/fs) n is not finite at n = 3: "
+    "2 pi (1e308/8) 3 overflows", rate=1e308, samples=[1.0] * 4)
 err("phase_overflows", "(2 pi rate)((N - 1)/fs) overflows: the oscillator phase is not finite at the last sample: 2 pi 1e307 times 31/8", samples=[1.0] * 32, rate=1e307)
 err("stages_zero", "stages must be at least 1", stages=0)
 err("low_zero", "low must be positive", low=0.0)
@@ -95,6 +98,31 @@ err("high_below_low", "high must be at least low", low=3.0, high=2.0)
 err("high_nyquist", "high must be below fs/2", high=4.0)
 err("mix_negative", "mix must be at least 0", mix=-0.5)
 err("empty", "samples must not be empty", samples=[])
+
+# Scale invariance: rate and fs times a power of 2 move neither rate/fs nor the output. At a
+# subnormal rate n/fs overflowed; near 2^1023, 2 pi rate did (the phase itself is finite).
+def scaled(src, cid, k, why):
+    c = next(c for c in cases if c["id"] == f"phaser.{src}")
+    a = c["args"]
+    args = dict(a, rate=math.ldexp(a["rate"], k), sample_rate=math.ldexp(a["sample_rate"], k),
+                low=math.ldexp(a["low"], k), high=math.ldexp(a["high"], k))
+    assert all(math.ldexp(v, -k) == a[n] for n, v in args.items() if n not in ("samples",)
+               and isinstance(v, float) and v != a[n]), "scaling must be exact"
+    cases.append({**c, "id": f"phaser.{cid}", "args": args,
+                  "source": f"phaser.{src} with rate, low, high and fs times {why}: only the ratios to fs matter"})
+
+
+def top(c):
+    return 1024 - math.frexp(c["args"]["sample_rate"])[1]
+
+
+scaled("swept_dyadic", "subnormal_rate", -1060, "2^-1060")
+big = next((c for c in cases if "expected" in c
+           and math.isinf(2 * math.pi * math.ldexp(c["args"]["rate"], top(c)))), None)
+if big is not None:  # none of the cases has rate/fs large enough
+    scaled(big["id"].split(".", 1)[1], "huge_lfo_rate", top(big),
+           "a power of 2, fs just under 2^1024")
+
 
 doc = {
     "schema": 1,
