@@ -21,10 +21,12 @@ Updated with every chunk of work. Dates are absolute.
      `gcc_phat` at -1e308 is not a bug (`x` becomes a negative impulse, so every lag is 0 or
      -1 and the largest is a tie between rounding residues). Neither is
      `instantaneous_frequency` (where a huge impulse's analytic signal is exactly 0, the
-     phase comes from samples below the FFT's rounding). Not yet triaged:
-     `power_frequency_offset` and NaN results in `ofdm_demodulate`. The rest were rounding
-     at 1e291 against values near 1e307, or the
-     bootstrap's random draws, which differ by language.
+     phase comes from samples below the FFT's rounding), nor `power_frequency_offset` (one
+     huge symbol leaves `|W|²` flat to 2^-1200; uniform scaling to 2^±300 gives the right
+     offset). `ofdm_demodulate`'s NaN did not reproduce with one 1e308 sample: both languages
+     agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
+     bootstrap's random draws, which differ by language. If the probe is rerun, record which
+     case and argument gave each NaN.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
