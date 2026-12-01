@@ -40,21 +40,25 @@ def power_stats(samples: ArrayLike) -> PowerStats:
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    # Divided by 2^e first, exactly, so no square or sum leaves the doubles (ADR 0654).
+    e = spectral._largest_exponent(np.concatenate([np.real(x), np.imag(x)]))
+    x = spectral._parts_ldexp(x, -e)
     p = x.real * x.real + x.imag * x.imag if np.iscomplexobj(x) else x * x
-    mean_power = float(np.mean(p))
+    mean = float(np.mean(p))
     peak_index = int(np.argmax(p))
-    peak_power = float(p[peak_index])
-    papr_db = 10.0 * float(np.log10(peak_power / mean_power)) if mean_power > 0 else float("nan")
-    return PowerStats(
-        num_samples=int(x.shape[0]),
-        mean_power=mean_power,
-        rms=float(np.sqrt(mean_power)),
-        peak_power=peak_power,
-        peak_amplitude=float(np.sqrt(peak_power)),
-        peak_index=peak_index,
-        papr_db=papr_db,
-        dc=complex(np.mean(x)),
-    )
+    peak = float(p[peak_index])
+    papr_db = 10.0 * float(np.log10(peak / mean)) if mean > 0 else float("nan")
+    with np.errstate(over="ignore"):
+        return PowerStats(
+            num_samples=int(x.shape[0]),
+            mean_power=float(np.ldexp(mean, 2 * e)),
+            rms=float(np.ldexp(np.sqrt(mean), e)),
+            peak_power=float(np.ldexp(peak, 2 * e)),
+            peak_amplitude=float(np.ldexp(np.sqrt(peak), e)),
+            peak_index=peak_index,
+            papr_db=papr_db,
+            dc=complex(spectral._parts_ldexp(np.asarray(np.mean(x)), e)),
+        )
 
 
 @dataclass(frozen=True)

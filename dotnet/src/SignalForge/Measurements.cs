@@ -573,14 +573,20 @@ public static partial class Measurements
     {
         if (samples.IsEmpty)
             throw new ArgumentException("needs at least one sample", nameof(samples));
+        double top = 0;
+        foreach (Complex x in samples)
+        {
+            if (!(double.IsFinite(x.Real) && double.IsFinite(x.Imaginary)))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+            top = Math.Max(top, Math.Max(Math.Abs(x.Real), Math.Abs(x.Imaginary)));
+        }
+        int e = PowerStatsExponent(top);
         double sum = 0, peak = -1;
         int peakIndex = 0;
         Complex dc = Complex.Zero;
         for (int i = 0; i < samples.Length; i++)
         {
-            Complex x = samples[i];
-            if (!(double.IsFinite(x.Real) && double.IsFinite(x.Imaginary)))
-                throw new ArgumentException("samples must be finite", nameof(samples));
+            Complex x = new(Math.ScaleB(samples[i].Real, -e), Math.ScaleB(samples[i].Imaginary, -e));
             double p = x.Real * x.Real + x.Imaginary * x.Imaginary;
             sum += p;
             dc += x;
@@ -590,7 +596,7 @@ public static partial class Measurements
                 peakIndex = i;
             }
         }
-        return Build(samples.Length, sum, peak, peakIndex, dc);
+        return Build(samples.Length, sum, peak, peakIndex, dc, e);
     }
 
     /// <summary>Mean power, RMS, peak, PAPR and DC of real samples (at least one).</summary>
@@ -598,13 +604,19 @@ public static partial class Measurements
     {
         if (samples.IsEmpty)
             throw new ArgumentException("needs at least one sample", nameof(samples));
+        double top = 0;
+        foreach (double x in samples)
+        {
+            if (!double.IsFinite(x))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+            top = Math.Max(top, Math.Abs(x));
+        }
+        int e = PowerStatsExponent(top);
         double sum = 0, peak = -1, dc = 0;
         int peakIndex = 0;
         for (int i = 0; i < samples.Length; i++)
         {
-            double x = samples[i];
-            if (!double.IsFinite(x))
-                throw new ArgumentException("samples must be finite", nameof(samples));
+            double x = Math.ScaleB(samples[i], -e);
             double p = x * x;
             sum += p;
             dc += x;
@@ -614,14 +626,21 @@ public static partial class Measurements
                 peakIndex = i;
             }
         }
-        return Build(samples.Length, sum, peak, peakIndex, dc);
+        return Build(samples.Length, sum, peak, peakIndex, dc, e);
     }
 
-    private static PowerStats Build(int n, double sum, double peak, int peakIndex, Complex dcSum)
+    // The samples are divided by 2^e first, exactly, so no square or sum leaves the doubles
+    // (ADR 0654); 2^e <= top < 2^(e + 1), 0 for all-zero samples.
+    private static int PowerStatsExponent(double top) => top > 0 ? Math.ILogB(top) : 0;
+
+    private static PowerStats Build(int n, double sum, double peak, int peakIndex, Complex dcSum, int e)
     {
         double mean = sum / n;
         double papr = mean > 0 ? 10.0 * Math.Log10(peak / mean) : double.NaN;
-        return new PowerStats(n, mean, Math.Sqrt(mean), peak, Math.Sqrt(peak), peakIndex, papr, dcSum / n);
+        Complex dc = dcSum / n;
+        return new PowerStats(n, Math.ScaleB(mean, 2 * e), Math.ScaleB(Math.Sqrt(mean), e),
+            Math.ScaleB(peak, 2 * e), Math.ScaleB(Math.Sqrt(peak), e), peakIndex, papr,
+            new Complex(Math.ScaleB(dc.Real, e), Math.ScaleB(dc.Imaginary, e)));
     }
 
     /// <summary>

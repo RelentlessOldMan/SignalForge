@@ -7,9 +7,8 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Both languages, whole array arguments times 2^-540 (2026-11-30; squares underflow, the
-     values do not): `power_stats` gives `peak_amplitude` 0, `peak_index` 0 and `papr_db` NaN
-     (the peak should be found on the values, not their squares); `coherence`,
-     `complex_cross_spectra` H1 and `energy_separation` give NaN where they are scale-free.
+     values do not): `coherence`, `complex_cross_spectra` H1 and `energy_separation` give NaN
+     where they are scale-free (`power_stats`, the same probe, done: ADR 0654).
      Python probe, C# confirmed on one case each. Also triage the same probe at 2^+540 (the
      probe script overflowed in `math.ldexp` before finishing) and its zero flags: most are
      absolute thresholds, results proportional to a square, or Hz scaled alone.
@@ -4977,6 +4976,13 @@ Updated with every chunk of work. Dates are absolute.
   are now times `2^−e` and `μ` times `2^e` again. Three vectors (`f_test_length_two_*`).
   Python 13086 passed, 2 skipped; .NET 11141 passed; conformance 8300/8300 in both. Version
   2026.11.30.70.
+
+- **Power statistics scaled by a power of 2** (ADR 0654): squares underflowed with samples near
+  `2^−540` (peak amplitude and index 0, PAPR NaN in both languages) and overflowed near the top
+  of the doubles (RMS, peak amplitude and DC `+∞`). Samples are now times `2^−e` first, and the
+  results scaled back. Three vectors (`power_stats.tiny_sine`, `huge_real`, `huge_complex`).
+  Python 13089 passed, 2 skipped; .NET 11144 passed; conformance 8303/8303 in both. Version
+  2026.11.30.71.
 
 ## Not built
 

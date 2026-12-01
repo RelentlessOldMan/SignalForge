@@ -180,6 +180,10 @@ rule for code not written yet.
   **(implemented)**
 - **PAPR** is `10·log10(peak power / mean power)` in dB. A constant-envelope signal (complex tone,
   ±1 square) has 0 dB; a real sine has 3.0103 dB. **(implemented)**
+- **Power statistics** (`power_stats`, C# `Measurements.PowerStats`) first multiply the samples
+  by `2^−e`, both parts, with `2^e ≤` the largest part `< 2^(e + 1)`; PAPR and peak index come
+  from the scaled samples, RMS, peak amplitude and DC times `2^e`, powers times `2^(2e)`: `+∞`
+  past the doubles, 0 below them ([ADR 0654](adr/0654-power-stats-scaled.md)). **(implemented)**
 - **Single-tone frequency (Kay)** ([ADR 0123](adr/0123-kay-frequency.md);
   `kay_frequency(samples, sample_rate)`, C# `Measurements.KayFrequency`): `Δ_n = atan2` of
   `z_n = x[n+1]·conj x[n]`, written `(ac + bd) + i(bc − ad)`, for `n = 0 … N − 2`; weights
