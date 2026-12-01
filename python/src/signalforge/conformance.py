@@ -460,6 +460,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "goertzel": spectral.goertzel,
     "music_pseudospectrum": spectral.music_pseudospectrum,
     "min_norm_pseudospectrum": spectral.min_norm_pseudospectrum,
+    "eigenvector_pseudospectrum": spectral.eigenvector_pseudospectrum,
     "esprit_frequencies": spectral.esprit_frequencies,
     "correlation_eigenvalues": spectral.correlation_eigenvalues,
     "signal_count_selection": spectral.signal_count_selection,

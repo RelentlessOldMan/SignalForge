@@ -671,6 +671,7 @@ from .spectral import (
     dct,
     delta,
     dpss_tapers,
+    eigenvector_pseudospectrum,
     esprit_frequencies,
     fft,
     fft_frequencies,
@@ -810,7 +811,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.16"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.1.17"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1084,6 +1085,7 @@ __all__ = [
     "duck",
     "early_decay_time",
     "eberhardt_index",
+    "eigenvector_pseudospectrum",
     "elliptic_bandpass",
     "elliptic_bandstop",
     "elliptic_highpass",

@@ -5166,6 +5166,14 @@ Updated with every chunk of work. Dates are absolute.
   forward-backward record whose one noise vector is symmetric, so the value is `+inf` exactly
   and each language gives 1 over its rounding (about `1e30`). The 34 records with fewer
   snapshots than `p` differ in MUSIC as well (rank below `p`, not specified).
+- **Eigenvector pseudospectrum** (2026-12-01, [ADR 0677](adr/0677-eigenvector-pseudospectrum.md)):
+  `eigenvector_pseudospectrum`, Johnson's `1/Σ|e(f)ᴴ v_k|²/λ_k` over the noise eigenpairs, in
+  sample units squared, weighted by `λ_min/λ_k` so a subnormal `λ_k` cannot overflow `1/λ_k`.
+  26 vectors from a stdlib Jacobi eigensolver on `R`'s real embedding, with the `m = 2` closed
+  forms. Parity probe: 231 of 232 full-rank records agree within `10⁻⁹`, the other at `fs/2`
+  (min-norm's symmetric noise vector, `+inf` exactly); rank below `p` differs as for MUSIC.
+  Python 13443 passed, 2 skipped; .NET 11499 passed; conformance 8608/8608 in both. Version
+  2026.12.1.17.
 
 ## Not built
 
@@ -5200,6 +5208,10 @@ make them agree; the conventions entry says so. Closed 2026-12-01 rather than fi
 
 ## Lessons
 
+- 2026-12-01: After a C# mutant, restore the file so its write time is newer than the build:
+  a copy restored from a backup keeps the backup's older time, MSBuild then keeps the mutant's
+  binaries, and later runs test the mutant (a parity probe of the eigenvector pseudospectrum
+  failed on every record until the source was touched).
 - 2026-11-30: .NET's `double.LogP1` and `double.ExpM1` are not accurate near 0; use
   `Spectral.LogP1` and `Spectral.ExpM1`.
 

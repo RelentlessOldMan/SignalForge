@@ -152,6 +152,66 @@ public static partial class Spectral
         return result;
     }
 
+    /// <summary>Johnson's eigenvector-method pseudospectrum <c>1 / Σ |e(f)ᴴ v_k|²/λ_k</c> over the noise eigenpairs
+    /// of the <paramref name="order"/>-sample snapshot correlation matrix of real samples, at each frequency
+    /// (conventions: eigenvector pseudospectrum; ADR 0677).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="numSignals">Complex exponentials in the signal (a real tone is two), from 1 to
+    /// <paramref name="order"/> − 1.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One value per frequency in sample units squared; +∞ where the sum is 0 or the value overflows.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the smallest noise eigenvalue is not
+    /// positive.</exception>
+    public static double[] EigenvectorPseudospectrum(ReadOnlySpan<double> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int numSignals, int order, bool forwardBackward = false) =>
+        EigenvectorPseudospectrum((ReadOnlySpan<Complex>)ToComplex(samples), sampleRate, frequencies, numSignals, order, forwardBackward);
+
+    /// <summary>Johnson's eigenvector-method pseudospectrum <c>1 / Σ |e(f)ᴴ v_k|²/λ_k</c> over the noise eigenpairs
+    /// of the <paramref name="order"/>-sample snapshot correlation matrix of complex samples, at each frequency
+    /// (conventions: eigenvector pseudospectrum; ADR 0677).</summary>
+    /// <param name="samples">Finite samples, not all 0, at least <paramref name="order"/>.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="frequencies">Frequencies in Hz, finite, at least one.</param>
+    /// <param name="numSignals">Complex exponentials in the signal, from 1 to
+    /// <paramref name="order"/> − 1.</param>
+    /// <param name="order">Snapshot length, at least 2 and at most the number of samples.</param>
+    /// <param name="forwardBackward">Add <c>J R̄ J</c> to the correlation matrix.</param>
+    /// <returns>One value per frequency in sample units squared; +∞ where the sum is 0 or the value overflows.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the smallest noise eigenvalue is not
+    /// positive.</exception>
+    public static double[] EigenvectorPseudospectrum(ReadOnlySpan<Complex> samples, double sampleRate, ReadOnlySpan<double> frequencies,
+        int numSignals, int order, bool forwardBackward = false)
+    {
+        double top = CheckSubspace(samples, sampleRate, numSignals, order);
+        CheckFrequencies(frequencies);
+        int m = order, e = Math.ILogB(top); // CorrelationEigen divided the samples by 2^e
+        var (values, vectors) = CorrelationEigen(samples, top, order, forwardBackward);
+        int[] idx = [.. Enumerable.Range(0, m).OrderBy(k => values[k])];
+        double low = values[idx[0]];
+        if (!(low > 0))
+            throw new ArgumentException("a noise eigenvalue is not positive (ADR 0677)", nameof(samples));
+        var result = new double[frequencies.Length];
+        var steer = new Complex[m];
+        for (int fi = 0; fi < frequencies.Length; fi++)
+        {
+            ConjugateSteering(frequencies[fi], sampleRate, steer);
+            double sum = 0;
+            for (int k = 0; k < m - numSignals; k++)
+            {
+                Complex proj = Complex.Zero;
+                for (int i = 0; i < m; i++)
+                    proj += steer[i] * vectors[i, idx[k]];
+                // Weighted by λ_min/λ_k, in (0, 1]: 1/λ_k overflows for a subnormal λ_k.
+                sum += (proj.Real * proj.Real + proj.Imaginary * proj.Imaginary) * (low / values[idx[k]]);
+            }
+            result[fi] = Math.ScaleB(low / sum, 2 * e);
+        }
+        return result;
+    }
+
     /// <summary>The <paramref name="order"/> eigenvalues of the snapshot correlation matrix of the MUSIC
     /// pseudospectrum of real samples, largest first, in sample units squared: their spread separates signal
     /// from noise when choosing the signal count (conventions: correlation eigenvalues; ADR 0672).</summary>

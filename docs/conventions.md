@@ -2124,6 +2124,20 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   leaves unspecified, `u₁ᴴ P u₁` within rounding of 0, and values that are `+inf` exactly but
   come out as 1 over rounding (a tone of noise-free samples; `fs/2` for real samples with
   forward-backward and one symmetric noise vector, `m` even). **(implemented)**
+- **Eigenvector pseudospectrum** ([ADR 0677](adr/0677-eigenvector-pseudospectrum.md);
+  `eigenvector_pseudospectrum(samples, sample_rate, frequencies, num_signals, order, *,
+  forward_backward=False)`, C# `Spectral.EigenvectorPseudospectrum`): Johnson's eigenvector
+  method. Arguments, checks, `R`, the noise eigenvectors `v_k` and `e(f)` as for the MUSIC
+  pseudospectrum, and `λ_k` their eigenvalues in the units of the correlation eigenvalues
+  (sample units squared). The value is `1 / Σ_k |e(f)ᴴ v_k|²/λ_k`, in sample units squared,
+  `+inf` where the sum is 0 or the value overflows; computed from the scaled samples as
+  `λ_min / Σ_k |e(f)ᴴ v_k|²(λ_min/λ_k)`, each ratio in `(0, 1]`, times `4^e` (`1/λ_k` itself
+  overflows for a subnormal `λ_k`). A smallest noise eigenvalue that is not positive is
+  `invalid_argument`. Not specified: what the MUSIC entry leaves unspecified, a smallest noise
+  eigenvalue within rounding of 0 (an error, or a value from rounding noise), and a quotient
+  that overflows before the `4^e` (a sum below `λ_min/2^1024`, at an exact null), and values
+  that are `+inf` exactly but come out as 1 over rounding, as for the minimum-norm
+  pseudospectrum. **(implemented)**
 - **AR model PSD** ([ADR 0223](adr/0223-ar-psd.md); `ar_psd(coefficients, error, sample_rate,
   nfft, *, one_sided=None)`, C# `Spectral.ArPsd`): two-sided `σ²/(fs·|A_k|²)`,
   `A_k = Σ a_j e^(−2πi jk/M)`, `M = nfft`, folded as Welch. `nperseg = M`, `num_segments = 1`,

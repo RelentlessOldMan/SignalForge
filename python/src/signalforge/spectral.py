@@ -2914,6 +2914,32 @@ def min_norm_pseudospectrum(
         return np.asarray(r * r, dtype=np.float64)
 
 
+def eigenvector_pseudospectrum(
+    samples: ArrayLike,
+    sample_rate: float,
+    frequencies: ArrayLike,
+    num_signals: int,
+    order: int,
+    *,
+    forward_backward: bool = False,
+) -> NDArray[np.float64]:
+    """Johnson's eigenvector-method pseudospectrum ``1 / sum |e(f)^H v_k|^2 / lambda_k`` over the
+    noise eigenpairs of the ``order``-sample snapshot correlation matrix, in sample units
+    squared (conventions: eigenvector pseudospectrum; ADR 0677)."""
+    x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
+    steer = _conjugate_steering(frequencies, fs, m)
+    r, e = _scaled_correlation(x, m, forward_backward)
+    lam, vecs = np.linalg.eigh(r)
+    low = float(lam[0])
+    if not low > 0:
+        raise ValueError("a noise eigenvalue is not positive (ADR 0677)")
+    proj = steer @ vecs[:, : m - p]
+    # Weighted by lambda_min/lambda_k, in (0, 1]: 1/lambda_k overflows for a subnormal lambda_k.
+    s = (proj.real**2 + proj.imag**2) @ (low / lam[: m - p])
+    with np.errstate(divide="ignore", over="ignore"):
+        return np.asarray(np.ldexp(low / s, 2 * e), dtype=np.float64)
+
+
 def sliding_dft(samples: ArrayLike, length: int, k: int) -> NDArray[np.complex128]:
     """DFT bin ``k`` of the ``length`` samples ending at each sample, zeros before the start, by
     the sliding-DFT recursion (conventions: Sliding DFT; ADR 0231)."""
