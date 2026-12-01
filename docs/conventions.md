@@ -1820,8 +1820,9 @@ rule for code not written yet.
 - **Modulation transfer function** ([ADR 0176](adr/0176-modulation-transfer.md);
   `modulation_transfer(impulse_response, sample_rate, frequencies)`, C#
   `Measurements.ModulationTransfer`): `m(F) = |Σ |h[n]|² e^{−j2πF n/fs}| / Σ |h[n]|²` from
-  index 0, the phase `2π·(F/fs)·n` in double without reduction (the ratio first: `2π·F` can
-  overflow or round to a subnormal); one value per frequency, in order.
+  index 0, the phase `2π·q·n`, `q = fmod(F, fs)/fs`, the exact remainder first
+  ([ADR 0666](adr/0666-frequency-exact-remainder.md): `2π·F` can overflow or round to a
+  subnormal, and `F/fs` can overflow); one value per frequency, in order.
   Frequencies finite and `≥ 0` (above `fs/2` allowed), non-empty; response real or complex,
   finite, not empty, not all zero; `fs` finite and positive. **(implemented)**
 - **Lateral energy fraction** ([ADR 0175](adr/0175-lateral-fraction.md); `lateral_fraction(omni,
@@ -2045,8 +2046,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
 - **Goertzel** ([ADR 0224](adr/0224-goertzel.md); `goertzel(samples, sample_rate, frequencies)`,
   C# `Spectral.Goertzel`): unscaled DTFT `X(f) = Σ x[n] e^(−2πi f n/fs)`, `n` from 0 (equal to FFT
   bin `k` at `f = k fs/N`); `s[n] = x[n] + 2cos ω s[n−1] − s[n−2]`,
-  `X = e^(−iω(N−1))(s[N−1] − e^(−iω) s[N−2])`, `ω = 2π·(f/fs)` from the ratio
-  (`2πf` alone can overflow or round to a subnormal). Any finite frequency. Finite, non-empty
+  `X = e^(−iω(N−1))(s[N−1] − e^(−iω) s[N−2])`, `ω = 2π·fmod(f, fs)/fs`, the exact remainder
+  first ([ADR 0666](adr/0666-frequency-exact-remainder.md): `2πf` alone can overflow or round to
+  a subnormal, and `f/fs` can overflow). Any finite frequency. Finite, non-empty
   samples and frequencies; sample rate positive and finite. **(implemented)**
 - **MUSIC pseudospectrum** ([ADR 0664](adr/0664-music-pseudospectrum.md);
   `music_pseudospectrum(samples, sample_rate, frequencies, num_signals, order, *,
@@ -3211,7 +3213,9 @@ Decided in [ADR 0010](adr/0010-fir-design-streaming.md). Python: `signalforge.ds
     `num_taps` (type III) needs the last gain to be 0 for both kinds. The even-length rule above is
     for `"filter"` only. Any other `kind` is `invalid_argument`.
 
-  `H(f) = Σ h[n]·e^(−j2π·f·n/fs)` at each frequency (`n` from 0, so it includes the delay).
+  `H(f) = Σ h[n]·e^(−j2π·f·n/fs)` at each frequency (`n` from 0, so it includes the delay),
+  `f/fs` taken as `fmod(f, fs)/fs`, the exact remainder
+  ([ADR 0666](adr/0666-frequency-exact-remainder.md)).
   Real taps, non-empty and finite; frequencies finite.
 - **Group delay** (`fir_group_delay(taps, frequencies, sample_rate)`,
   [ADR 0028](adr/0028-group-delay.md)): `τ(f) = −dφ/dω` in **samples** (`ω = 2πf/fs`, `φ` the
@@ -3480,7 +3484,8 @@ and `SignalForge.IirFilter`.
   by `Π Ω/√(Ω² + ω²)` (high-pass) and `ω/√(Ω² + ω²)` (low-pass) at `Ω = K tan(π·1000/fs)`, so
   the gain at 1 kHz is exactly 1. `fs` finite and `> 2000`. **(implemented)**
 - **Frequency response** (`sos_response(sos, frequencies, sample_rate)`): the complex
-  `H(f) = Π_i H_i(e^(j2π·f/fs))` at each frequency, the angle formed from the ratio `f/fs`.
+  `H(f) = Π_i H_i(e^(j2π·f/fs))` at each frequency, the angle formed from `fmod(f, fs)/fs`,
+  the exact remainder ([ADR 0666](adr/0666-frequency-exact-remainder.md)).
   Frequencies finite.
 - **Group delay** (`sos_group_delay(sos, frequencies, sample_rate)`,
   [ADR 0028](adr/0028-group-delay.md)): the sum over sections of `τ_B − τ_A`, each by the FIR

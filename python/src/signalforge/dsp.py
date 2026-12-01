@@ -1264,7 +1264,9 @@ def fir_response(
     if f.ndim != 1 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array")
     n = np.arange(h.size, dtype=np.float64)
-    return np.asarray(np.exp(-2j * np.pi * np.outer(f / fs, n)) @ h, dtype=np.complex128)
+    # the exact remainder first (ADR 0666): f/fs and (f/fs) n can overflow
+    nu = np.fmod(f, fs) / fs
+    return np.asarray(np.exp(-2j * np.pi * np.outer(nu, n)) @ h, dtype=np.complex128)
 
 
 def fir_group_delay(
@@ -1277,7 +1279,7 @@ def fir_group_delay(
     f = np.asarray(frequencies, dtype=np.float64)
     if f.ndim != 1 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array")
-    return _poly_delay(h, f / fs)
+    return _poly_delay(h, np.fmod(f, fs) / fs)  # the exact remainder first (ADR 0666)
 
 
 def _poly_delay(c: NDArray[np.float64], nu: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -2081,7 +2083,7 @@ def sos_response(
     if f.ndim != 1 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array")
     # z^-1; the angle from f/fs, so 2 pi f can neither overflow nor round to a subnormal
-    zi = np.exp(-2j * np.pi * (f / fs))
+    zi = np.exp(-2j * np.pi * (np.fmod(f, fs) / fs))  # the exact remainder first (ADR 0666)
     h = np.ones(f.size, dtype=np.complex128)
     for b0, b1, b2, a0, a1, a2 in s:
         h *= (b0 + zi * (b1 + zi * b2)) / (a0 + zi * (a1 + zi * a2))
@@ -2102,8 +2104,9 @@ def sos_group_delay(
     if f.ndim != 1 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array")
     tau = np.zeros(f.size)
+    nu = np.fmod(f, fs) / fs  # the exact remainder first (ADR 0666)
     for row in s:
-        tau += _poly_delay(row[:3], f / fs) - _poly_delay(row[3:], f / fs)
+        tau += _poly_delay(row[:3], nu) - _poly_delay(row[3:], nu)
     return tau
 
 

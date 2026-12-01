@@ -1342,7 +1342,7 @@ public static partial class Dsp
             Complex s = Complex.Zero;
             for (int n = 0; n < taps.Length; n++)
             {
-                double ph = -2 * Math.PI * (frequencies[i] / fs) * n;
+                double ph = -2 * Math.PI * (frequencies[i] % fs / fs) * n; // the exact remainder first (ADR 0666)
                 s += taps[n] * new Complex(Math.Cos(ph), Math.Sin(ph));
             }
             h[i] = s;
@@ -1364,7 +1364,7 @@ public static partial class Dsp
         {
             if (!double.IsFinite(frequencies[i]))
                 throw new ArgumentException("frequencies must be finite", nameof(frequencies));
-            tau[i] = PolyDelay(taps, frequencies[i] / fs);
+            tau[i] = PolyDelay(taps, frequencies[i] % fs / fs); // the exact remainder first (ADR 0666)
         }
         return tau;
     }
@@ -1541,7 +1541,7 @@ public static partial class Dsp
             if (!double.IsFinite(frequencies[i]))
                 throw new ArgumentException("frequencies must be finite", nameof(frequencies));
             // z^-1; the angle from f/fs, so 2πf can neither overflow nor round to a subnormal.
-            Complex zi = Complex.FromPolarCoordinates(1, -2 * Math.PI * (frequencies[i] / fs));
+            Complex zi = Complex.FromPolarCoordinates(1, -2 * Math.PI * (frequencies[i] % fs / fs)); // the exact remainder first (ADR 0666)
             Complex r = Complex.One;
             foreach (double[] c in s)
                 r *= (c[0] + zi * (c[1] + zi * c[2])) / (c[3] + zi * (c[4] + zi * c[5]));
@@ -1565,7 +1565,7 @@ public static partial class Dsp
         {
             if (!double.IsFinite(frequencies[i]))
                 throw new ArgumentException("frequencies must be finite", nameof(frequencies));
-            double nu = frequencies[i] / fs, t = 0;
+            double nu = frequencies[i] % fs / fs, t = 0; // the exact remainder first (ADR 0666)
             foreach (double[] c in s)
                 t += PolyDelay(c.AsSpan(0, 3), nu) - PolyDelay(c.AsSpan(3, 3), nu);
             tau[i] = t;

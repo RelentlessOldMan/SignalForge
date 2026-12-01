@@ -46,7 +46,8 @@ public static partial class Measurements
             double re = 0, im = 0;
             for (int n = 0; n < p.Length; n++)
             {
-                double phase = 2 * Math.PI * (frequencies[k] / sampleRate) * n; // 2πF alone can overflow or be subnormal
+                // fmod(F, fs)/fs first: 2πF can overflow or be subnormal, and F/fs (the exact remainder, ADR 0666)
+                double phase = 2 * Math.PI * (frequencies[k] % sampleRate / sampleRate) * n;
                 re += p[n] * Math.Cos(phase);
                 im += p[n] * Math.Sin(phase);
             }

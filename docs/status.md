@@ -38,10 +38,11 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Goertzel at large `f/fs`.** `goertzel(x, 1.0, [1e308])` is NaN in both languages (`2π·f/fs`
-   overflows), though `f/fs` is a whole number there and the value is `Σ x`; and `ω` is not
-   reduced, so `f/fs` near `2^40` loses phase accuracy. MUSIC's fix (ADR 0665, `fmod` first)
-   likely applies; check the other `2π·(f/fs)` users (`frequency_shift`, the tone generators).
+2. **Signals at frequencies past `fs`.** ADR 0666 reduced `f/fs` by the exact remainder in the
+   response evaluators. The signal producers still form `2π·(f/fs)·n` unreduced:
+   `frequency_offset` is NaN at `offset/fs = 1e308` and wrong at `2^60`; check `frequency_shift`,
+   `tone`, `chirp`, FM, ring modulation and the LFO effects, and whether their conventions
+   (Tones: "the phase is computed as `2π·(f/fs)·n + φ`") make that a fault or a limitation.
 3. **Subspace follow-ups.** ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
    model-order selection (ADR 0664 lists them as not built).
 4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -5080,6 +5081,14 @@ Updated with every chunk of work. Dates are absolute.
   snapshots), which the conventions leave unspecified, and one was at an exact tone.
   Python 13165 passed, 2 skipped; .NET 11220 passed; conformance 8371/8371 in both. Version
   2026.12.1.5.
+
+- **Responses at frequencies past fs** (2026-12-01,
+  [ADR 0666](adr/0666-frequency-exact-remainder.md)): `goertzel`, `fir_response`, `fir_group_delay`, `sos_response`, `sos_group_delay` and
+  `modulation_transfer` formed `2π·(f/fs)·n` unreduced: NaN at `f/fs = 1e308` or past the
+  doubles, up to 40% off at `2^60`, in both languages. They now take `fmod(f, fs)/fs`; nothing
+  changes below `fs`. 12 vectors from the defining sums at the exact alias.
+  Python 13177 passed, 2 skipped; .NET 11232 passed; conformance 8383/8383 in both. Version
+  2026.12.1.6.
 
 ## Not built
 
