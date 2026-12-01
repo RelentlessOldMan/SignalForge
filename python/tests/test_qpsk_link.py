@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -384,3 +385,30 @@ def test_qam64_carrier_loop() -> None:
         )
     )
     assert r.bit_errors.errors <= 3
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"modulation": "qpsk"},
+        {"modulation": "qam16"},
+        {"modulation": "psk8"},
+        {"equalizer_taps": 11, "preamble_symbols": 128, "phase_block_symbols": 64},
+    ],
+)
+def test_depends_only_on_offset_over_rate(kw: dict[str, Any]) -> None:
+    # Rate and offset times 2^-1062 stay exact and keep their ratio: the same link, so the same
+    # estimates (the offset scaled, rounded once). f in Hz, used again over rs, drifted.
+    s = 2.0**-1062
+    cfg = QpskLinkConfig(num_symbols=1024, delay_samples=37, frequency_offset_hz=0.25, phase=1.1)
+    cfg = dataclasses.replace(cfg, **kw)
+    base = qpsk_link(cfg)
+    r = qpsk_link(
+        dataclasses.replace(cfg, frequency_offset_hz=0.25 * s, symbol_rate=cfg.symbol_rate * s)
+    )
+    assert base.frequency_offset_hz is not None and r.frequency_offset_hz is not None
+    assert base.phase_offset is not None and r.phase_offset is not None
+    assert r.frequency_offset_hz == base.frequency_offset_hz * s
+    assert abs(r.phase_offset - base.phase_offset) < 1e-12
+    assert base.evm is not None and r.evm is not None
+    assert r.evm.rms == pytest.approx(base.evm.rms, rel=1e-9)

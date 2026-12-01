@@ -15,9 +15,10 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - `2π·f/fs` order: the single-carrier link's offset estimates (`link.py`
-       `f_hat = …·rs/(2π)`, then `frequency_offset` by Hz) and the FSK link. Probe as the OFDM
-       test does (rate and offset scaled exactly by `2^−1062`) and keep cycles per sample.
+     - `2π·f/fs` order outside dsp, channel and link (`sync.py`, `modulation.py`, `measure.py`
+       and the rest that take a rate): probe each for scale invariance as the link tests do
+       (rate and frequency scaled exactly by `2^−1062` and near `2^1023`). The FSK link reports
+       no frequency and was unchanged under that scaling (2026-11-30).
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4820,6 +4821,16 @@ Updated with every chunk of work. Dates are absolute.
   that the scaled link reports the unscaled phase and offset; unscaled results are unchanged.
   Python 13016 passed, 2 skipped; .NET 11070 passed; conformance 8239/8239 in both. Version
   2026.11.30.53.
+
+- 2026-11-30: the single-carrier link estimated the offset in Hz (`f₁ = …·symbol_rate/(2π)`,
+  `f += s·symbol_rate/(2π)`) and divided it by the rate again in every `frequency_offset`; at a
+  subnormal rate each step rounded, and with rate and offset scaled exactly by `2^−1062` the
+  phase moved by up to 9e-7 (16-QAM). Both languages now carry `ν` cycles per symbol and report
+  `ν·symbol_rate` (conventions: QPSK link, which now also gives the OFDM derotation in `ν`). A
+  test in each language over QPSK, 16-QAM, 8-PSK and the equalizer: scaled frequency equal to
+  the unscaled one times the scale, phase within 1e-12, EVM within 1e-9.
+  Python 13020 passed, 2 skipped; .NET 11074 passed; conformance 8239/8239 in both. Version
+  2026.11.30.54.
 ## Not built
 
 

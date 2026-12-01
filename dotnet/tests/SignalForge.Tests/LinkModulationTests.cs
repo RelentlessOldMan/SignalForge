@@ -184,4 +184,31 @@ public class LinkModulationTests
         });
         Assert.True(r.BitErrors.Errors <= 3, $"errors {r.BitErrors.Errors}");
     }
+
+    [Theory]
+    [InlineData("qpsk", false)]
+    [InlineData("qam16", false)]
+    [InlineData("psk8", false)]
+    [InlineData("qpsk", true)]
+    public void DependsOnlyOnOffsetOverRate(string modulation, bool equalizer)
+    {
+        // Rate and offset times 2^-1062 stay exact and keep their ratio: the same link, so the
+        // same estimates (the offset scaled, rounded once). f in Hz, used again over rs, drifted.
+        double s = Math.ScaleB(1, -1062);
+        var cfg = new QpskLinkConfig
+        {
+            NumSymbols = 1024,
+            Modulation = modulation,
+            DelaySamples = 37,
+            FrequencyOffsetHz = 0.25,
+            Phase = 1.1,
+        };
+        if (equalizer)
+            cfg = cfg with { EqualizerTaps = 11, PreambleSymbols = 128, PhaseBlockSymbols = 64 };
+        var b = Link.QpskLink(cfg);
+        var r = Link.QpskLink(cfg with { FrequencyOffsetHz = 0.25 * s, SymbolRate = cfg.SymbolRate * s });
+        Assert.Equal(b.FrequencyOffsetHz!.Value * s, r.FrequencyOffsetHz!.Value);
+        Assert.True(Math.Abs(r.PhaseOffset!.Value - b.PhaseOffset!.Value) < 1e-12, $"{r.PhaseOffset} vs {b.PhaseOffset}");
+        Assert.True(Math.Abs(r.Evm!.Rms / b.Evm!.Rms - 1) < 1e-9, $"{r.Evm.Rms} vs {b.Evm.Rms}");
+    }
 }

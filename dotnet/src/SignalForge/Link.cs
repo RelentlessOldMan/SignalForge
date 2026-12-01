@@ -290,16 +290,17 @@ public static class Link
             for (int k = 0; k < r.Length; k++)
                 r[k] = y[p + k * sps];
         }
-        double f = c.EqualizerTaps is not null && pre >= 2 ? PreambleStepFrequency(r, a, pre, n, rs) : mod switch
+        // cycles per symbol, so no f/rs rounds at a subnormal rs
+        double nu = c.EqualizerTaps is not null && pre >= 2 ? PreambleStepFrequency(r, a, pre, n) : mod switch
         {
-            1 or 3 => Sync.PowerFrequencyOffset(r, rs, 4),
-            2 => Sync.PowerFrequencyOffset(r, rs, 8),
-            _ => Sync.QpskFrequencyOffset(r, rs),
+            1 or 3 => Sync.PowerFrequencyOffset(r, 1, 4),
+            2 => Sync.PowerFrequencyOffset(r, 1, 8),
+            _ => Sync.QpskFrequencyOffset(r, 1),
         };
-        double f1 = f;
+        double nu1 = nu;
         // frame start: the first maximum of the preamble correlation, its blocks' magnitudes added so
         // a residual frequency error cannot turn a long preamble through a cycle (ADR 0068)
-        Complex[] cr = Channel.FrequencyOffset(r, -f, rs);
+        Complex[] cr = Channel.FrequencyOffset(r, -nu, 1);
         int k0 = 0;
         double best = -1;
         for (int k = 0; k <= cr.Length - n; k++)
@@ -316,7 +317,7 @@ public static class Link
                 (best, k0) = (q, k);
         }
         // fine frequency and phase: a line through the unwrapped block phases at each block's middle
-        Complex[] z = Channel.FrequencyOffset(r.AsSpan(k0, n), -f, rs);
+        Complex[] z = Channel.FrequencyOffset(r.AsSpan(k0, n), -nu, 1);
         double[] ph = mod == 2 ? Sync.Psk8BlockPhases(z, blk) : Sync.QpskBlockPhases(z, blk);
         double slope = 0, phi = ph[0];
         if (ph.Length > 1)
@@ -333,9 +334,9 @@ public static class Link
             slope = sxy / sxx;
             phi = ym - slope * xm;
         }
-        f += slope * rs / (2 * Math.PI);
+        nu += slope / (2 * Math.PI);
         // the preamble resolves the π/2 (8-PSK: π/4) ambiguity
-        Complex[] zp = Channel.FrequencyOffset(z.AsSpan(0, pre), -slope * rs / (2 * Math.PI), rs, -phi);
+        Complex[] zp = Channel.FrequencyOffset(z.AsSpan(0, pre), -slope / (2 * Math.PI), 1, -phi);
         Complex cp = Complex.Zero;
         for (int i = 0; i < pre; i++)
             cp += Complex.Conjugate(a[i]) * zp[i];
@@ -371,10 +372,10 @@ public static class Link
                     sxy += (b * blk - xm) * (th[b] - ym);
                     sxx += (b * blk - xm) * (b * blk - xm);
                 }
-                f = f1 + sxy / sxx * rs / (2 * Math.PI);
+                nu = nu1 + sxy / sxx / (2 * Math.PI);
             }
             // fractionally spaced at 2 per symbol, its center on the sample the chain takes (ADR 0067)
-            Complex[] v = Channel.FrequencyOffset(y, -f, rs * sps);
+            Complex[] v = Channel.FrequencyOffset(y, -nu, sps);
             int s0 = (int)Math.Round(tau) % sps + k0 * sps, half = sps / 2;
             var xe = new Complex[2 * n];
             for (int m = 0; m < xe.Length && s0 + m * half < v.Length; m++)
@@ -411,7 +412,7 @@ public static class Link
         }
         else if (c.CarrierLoopGains is { } cg)
         {
-            Complex[] w = Channel.FrequencyOffset(r.AsSpan(k0, n), -f, rs);
+            Complex[] w = Channel.FrequencyOffset(r.AsSpan(k0, n), -nu, 1);
             Complex cw = Complex.Zero;
             for (int i = 0; i < pre; i++)
                 cw += Complex.Conjugate(a[i]) * w[i];
@@ -425,7 +426,7 @@ public static class Link
             }).Symbols;
         }
         else
-            z = Channel.FrequencyOffset(r.AsSpan(k0, n), -f, rs, -phi);
+            z = Channel.FrequencyOffset(r.AsSpan(k0, n), -nu, 1, -phi);
 
         byte[] got = mod switch
         {
@@ -442,7 +443,7 @@ public static class Link
             3 => Metrics.Qam64BerTheory(eb + 10 * Math.Log10(eh)),
             _ => Metrics.QpskBerTheory(eb + 10 * Math.Log10(eh)),
         };
-        return new QpskLinkReport(c, tau, k0, f, phi, Metrics.Evm(z, a), Metrics.BitErrors(bits, got), theory);
+        return new QpskLinkReport(c, tau, k0, nu * rs, phi, Metrics.Evm(z, a), Metrics.BitErrors(bits, got), theory);
     }
 
     // E_h, the energy the multipath paths give one pulse, 1 without multipath: with it the theory is
@@ -560,7 +561,7 @@ public static class Link
     // the multipath fields, checked for every modulation; the gains, or null (ADR 0064)
     // data-aided: the preamble's symbol-to-symbol phase steps, whose peak over the start does not
     // depend on the frequency (ADR 0071)
-    private static double PreambleStepFrequency(Complex[] r, Complex[] a, int pre, int n, double rs)
+    private static double PreambleStepFrequency(Complex[] r, Complex[] a, int pre, int n)
     {
         var e = new Complex[pre - 1];
         for (int i = 0; i < e.Length; i++)
@@ -581,7 +582,7 @@ public static class Link
                 best = s;
             }
         }
-        return Math.Atan2(best.Imaginary, best.Real) * rs / (2 * Math.PI);
+        return Math.Atan2(best.Imaginary, best.Real) / (2 * Math.PI);
     }
 
     private static Complex[]? MultipathGainsOf(QpskLinkConfig c)

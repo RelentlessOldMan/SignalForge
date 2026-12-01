@@ -4328,13 +4328,14 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
     1. For each `d` in `0 … len(rx) − L`, `γ(d) = Σ_{b<B} Σ_{m<cp} r[d + b(N + cp) + m]·
        conj(r[d + b(N + cp) + m + N])` and `Φ(d)` the same sum of `(|r[i]|² + |r[i + N]|²)/2`;
        `d₀` is the first `d` maximizing `|γ(d)| − Φ(d)`, and
-       `f̂ = −atan2(γ(d₀))·fs/(2πN)`. Then, with `x` the first `P·(N + cp)` samples of
-       `ofdm_modulate(a, N, cp, K)`, `d₁` is the first `d` in `d₀ mod (N + cp)`,
-       `+ (N + cp)`, …, `≤ len(rx) − L` maximizing `|Σ_i conj(x[i])·rx[d + i]·e^{−j2πf̂i/fs}|`
+       `f̂ = ν·fs`, `ν = −atan2(γ(d₀))/(2πN)` cycles per sample. Then, with `x` the first
+       `P·(N + cp)` samples of `ofdm_modulate(a, N, cp, K)`, `d₁` is the first `d` in
+       `d₀ mod (N + cp)`, `+ (N + cp)`, …, `≤ len(rx) − L` maximizing
+       `|Σ_i conj(x[i])·rx[d + i]·e^{−j2πνi}|`
        (the prefix ties noiseless one block early when the delay is longer than a block). The
        steps below use `d₁` for `d₀`.
-    2. Back off half a prefix: `d₂ = max(d₁ − ⌊cp/2⌋, 0)`, `s = d₁ − d₂`. `y =
-       frequency_offset(rx[d₂ : d₂ + L], −f̂, fs, 2π·f̂·s/fs)` (phase 0 at `d₁`), `Z =
+    2. Back off half a prefix: `d₂ = max(d₁ − ⌊cp/2⌋, 0)`, `s = d₁ − d₂`.
+       `y[n] = rx[d₂ + n]·e^{−j2πν(n − s)}`, `n < L` (phase 0 at `d₁`), `Z =
        ofdm_demodulate(y, N, cp, K)` as `B` rows of `U`, `A` the same of `a`.
     3. `G[b, k] = Z[b, k]/A[b, k]` for `b < P`; for `b ≥ 1`, with `t = Σ_k G[b, k]·conj(G[0, k])`,
        row `b` is multiplied by `conj(t)/|t|` (left as it is when `t = 0`), turning its common
@@ -4403,6 +4404,11 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   6. `m = round(arg(Σ_{i<P} conj(a[i])·z[i]·e^{−j(φ₀ + s·i)}) / (π/2))` (half to even);
      the phase is `φ = φ₀ + m·π/2` wrapped into `(−π, π]`, and the frequency
      `f = f₁ + s·symbol_rate/(2π)`.
+     The receiver carries each frequency as `ν = f/symbol_rate` cycles per symbol (`f₁` and `s`
+     give it without `symbol_rate`) and computes `frequency_offset(x, −f, symbol_rate)` as
+     `frequency_offset(x, −ν, 1)` and `frequency_offset(y, −f, symbol_rate·sps)` as
+     `frequency_offset(y, −ν, sps)`; the report's frequency is `ν·symbol_rate`. So no `f` in Hz
+     is divided by the rate again, which rounds at a subnormal rate.
   7. The symbols are `frequency_offset(r[k₀ : k₀+N], −f, symbol_rate, −φ)`. With
      `carrier_loop_gains = [kp, ki]` they are instead `qpsk_carrier_tracking(w, kp, ki,
      phase=φ_p).symbols` (`qam16_carrier_tracking` for 16-QAM, `psk8_carrier_tracking` for

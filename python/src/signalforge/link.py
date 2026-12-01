@@ -334,7 +334,7 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
     else:
         z_raw = gardner_timing(y, sps, *c.timing_loop_gains, start=tau).symbols
     if c.equalizer_taps is None or pre < 2:
-        f_hat = coarse(z_raw, rs)
+        nu = coarse(z_raw, 1.0)  # cycles per symbol, so no f/rs rounds at a subnormal rs
     else:
         # data-aided: the preamble's symbol-to-symbol phase steps, whose peak over the start does
         # not depend on the frequency (ADR 0071)
@@ -342,12 +342,12 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
         d = z_raw[1:] * np.conj(z_raw[:-1])
         dk = [complex(np.sum(e * d[k : k + pre - 1])) for k in range(z_raw.size - n + 1)]
         q1 = dk[int(np.argmax(np.abs(dk)))]
-        f_hat = math.atan2(q1.imag, q1.real) * rs / (2 * math.pi)
-    f_1 = f_hat
+        nu = math.atan2(q1.imag, q1.real) / (2 * math.pi)
+    nu_1 = nu
     # frame start: the first maximum of the preamble correlation, its blocks' magnitudes added so
     # a residual frequency error cannot turn a long preamble through a cycle (ADR 0068)
     ref = np.conj(a[:pre])
-    zc = frequency_offset(z_raw, -f_hat, rs)
+    zc = frequency_offset(z_raw, -nu, 1.0)
     edges = np.arange(0, pre, blk)
     k0 = int(
         np.argmax(
@@ -358,7 +358,7 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
         )
     )
     # fine frequency and phase: a line through the unwrapped block phases at each block's middle
-    z = frequency_offset(z_raw[k0 : k0 + n], -f_hat, rs)
+    z = frequency_offset(z_raw[k0 : k0 + n], -nu, 1.0)
     ph = block_phases(z, blk)
     starts = np.arange(ph.size) * blk
     x = (starts + np.minimum(starts + blk, n) - 1) / 2
@@ -367,9 +367,9 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
         xm, ym = float(np.mean(x)), float(np.mean(ph))
         slope = float(np.sum((x - xm) * (ph - ym)) / np.sum((x - xm) ** 2))
         phi = ym - slope * xm
-    f_hat += slope * rs / (2 * math.pi)
+    nu += slope / (2 * math.pi)
     # the preamble resolves the pi/2 (8-PSK: pi/4) ambiguity
-    c_pre = complex(np.sum(ref * frequency_offset(z[:pre], -slope * rs / (2 * math.pi), rs, -phi)))
+    c_pre = complex(np.sum(ref * frequency_offset(z[:pre], -slope / (2 * math.pi), 1.0, -phi)))
     phi = _wrap(phi + step * round(math.atan2(c_pre.imag, c_pre.real) / step))
     if c.equalizer_taps is not None:
         nb = pre // blk
@@ -385,9 +385,9 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
             thb = np.array(th)
             xm, ym = float(np.mean(xb)), float(np.mean(thb))
             s_q = float(np.sum((xb - xm) * (thb - ym)) / np.sum((xb - xm) ** 2))
-            f_hat = f_1 + s_q * rs / (2 * math.pi)
+            nu = nu_1 + s_q / (2 * math.pi)
         # fractionally spaced at 2 per symbol, its center on the sample the chain takes (ADR 0067)
-        v = frequency_offset(y, -f_hat, rs * sps)
+        v = frequency_offset(y, -nu, sps)
         s0 = round(tau) % sps + k0 * sps
         xe = np.zeros(2 * n, dtype=np.complex128)
         tail = v[s0 :: sps // 2][: 2 * n]
@@ -423,9 +423,9 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
             keep[at] = False
         z, a, bits = z[keep], a[keep], bits.reshape(n, bps)[keep].reshape(-1)
     elif c.carrier_loop_gains is None:
-        z = frequency_offset(z_raw[k0 : k0 + n], -f_hat, rs, -phi)
+        z = frequency_offset(z_raw[k0 : k0 + n], -nu, 1.0, -phi)
     else:
-        w = frequency_offset(z_raw[k0 : k0 + n], -f_hat, rs)
+        w = frequency_offset(z_raw[k0 : k0 + n], -nu, 1.0)
         c_w = complex(np.sum(ref * w[:pre]))
         phi_p = math.atan2(c_w.imag, c_w.real)
         z = carrier_loop(w, *c.carrier_loop_gains, phase=phi_p).symbols
@@ -434,7 +434,7 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
         config=c,
         timing_offset=tau,
         frame_start=k0,
-        frequency_offset_hz=f_hat,
+        frequency_offset_hz=nu * rs,
         phase_offset=phi,
         evm=evm(z, a),
         bit_errors=bit_errors(bits, demap(z)),
