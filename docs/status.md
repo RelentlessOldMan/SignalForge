@@ -7,8 +7,8 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Both languages, whole array arguments times 2^-540 (2026-11-30; squares underflow, the
-     values do not): `complex_cross_spectra` H1 and `energy_separation` give NaN where they
-     are scale-free (`power_stats` and `coherence`, the same probe, done: ADRs 0654, 0655).
+     values do not): `energy_separation` gives NaN where it is scale-free (`power_stats`,
+     `coherence` and complex H1, the same probe, done: ADRs 0654, 0655).
      Python probe, C# confirmed on one case each. Also triage the same probe at 2^+540 (the
      probe script overflowed in `math.ldexp` before finishing) and its zero flags: most are
      absolute thresholds, results proportional to a square, or Hz scaled alone.

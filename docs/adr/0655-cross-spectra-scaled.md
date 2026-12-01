@@ -36,4 +36,5 @@ doubles, or the largest sample's square was past them.
 - Mutation checks: scaling `y` by `ex`, never scaling, a threshold of 600, swapping or dropping
   the H1 and H2 scale, dropping the cross-spectral density's `2^ex`, and not scaling the
   noncoherent power back each failed at least one vector.
-- `complex_cross_spectra` and `energy_separation` have their own sums; they are not covered here.
+- The same probe's `complex_cross_spectra` flags (complex input to these functions) are gone
+  too.
