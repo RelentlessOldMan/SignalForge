@@ -494,7 +494,7 @@ def ghorbani_amplifier(
         raise ValueError("x3 and y3 must not be negative")
     r = np.abs(x)
     y = np.zeros_like(x)
-    on = r > 0
+    on = r != 0  # not r > 0: a NaN sample must come out NaN, not 0
     ro = r[on]
     # an amplitude past the doubles is not finite, as documented, so no warning for it
     with np.errstate(divide="ignore", over="ignore", invalid="ignore"):

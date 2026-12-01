@@ -4883,6 +4883,16 @@ Updated with every chunk of work. Dates are absolute.
   the next chunk matches a fresh resampler's.
   Python 13050 passed, 2 skipped; .NET 11105 passed; conformance 8269/8269 in both. Version
   2026.11.30.60.
+
+- 2026-11-30: Python `ghorbani_amplifier` masked its samples with `r > 0`, so a NaN sample
+  came out 0 while C# gave NaN; the mask is now `r != 0`. Found by a NaN parity probe (a NaN
+  put in the middle of each array argument of up to three cases per op, both runners): raise
+  or not matched everywhere else, and `fft`/`ifft` differ only in which imaginary parts of an
+  all-NaN result are NaN. Chunk-invariance (random chunks, empty and single-sample, real and
+  complex, then reset) of `FirFilter`, `IirFilter` and `Resampler` and an input-mutation probe
+  over every op found nothing. 1 vector.
+  Python 13051 passed, 2 skipped; .NET 11106 passed; conformance 8270/8270 in both. Version
+  2026.11.30.61.
 ## Not built
 
 

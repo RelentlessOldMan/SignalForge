@@ -3977,6 +3977,7 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     `Φ(r) = y₁r^{y₂}/(1 + y₃r^{y₂}) + y₄r` radians, `y = (x/r)·A(r)·e^{jΦ(r)}`, 0 at `r = 0`.
     For `r > 1` the fractions are computed as `x₁/(r^{−x₂} + x₃)` and `y₁/(r^{−y₂} + y₃)`.
     `x₁ > 0`, `x₂ > 0`, `y₂ > 0`, `x₃ ≥ 0`, `y₃ ≥ 0`, `x₄`, `y₁`, `y₄` any sign, all finite.
+    Samples are not checked: a NaN sample comes out NaN, never the `r = 0` value 0.
     **(implemented)**
   - **Memory polynomial** (`memory_polynomial(samples, coefficients)`, C#
     `Channel.MemoryPolynomial`, [ADR 0647](adr/0647-memory-polynomial.md)): with `a[k][q]`

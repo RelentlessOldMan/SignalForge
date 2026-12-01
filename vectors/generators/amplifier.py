@@ -338,6 +338,17 @@ cases = [
         [1.5 * cmath.exp(0.25j), -1.5j * cmath.exp(0.25j)],
     ),
     g_case("ghorbani_amplifier.empty", [], GH, "by hand: no samples in, none out"),
+    {
+        "id": "ghorbani_amplifier.nan_sample",
+        "op": "ghorbani_amplifier",
+        "args": {
+            "samples": {"re": [0.3, "nan"], "im": [-0.4, 0.0]},
+            **dict(zip(G_NAMES, (2.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0))),
+        },
+        "expected": {"re": [0.6, "nan"], "im": [-0.8, "nan"]},
+        "tol": TOL,
+        "source": "by hand: A = 2r, Phi = 0; r = |NaN| is NaN, so the output is NaN, not 0",
+    },
     m_case(
         "memory_polynomial.pure_delay",
         [1 + 2j, -3 + 0j, 0.5j],
