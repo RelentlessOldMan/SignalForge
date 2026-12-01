@@ -904,12 +904,22 @@ def multitaper_psd(
         raise ValueError("nfft must be at least the input length")
     nw, k = _taper_args(n, half_bandwidth, num_tapers)
     tapers = _dpss(n, nw / n, k)
-    eigen = np.array([np.abs(np.fft.fft(v * x, m)) ** 2 / sample_rate for v in tapers])
     if adaptive:
+        # The weights see only ratios, so they run on the samples times 2^-e and without fs, and
+        # the PSD is times 2^(2e) / fs at the end (ADR 0662).
+        top = max(float(np.max(np.abs(x.real))), float(np.max(np.abs(x.imag))))
+        shift = math.frexp(top)[1] - 1 if 0 < top < math.inf else 0
+        xs = (
+            np.ldexp(x.real, -shift) + 1j * np.ldexp(x.imag, -shift)
+            if is_complex
+            else np.ldexp(x, -shift)
+        )
+        eigen = np.array([np.abs(np.fft.fft(v * xs, m)) ** 2 for v in tapers])
         lam = _concentrations(tapers, nw / n)
-        noise = float(np.sum(np.abs(x) ** 2)) / n / sample_rate
-        two = _adaptive(eigen, lam, noise)
+        noise = float(np.sum(np.abs(xs) ** 2)) / n
+        two = np.ldexp(_adaptive(eigen, lam, noise) / sample_rate, 2 * shift)
     else:
+        eigen = np.array([np.abs(np.fft.fft(v * x, m)) ** 2 / sample_rate for v in tapers])
         two = np.sum(eigen, axis=0) / k
     g = _Segments(x, n, n, 1, tapers[0], 1.0, bool(one_sided), "none", m)
     return SpectralDensity(

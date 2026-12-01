@@ -7,10 +7,9 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Python, whole array arguments times 2^+540 (2026-11-30; the 2^-540 NaN flags are done,
-     ADRs 0654–0656; window figures, spectral moments, shape, irregularity, Hjorth, DFA and R/S
-     done, ADRs 0657–0661): NaN where the result does not depend on the scale, from `inf − inf`
-     or `inf/inf`: adaptive `multitaper`; `teager_energy` and `aggregated_variance` give NaN
-     where `±inf` is the value.
+     ADRs 0654–0656; window figures, spectral moments, shape, irregularity, Hjorth, DFA, R/S and
+     adaptive multitaper done, ADRs 0657–0662): `teager_energy` and `aggregated_variance` give
+     NaN where `±inf` is the value.
      Confirm each in C# first. Not faults: the amplifier models, `gain_compression`, the CMA,
      RLS and Gardner loops, and lattice reflection (absolute thresholds or limits), and the INF
      and zero flags (powers past the doubles, Hz alone).
@@ -5030,6 +5029,13 @@ Updated with every chunk of work. Dates are absolute.
   after `α`. Six vectors.
   Python 13122 passed, 2 skipped; .NET 11177 passed; conformance 8336/8336 in both. Version
   2026.12.1.0.
+
+- **Adaptive multitaper scaled** (ADR 0662): samples times `2^±300`, a sample rate times
+  `2^±600` and samples times `2^540` (PSD `+∞`) all gave NaN in both languages: the adaptive
+  weights square the eigenspectra. The iteration now runs on the samples times `2^−e` without
+  `/fs`, and the PSD is divided by `fs` and times `2^(2e)` after it. Five vectors.
+  Python 13127 passed, 2 skipped; .NET 11182 passed; conformance 8341/8341 in both. Version
+  2026.12.1.1.
 
 ## Not built
 

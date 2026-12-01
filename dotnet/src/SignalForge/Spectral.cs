@@ -616,25 +616,42 @@ public static partial class Spectral
             throw new ArgumentException("nfft must be at least the input length", nameof(nfft));
         var (nw, k) = TaperArgs(n, halfBandwidth, numTapers);
         double[][] tapers = Dpss(n, nw / n, k);
+        // The adaptive weights see only ratios, so they run on the samples times 2^-e and
+        // without fs, and the PSD is times 2^(2e) / fs at the end (ADR 0662).
+        int shift = 0;
+        if (adaptive)
+        {
+            double top = 0;
+            foreach (Complex v in x)
+                top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+            if (top > 0 && double.IsFinite(top))
+                shift = Math.ILogB(top);
+        }
+        double rate = adaptive ? 1.0 : sampleRate;
         var buf = new Complex[m];
         var eigen = new double[k][];
         for (int j = 0; j < k; j++)
         {
             for (int i = 0; i < n; i++)
-                buf[i] = x[i] * tapers[j][i];
+                buf[i] = ScaleB(x[i], -shift) * tapers[j][i];
             Array.Clear(buf, n, m - n);
             Transform(buf);
             eigen[j] = new double[m];
             for (int i = 0; i < m; i++)
-                eigen[j][i] = (buf[i].Real * buf[i].Real + buf[i].Imaginary * buf[i].Imaginary) / sampleRate;
+                eigen[j][i] = (buf[i].Real * buf[i].Real + buf[i].Imaginary * buf[i].Imaginary) / rate;
         }
         var two = new double[m];
         if (adaptive)
         {
             double power = 0;
             for (int i = 0; i < n; i++)
-                power += (x[i].Real * x[i].Real) + (x[i].Imaginary * x[i].Imaginary);
-            Adaptive(eigen, Concentrations(tapers, nw / n), power / n / sampleRate, two);
+            {
+                Complex v = ScaleB(x[i], -shift);
+                power += (v.Real * v.Real) + (v.Imaginary * v.Imaginary);
+            }
+            Adaptive(eigen, Concentrations(tapers, nw / n), power / n, two);
+            for (int i = 0; i < m; i++)
+                two[i] = Math.ScaleB(two[i] / sampleRate, 2 * shift);
         }
         else
         {

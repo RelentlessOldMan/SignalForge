@@ -257,6 +257,36 @@ def psd_case(case_id, x, fs, nw, src=PSRC, psd=None, **kw):
             "source": src}
 
 
+def scaled_case(case_id, x, fs, nw, k, r, **kw):
+    """The adaptive PSD of ``x`` times 2^k at ``fs`` times 2^r, from the unscaled one: the
+    eigenspectra and the noise are all times 2^(2k - r), the adaptive weights see only their
+    ratios, so the PSD is times 2^(2k - r), exactly, and the frequencies times 2^r. Past the
+    doubles that is +inf."""
+    base = psd_case(case_id, x, fs, nw, adaptive=True, **kw)
+    big = [v * 2.0**k if isinstance(v, float) else complex(v.real * 2.0**k, v.imag * 2.0**k)
+           for v in x]
+    base["args"]["samples"] = cplx(big) if any(isinstance(v, complex) for v in x) else big
+    base["args"]["sample_rate"] = math.ldexp(fs, r)
+    e = base["expected"]
+    for name in ("sample_rate", "bin_width", "enbw_hz"):
+        e[name] = math.ldexp(e[name], r)
+    e["frequencies"] = [math.ldexp(f, r) for f in e["frequencies"]]
+    e["psd"] = [ldexp_or_inf(v, 2 * k - r) for v in e["psd"]]
+    tol_abs = ldexp_or_inf(TOL["abs"], 2 * k - r)  # the unscaled tolerance, scaled the same way
+    base["tol"] = {"abs": 0 if tol_abs == "inf" else tol_abs, "rel": TOL["rel"]}
+    base["source"] = (ASRC + f"; then the samples times 2^{k} and the sample rate times 2^{r}: "
+                      f"the PSD times 2^{2 * k - r} (homogeneous weights), the frequencies times "
+                      f"2^{r}")
+    return base
+
+
+def ldexp_or_inf(v, e):
+    try:
+        return math.ldexp(v, e)
+    except OverflowError:
+        return "inf"
+
+
 def f_case(case_id, x, fs, nw, src=FSRC, expected=None, **kw):
     args = {"samples": cplx(x) if any(isinstance(v, complex) for v in x) else x, "sample_rate": fs,
             "half_bandwidth": nw} | kw
@@ -347,6 +377,12 @@ cases = [
              "are 4.5/fs = 2.25 in each bin and any weighted mean of them is 2.25"),
     psd_case("multitaper.adaptive_zeros", [0.0] * 8, 2.0, 2.0, adaptive=True,
              psd=[0.0] * 5, src="by hand: all-zero input gives zeros"),
+    scaled_case("multitaper.adaptive_tone_huge", tone, 1.0, 3.0, 300, 0),
+    scaled_case("multitaper.adaptive_complex_tiny", chirp, 1e6, 3.0, -300, 0, num_tapers=5),
+    scaled_case("multitaper.adaptive_tone_overflow", tone, 1.0, 3.0, 540, 0),
+    scaled_case("multitaper.adaptive_rate_tiny", tone, 1.0, 3.0, 0, -600),
+    scaled_case("multitaper.adaptive_rate_huge", ramp, 1000.0, 2.5, 0, 600, one_sided=False,
+                nfft=48),
     f_case("multitaper.f_test_real_tone", tone, 1.0, 3.0),
     f_case("multitaper.f_test_real_padded", ramp, 1000.0, 2.5, num_tapers=3, nfft=45),
     f_case("multitaper.f_test_complex", chirp, 1e6, 3.0, num_tapers=5),

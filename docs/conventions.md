@@ -2161,6 +2161,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   repeats, taking `S'` each time; a bin whose `S` is 0 stays 0 (the limit as `S → 0`, which puts
   the weight on the most concentrated taper), and all-zero input gives zeros. Each bin iterates on
   its own. With `K = 1` this is the plain estimate. `num_segments` stays `K` and `enbw_hz` `2W·fs`.
+  Since only the ratios matter, the iteration runs on the samples times `2^−e`, `e` the exponent
+  of the largest real or imaginary part, without `/fs`; the result is divided by `fs` and
+  multiplied by `2^(2e)` after it ([ADR 0662](adr/0662-adaptive-multitaper-scaled.md)).
   **(implemented)**
 - **Harmonic F-test** (`harmonic_f_test(samples, sample_rate, half_bandwidth, *,
   num_tapers=None, nfft=None)` → `HarmonicFTest(frequencies, amplitudes, f_statistic, p_values,
