@@ -97,7 +97,8 @@ public static partial class Spectral
         var steer = new Complex[m];
         for (int fi = 0; fi < frequencies.Length; fi++)
         {
-            double c0 = frequencies[fi] / sampleRate;
+            // The exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
+            double c0 = frequencies[fi] % sampleRate / sampleRate;
             for (int i = 0; i < m; i++)
             {
                 double c = c0 * i, turn = 2.0 * Math.PI * (c - Math.Round(c, MidpointRounding.ToEven));

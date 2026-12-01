@@ -38,12 +38,13 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **MUSIC re-review, then subspace follow-ups.** Probe `music_pseudospectrum` near the
-   limits (eigenvalue ties at the split, rank-deficient `R`, orders near N, frequencies past
-   2^52·fs, subnormal samples) and compare the C# Jacobi eigensolver with NumPy's `eigh` on
-   noisy records. Then ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
+2. **Goertzel at large `f/fs`.** `goertzel(x, 1.0, [1e308])` is NaN in both languages (`2π·f/fs`
+   overflows), though `f/fs` is a whole number there and the value is `Σ x`; and `ω` is not
+   reduced, so `f/fs` near `2^40` loses phase accuracy. MUSIC's fix (ADR 0665, `fmod` first)
+   likely applies; check the other `2π·(f/fs)` users (`frequency_shift`, the tone generators).
+3. **Subspace follow-ups.** ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
    model-order selection (ADR 0664 lists them as not built).
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
 ## Built
@@ -5069,6 +5070,16 @@ Updated with every chunk of work. Dates are absolute.
   tones closer than a bin.
   Python 13163 passed, 2 skipped; .NET 11218 passed; conformance 8369/8369 in both. Version
   2026.12.1.4.
+
+- **MUSIC re-review: exact remainder** (2026-12-01, [ADR 0665](adr/0665-music-exact-remainder.md)):
+  `f/fs = 1e308` gave NaN (`(f/fs)·i` overflows) and `f/fs` past the doubles NaN, in both
+  languages; the phase now starts from `fmod(f, fs)/fs`. 2 vectors from exact rationals. A
+  parity probe of 300 random noisy records (orders 2 to 77, scales 2^-1070 to 2^1000,
+  forward-backward or not) agreed to 1e-6 wherever the eigenvalues at the split are apart
+  (gaps down to 1e-5); the 61 that differed all have `R` of rank below `p` (too few
+  snapshots), which the conventions leave unspecified, and one was at an exact tone.
+  Python 13165 passed, 2 skipped; .NET 11220 passed; conformance 8371/8371 in both. Version
+  2026.12.1.5.
 
 ## Not built
 

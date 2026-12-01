@@ -2054,8 +2054,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   snapshots `x_n = (x[n], …, x[n+m−1])`, `n = 0 … N−m`, and `R = Σ x_n x_nᴴ` (forward-backward:
   `R + J R̄ J`, `J` the exchange matrix), the unit eigenvectors `v_k` of the `m − p` smallest
   eigenvalues, `p = num_signals`, span the noise subspace, and `P(f) = 1 / Σ_k |e(f)ᴴ v_k|²`,
-  `e(f)_i = e^(2πi·r_i)`, `i = 0 … m−1`, `r_i = c_i − round(c_i)`, `c_i = (f/fs)·i`
-  (unnormalized: `‖e‖² = m`, so `P ≥ 1/m`; `+inf` where the sum is 0). Dimensionless and
+  `e(f)_i = e^(2πi·r_i)`, `i = 0 … m−1`, `r_i = c_i − round(c_i)`, `c_i = q·i`,
+  `q = fmod(f, fs)/fs`, the exact remainder first ([ADR 0665](adr/0665-music-exact-remainder.md):
+  `f/fs` and `(f/fs)·i` can overflow, and past `2^52` the ratio is a whole number);
+  unnormalized: `‖e‖² = m`, so `P ≥ 1/m`; `+inf` where the sum is 0. Dimensionless and
   independent of the scale of the samples, which are first divided by `2^e`, `e` the exponent
   of the largest real or imaginary part, so `R` cannot overflow. `p` counts complex
   exponentials (a real tone is two). Real or complex samples, finite, not all 0;

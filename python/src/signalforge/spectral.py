@@ -2692,7 +2692,8 @@ def music_pseudospectrum(
         r = r + r.conj()[::-1, ::-1]
     _, vecs = np.linalg.eigh(r)
     noise = vecs[:, : m - p]
-    c = np.outer(f / fs, np.arange(m, dtype=np.float64))
+    # The exact remainder first (ADR 0665): f/fs can overflow, and (f/fs)·i can.
+    c = np.outer(np.fmod(f, fs) / fs, np.arange(m, dtype=np.float64))
     turn = 2.0 * math.pi * (c - np.rint(c))
     proj = (np.cos(turn) - 1j * np.sin(turn)) @ noise
     with np.errstate(divide="ignore"):

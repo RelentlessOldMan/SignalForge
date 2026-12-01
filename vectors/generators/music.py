@@ -12,6 +12,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import cmath
+import fractions
 import json
 import math
 import pathlib
@@ -142,6 +143,22 @@ fr = [2.0**30 + 0.15625, -(2.0**40) + 0.03125, 2.0**44 - 0.40625]
 add("aliased_frequencies", x, 1.0, fr, 2, m,
     pseudo([steer(0.2, 1.0, m), steer(-0.35, 1.0, m)], 1.0, m, [0.15625, 0.03125, -0.40625]),
     "f = 2^30 + 5/32, -2^40 + 1/32, 2^44 - 13/32 at fs 1: the values at their aliases")
+
+# f/fs reduced exactly (ADR 0665): f/fs = 1e308 is an integer, so P = P(0), though (f/fs)·i
+# overflows for i >= 2; f / fs = 2^2000 / 3 overflows, and its fractional part is exactly 1/3
+# (4^1000 = 1 mod 3), so P = P(1/3) at the normalized rate; expected from exact rationals
+m = 5
+x = tones(16, 1.0, [(0.27, 1.0), (-0.1, 0.6j)])
+basis = [steer(0.27, 1.0, m), steer(-0.1, 1.0, m)]
+fs = 3 * 2.0**-1000
+q = fractions.Fraction(2.0**1000) / fractions.Fraction(fs)
+assert q - math.floor(q) == fractions.Fraction(1, 3)
+add("ratio_past_the_doubles", x, fs, [2.0**1000, -(2.0**1000), 0.0], 2, m,
+    pseudo(basis, 1.0, m, [1 / 3, -1 / 3, 0.0]),
+    "f/fs = +-2^2000/3: fractional part +-1/3 exactly; 0 for comparison")
+add("ratio_near_the_largest_double", x, 1.0, [1e308, -1.7e308], 2, m,
+    pseudo(basis, 1.0, m, [0.0, 0.0]),
+    "f/fs = 1e308 and -1.7e308 are integers: every phase is a whole turn, P = P(0)")
 
 ok = {"samples": [1.0, 0.5, -0.25, 2.0], "sample_rate": 1.0, "frequencies": [0.1],
       "num_signals": 1, "order": 2}
