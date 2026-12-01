@@ -107,11 +107,17 @@ def window_stats(w: ArrayLike) -> WindowStats:
     a = np.asarray(w, dtype=np.float64)
     if a.ndim != 1 or a.size == 0:
         raise ValueError("window must be a non-empty 1-D array")
+    # Divided by 2^e, the exponent of its largest value, exactly, so no square leaves the
+    # doubles; ENBW does not depend on the scale, the coherent gain is times 2^e (ADR 0657).
+    e = _largest_exponent(a)
+    a = np.ldexp(a, -e)
     s = float(np.sum(a))
     if s == 0:
         raise ValueError("window sums to zero")
     n = a.size
-    return WindowStats(coherent_gain=s / n, enbw_bins=n * float(np.sum(a * a)) / (s * s))
+    with np.errstate(over="ignore"):
+        gain = float(np.ldexp(s / n, e))
+    return WindowStats(coherent_gain=gain, enbw_bins=n * float(np.sum(a * a)) / (s * s))
 
 
 @dataclass(frozen=True)

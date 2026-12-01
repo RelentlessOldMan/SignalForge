@@ -421,16 +421,23 @@ public static partial class Spectral
     {
         if (window.IsEmpty)
             throw new ArgumentException("window must not be empty", nameof(window));
+        // Divided by 2^e, the exponent of its largest value, exactly, so no square leaves the
+        // doubles; ENBW does not depend on the scale, the coherent gain is times 2^e (ADR 0657).
+        double top = 0;
+        foreach (double v in window)
+            top = Math.Max(top, Math.Abs(v));
+        int e = top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
         double s = 0, s2 = 0;
         foreach (double v in window)
         {
-            s += v;
-            s2 += v * v;
+            double u = Math.ScaleB(v, -e);
+            s += u;
+            s2 += u * u;
         }
         if (s == 0)
             throw new ArgumentException("window sums to zero", nameof(window));
         int n = window.Length;
-        return new WindowStats(s / n, n * s2 / (s * s));
+        return new WindowStats(Math.ScaleB(s / n, e), n * s2 / (s * s));
     }
 
     /// <summary>

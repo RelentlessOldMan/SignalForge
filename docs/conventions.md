@@ -1969,7 +1969,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   **(implemented)**
 - **Window figures** (`window_stats(w)`): coherent gain `CG = Σw / N` (a tone at a bin center reads
   `CG` times its amplitude); equivalent noise bandwidth in bins `ENBW = N·Σw² / (Σw)²`. Hann has
-  CG 0.5 and ENBW exactly 1.5. **(implemented)**
+  CG 0.5 and ENBW exactly 1.5. The window is first multiplied by `2^−e`, `e` the exponent of its
+  largest `|w|` (0 when all are 0), and `CG` by `2^e` at the end
+  ([ADR 0657](adr/0657-window-stats-scaled.md)). **(implemented)**
 - **PSD** (`welch_psd(samples, sample_rate, nperseg=None, noverlap=None, window="hann",
   one_sided=None, beta=None, detrend="none", average="mean", nfft=None)`), Welch's method (`beta`
   is the Kaiser β). Below, `N = nperseg` and `M = nfft`:
