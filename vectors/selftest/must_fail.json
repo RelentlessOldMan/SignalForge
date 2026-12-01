@@ -180,6 +180,93 @@
       "expected": {
         "ber_theory": 0.0
       }
+    },
+    {
+      "id": "chunk_infinite",
+      "why": "a chunk length of infinity (crashed the Python run)",
+      "op": "fir_filter",
+      "args": {
+        "taps": [
+          1
+        ],
+        "samples": [
+          1,
+          2
+        ],
+        "chunks": [
+          "inf"
+        ]
+      },
+      "expected": [
+        1,
+        2
+      ],
+      "source": "deliberately wrong"
+    },
+    {
+      "id": "chunk_fractional",
+      "why": "chunk lengths that are not whole numbers, though their floors add up (crashed the Python run)",
+      "op": "fir_filter",
+      "args": {
+        "taps": [
+          1
+        ],
+        "samples": [
+          1,
+          2
+        ],
+        "chunks": [
+          1.5,
+          1.5
+        ]
+      },
+      "expected": [
+        1,
+        2
+      ],
+      "source": "deliberately wrong"
+    },
+    {
+      "id": "chunk_nan_wanting_error",
+      "why": "a NaN chunk length is a bad case, not the library's invalid_argument",
+      "op": "fir_filter",
+      "args": {
+        "taps": [
+          1
+        ],
+        "samples": [
+          1,
+          2
+        ],
+        "chunks": [
+          "nan"
+        ]
+      },
+      "error": "invalid_argument",
+      "source": "deliberately wrong"
+    },
+    {
+      "id": "chunk_negative",
+      "why": "a negative chunk length, though the lengths add up",
+      "op": "fir_filter",
+      "args": {
+        "taps": [
+          1
+        ],
+        "samples": [
+          1,
+          2
+        ],
+        "chunks": [
+          -1,
+          3
+        ]
+      },
+      "expected": [
+        1,
+        2
+      ],
+      "source": "deliberately wrong"
     }
   ]
 }

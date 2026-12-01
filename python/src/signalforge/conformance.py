@@ -861,9 +861,9 @@ def _signal_record(s: Any) -> dict[str, Any]:
 
 def _chunked(f: dsp.FirFilter | dsp.IirFilter | dsp.Resampler, samples: Any, chunks: Any) -> Any:
     """Run ``samples`` through one streaming filter in chunks of the given lengths."""
-    sizes = [int(c) for c in chunks]
-    if any(c < 0 or c != float(x) for c, x in zip(sizes, chunks, strict=True)):
+    if not all(math.isfinite(c) and c >= 0 and c == math.floor(c) for c in chunks):
         raise BadCase("chunks must be non-negative whole numbers")
+    sizes = [int(c) for c in chunks]
     if sum(sizes) != len(samples):
         raise BadCase("chunks must add up to the number of samples")
     edges = np.cumsum([0, *sizes])
@@ -1071,7 +1071,7 @@ def run_case(file: str, case: dict[str, Any]) -> CaseResult:
     want_error = case.get("error")
     try:
         actual = op(**args)
-    except TypeError as e:  # an unknown or missing argument: the case itself is wrong
+    except (TypeError, BadCase) as e:  # an unknown or missing argument, or a malformed one
         return CaseResult(file, cid, False, [f"bad case: {e}"])
     except ValueError as e:
         if want_error == "invalid_argument":

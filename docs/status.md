@@ -4893,6 +4893,15 @@ Updated with every chunk of work. Dates are absolute.
   over every op found nothing. 1 vector.
   Python 13051 passed, 2 skipped; .NET 11106 passed; conformance 8270/8270 in both. Version
   2026.11.30.61.
+
+- 2026-11-30: the Python conformance runner did not catch the `BadCase` its streaming ops
+  raise, so a fractional chunk length crashed the whole run; an infinite one crashed it with
+  `OverflowError`, and a NaN one counted as the library's `ValueError`, so a case wanting
+  `invalid_argument` passed. Chunks are now checked finite, whole and not negative before
+  conversion, and `run_case` reports `BadCase` from an op as a bad case, as C# does. 4 selftest
+  cases, which both runners fail.
+  Python 13055 passed, 2 skipped; .NET 11110 passed; conformance 8270/8270 in both. Version
+  2026.11.30.62.
 ## Not built
 
 
