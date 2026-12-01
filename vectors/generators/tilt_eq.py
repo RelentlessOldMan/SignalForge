@@ -39,6 +39,15 @@ add("bright", 1000.0, 6.0, 48000.0, "+6 dB tilt about 1 kHz at 48 kHz")
 add("dark", 0.1, -10.0, 1.0, "-10 dB tilt about 0.1 fs")
 add("flat", 0.25, 0.0, 1.0, "0 dB: unity")
 add("high_pivot", 0.45, 3.0, 1.0, "pivot near fs/2")
+# The design depends only on f/fs; scaling both by a power of two keeps the ratio exact.
+cases.append({"id": "tilt_eq.subnormal_rate", "op": "tilt_eq",
+              "args": {"frequency": 3 * 2.0 ** -1070, "gain_db": 6.0, "sample_rate": 2.0 ** -1064},
+              "expected": design(3.0, 6.0, 64.0), "tol": TOL,
+              "source": "the f = 3, fs = 64 design: f/fs = 3/64 exactly (pi f alone is subnormal)"})
+cases.append({"id": "tilt_eq.huge_rate", "op": "tilt_eq",
+              "args": {"frequency": 3 * 2.0 ** 1020, "gain_db": 6.0, "sample_rate": 2.0 ** 1023},
+              "expected": design(0.375, 6.0, 1.0), "tol": TOL,
+              "source": "the f = 0.375, fs = 1 design: f/fs = 3/8 exactly (pi f alone is near overflow)"})
 
 
 def err(cid, why, **args):

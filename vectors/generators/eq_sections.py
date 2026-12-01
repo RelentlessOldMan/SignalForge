@@ -59,6 +59,18 @@ add("low_shelf", "steep", 0.2, 3.0, 2.0, 1.0, "+3 dB, q 2: overshoot near the co
 add("high_shelf", "boost", 8000.0, 4.5, R2, 48000.0, "+4.5 dB above 8 kHz, q 1/sqrt(2)")
 add("high_shelf", "cut", 0.4, -6.0, 0.5, 1.0, "-6 dB above 0.4 fs, q 1/2")
 add("high_shelf", "flat", 0.25, 0.0, 1.0, 1.0, "0 dB: unity everywhere")
+# The design depends only on f/fs; scaling both by a power of two keeps the ratio exact.
+for op in ("peaking_eq", "low_shelf", "high_shelf"):
+    cases.append({"id": f"{op}.subnormal_rate", "op": op,
+                  "args": {"frequency": 3 * 2.0 ** -1070, "gain_db": 6.0, "q": R2,
+                           "sample_rate": 2.0 ** -1064},
+                  "expected": design(op, 3.0, 6.0, R2, 64.0), "tol": TOL,
+                  "source": "the f = 3, fs = 64 design: f/fs = 3/64 exactly (pi f alone is subnormal)"})
+    cases.append({"id": f"{op}.huge_rate", "op": op,
+                  "args": {"frequency": 3 * 2.0 ** 1020, "gain_db": 6.0, "q": R2,
+                           "sample_rate": 2.0 ** 1023},
+                  "expected": design(op, 0.375, 6.0, R2, 1.0), "tol": TOL,
+                  "source": "the f = 0.375, fs = 1 design: f/fs = 3/8 exactly (2 pi f alone overflows)"})
 
 
 def err(op, cid, why, **args):

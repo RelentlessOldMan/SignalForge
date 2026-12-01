@@ -15,9 +15,9 @@ Updated with every chunk of work. Dates are absolute.
      (about 2^28 rows), so theoretical. Python no longer wraps (2026-11-30).
    - Argument-parity review of dsp and spectral (2026-11-30; every argument of one case
      per function set to extremes in both runners). Worst first:
-     - Other `2π·f/fs` sites form `2πf` first: the EQ, shelving and tilt designs, the
-       modulation transfer function, the link's offset correction. Probe each for scale
-       invariance (same output at `(f, fs)·10^−320` and `·10^305`) and form the ratio first.
+     - Other `2π·f/fs` sites form `2πf` first: the modulation transfer function, the link's
+       offset correction. Probe each for scale invariance (same output with `f` and `fs` both
+       times `2^−1070` and `2^1016`) and form the ratio first.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -4765,6 +4765,14 @@ Updated with every chunk of work. Dates are absolute.
   Both languages now form `2π·(f/fs)`. 4 vectors (exact `f/fs`, values by hand or at `fs = 1`).
   Python 12996 passed, 2 skipped; .NET 11050 passed; conformance 8222/8222 in both. Version
   2026.11.30.46.
+
+- 2026-11-30: `peaking_eq`, `low_shelf`, `high_shelf` and `tilt_eq` formed `2π·f` (or `π·f`)
+  before dividing by `fs`: at a subnormal rate (`f = 3·2^−1070`, `fs = 2^−1064`) the product
+  rounded to a few subnormal steps and the coefficients were off by up to 1e-3, silently; with
+  `f = 3·2^1020`, `fs = 2^1023` the peaking and shelf designs overflowed and were rejected. Both
+  languages now form the ratio first. 8 vectors (the same designs at `f/fs = 3/64` and `3/8`).
+  Python 13004 passed, 2 skipped; .NET 11058 passed; conformance 8230/8230 in both. Version
+  2026.11.30.47.
 ## Not built
 
 

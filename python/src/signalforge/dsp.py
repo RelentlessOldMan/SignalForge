@@ -1686,7 +1686,7 @@ def _eq_terms(
     if not qq > 0:
         raise ValueError("q must be positive")
     a = _amplitude_40(gd)
-    w0 = 2 * math.pi * f / fs
+    w0 = 2 * math.pi * (f / fs)  # from f/fs: 2 pi f can overflow or round to a subnormal
     return a, math.cos(w0), math.sin(w0) / (2 * qq), math.sqrt(a)
 
 
@@ -1751,7 +1751,7 @@ def tilt_eq(frequency: float, gain_db: float, sample_rate: float) -> NDArray[np.
     if not 0 < f < fs / 2:
         raise ValueError("frequency must be in (0, sample_rate / 2)")
     big_t = _amplitude_40(real(gain_db, "gain_db"))
-    t = math.tan(math.pi * f / fs)
+    t = math.tan(math.pi * (f / fs))  # from f/fs: pi f can round to a subnormal
     d = 1 + big_t * t
     return _usable([[(big_t + t) / d, (t - big_t) / d, 0.0, 1.0, (big_t * t - 1) / d, 0.0]])
 

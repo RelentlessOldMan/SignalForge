@@ -68,7 +68,7 @@ public static partial class Dsp
         if (!double.IsFinite(q) || !(q > 0))
             throw new ArgumentOutOfRangeException(nameof(q), "q must be positive");
         double a = Math.Pow(10, gainDb / 40);
-        double w0 = 2 * Math.PI * frequency / sampleRate;
+        double w0 = 2 * Math.PI * (frequency / sampleRate); // 2πf alone can overflow or be subnormal
         return (a, Math.Cos(w0), Math.Sin(w0) / (2 * q), Math.Sqrt(a));
     }
 
@@ -91,7 +91,7 @@ public static partial class Dsp
         if (!double.IsFinite(gainDb))
             throw new ArgumentOutOfRangeException(nameof(gainDb), "gainDb must be finite");
         double bigT = Math.Pow(10, gainDb / 40);
-        double t = Math.Tan(Math.PI * frequency / sampleRate);
+        double t = Math.Tan(Math.PI * (frequency / sampleRate)); // πf alone can be subnormal
         double d = 1 + bigT * t;
         return Usable([[(bigT + t) / d, (t - bigT) / d, 0.0, 1.0, (bigT * t - 1) / d, 0.0]]);
     }

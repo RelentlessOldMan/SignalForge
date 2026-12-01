@@ -3724,14 +3724,15 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
 - **Shelving and peaking EQ** (`low_shelf`, `high_shelf`, `peaking_eq`, each
   `(frequency, gain_db, q, sample_rate)`, C# `Dsp.LowShelf`, `Dsp.HighShelf`, `Dsp.PeakingEq`,
   [ADR 0282](adr/0282-eq-sections.md)): one section with `a0 = 1`, from `A = 10^(gain_db/40)`,
-  `w0 = (2π·frequency)/fs`, `c = cos w0`, `α = sin(w0)/(2q)`. Peaking
+  `w0 = 2π·(frequency/fs)` (the ratio first: `2π·frequency` can overflow or round to a
+  subnormal), `c = cos w0`, `α = sin(w0)/(2q)`. Peaking
   `b = [1 + αA, −2c, 1 − αA]`, `a = [1 + α/A, −2c, 1 − α/A]`; the shelf forms are in the ADR.
   Gain `A²` at DC (low shelf), fs/2 (high shelf) or `w0` (peaking), 1 at the other end(s).
   `0 < frequency < fs/2`, finite `q > 0`, finite `gain_db` with `A` finite (a `gain_db` past
   about 12330 overflows it and is `invalid_argument`). **(implemented)**
 - **Tilt EQ** (`tilt_eq(frequency, gain_db, sample_rate)`, C# `Dsp.TiltEq`,
   [ADR 0283](adr/0283-tilt-eq.md)): one section `[b0, b1, 0, 1, a1, 0]` from
-  `H(s) = (T·s + 1)/(s + T)`, `T = 10^(gain_db/40)`: with `t = tan((π·frequency)/fs)`,
+  `H(s) = (T·s + 1)/(s + T)`, `T = 10^(gain_db/40)`: with `t = tan(π·(frequency/fs))`,
   `b0 = (T + t)/(1 + T·t)`, `b1 = (t − T)/(1 + T·t)`, `a1 = (T·t − 1)/(1 + T·t)`. Gain `1/T` at
   DC, `T` at fs/2, 1 at the pivot. `0 < frequency < fs/2`; finite `gain_db` with `T` finite, as
   for shelving and peaking EQ. **(implemented)**
