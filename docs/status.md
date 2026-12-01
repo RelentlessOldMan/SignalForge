@@ -17,6 +17,13 @@ Updated with every chunk of work. Dates are absolute.
      design in absolute Hz or seconds (weightings, mel, gammatone, room acoustics), not a bug.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
+   - 1e308 parity probe (2026-11-30; middle element of each array argument set to ±1e308):
+     Python raises `OverflowError` in `lomb_scargle`, `generalized_lomb_scargle`,
+     `lomb_scargle_bootstrap` and `lomb_scargle_multiterm` (`cov(y, c) ** 2` on floats), where
+     C# gives inf or NaN; the standard normalization is scale-free, so it should be finite.
+     `alatalo_evenness` with one share near 1 and the rest near 1e-308: Python
+     `ZeroDivisionError`, C# NaN; `1/Σp² − 1` and `e^H − 1` both cancel to 0, though the true
+     value is finite (about 0.0028 for `[1, 1, 1e308, 1]`).
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
