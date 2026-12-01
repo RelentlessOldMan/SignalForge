@@ -18,10 +18,9 @@ Updated with every chunk of work. Dates are absolute.
    - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
      unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
    - 1e308 parity probe (2026-11-30; middle element of each array argument set to ±1e308):
-     `gcc_phat` with one sample of `x` at -1e308 (case `positive`) gives a peak near 1e-16 in
-     both languages, where PHAT is scale-free and the peak should be near 1: likely
-     `X·conj(Y)` or its magnitude overflowing; scale `x` and `y` by powers of 2 first. Not
-     yet triaged: `instantaneous_frequency`,
+     `gcc_phat` at -1e308 is not a bug (`x` becomes a negative impulse, so every lag is 0 or
+     -1 and the largest is a tie between rounding residues). Not yet triaged:
+     `instantaneous_frequency`,
      `power_frequency_offset`, and NaN results in the `multitaper` F-test and
      `ofdm_demodulate`. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language.
