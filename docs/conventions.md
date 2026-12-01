@@ -440,7 +440,8 @@ rule for code not written yet.
 - **Correlations, scaled first** ([ADR 0627](adr/0627-correlations-scaled-first.md)): the
   Pearson correlation, distance correlation and biweight midcorrelation divide each checked
   record by its largest magnitude, when that is positive, before forming any deviation, so
-  no square overflows or underflows. **(implemented)**
+  no square overflows or underflows. The biweight midcorrelation instead forms its terms
+  from `u` ([ADR 0648](adr/0648-biweight-terms-in-u.md)). **(implemented)**
 - **Pearson correlation** ([ADR 0371](adr/0371-pearson.md); `pearson_correlation(x, y)`, C#
   `Measurements.PearsonCorrelation`): float means `(Σ x)/N`, `(Σ y)/N`;
   `r = Σ (x − x̄)(y − ȳ)/√(Σ (x − x̄)² · Σ (y − ȳ)²)`, the product, then the square root, then
@@ -454,9 +455,10 @@ rule for code not written yet.
 - **Biweight midcorrelation** ([ADR 0373](adr/0373-biweight-midcorrelation.md);
   `biweight_midcorrelation(x, y)`, C# `Measurements.BiweightMidcorrelation`): median `m`
   (`(a + b)/2` for an even count), unscaled `MAD` = median of `|x − m|`;
-  `u = (x − m)/(9·MAD)`; `w = (1 − u·u)(1 − u·u)` for `|u| < 1`, else 0; `a = (x − m)w`, `b`
-  likewise; `Σab/√(Σa² · Σb²)`. Real, finite, equal lengths; `N ≥ 2`; neither `MAD` 0.
-  **(implemented)**
+  `u = (x − m)/MAD/9`; `w = (1 − u·u)(1 − u·u)` for `|u| < 1`, else 0; `a = u·w` (the
+  factor `9·MAD` of `(x − m)w` cancels, and a far outlier cannot underflow the rest), `b`
+  likewise; `Σab/√(Σa² · Σb²)`. A record past 2^1022 in magnitude is first
+  times 1/4. Real, finite, equal lengths; `N ≥ 2`; neither `MAD` 0. **(implemented)**
 - **Hoeffding's D** ([ADR 0374](adr/0374-hoeffding-d.md); `hoeffding_d(x, y)`, C#
   `Measurements.HoeffdingD`): mean ranks `R`, `S`; `Q_i = 1 + Σ_{j≠i} φ(x_j, x_i)φ(y_j, y_i)`,
   `φ` = 1 below, 1/2 equal, 0 above; `D₁ = Σ(Q−1)(Q−2)`, `D₂ = Σ(R−1)(R−2)(S−1)(S−2)`,

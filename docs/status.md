@@ -4910,6 +4910,14 @@ Updated with every chunk of work. Dates are absolute.
   matched: same raises, same results. 1 selftest case.
   Python 13056 passed, 2 skipped; .NET 11111 passed; conformance 8270/8270 in both. Version
   2026.11.30.63.
+- **Biweight midcorrelation beside a far outlier** (ADR 0648): dividing a record by its
+  largest magnitude underflowed every other term when that magnitude was an outlier the
+  biweight weighs 0, so `[1, 2, 2^1023, 4, 5]` raised `ZeroDivisionError` in Python and gave
+  NaN in C#. The terms are now `u·w` (the factor `9·MAD` cancels), and a record past 2^1022
+  is quartered first. Vectors `far_outlier` and `near_max`; found by the 1e308 parity probe.
+  Python 13058 passed, 2 skipped; .NET 11113 passed; conformance 8272/8272 in both. Version
+  2026.11.30.64.
+
 ## Not built
 
 

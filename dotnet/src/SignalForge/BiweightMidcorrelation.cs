@@ -13,8 +13,8 @@ public static partial class Measurements
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double BiweightMidcorrelation(ReadOnlySpan<double> x, ReadOnlySpan<double> y)
     {
-        x = ScaledToLargestMagnitude(x);
-        y = ScaledToLargestMagnitude(y);
+        x = QuarteredPast2To1022(x);
+        y = QuarteredPast2To1022(y);
         int n = x.Length;
         if (y.Length != n)
             throw new ArgumentException("x and y must be the same length", nameof(y));
@@ -52,13 +52,31 @@ public static partial class Measurements
         double mad = SortedMedian(ad);
         if (!(mad > 0))
             throw new ArgumentException($"{name} must have a nonzero median absolute deviation", name);
-        double scale = 9 * mad;
+        // u·w, not (x − m)·w: each record's 9·MAD cancels in the ratio, and these terms are in
+        // [−1, 1], so no square underflows beside a far outlier; a u past the doubles weighs 0
         for (int i = 0; i < n; i++)
         {
-            double u = d[i] / scale;
-            d[i] = Math.Abs(u) < 1 ? d[i] * ((1 - u * u) * (1 - u * u)) : 0;
+            double u = d[i] / mad / 9;
+            d[i] = Math.Abs(u) < 1 ? u * ((1 - u * u) * (1 - u * u)) : 0;
         }
         return d;
+    }
+
+    /// <summary>A quarter of <paramref name="v"/>, exactly, when its largest magnitude is past
+    /// 2^1022, so neither x − m nor a median overflows; <paramref name="v"/> otherwise.</summary>
+    static ReadOnlySpan<double> QuarteredPast2To1022(ReadOnlySpan<double> v)
+    {
+        foreach (double e in v)
+        {
+            if (Math.Abs(e) > Math.ScaleB(1.0, 1022))
+            {
+                double[] q = v.ToArray();
+                for (int i = 0; i < q.Length; i++)
+                    q[i] *= 0.25;
+                return q;
+            }
+        }
+        return v;
     }
 
     static double SortedMedian(double[] values)

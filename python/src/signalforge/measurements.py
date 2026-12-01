@@ -1735,9 +1735,11 @@ def _biweight_terms(v: NDArray[np.float64], name: str) -> NDArray[np.float64]:
     mad = float(np.median(np.abs(d)))
     if not mad > 0:
         raise ValueError(f"{name} must have a nonzero median absolute deviation")
-    u = d / (9 * mad)
-    w = np.where(np.abs(u) < 1, (1 - u * u) * (1 - u * u), 0.0)
-    out: NDArray[np.float64] = d * w
+    # u·w, not (x - m)·w: each record's 9·MAD cancels in the ratio, and these terms are in
+    # [-1, 1], so no square underflows beside a far outlier; a u past the doubles weighs 0
+    with np.errstate(over="ignore", invalid="ignore"):
+        u = d / mad / 9
+        out: NDArray[np.float64] = np.where(np.abs(u) < 1, u * ((1 - u * u) * (1 - u * u)), 0.0)
     return out
 
 
@@ -1756,7 +1758,8 @@ def biweight_midcorrelation(x: ArrayLike, y: ArrayLike) -> float:
         if not np.all(np.isfinite(a)):
             raise ValueError(f"{name} must be finite")
         pair.append(a)
-    a, b = (_by_largest_magnitude(v) for v in pair)
+    # a quarter of a record past 2^1022, exactly, so neither x - m nor a median overflows
+    a, b = (v * 0.25 if v.size and float(np.max(np.abs(v))) > 2.0**1022 else v for v in pair)
     n = a.shape[0]
     if b.shape[0] != n:
         raise ValueError("x and y must be the same length")

@@ -39,8 +39,18 @@ def terms(v):
     return out
 
 
+def in_range(t):
+    """``t`` times an exact power of 2 that keeps its largest term near 1, only when a term is
+    too large for a double; the measure is scale-free, so the value is unchanged."""
+    top = max(abs(a) for a in t)
+    if top < Fr(2) ** 500:
+        return t
+    k = top.numerator.bit_length() - top.denominator.bit_length()
+    return [a / Fr(2) ** k for a in t]
+
+
 def add(cid, x, y, why):
-    p, q = terms(x), terms(y)
+    p, q = in_range(terms(x)), in_range(terms(y))
     pq = sum((a * b for a, b in zip(p, q)), Fr(0))
     pp = sum((a * a for a in p), Fr(0))
     qq = sum((b * b for b in q), Fr(0))
@@ -70,6 +80,16 @@ xs[7], ys[7] = 60.0, -60.0
 add("noisy_pair_with_outlier", xs, ys,
     "50 random eighths from random.Random(373), y = x plus more, with sample 7 set to "
     "(60, -60)")
+
+p, q, v = add("far_outlier", [1.0, 2.0, 2.0**1023, 4.0, 5.0], [3.0, 5.0, 7.0, 9.0, 11.0],
+              "x: median 4, MAD 2, so 2^1023 has weight 0; the other terms are tiny next to "
+              "it, so their squares underflowed once x was divided by its largest magnitude")
+assert p[2] == 0
+M = 1.5 * 2.0**1023
+p, q, v = add("near_max", [-M, M / 4, M / 2, M * 0.75, M], [-4.0, 1.0, 2.0, 3.0, 4.0],
+              "M = 1.5 * 2^1023: x - median at -M is -1.5M, past the doubles, and its "
+              "u = 2/3 keeps a weight, so it must be formed at a quarter of the scale")
+assert Fr(M) * 3 / 2 > Fr(2) ** 1024 and p[0] != 0
 
 
 def scaled(cid, base, k, why):
