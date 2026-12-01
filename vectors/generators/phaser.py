@@ -60,6 +60,14 @@ add("fixed", X, 1, 0.5, 0.5, 3.0, 8.0, 1.0, "one fixed allpass at fs/16, wet onl
 add("swept", [0.3, -0.7, 1.1, 0.4, -0.9, 0.2, 0.8, -0.6, 0.5, 1.3, -0.1, 0.05],
     4, 0.2, 3.5, 0.9, 10.0, 0.5, "4 stages swept 0.2 to 3.5 Hz at 0.9 Hz, fs 10 Hz, mix 1/2")
 add("dry", X, 3, 1.0, 3.0, 1.0, 8.0, 0.0, "mix 0: the dry signal")
+# With low = high the cutoff is exact and the allpass depends only on fc/fs: fc = 49 * 2^1017,
+# fs = 7 * 2^1021 is the fc = 49, fs = 112 design (pi fc alone overflows).
+cases.append({"id": "phaser.huge_rate", "op": "phaser",
+              "args": {"samples": X, "stages": 2, "low": 49 * 2.0 ** 1017,
+                       "high": 49 * 2.0 ** 1017, "rate": 1.0, "sample_rate": 7 * 2.0 ** 1021,
+                       "mix": 0.5},
+              "expected": mixed(X, chain(X, coeffs(len(X), 49.0, 49.0, 1.0, 112.0), 2), 0.5),
+              "tol": TOL, "source": "low = high, the fc/fs = 7/16 design scaled by 2^1017"})
 
 cre, cim = [1.0, 0.0, -2.0, 0.5, 0.25], [0.0, 1.0, 0.5, -1.0, 2.0]
 c = coeffs(5, 0.5, 1.5, 1.0, 5.0)

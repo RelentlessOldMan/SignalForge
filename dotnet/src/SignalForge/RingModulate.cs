@@ -410,7 +410,7 @@ public static partial class Dsp
         for (int n = 0; n < length; n++)
         {
             double fc = low + (high - low) * ((1 - Math.Cos(w * (n / sampleRate))) / 2);
-            double t = Math.Tan(Math.PI * fc / sampleRate);
+            double t = Math.Tan(Math.PI * (fc / sampleRate)); // πfc alone can overflow
             c[n] = (t - 1) / (t + 1);
         }
         return c;

@@ -3331,7 +3331,7 @@ def phaser(
     c = []
     for n in range(x.size):
         fc = lo + (hi - lo) * ((1 - math.cos(w * (n / fs))) / 2)
-        t = math.tan(math.pi * fc / fs)
+        t = math.tan(math.pi * (fc / fs))  # fc/fs first: pi fc can overflow
         c.append((t - 1) / (t + 1))
     if np.iscomplexobj(x):
         wet: NDArray[Any] = _phaser_chain(x.real.tolist(), c, ns) + 1j * _phaser_chain(

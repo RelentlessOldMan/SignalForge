@@ -4795,6 +4795,14 @@ Updated with every chunk of work. Dates are absolute.
   their own, which is the input's resolution, not this bug.
   Python 13010 passed, 2 skipped; .NET 11064 passed; conformance 8236/8236 in both. Version
   2026.11.30.50.
+
+- 2026-11-30: `phaser` took `tan((π·fc)/fs)`: with `fc = 49·2^1017`, `fs = 7·2^1021` the
+  product overflowed and the design was rejected (Python by accident, `tan(inf)`'s math domain
+  error). Both languages now take `tan(π·(fc/fs))`. 1 vector (`low = high`, the `7/16` design).
+  A subnormal rate is still rejected: the oscillator phase `(2π·rate)·(n/fs)` overflows, as the
+  convention says, even at `rate = 0` (0·∞).
+  Python 13011 passed, 2 skipped; .NET 11065 passed; conformance 8237/8237 in both. Version
+  2026.11.30.51.
 ## Not built
 
 

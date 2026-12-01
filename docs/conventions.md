@@ -3683,7 +3683,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   finite `mix` in `[0, 1]`. **(implemented)**
 - **Phaser** (`phaser(samples, stages, low, high, rate, sample_rate, mix)`, C# `Dsp.Phaser`,
   [ADR 0274](adr/0274-phaser.md)): `fc[n] = low + (high − low)·((1 − cos((2π·rate)·(n/fs)))/2)`,
-  `t = tan((π·fc)/fs)`, `c = (t − 1)/(t + 1)`; `stages` first-order allpasses
+  `t = tan(π·(fc/fs))` (the ratio first: `π·fc` can overflow), `c = (t − 1)/(t + 1)`; `stages`
+  first-order allpasses
   `y[n] = c[n]·x[n] + x[n−1] − c[n]·y[n−1]` in series from rest (complex: part by part);
   `y = x·(1 − mix) + w·mix`. Integer `stages ≥ 1`; `0 < low ≤ high < fs/2`; finite `rate`;
   finite `mix` in `[0, 1]`. **(implemented)**
