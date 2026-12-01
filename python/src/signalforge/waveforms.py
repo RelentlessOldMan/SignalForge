@@ -159,8 +159,9 @@ def _cycle(
     f = real(frequency, "frequency")
     amp = real(amplitude, "amplitude")
     p = real(phase, "phase")
-    # f/fs first: n/fs overflows at a subnormal rate
-    t = (f / fs) * np.arange(size, dtype=np.float64) + p
+    # The exact remainder first (ADR 0668): n/fs overflows at a subnormal rate, and f/fs, or
+    # (f/fs)·n, past 2^1023; u only needs the fraction
+    t = (math.fmod(f, fs) / fs) * np.arange(size, dtype=np.float64) + p
     return t - np.floor(t), amp
 
 

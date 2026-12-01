@@ -349,7 +349,7 @@ public static class Waveforms
         ArgumentOutOfRangeException.ThrowIfNegative(numSamples);
         CheckTone(frequency, amplitude, phase);
         var u = new double[numSamples];
-        double nu = frequency / sampleRate; // f/fs first: n/fs overflows at a subnormal rate
+        double nu = frequency % sampleRate / sampleRate; // the exact remainder first (ADR 0668)
         for (int n = 0; n < numSamples; n++)
         {
             double t = (nu * n) + phase;

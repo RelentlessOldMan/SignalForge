@@ -38,13 +38,9 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Oscillators and chirps past `fs`.** ADR 0667 reduced `f/fs` by the exact remainder in
-   `tone`, `fm_tone`, `frequency_offset` and `frequency_shift`. `chirp`, `sawtooth`, `square`,
-   `triangle` and `pwm` still form their phase and BLEP step from `f/fs` unreduced: check what
-   they give at `f/fs = 2^60` and `1e308`, and whether their conventions make that a fault.
-3. **Subspace follow-ups.** ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
+2. **Subspace follow-ups.** ESPRIT or root-MUSIC frequency estimates, and the eigenvalues for
    model-order selection (ADR 0664 lists them as not built).
-4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
 ## Built
@@ -5099,8 +5095,19 @@ Updated with every chunk of work. Dates are absolute.
   Python 13204 passed, 2 skipped; .NET 11259 passed; conformance 8410/8410 in both. Version
   2026.12.1.7.
 
+- **Oscillators at frequencies past fs** (2026-12-01,
+  [ADR 0668](adr/0668-oscillator-exact-remainder.md)): the shared cycle phase behind sawtooth,
+  square, triangle and the band-limited, PolyBLEP, PWM, hard-sync and wavetable oscillators
+  formed `(f/fs)·n` unreduced: silent NaN at `f/fs = 1e308` or past the doubles, wrong at
+  `2^60`, in both languages. It now takes `fmod(f, fs)/fs`. 18 vectors with `u` exact in
+  fractions; the fix reverted fails 14 of them in both languages.
+  Python 13222 passed, 2 skipped; .NET 11277 passed; conformance 8428/8428 in both. Version
+  2026.12.1.8.
+
 ## Not built
 
+- `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
+  is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM

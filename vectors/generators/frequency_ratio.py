@@ -1,7 +1,7 @@
 """Writes vectors/cases/frequency_ratio.json, stdlib only.
 
 Responses evaluated at, and signals produced at, frequencies far past the sample rate (ADR 0666,
-ADR 0667): each is periodic in fs, so its value at f is its value at the alias nu = frac(f/fs) of the exact ratio. f/fs = 2^40 + 1/4
+ADR 0667, ADR 0668): each is periodic in fs, so its value at f is its value at the alias nu = frac(f/fs) of the exact ratio. f/fs = 2^40 + 1/4
 has alias 1/4; 2^60, 1e308 and -1.7e308 are whole numbers (alias 0, though 2 pi (f/fs) n
 overflows at 1e308); f/fs = +-2^2000/3 at fs = 3 * 2^-1000 overflows, alias +-1/3 exactly
 (4^1000 = 1 mod 3). Expected values are the defining sums evaluated directly at the alias.
@@ -114,10 +114,29 @@ for tag, fs, freqs, alias, why in [("big", 1.0, BIG, BIG_ALIAS, WHY_BIG),
                 {"samples": XR, "shift": f, "sample_rate": fs}, XR,
                 "frequency_shift by a whole number of turns per sample: Re(z) = x; " + why)
 
+# naive oscillators (ADR 0668): u = frac(nu n + phase), phase in cycles, exact in fractions
+ALIAS_Q = {0.25: fractions.Fraction(1, 4), 0.0: fractions.Fraction(0),
+           1 / 3: fractions.Fraction(1, 3), -1 / 3: fractions.Fraction(-1, 3)}
+for tag, fs, freqs, alias, why in [("big", 1.0, BIG, BIG_ALIAS, WHY_BIG),
+                                   ("overflow", TINY_RATE, OVER, OVER_ALIAS, WHY_OVER)]:
+    for k, (f, nu) in enumerate(zip(freqs, alias)):
+        us = []
+        for n in range(6):
+            t = ALIAS_Q[nu] * n + fractions.Fraction(1, 4)
+            us.append(float(t - math.floor(t)))
+        args = {"sample_rate": fs, "num_samples": 6, "frequency": f, "amplitude": 1.5,
+                "phase": 0.25}
+        add(f"sawtooth_{tag}{k}", "sawtooth", args, [1.5 * (2 * u - 1) for u in us],
+            "sawtooth: A (2u - 1), u = frac(nu n + 1/4) exactly; " + why)
+        add(f"square_{tag}{k}", "square", args, [1.5 if u < 0.5 else -1.5 for u in us],
+            "square: A for u < 1/2, else -A, u = frac(nu n + 1/4) exactly; " + why)
+        add(f"triangle_{tag}{k}", "triangle", args, [1.5 * (4 * abs(u - 0.5) - 1) for u in us],
+            "triangle: A (4|u - 1/2| - 1), u = frac(nu n + 1/4) exactly; " + why)
+
 doc = {
     "schema": 1,
     "suite": "frequency_ratio",
-    "description": "Responses and signals at frequencies far past the sample rate (ADR 0666, 0667).",
+    "description": "Responses and signals at frequencies far past the sample rate (ADR 0666, 0667, 0668).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "frequency_ratio.json"

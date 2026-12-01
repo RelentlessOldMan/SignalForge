@@ -155,8 +155,8 @@ rule for code not written yet.
 - **Oscillators** (`sawtooth(sample_rate, num_samples, frequency, amplitude=1, phase=0)`,
   `square(…, frequency, duty=0.5, amplitude=1, phase=0)`, `triangle(…)`, C#
   `Waveforms.Sawtooth`, `Square`, `Triangle`, [ADR 0305](adr/0305-oscillators.md)): real;
-  `phase` in **cycles**; `t = (f/fs)·n + phase` (`f/fs` first: `n/fs` overflows at a subnormal
-  rate), `u = t − floor(t)`; sawtooth `A·(2u − 1)`;
+  `phase` in **cycles**; `t = ν·n + phase`, `ν = fmod(f, fs)/fs` as in `tone` (ADR 0668),
+  `u = t − floor(t)`; sawtooth `A·(2u − 1)`;
   square `A` for `u < duty`, else `−A`; triangle `A·(4·|u − 1/2| − 1)`. Naive (they alias).
   Positive finite `sample_rate`; finite `frequency`, `amplitude`, `phase`; `duty` in [0, 1].
   **(implemented)**
