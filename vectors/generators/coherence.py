@@ -102,6 +102,33 @@ err("nan", [1.0, "nan"], [1.0, 2.0], "not finite")
 err("zero_rate", [1.0, 2.0], [1.0, 2.0], "sample_rate must be positive", sample_rate=0.0)
 err("long_segment", [1.0, 2.0], [1.0, 2.0], "fewer samples than nperseg", nperseg=3)
 
+def scaled(cid, base, kx, ky, out, why):
+    """The hand-derived case ``base`` with x times 2^kx and y times 2^ky, exactly; ``out`` maps
+    each expected field to the power of 2 it scales by (ADR 0655)."""
+    def sc(v, k):
+        if isinstance(v, dict):
+            return {p: sc(v[p], k) for p in v}
+        if isinstance(v, list):
+            return [sc(u, k) for u in v]
+        return v if isinstance(v, str) else math.ldexp(v, k)
+    c = json.loads(json.dumps(next(c for c in cases if c["id"].endswith("." + base))))
+    c["id"] = c["id"].rsplit(".", 1)[0] + "." + cid
+    c["args"]["x"] = sc(c["args"]["x"], kx)
+    c["args"]["y"] = sc(c["args"]["y"], ky)
+    for key, k in out.items():
+        c["expected"][key] = sc(c["expected"][key], k)
+    if out:
+        c["tol"] = {"abs": math.ldexp(1e-12, next(iter(out.values()))), "rel": 1e-12}
+    c["source"] = why
+    cases.append(c)
+
+scaled("two_segments_tiny", "two_segments", -300, -300, {},
+       "two_segments times 2^-300: Sxx Syy and |Sxy|^2 are near 2^-1200, below the doubles, but "
+       "the coherence does not depend on the scale: [1, 0]")
+scaled("three_segments_huge", "three_segments", 300, 300, {},
+       "three_segments times 2^300: Sxx Syy and |Sxy|^2 are near 2^1200, past the doubles, but "
+       "the coherence does not depend on the scale: [1, 1/9]")
+
 doc = {
     "schema": 1,
     "suite": "coherence",

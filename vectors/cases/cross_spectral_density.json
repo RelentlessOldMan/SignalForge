@@ -14,6 +14,7 @@
     {"id": "cross_spectral_density.complex_lengths", "op": "cross_spectral_density", "args": {"x": {"re": [1.0, 2.0], "im": [0.0, 1.0]}, "y": [1.0], "sample_rate": 1.0}, "error": "invalid_argument", "source": "x and y differ in length"},
     {"id": "cross_spectral_density.nan", "op": "cross_spectral_density", "args": {"x": [1.0, "nan"], "y": [1.0, 2.0], "sample_rate": 1.0}, "error": "invalid_argument", "source": "not finite"},
     {"id": "cross_spectral_density.zero_rate", "op": "cross_spectral_density", "args": {"x": [1.0, 2.0], "y": [1.0, 2.0], "sample_rate": 0.0}, "error": "invalid_argument", "source": "sample_rate must be positive"},
-    {"id": "cross_spectral_density.long_segment", "op": "cross_spectral_density", "args": {"x": [1.0, 2.0], "y": [1.0, 2.0], "sample_rate": 1.0, "nperseg": 3}, "error": "invalid_argument", "source": "fewer samples than nperseg"}
+    {"id": "cross_spectral_density.long_segment", "op": "cross_spectral_density", "args": {"x": [1.0, 2.0], "y": [1.0, 2.0], "sample_rate": 1.0, "nperseg": 3}, "error": "invalid_argument", "source": "fewer samples than nperseg"},
+    {"id": "cross_spectral_density.fir_impulse_apart", "op": "cross_spectral_density", "args": {"x": [2.409919865102884e-181, 0.0, 0.0, 0.0], "y": [1.018517988167243e+90, 5.092589940836215e+89, 0.0, 0.0], "sample_rate": 4.0, "nperseg": 4, "noverlap": 0, "window": "rectangular"}, "expected": {"frequencies": [0.0, 1.0, 2.0], "csd": {"re": [2.3011375618583093e-92, 3.068183415811079e-92, 7.670458539527698e-93], "im": [0.0, -1.5340917079055395e-92, 0.0]}, "num_segments": 1}, "tol": {"abs": 4.909093465297726e-103, "rel": 1e-12}, "source": "fir_impulse with x times 2^-600 and y times 2^300: Pxy is proportional to both, so it is times 2^-300"}
   ]
 }

@@ -2011,7 +2011,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   length-`M` transforms of windowed segment `s`, for bins `k = 0 … ⌊M/2⌋` at `k·fs/M`:
   `Sxy = Σ X_s·conj Y_s`, `Sxx = Σ|X_s|²`, `Syy = Σ|Y_s|²`, `C = min(1, |Sxy|²/(Sxx·Syy))`, NaN
   where `Sxx·Syy = 0` (scale and doubling cancel). Result `Coherence(frequencies, values,
-  num_segments)`. Real, 1-D, finite, the same length. **(implemented)**
+  num_segments)`. Real, 1-D, finite, the same length. `x` and `y` are each first multiplied by
+  `2^−e`, `e` the exponent of the largest part, when `|e| > 200`; H1, H2, the cross-spectral
+  density and the coherent output power, which share these sums, scale back by `2^(ey − ex)`,
+  `2^(ex + ey)` and `2^(2·ey)` ([ADR 0655](adr/0655-cross-spectra-scaled.md)). **(implemented)**
 - **Transfer function (H1)** ([ADR 0193](adr/0193-transfer-function.md);
   `transfer_function(x, y, sample_rate, *, nperseg=None, noverlap=None, window="hann",
   beta=None, detrend="none", nfft=None)`, C# `Spectral.TransferFunction`): the `coherence`

@@ -83,6 +83,33 @@ err("lengths", [1.0, 2.0], [1.0], "x and y differ in length")
 err("nan", [1.0, 2.0], ["nan", 2.0], "not finite")
 err("zero_rate", [1.0, 2.0], [1.0, 2.0], "sample_rate must be positive", sample_rate=0.0)
 
+def scaled(cid, base, kx, ky, out, why):
+    """The hand-derived case ``base`` with x times 2^kx and y times 2^ky, exactly; ``out`` maps
+    each expected field to the power of 2 it scales by (ADR 0655)."""
+    def sc(v, k):
+        if isinstance(v, dict):
+            return {p: sc(v[p], k) for p in v}
+        if isinstance(v, list):
+            return [sc(u, k) for u in v]
+        return v if isinstance(v, str) else math.ldexp(v, k)
+    c = json.loads(json.dumps(next(c for c in cases if c["id"].endswith("." + base))))
+    c["id"] = c["id"].rsplit(".", 1)[0] + "." + cid
+    c["args"]["x"] = sc(c["args"]["x"], kx)
+    c["args"]["y"] = sc(c["args"]["y"], ky)
+    for key, k in out.items():
+        c["expected"][key] = sc(c["expected"][key], k)
+    if out:
+        c["tol"] = {"abs": math.ldexp(1e-12, next(iter(out.values()))), "rel": 1e-12}
+    c["source"] = why
+    cases.append(c)
+
+scaled("fir_impulse_huge", "fir_impulse", 600, 600, {"response": 0},
+       "fir_impulse with x and y times 2^600: Syy and Syx are past the doubles, but H2 = Syy / Syx "
+       "does not change: 0.75, 0.5 - 0.25j, 0.25")
+scaled("scaled_apart", "scaled", -400, 600, {"response": 1000},
+       "scaled with x times 2^-400 and y times 2^600: Syy is past the doubles; H2 = -2 * 2^600 / "
+       "2^-400 = -2^1001")
+
 doc = {
     "schema": 1,
     "suite": "transfer_function_h2",

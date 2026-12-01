@@ -255,10 +255,12 @@ def _cross_segments(
     detrend: str,
     nfft: int | None,
     one_sided: bool | None = None,
-) -> tuple[_Segments, NDArray[np.complex128], NDArray[np.float64], NDArray[np.float64]]:
-    """Welch's segments of ``x`` and ``y``: ``(segments, sum conj X Y, sum |X|^2, sum |Y|^2)``
-    on the one-sided bins for real input, or all bins in ``fftshift`` order for complex input
-    or ``one_sided`` false (ADR 0192, ADR 0197)."""
+) -> tuple[_Segments, NDArray[np.complex128], NDArray[np.float64], NDArray[np.float64], int, int]:
+    """Welch's segments of ``x`` and ``y``: ``(segments, sum conj X Y, sum |X|^2, sum |Y|^2,
+    ex, ey)`` on the one-sided bins for real input, or all bins in ``fftshift`` order for complex
+    input or ``one_sided`` false (ADR 0192, ADR 0197). The sums are of ``x`` times ``2^-ex`` and
+    ``y`` times ``2^-ey``, ``ex`` nonzero only past 2^+-200, so no product of four samples
+    leaves the doubles (ADR 0655)."""
     a, b = np.asarray(x), np.asarray(y)
     if a.shape != b.shape:
         raise ValueError("x and y must have the same shape")
@@ -270,6 +272,8 @@ def _cross_segments(
         one_sided = not is_complex
     elif one_sided and is_complex:
         raise ValueError("one-sided bins need real samples")
+    ex, ey = _exponent_past_200(a), _exponent_past_200(b)
+    a, b = _parts_ldexp(a, -ex), _parts_ldexp(b, -ey)
     gx = _segments(a, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
     gy = _segments(b, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
     sxy = np.zeros(gx.nfft, dtype=np.complex128)
@@ -283,8 +287,15 @@ def _cross_segments(
         syy += fy.real * fy.real + fy.imag * fy.imag
     if one_sided:
         m = gx.nfft // 2 + 1
-        return gx, sxy[:m], sxx[:m], syy[:m]
-    return gx, np.fft.fftshift(sxy), np.fft.fftshift(sxx), np.fft.fftshift(syy)
+        return gx, sxy[:m], sxx[:m], syy[:m], ex, ey
+    return gx, np.fft.fftshift(sxy), np.fft.fftshift(sxx), np.fft.fftshift(syy), ex, ey
+
+
+def _exponent_past_200(a: NDArray[Any]) -> int:
+    """The exponent of the largest real or imaginary part of ``a`` when it is past +-200,
+    else 0 (ADR 0655)."""
+    e = _largest_exponent(np.concatenate([np.real(a).ravel(), np.imag(a).ravel()]))
+    return e if abs(e) > 200 else 0
 
 
 @dataclass(frozen=True)
@@ -311,12 +322,13 @@ def transfer_function(
 ) -> TransferFunction:
     """H1 = ``sum conj(X) Y / sum |X|^2`` over Welch's segments, from input ``x`` to output ``y``;
     NaN where the input has no power (conventions: Transfer function (H1); ADR 0193)."""
-    g, sxy, sxx, _ = _cross_segments(
+    g, sxy, sxx, _, ex, ey = _cross_segments(
         x, y, sample_rate, nperseg, noverlap, window, beta, detrend, nfft
     )
     response = np.full(sxx.size, complex(math.nan, math.nan))
     pos = sxx > 0
     response[pos] = sxy[pos] / sxx[pos]
+    response = _parts_ldexp(response, ey - ex)
     return TransferFunction(g.frequencies(float(sample_rate)), response, g.count)
 
 
@@ -346,13 +358,14 @@ def cross_spectral_density(
     """``Pxy = sum conj(X) Y / (K fs sum w^2)`` over Welch's segments, scaled like ``welch_psd``:
     one-sided (doubled) for real input, two-sided and shifted for complex (conventions:
     Cross-spectral density; ADR 0194, ADR 0196)."""
-    g, sxy, _, _ = _cross_segments(
+    g, sxy, _, _, ex, ey = _cross_segments(
         x, y, sample_rate, nperseg, noverlap, window, beta, detrend, nfft, one_sided
     )
     csd = sxy * (g.scale / g.count)
     if g.one_sided:
         m = csd.size
         csd[1 : m - 1 if g.nfft % 2 == 0 else m] *= 2.0
+    csd = _parts_ldexp(csd, ex + ey)
     return CrossSpectralDensity(g.frequencies(float(sample_rate)), csd, g.count)
 
 
@@ -370,13 +383,14 @@ def transfer_function_h2(
 ) -> TransferFunction:
     """H2 = ``sum |Y|^2 / sum conj(Y) X`` over Welch's segments, from input ``x`` to output ``y``;
     NaN where the cross-spectrum is 0 (conventions: Transfer function (H2); ADR 0195)."""
-    g, sxy, _, syy = _cross_segments(
+    g, sxy, _, syy, ex, ey = _cross_segments(
         x, y, sample_rate, nperseg, noverlap, window, beta, detrend, nfft
     )
     syx = np.conj(sxy)
     response = np.full(syy.size, complex(math.nan, math.nan))
     pos = (syx.real != 0) | (syx.imag != 0)
     response[pos] = syy[pos] / syx[pos]
+    response = _parts_ldexp(response, ey - ex)
     return TransferFunction(g.frequencies(float(sample_rate)), response, g.count)
 
 
@@ -633,7 +647,7 @@ def coherent_output_power(
 ) -> CoherentOutputPower:
     """``gamma^2 Pyy`` and ``(1 - gamma^2) Pyy`` on the ``welch_psd(y)`` bins, with ``gamma^2``
     taken as 0 where an auto-spectrum is 0 (conventions: Coherent output power; ADR 0198)."""
-    g, sxy, sxx, syy = _cross_segments(
+    g, sxy, sxx, syy, _, ey = _cross_segments(
         x, y, sample_rate, nperseg, noverlap, window, beta, detrend, nfft
     )
     pyy = syy * (g.scale / g.count)
@@ -645,7 +659,9 @@ def coherent_output_power(
     pos = d > 0
     gamma[pos] = np.minimum(1.0, (sxy.real[pos] ** 2 + sxy.imag[pos] ** 2) / d[pos])
     coherent = gamma * pyy
-    return CoherentOutputPower(g.frequencies(float(sample_rate)), coherent, pyy - coherent, g.count)
+    noncoherent = _parts_ldexp(pyy - coherent, 2 * ey)
+    coherent = _parts_ldexp(coherent, 2 * ey)
+    return CoherentOutputPower(g.frequencies(float(sample_rate)), coherent, noncoherent, g.count)
 
 
 def coherence(
@@ -662,7 +678,7 @@ def coherence(
 ) -> Coherence:
     """``min(1, |Sxy|^2/(Sxx Syy))`` over Welch's segments of ``x`` and ``y``, NaN where an
     auto-spectrum is 0 (conventions: Coherence; ADR 0192)."""
-    gx, sxy, sxx, syy = _cross_segments(
+    gx, sxy, sxx, syy, _, _ = _cross_segments(
         x, y, sample_rate, nperseg, noverlap, window, beta, detrend, nfft
     )
     m = sxx.size

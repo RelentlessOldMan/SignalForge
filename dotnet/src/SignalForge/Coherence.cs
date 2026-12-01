@@ -85,7 +85,7 @@ public static partial class Spectral
     private static Coherence CoherenceOf(Complex[] x, Complex[] y, double sampleRate, int? nperseg, int? noverlap,
         WindowType window, double? beta, Detrend detrend, int? nfft, bool oneSided)
     {
-        var (g, sxy, sxx, syy) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
+        var (g, sxy, sxx, syy, _, _) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
         int m = sxx.Length;
         var values = new double[m];
         for (int k = 0; k < m; k++)
@@ -136,10 +136,10 @@ public static partial class Spectral
     private static TransferFunction TransferFunctionOf(Complex[] x, Complex[] y, double sampleRate, int? nperseg, int? noverlap,
         WindowType window, double? beta, Detrend detrend, int? nfft, bool oneSided)
     {
-        var (g, sxy, sxx, _) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
+        var (g, sxy, sxx, _, ex, ey) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
         var response = new Complex[sxx.Length];
         for (int k = 0; k < response.Length; k++)
-            response[k] = sxx[k] > 0 ? sxy[k] / sxx[k] : new Complex(double.NaN, double.NaN);
+            response[k] = ScaleB(sxx[k] > 0 ? sxy[k] / sxx[k] : new Complex(double.NaN, double.NaN), ey - ex);
         return new TransferFunction(g.Frequencies(oneSided), response, g.Count);
     }
 
@@ -185,12 +185,12 @@ public static partial class Spectral
     private static CrossSpectralDensity Csd(Complex[] x, Complex[] y, double sampleRate, int? nperseg, int? noverlap,
         WindowType window, double? beta, Detrend detrend, int? nfft, bool oneSided)
     {
-        var (g, sxy, _, _) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
+        var (g, sxy, _, _, ex, ey) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
         double scale = g.Scale / g.Count;
         int m = sxy.Length, last = g.Nfft % 2 == 0 ? m - 1 : m;
         var csd = new Complex[m];
         for (int k = 0; k < m; k++)
-            csd[k] = sxy[k] * scale * (oneSided && k >= 1 && k < last ? 2.0 : 1.0);
+            csd[k] = ScaleB(sxy[k] * scale * (oneSided && k >= 1 && k < last ? 2.0 : 1.0), ex + ey);
         return new CrossSpectralDensity(g.Frequencies(oneSided), csd, g.Count);
     }
 
@@ -233,12 +233,12 @@ public static partial class Spectral
     private static TransferFunction TransferFunctionH2Of(Complex[] x, Complex[] y, double sampleRate, int? nperseg, int? noverlap,
         WindowType window, double? beta, Detrend detrend, int? nfft, bool oneSided)
     {
-        var (g, sxy, _, syy) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
+        var (g, sxy, _, syy, ex, ey) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
         var response = new Complex[syy.Length];
         for (int k = 0; k < response.Length; k++)
         {
             Complex syx = Complex.Conjugate(sxy[k]);
-            response[k] = syx != Complex.Zero ? new Complex(syy[k], 0) / syx : new Complex(double.NaN, double.NaN);
+            response[k] = ScaleB(syx != Complex.Zero ? new Complex(syy[k], 0) / syx : new Complex(double.NaN, double.NaN), ey - ex);
         }
         return new TransferFunction(g.Frequencies(oneSided), response, g.Count);
     }
@@ -283,7 +283,7 @@ public static partial class Spectral
     private static CoherentOutputPower CoherentOutputPowerOf(Complex[] x, Complex[] y, double sampleRate, int? nperseg,
         int? noverlap, WindowType window, double? beta, Detrend detrend, int? nfft, bool oneSided)
     {
-        var (g, sxy, sxx, syy) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
+        var (g, sxy, sxx, syy, _, ey) = CrossSegments(x, y, sampleRate, nperseg, noverlap, window, beta, detrend, nfft, oneSided);
         int m = syy.Length, last = g.Nfft % 2 == 0 ? m - 1 : m;
         double scale = g.Scale / g.Count;
         var coherent = new double[m];
@@ -294,8 +294,9 @@ public static partial class Spectral
             double d = sxx[k] * syy[k];
             double num = sxy[k].Real * sxy[k].Real + sxy[k].Imaginary * sxy[k].Imaginary;
             double gamma = d > 0 ? Math.Min(1.0, num / d) : 0.0;
-            coherent[k] = gamma * pyy;
-            noncoherent[k] = pyy - coherent[k];
+            double c = gamma * pyy;
+            coherent[k] = Math.ScaleB(c, 2 * ey);
+            noncoherent[k] = Math.ScaleB(pyy - c, 2 * ey);
         }
         return new CoherentOutputPower(g.Frequencies(oneSided), coherent, noncoherent, g.Count);
     }
@@ -425,9 +426,11 @@ public static partial class Spectral
         return 1 - Math.Pow(alpha, 1.0 / (numSegments - 1));
     }
 
-    /// <summary>Welch's segments of x and y: (segments, Σ conj X·Y, Σ|X|², Σ|Y|²) on the one-sided
-    /// bins, or all bins in fftshift order when not one-sided (ADR 0192, ADR 0197).</summary>
-    private static (Segments G, Complex[] Sxy, double[] Sxx, double[] Syy) CrossSegments(Complex[] x, Complex[] y,
+    /// <summary>Welch's segments of x and y: (segments, Σ conj X·Y, Σ|X|², Σ|Y|², ex, ey) on the
+    /// one-sided bins, or all bins in fftshift order when not one-sided (ADR 0192, ADR 0197). The
+    /// sums are of x times 2^−ex and y times 2^−ey, ex nonzero only past 2^±200, so no product of
+    /// four samples leaves the doubles (ADR 0655).</summary>
+    private static (Segments G, Complex[] Sxy, double[] Sxx, double[] Syy, int Ex, int Ey) CrossSegments(Complex[] x, Complex[] y,
         double sampleRate, int? nperseg, int? noverlap, WindowType window, double? beta, Detrend detrend, int? nfft,
         bool oneSided)
     {
@@ -443,6 +446,9 @@ public static partial class Spectral
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
                 throw new ArgumentException("y must be finite", nameof(y));
         }
+        int ex = ExponentPast200(x), ey = ExponentPast200(y);
+        x = ScaleB(x, -ex);
+        y = ScaleB(y, -ey);
         var g = Prepare(x, sampleRate, nperseg, noverlap, window, beta, detrend, nfft);
         int n = g.Nfft;
         var sxy = new Complex[n];
@@ -464,10 +470,32 @@ public static partial class Spectral
         if (oneSided)
         {
             int m = n / 2 + 1;
-            return (g, sxy[..m], sxx[..m], syy[..m]);
+            return (g, sxy[..m], sxx[..m], syy[..m], ex, ey);
         }
-        return (g, Shift(sxy), Shift(sxx), Shift(syy));
+        return (g, Shift(sxy), Shift(sxx), Shift(syy), ex, ey);
     }
+
+    // The exponent of the largest real or imaginary part when it is past ±200, else 0 (ADR 0655).
+    private static int ExponentPast200(Complex[] a)
+    {
+        double top = 0;
+        foreach (Complex v in a)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        return Math.Abs(e) > 200 ? e : 0;
+    }
+
+    private static Complex[] ScaleB(Complex[] a, int e)
+    {
+        if (e == 0)
+            return a;
+        var r = new Complex[a.Length];
+        for (int i = 0; i < a.Length; i++)
+            r[i] = ScaleB(a[i], e);
+        return r;
+    }
+
+    private static Complex ScaleB(Complex v, int e) => new(Math.ScaleB(v.Real, e), Math.ScaleB(v.Imaginary, e));
 
     private static T[] Shift<T>(T[] a)
     {

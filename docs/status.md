@@ -7,8 +7,8 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Both languages, whole array arguments times 2^-540 (2026-11-30; squares underflow, the
-     values do not): `coherence`, `complex_cross_spectra` H1 and `energy_separation` give NaN
-     where they are scale-free (`power_stats`, the same probe, done: ADR 0654).
+     values do not): `complex_cross_spectra` H1 and `energy_separation` give NaN where they
+     are scale-free (`power_stats` and `coherence`, the same probe, done: ADRs 0654, 0655).
      Python probe, C# confirmed on one case each. Also triage the same probe at 2^+540 (the
      probe script overflowed in `math.ldexp` before finishing) and its zero flags: most are
      absolute thresholds, results proportional to a square, or Hz scaled alone.
@@ -4983,6 +4983,14 @@ Updated with every chunk of work. Dates are absolute.
   results scaled back. Three vectors (`power_stats.tiny_sine`, `huge_real`, `huge_complex`).
   Python 13089 passed, 2 skipped; .NET 11144 passed; conformance 8303/8303 in both. Version
   2026.11.30.71.
+
+- **Cross-spectral sums scaled past 2^±200** (ADR 0655): coherence formed `Sxx·Syy`, four
+  samples deep, so it was NaN past about `2^±256` in both languages; H1, H2 and the coherent
+  output power failed past about `2^±512`. `x` and `y` are now each times `2^−e` when
+  `|e| > 200`, and H1, H2, the cross-spectral density and the output powers scaled back. Nine
+  vectors.
+  Python 13098 passed, 2 skipped; .NET 11153 passed; conformance 8312/8312 in both. Version
+  2026.11.30.72.
 
 ## Not built
 
