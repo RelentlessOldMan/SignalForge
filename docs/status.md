@@ -10,10 +10,11 @@ Updated with every chunk of work. Dates are absolute.
      ADRs 0654–0656): NaN where the result does not depend on the scale, from `inf − inf` or
      `inf/inf`: `window_stats` (any window), `spectral_moments` (frequencies),
      `spectral_irregularity`, `hjorth_parameters` mobility and complexity,
-     `detrended_fluctuation` and `rescaled_range` (Hurst slopes), adaptive `multitaper`; `teager_energy` and `aggregated_variance` give NaN
-     where `±inf` is the value. Confirm each in C# first. Not faults: the amplifier models,
-     `gain_compression`, the CMA, RLS and Gardner loops, and lattice reflection (absolute
-     thresholds or limits), and the INF and zero flags (powers past the doubles, Hz alone).
+     `detrended_fluctuation` and `rescaled_range` (Hurst slopes), adaptive `multitaper`;
+     `teager_energy` and `aggregated_variance` give NaN where `±inf` is the value. Confirm each
+     in C# first. Not faults: the amplifier models, `gain_compression`, the CMA, RLS and Gardner
+     loops, and lattice reflection (absolute thresholds or limits), and the INF and zero flags
+     (powers past the doubles, Hz alone).
    - Both languages: scale probes outside the measurement module (signal arguments times
      2^±664 and 2^±996, real and complex): the clippers, gates,
      folders, quantizer and slew limiter have absolute thresholds, so their flags are not
