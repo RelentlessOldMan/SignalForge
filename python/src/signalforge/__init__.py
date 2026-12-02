@@ -143,6 +143,7 @@ from .dsp import (
     notch_filter,
     octave_down,
     octave_up,
+    os_cfar,
     pan,
     peak_filter,
     peak_hold,
@@ -822,7 +823,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.2.16"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.2.17"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1362,6 +1363,7 @@ __all__ = [
     "odd_even_ratio",
     "ofdm_demodulate",
     "ofdm_modulate",
+    "os_cfar",
     "overlap_coefficient",
     "palma_ratio",
     "pan",

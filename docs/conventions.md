@@ -4154,6 +4154,20 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   largest power has an exponent `e` with `|e| > 200`, the sums and thresholds are taken with the
   power times `2^−e`, and the comparisons made there. The thresholds are then scaled back by
   `2^e`, exactly, and `+∞` past the doubles. **(implemented)**
+- **Ordered-statistic CFAR** (`os_cfar(power, guard, train, rank, pfa)`, C# `Dsp.OsCfar`,
+  [ADR 0699](adr/0699-os-cfar.md)): the training cells of cell-averaging CFAR, `N` of them.
+  The rank used is `k = ⌈rank·N/(2·train)⌉`, which is `rank` wherever both sides are full. The
+  threshold is `T = α·x₍ₖ₎`, the `k`-th smallest training cell times `α`, where `α > 0` solves
+  `Σ_{i=0}^{k−1} log1p(α/(N − i)) = −ln(pfa)`: for independent exponential noise,
+  `P(x[n] > T) = Π_{i=0}^{k−1} (N − i)/(N − i + α) = pfa` at every cell. `α` is found by
+  bisection: `hi` doubles from 1 until the sum exceeds `−ln(pfa)`, then the midpoint replaces
+  `hi` when its sum exceeds `−ln(pfa)` and `lo` otherwise, until the midpoint equals `lo` or
+  `hi`; `α = hi`. Detection is strict, `x[n] > T`. Gives `CfarDetection` as cell-averaging CFAR
+  does.
+
+  Rules: those of cell-averaging CFAR, and an integer `1 ≤ rank ≤ 2·train`. A `pfa` so small
+  that `α` passes the doubles is `invalid_argument`. The power-of-2 scale past `2^±200` is taken
+  as for cell-averaging CFAR. **(implemented)**
 
 ## Channel
 

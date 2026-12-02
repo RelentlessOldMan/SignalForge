@@ -2608,10 +2608,11 @@ class CfarDetection:
     detections: NDArray[np.int64]
 
 
-def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
-    """Cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)`` times the sum of its
-    ``N`` training cells, up to ``train`` on each side beyond ``guard`` guard cells, those inside
-    the record (conventions: Cell-averaging CFAR; ADR 0697)."""
+def _cfar_power(
+    power: ArrayLike, guard: int, train: int, pfa: float
+) -> tuple[NDArray[np.float64], int, int, float, int]:
+    """A CFAR detector's checked power at its power-of-2 scale, with ``guard``, ``train``,
+    ``pfa`` and the exponent ``e`` it was scaled by (conventions: Cell-averaging CFAR)."""
     g = count(guard, "guard")
     t = count(train, "train")
     if t < 1:
@@ -2626,8 +2627,7 @@ def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetecti
         raise ValueError("power must be finite")
     if np.any(x < 0):
         raise ValueError("power must be non-negative")
-    size = x.size
-    if size < 2 * (g + t) + 1:
+    if x.size < 2 * (g + t) + 1:
         raise ValueError("power must have at least 2 (guard + train) + 1 cells")
     # past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
     # comparisons are made there and the thresholds scaled back, exactly (ADR 0697)
@@ -2635,13 +2635,68 @@ def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetecti
     e = math.frexp(top)[1] - 1 if top > 0 else 0
     if abs(e) <= 200:
         e = 0
-    y = np.ldexp(x, -e)
+    return np.ldexp(x, -e), g, t, p, e
+
+
+def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
+    """Cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)`` times the sum of its
+    ``N`` training cells, up to ``train`` on each side beyond ``guard`` guard cells, those inside
+    the record (conventions: Cell-averaging CFAR; ADR 0697)."""
+    y, g, t, p, e = _cfar_power(power, guard, train, pfa)
+    size = y.size
     thresholds = np.empty(size)
     for n in range(size):
         left = y[max(n - g - t, 0) : max(n - g, 0)]
         right = y[n + g + 1 : n + g + t + 1]
         k = math.expm1(-math.log(p) / (left.size + right.size))
         thresholds[n] = k * (float(np.sum(left)) + float(np.sum(right)))
+    detections = np.flatnonzero(y > thresholds).astype(np.int64)
+    return CfarDetection(np.ldexp(thresholds, e), detections)
+
+
+def _os_multiplier(cells: int, k: int, target: float) -> float:
+    """The ``alpha`` with ``sum(log1p(alpha / (cells - i)) for i < k) = target``, by bisection
+    (conventions: Ordered-statistic CFAR)."""
+
+    def over(a: float) -> bool:
+        return math.fsum(math.log1p(a / (cells - i)) for i in range(k)) > target
+
+    lo, hi = 0.0, 1.0
+    while not over(hi):
+        lo, hi = hi, 2 * hi
+        if math.isinf(hi):
+            raise ValueError("pfa is too small: the threshold multiplier passes the doubles")
+    while True:
+        mid = lo + (hi - lo) / 2
+        if mid <= lo or mid >= hi:
+            return hi
+        if over(mid):
+            hi = mid
+        else:
+            lo = mid
+
+
+def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> CfarDetection:
+    """Ordered-statistic CFAR: each cell's threshold is ``alpha`` times the ``k``-th smallest of
+    its ``N`` training cells, ``k = ceil(rank N / (2 train))``, with ``alpha`` set so that
+    exponential noise crosses it with probability ``pfa`` (conventions: Ordered-statistic CFAR;
+    ADR 0699)."""
+    y, g, t, p, e = _cfar_power(power, guard, train, pfa)
+    r = count(rank, "rank")
+    if not 1 <= r <= 2 * t:
+        raise ValueError("rank must be in [1, 2 train]")
+    size = y.size
+    target = -math.log(p)
+    multipliers: dict[int, tuple[int, float]] = {}
+    thresholds = np.empty(size)
+    for n in range(size):
+        cells = np.concatenate((y[max(n - g - t, 0) : max(n - g, 0)], y[n + g + 1 : n + g + t + 1]))
+        big_n = cells.size
+        if big_n not in multipliers:
+            k = -(-r * big_n // (2 * t))
+            multipliers[big_n] = (k, _os_multiplier(big_n, k, target))
+        k, alpha = multipliers[big_n]
+        thresholds[n] = alpha * float(np.partition(cells, k - 1)[k - 1])
     detections = np.flatnonzero(y > thresholds).astype(np.int64)
     return CfarDetection(np.ldexp(thresholds, e), detections)
 
