@@ -144,15 +144,32 @@ def ar_order_selection(samples: ArrayLike, max_order: int) -> ArOrderSelection:
     if top > n - 2:
         raise ValueError("max_order must be at most the input length minus 2")
     fit = burg(x, top)
-    c = x.astype(np.complex128)
-    errors = np.empty(top + 1)
-    errors[0] = float(np.sum(c.real**2 + c.imag**2)) / n
+    # everything at a power-of-2 scale where no square leaves the doubles, then scaled back; the
+    # AIC is ln of the scaled error plus 2e ln 2 where the error itself is not normal (ADR 0686)
+    c, e = _power_of_two_scaled(x.astype(np.complex128))
+    scaled = np.empty(top + 1)
+    scaled[0] = float(np.sum(c.real**2 + c.imag**2)) / n
     for p in range(1, top + 1):
-        errors[p] = errors[p - 1] * (1.0 - abs(fit.reflection[p - 1]) ** 2)
+        scaled[p] = scaled[p - 1] * (1.0 - abs(fit.reflection[p - 1]) ** 2)
     orders = np.arange(top + 1, dtype=np.float64)
-    fpe = errors * (n + orders + 1) / (n - orders - 1)
-    aic = n * np.log(errors) + 2 * orders
-    return ArOrderSelection(errors, fpe, aic, int(np.argmin(fpe)), int(np.argmin(aic)))
+    fpe = scaled * (n + orders + 1) / (n - orders - 1)
+    with np.errstate(over="ignore"):
+        errors = np.ldexp(scaled, 2 * e)
+        back = np.ldexp(fpe, 2 * e)
+    normal = np.isfinite(errors) & (errors >= np.finfo(np.float64).tiny)
+    ln = np.where(
+        normal, np.log(np.where(normal, errors, 1.0)), np.log(scaled) + 2 * e * math.log(2)
+    )
+    aic = n * ln + 2 * orders
+    return ArOrderSelection(errors, back, aic, int(np.argmin(fpe)), int(np.argmin(aic)))
+
+
+def _power_of_two_scaled(x: NDArray[np.complex128]) -> tuple[NDArray[np.complex128], int]:
+    """``x / 2^e`` and ``e``, the exponent of the largest real or imaginary part, so no square
+    leaves the doubles; ``e = 0`` for all-zero samples. The scaling is exact (ADR 0686)."""
+    top = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag)), initial=0.0))
+    e = 0 if top == 0 else math.frexp(top)[1] - 1
+    return np.ldexp(x.real, -e) + 1j * np.ldexp(x.imag, -e), e
 
 
 def burg(samples: ArrayLike, order: int) -> Levinson:
@@ -167,7 +184,7 @@ def burg(samples: ArrayLike, order: int) -> Levinson:
         raise ValueError("order must be at least 1")
     if p >= n:
         raise ValueError("order must be below the input length")
-    f = x.astype(np.complex128)
+    f, e = _power_of_two_scaled(x.astype(np.complex128))
     b = f.copy()
     a = np.ones(1, dtype=np.complex128)
     k = np.zeros(p, dtype=np.complex128)
@@ -185,6 +202,8 @@ def burg(samples: ArrayLike, order: int) -> Levinson:
         a = a + km * np.conj(a[::-1])
         k[m] = km
         error *= 1.0 - abs(km) ** 2
+    with np.errstate(over="ignore"):  # an error past the doubles is +inf, or 0 (ADR 0686)
+        error = float(np.ldexp(error, 2 * e))
     if np.iscomplexobj(x):
         return Levinson(a, k, error)
     return Levinson(a.real.copy(), k.real.copy(), error)

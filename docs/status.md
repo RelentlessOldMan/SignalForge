@@ -38,7 +38,22 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+   each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
+   result). Python results; check C# for each before fixing. Worst first:
+   - `higuchi_dimension` returns NaN at `2^1023` (curve lengths overflow, then `∞ − ∞`).
+   - `katz_dimension`, `hill_number`, `hill_evenness`, `renyi_diversity`, `renyi_evenness` and
+     `sharma_mittal_diversity` raise "math domain error" at `2^1023`; `patil_taillie_diversity`,
+     `tsallis_diversity` and `tsallis_evenness` warn "divide by zero in log".
+   - `runs_test` raises "the runs variance must be above 0" at `2^1023`.
+   - `fuzzy_entropy` raises "the memberships underflowed to 0" at `2^1023`: right only if its
+     tolerance is absolute; check the conventions.
+   - `dfe_least_squares` warns "overflow in ldexp" at `2^−1000`: check whether the taps are
+     really past the doubles.
+   - Other overflow warnings at `2^1023` (FFTs, gains, levels, filters) are for results that are
+     really past the doubles. Not faults, but under warnings-as-errors they raise; decide whether
+     to silence them all.
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5258,6 +5273,15 @@ Updated with every chunk of work. Dates are absolute.
   there. C# already gave `±∞`. Tests in both languages.
   Python 13673 passed, 2 skipped; .NET 11731 passed; conformance 8734/8734 in both. Version
   2026.12.2.1.
+- **Burg's fit and AR order selection at any scale** (2026-12-02,
+  [ADR 0686](adr/0686-burg-scaled.md)): records whose squares leave the doubles (samples near
+  `2^1000` or `2^−900`) raised "|k| ≥ 1" or "the errors vanish" in both languages. Now the
+  recursion runs at a power-of-2 scale. The filter and reflections are bit for bit the
+  unit-scale ones, the errors and FPE are scaled back (`+∞`, 0 or subnormal), and the AIC stays
+  finite with the same orders. Tests and mutants in both languages; 4 scaled hand vectors. The
+  probe that found this recorded more scale leads in Next.
+  Python 13685 passed, 2 skipped; .NET 11743 passed; conformance 8738/8738 in both. Version
+  2026.12.2.2.
 
 ## Not built
 

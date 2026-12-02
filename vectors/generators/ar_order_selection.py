@@ -32,13 +32,19 @@ def errors_of(x, top):
     return errs
 
 
-def add(cid, x, top, why, errs=None):
+def scaled(v, shift):
+    """v times 2^(2 shift), exactly rounded once, "inf" past the doubles."""
+    w = Fr(v) * Fr(2) ** (2 * shift)
+    return "inf" if w > Fr(2) ** 1024 - Fr(2) ** 970 else float(w)
+
+
+def add(cid, x, top, why, errs=None, shift=0):
     is_complex = any(isinstance(v, complex) for v in x)
     n = len(x)
     errs = errors_of(x, top) if errs is None else errs
     fpe = [errs[p] * Fr(n + p + 1, n - p - 1) if isinstance(errs[p], Fr)
            else errs[p] * (n + p + 1) / (n - p - 1) for p in range(top + 1)]
-    aic = [n * math.log(errs[p]) + 2 * p for p in range(top + 1)]
+    aic = [n * (math.log(errs[p]) + 2 * shift * math.log(2)) + 2 * p for p in range(top + 1)]
     best = [min(range(top + 1), key=lambda p, v=v: (v[p], p)) for v in (fpe, aic)]
     for v, o in zip((fpe, aic), best):
         others = [float(v[p]) - float(v[o]) for p in range(top + 1) if p != o]
@@ -46,7 +52,8 @@ def add(cid, x, top, why, errs=None):
     args = {"samples": ({"re": [complex(v).real for v in x], "im": [complex(v).imag for v in x]}
                         if is_complex else x), "max_order": top}
     cases.append({"id": f"ar_order_selection.{cid}", "op": "ar_order_selection", "args": args,
-                  "expected": {"errors": [float(e) for e in errs], "fpe": [float(e) for e in fpe],
+                  "expected": {"errors": [scaled(e, shift) for e in errs],
+                               "fpe": [scaled(e, shift) for e in fpe],
                                "aic": aic, "fpe_order": best[0], "aic_order": best[1]},
                   "tol": TOL, "source": why})
 
@@ -56,6 +63,12 @@ assert abs(errors_of([1.0, 2.0, 3.0], 1)[1] - float(e3[1])) < 1e-15
 add("three_samples", [1.0, 2.0, 3.0], 1,
     "x = [1, 2, 3]: s0 = 14/3, k1 = -8/9, s1 = (14/3)(17/81); FPE = 28/3, 1190/243; "
     "AIC = 3 ln s + 2p: both pick order 1", e3)
+# x = [1, 2, 3] times 2^600 and 2^-520 (ADR 0686): errors and FPE times 2^(2 shift), past the
+# doubles or subnormal; the AIC N (ln s + 2 shift ln 2) + 2p stays finite, the orders the same
+for shift in (600, -520):
+    add(f"three_samples_shift_{shift}", [math.ldexp(v, shift) for v in (1.0, 2.0, 3.0)], 1,
+        f"three_samples times 2^{shift}: s times 2^{2 * shift}; AIC = 3 (ln s + {2 * shift} ln 2)"
+        " + 2p: both pick order 1", e3, shift)
 add("impulse", [1.0, 0.0, 0.0, 0.0, 0.0, 0.0], 3,
     "an impulse: every k = 0, so s_p = 1/6; FPE (7 + p)/(5 - p)/6 and AIC rise with p: order 0",
     [Fr(1, 6)] * 4)

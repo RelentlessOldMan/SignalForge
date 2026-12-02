@@ -9,6 +9,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import sys
 from fractions import Fraction as Fr
@@ -47,7 +48,7 @@ def add(cid, x, p, why, a, ks, err):
     cases.append({"id": f"burg.{cid}", "op": "burg",
                   "args": {"samples": enc(x, True) if is_complex else x, "order": p},
                   "expected": {"coefficients": enc(a, is_complex), "reflection": enc(ks, is_complex),
-                               "error": float(err)},
+                               "error": "inf" if err == math.inf else float(err)},
                   "tol": TOL, "source": why})
 
 
@@ -80,6 +81,14 @@ a3, k3, e3 = fit([1.0, 2.0, 3.0], 2)
 assert abs(k3[0] - k1) < 1e-15 and abs(k3[1] - k2) < 1e-15
 assert abs(e3 - float(Fr(14, 3) * (1 - k1**2) * (1 - k2**2))) < 1e-15
 assert abs(fit(xc, 1)[1][0] - kc) < 1e-15
+
+# x = [1, 2, 3] times 2^1000 and 2^-900: the squares leave the doubles but the fit does not
+# depend on scale (ADR 0686): the same filter and reflections, the error times 2^(2 shift)
+for name, shift, e in (("huge", 1000, math.inf), ("tiny", -900, 0.0)):
+    add(f"three_samples_{name}", [math.ldexp(v, shift) for v in (1.0, 2.0, 3.0)], 2,
+        f"three_samples times 2^{shift}: the same k1 = -8/9, k2 = 77/85; sigma^2 = "
+        f"(14/3)(1 - k1^2)(1 - k2^2) 2^{2 * shift}, {e} in doubles",
+        [1, k1 * (1 + k2), k2], [k1, k2], e)
 
 
 def err(cid, why, **args):

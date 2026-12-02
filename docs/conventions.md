@@ -3080,12 +3080,18 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   [ADR 0205](adr/0205-burg-fit.md)): the recursion of the Burg AR PSD (ADR 0204), giving
   `Levinson(coefficients, reflection, error)`; real samples give real arrays. Samples finite,
   `1 ≤ order < N`, every `|k_m| < 1` and every error energy positive. `burg_psd` uses it.
+  The recursion runs on the samples times `2^−e`, `e` the exponent of the largest real or
+  imaginary part, and the error is multiplied by `2^(2e)` at the end (`+∞` or 0 past the
+  doubles): the fit does not depend on scale ([ADR 0686](adr/0686-burg-scaled.md)).
   **(implemented)**
 - **AR order selection** (`ar_order_selection(samples, max_order)`, C# `Dsp.ArOrderSelection`,
   [ADR 0206](adr/0206-ar-order-selection.md)): Burg errors `σ²_0 = mean |x|²`,
   `σ²_p = σ²_{p−1}(1 − |k_p|²)` for `p = 0 … P`; `FPE_p = σ²_p (N + p + 1)/(N − p − 1)`,
   `AIC_p = N ln σ²_p + 2p`; `fpe_order`/`aic_order` minimize each, lowest order on a tie.
-  `1 ≤ max_order ≤ N − 2`; Burg's rules otherwise. **(implemented)**
+  `1 ≤ max_order ≤ N − 2`; Burg's rules otherwise. The errors and FPE are computed at Burg's
+  `2^−e` scale and multiplied by `2^(2e)` (`+∞`, 0 or subnormal past the doubles); the orders
+  come from the scaled FPE, and where `σ²_p` is not a normal double the AIC uses
+  `ln σ²_p = ln(σ²_p 2^(−2e)) + 2e ln 2` (ADR 0686). **(implemented)**
 - **LPC cepstrum** (`lpc_cepstrum(coefficients, error, num_coefficients)`, C# `Dsp.LpcCepstrum`,
   [ADR 0207](adr/0207-lpc-cepstrum.md)): the series `ln(σ/A(z)) = Σ c_n z^−n`, `c_0 = ½ ln error`,
   `c_n = −a_n − (1/n) Σ_{k=1}^{n−1} k c_k a_{n−k}` (`a_j = 0` past the order); returns

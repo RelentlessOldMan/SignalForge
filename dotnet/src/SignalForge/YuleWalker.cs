@@ -170,7 +170,7 @@ public static partial class Spectral
 
     /// <summary><c>x / 2^e</c>, <c>e</c> the exponent of the largest part, so that no square of a sample underflows or
     /// overflows; <c>e = 0</c> for all-zero samples (ADR 0682).</summary>
-    private static Complex[] UnitScaled(Complex[] x, out int e)
+    internal static Complex[] UnitScaled(Complex[] x, out int e)
     {
         double top = 0;
         foreach (Complex v in x)

@@ -207,13 +207,15 @@ public static partial class Dsp
             throw new ArgumentOutOfRangeException(nameof(order), "order must be at least 1");
         if (order >= n)
             throw new ArgumentException("order must be below the input length", nameof(order));
-        var f = samples.ToArray();
-        var b = samples.ToArray();
+        // at a power-of-2 scale where no square leaves the doubles; the error is scaled back at the
+        // end, +inf or 0 past them (ADR 0686)
+        var f = Spectral.UnitScaled(samples.ToArray(), out int e);
+        var b = (Complex[])f.Clone();
         var a = new Complex[order + 1];
         var k = new Complex[order];
         a[0] = 1;
         double error = 0;
-        foreach (Complex v in samples)
+        foreach (Complex v in f)
             error += (v.Real * v.Real) + (v.Imaginary * v.Imaginary);
         error /= n;
         var previous = new Complex[order + 1];
@@ -246,7 +248,7 @@ public static partial class Dsp
             k[stage - 1] = km;
             error *= 1 - ((km.Real * km.Real) + (km.Imaginary * km.Imaginary));
         }
-        return new ComplexLevinson(a, k, error);
+        return new ComplexLevinson(a, k, Math.ScaleB(error, 2 * e));
     }
 
     /// <summary>Akaike's FPE and AIC from the Burg errors of real samples, orders
@@ -282,23 +284,31 @@ public static partial class Dsp
         if (maxOrder > n - 2)
             throw new ArgumentException("max_order must be at most the input length minus 2", nameof(maxOrder));
         ComplexLevinson fit = Burg(samples, maxOrder);
-        var errors = new double[maxOrder + 1];
-        foreach (Complex v in samples)
-            errors[0] += (v.Real * v.Real) + (v.Imaginary * v.Imaginary);
-        errors[0] /= n;
+        // everything at a power-of-2 scale where no square leaves the doubles, then scaled back; the
+        // AIC is ln of the scaled error plus 2e ln 2 where the error itself is not normal (ADR 0686)
+        Complex[] c = Spectral.UnitScaled(samples.ToArray(), out int e);
+        var scaled = new double[maxOrder + 1];
+        foreach (Complex v in c)
+            scaled[0] += (v.Real * v.Real) + (v.Imaginary * v.Imaginary);
+        scaled[0] /= n;
         for (int p = 1; p <= maxOrder; p++)
         {
             Complex k = fit.Reflection[p - 1];
-            errors[p] = errors[p - 1] * (1 - ((k.Real * k.Real) + (k.Imaginary * k.Imaginary)));
+            scaled[p] = scaled[p - 1] * (1 - ((k.Real * k.Real) + (k.Imaginary * k.Imaginary)));
         }
+        var errors = new double[maxOrder + 1];
         var fpe = new double[maxOrder + 1];
         var aic = new double[maxOrder + 1];
+        var scaledFpe = new double[maxOrder + 1];
         int fpeOrder = 0, aicOrder = 0;
         for (int p = 0; p <= maxOrder; p++)
         {
-            fpe[p] = errors[p] * (n + p + 1) / (n - p - 1);
-            aic[p] = (n * Math.Log(errors[p])) + (2 * p);
-            if (fpe[p] < fpe[fpeOrder])
+            errors[p] = Math.ScaleB(scaled[p], 2 * e);
+            scaledFpe[p] = scaled[p] * (n + p + 1) / (n - p - 1);
+            fpe[p] = Math.ScaleB(scaledFpe[p], 2 * e);
+            double ln = double.IsNormal(errors[p]) ? Math.Log(errors[p]) : Math.Log(scaled[p]) + (2 * e * Math.Log(2));
+            aic[p] = (n * ln) + (2 * p);
+            if (scaledFpe[p] < scaledFpe[fpeOrder])
                 fpeOrder = p;
             if (aic[p] < aic[aicOrder])
                 aicOrder = p;
