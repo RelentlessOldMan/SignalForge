@@ -117,6 +117,16 @@ for v, w in zip(anchors_x, anchors_y):
         expd(w, 255.0) - v
     ) <= 4e-16 * abs(v)
 
+add(
+    "mu_law_expand",
+    "expand_mu_near_top",
+    [1.0, 0.5, -1.0],
+    [1.0, 1 / math.sqrt(1e306), -1.0],
+    "mu = 1e306: ((1 + mu)^|y| - 1)/mu, 1 at |y| = 1 and 1/sqrt(mu) to 1e-153 at 1/2; expm1 near "
+    "704, where (exp(x) - 1) x passes the doubles",
+    mu=1e306,
+)
+cases[-1]["tol"] = {"abs": 0.0, "rel": 1e-12}  # exp(704) magnifies an ulp of log1p(mu) 704 times
 
 def err(op, cid, why, **args):
     cases.append(

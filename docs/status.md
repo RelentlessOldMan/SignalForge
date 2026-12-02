@@ -53,11 +53,14 @@ Updated with every chunk of work. Dates are absolute.
      with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
        are unlikely, so this is lowest).
-     - C#'s `Spectral.ExpM1` gave NaN past `exp`'s range until 2026-12-02 (now `+∞`). Its
-       other callers (the Hill, Rényi, Tsallis, Patil–Taillie and Sharma–Mittal diversities,
-       Alatalo's evenness, the μ-law expander, the channel's fading sum, time weighting and the
-       Lomb–Scargle false-alarm forms) may have given NaN where Python gives `inf` or raises:
-       probe each with arguments that push `expm1` past 709.
+     - `expm1` callers probed 2026-12-02 (C#'s `Spectral.ExpM1` overflowed from 703 to 709.78,
+       now fixed). Still wrong in both languages: the Tsallis and Patil–Taillie diversities and
+       Tsallis evenness give `∞` for a share near `2^−1074` at an order below about 0.05, where
+       `p·expm1((q − 1) ln p)` is `p^q − p`, at most 1. Sharma–Mittal past `exp`'s range:
+       Python raises `OverflowError` and C# gives `∞`, though `expm1(x)/(1 − r)` is finite for
+       `x` up to about `709.78 + ln(1 − r)` (degree near −1030 with two equal shares). The
+       Lomb–Scargle forms, time weighting and the channel's sum keep their arguments at most 0
+       or small; Hill and Rényi use `expm1` only within 1/2 of order 1.
      - `spectral_flatness` of a flat PSD at `2^±500` is 1 ± a few ulps, above 1 on one side;
        rounding in the geometric mean, cosmetic unless a caller relies on flatness ≤ 1.
      Flagged but expected: outputs really past the doubles (filters, transforms, levels), ops
@@ -5419,6 +5422,14 @@ Updated with every chunk of work. Dates are absolute.
   mutants in both languages; 32 vectors.
   Python 13971 passed, 2 skipped; .NET 12019 passed; conformance 8860/8860 in both. Version
   2026.12.2.19.
+- **C#'s expm1 from 703 to 709.78** (2026-12-02): `Spectral.ExpM1` multiplied `exp(x) − 1` by
+  `x` before dividing by `ln(exp(x))`, which passes the doubles above about 703 though the result
+  does not. CA-CFAR with one training cell and `pfa` 1e-306 raised, μ-law expansion with `μ`
+  1e306 gave `∞`, and Sharma–Mittal at degree −1015 gave `∞`. There it now returns
+  `exp(x) − 1` uncorrected, which is exact to rounding that far up. Tests in both languages; 3
+  vectors; mutants in C#.
+  Python 13977 passed, 2 skipped; .NET 12025 passed; conformance 8863/8863 in both. Version
+  2026.12.2.20.
 
 ## Not built
 

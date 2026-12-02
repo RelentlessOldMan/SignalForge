@@ -64,6 +64,9 @@ assert add("one_kind", [0.0, 4.0], 2.0, 0.5, "one kind: 0") == 0
 add("near_one_degree", [2.0, 0.5, 3.25, 1.0], 1.5, 1.0000001, "r just above 1: the expm1 form")
 add("near_one_order", [2.0, 0.5, 3.25, 1.0], 1.000001, 2.5, "q just above 1")
 add("negative_degree", [2.0, 0.5, 3.25, 1.0, 0.0], 0.5, -3.0, "r = -3")
+add("degree_near_top", [1.0, 1.0], 2.0, -1015.0,
+    "R = ln 2, r = -1015: (2^1016 - 1)/1016; expm1 near 704, where (exp(x) - 1) x passes the "
+    "doubles")
 rng = random.Random(570)
 x = [round(rng.uniform(0, 5), 3) for _ in range(30)]
 add(

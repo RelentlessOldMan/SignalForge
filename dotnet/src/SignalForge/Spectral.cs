@@ -1726,14 +1726,17 @@ public static partial class Spectral
         return u == 1 ? x : Math.Log(u) * x / (u - 1);
     }
 
-    /// <summary>exp(x) − 1, accurate for small x (Kahan's form).</summary>
+    /// <summary>exp(x) − 1, accurate for small x (Kahan's form). Above about 703, where
+    /// <c>(u − 1)·x</c> passes the doubles, <c>u − 1</c> is <c>u</c> and needs no correction.</summary>
     internal static double ExpM1(double x)
     {
         double u = Math.Exp(x);
         if (u == 1) return x;
         if (double.IsPositiveInfinity(u)) return u;
         double um1 = u - 1;
-        return um1 == -1 ? -1 : um1 * x / Math.Log(u);
+        if (um1 == -1) return -1;
+        double scaled = um1 * x;
+        return double.IsInfinity(scaled) ? um1 : scaled / Math.Log(u);
     }
 
     /// <summary>The expected median of <paramref name="k"/> independent unit-mean exponential values

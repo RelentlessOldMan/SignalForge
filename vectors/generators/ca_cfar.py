@@ -70,6 +70,12 @@ t, d = add("subnormal", [5.0, 5.0, 5.0, 5.0, 4.0, 5.0, 6.0, 5.0, 5.0], 0, 2, 0.5
            "integer multiples of 2^-1074: each cell is above its threshold, (2^(1/4) - 1) 21 = 3.97 "
            "at cell 4; unscaled, that threshold would round to 4 (ADR 0697)", shift=-1074)
 assert d == list(range(9)), d
+pfa = 1e-306
+add("pfa_near_top", [1.0, 1.0, 1.0], 0, 1, pfa,
+    "one cell at the ends: 1/pfa - 1 = 1e306, two in the middle: 2 (1/sqrt(pfa) - 1); "
+    "expm1 near 704, where (exp(x) - 1) x passes the doubles")
+cases[-1]["expected"]["thresholds"] = [1 / pfa - 1, 2 * (1 / math.sqrt(pfa) - 1), 1 / pfa - 1]
+cases[-1]["tol"] = {"abs": 0.0, "rel": 1e-12}  # exp(704) magnifies an ulp of ln(pfa) 704 times
 
 def err(cid, why, **args):
     base = {"power": [1.0] * 5, "guard": 0, "train": 2, "pfa": 0.1}
