@@ -11,16 +11,28 @@ public static partial class Measurements
     {
         CheckAtLeastThreeFinite(samples);
         int n = samples.Length - 1;
+        // past 2^200 the samples and the unit step are both times 2^-e, so no difference or sum
+        // leaves the doubles; d/L does not change (ADR 0687)
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        double unit = 1;
+        if (e > 200)
+        {
+            samples = samples.ToArray().Select(v => Math.ScaleB(v, -e)).ToArray();
+            unit = Math.ScaleB(1.0, -e);
+        }
         double length = 0, extent = 0;
         for (int i = 0; i < n; i++)
         {
             double step = samples[i + 1] - samples[i];
-            length += Math.Sqrt(1 + (step * step));
+            length += Math.Sqrt((unit * unit) + (step * step));
         }
         for (int i = 0; i <= n; i++)
         {
-            double dy = samples[i] - samples[0];
-            extent = Math.Max(extent, Math.Sqrt(((double)i * i) + (dy * dy)));
+            double dx = unit * i, dy = samples[i] - samples[0];
+            extent = Math.Max(extent, Math.Sqrt((dx * dx) + (dy * dy)));
         }
         double denominator = Math.Log10(n) + Math.Log10(extent / length);
         if (!(denominator > 0))

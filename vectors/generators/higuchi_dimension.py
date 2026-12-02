@@ -18,6 +18,17 @@ TOL = {"abs": 1e-12, "rel": 1e-12}
 cases = []
 
 
+def ln(q):
+    # past the doubles, or below the normals, from the integers of the fraction
+    try:
+        f = float(q)
+    except OverflowError:
+        f = math.inf
+    if 2.0**-1022 <= f < math.inf:
+        return math.log(f)
+    return math.log(q.numerator) - math.log(q.denominator)
+
+
 def dimension(x, kmax):
     q = [Fr(v) for v in x]
     size = len(q)
@@ -29,7 +40,7 @@ def dimension(x, kmax):
             s = sum((abs(q[m + i * k] - q[m + (i - 1) * k]) for i in range(1, steps + 1)), Fr(0))
             total += s * (size - 1) / (steps * k) / k
         lx.append(-math.log(k))
-        ly.append(math.log(total / k))
+        ly.append(ln(total / k))
     mx, my = math.fsum(lx) / kmax, math.fsum(ly) / kmax
     sxy = math.fsum((a - mx) * (b - my) for a, b in zip(lx, ly))
     sxx = math.fsum((a - mx) ** 2 for a in lx)
@@ -50,6 +61,12 @@ assert abs(d - 1) < 1e-14, d
 add("zigzag_three", [1.0, -1.0, 0.5, -0.5] * 5, 3, "a period-4 zigzag, k = 1, 2, 3")
 add("mixed", [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75, 0.0,
               1.5, -0.75, 2.0, 0.5, -1.0, 1.25, 0.625], 5, "twenty arbitrary dyadic samples")
+MIXED = [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75, 0.0, 1.5,
+         -0.75, 2.0, 0.5, -1.0, 1.25, 0.625]
+add("mixed_huge", [math.ldexp(v, 1020) for v in MIXED], 5, "the twenty samples times 2^1020: "
+    "steps past the doubles, L(k) exact in rationals (ADR 0687)")
+add("mixed_tiny", [math.ldexp(v, -1060) for v in MIXED], 5, "the twenty samples times 2^-1060, "
+    "subnormal; L(k) exact in rationals (ADR 0687)")
 add("tight", [0.0, 1.0, 3.0, 2.0, 5.0, 4.0], 3, "six samples, k_max 3: 2 k_max = N, the "
     "last start has one step")
 

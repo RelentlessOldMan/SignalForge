@@ -220,7 +220,9 @@ rule for code not written yet.
   `higuchi_dimension(samples, k_max)`, C# `Measurements.HiguchiDimension`): for `k = 1 … k_max`,
   starts `m < k`, `n_m = floor((N−1−m)/k)`, `L_m(k) = Σ_{i=1}^{n_m} |x[m+ik] − x[m+(i−1)k]| ·
   (N−1)/(n_m k) / k`, `L(k)` their mean; the least-squares slope of `ln L(k)` against `−ln k`.
-  Real, finite; integer `k_max ≥ 2` with `2·k_max ≤ N`; every `L(k) > 0`. **(implemented)**
+  Real, finite; integer `k_max ≥ 2` with `2·k_max ≤ N`; every `L(k) > 0`. When `|e| > 200`,
+  `e` the exponent of the largest `|x|`, the samples are first multiplied by `2^−e`; the slope
+  does not change ([ADR 0687](adr/0687-higuchi-katz-scaled.md)). **(implemented)**
 - **Time deviation** ([ADR 0331](adr/0331-time-deviation.md);
   `time_deviation(fractional_frequency, sample_interval, averaging_factors)`, C#
   `Measurements.TimeDeviation`): `TDEV = (τ/√3)·MDEV(τ)` in seconds, MDEV as the modified Allan
@@ -243,7 +245,9 @@ rule for code not written yet.
   C# `Measurements.KatzDimension`): points `(i, x[i])`; `n = N − 1` steps,
   `L = Σ sqrt(1 + Δx²)`, `d = max_i sqrt(i² + (x[i] − x[0])²)`,
   `D = log10 n / (log10 n + log10(d/L))`. Real, finite, at least 3 samples; the denominator must
-  be above 0. **(implemented)**
+  be above 0. When `e > 200`, `e` the exponent of the largest `|x|`, the samples and the unit
+  index step are both multiplied by `2^−e`, so `d/L` is unchanged
+  ([ADR 0687](adr/0687-higuchi-katz-scaled.md)). **(implemented)**
 - **Petrosian fractal dimension** ([ADR 0335](adr/0335-petrosian-dimension.md);
   `petrosian_dimension(samples)`, C# `Measurements.PetrosianDimension`): `n = N`, `N_Δ` the `i`
   with `sign(Δ[i])·sign(Δ[i+1]) < 0`, `D = log10 n / (log10 n + log10(n/(n + 0.4 N_Δ)))`. Real,

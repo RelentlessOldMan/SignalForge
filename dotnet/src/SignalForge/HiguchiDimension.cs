@@ -19,6 +19,14 @@ public static partial class Measurements
         int size = samples.Length;
         if (kMax < 2 || kMax > size / 2)
             throw new ArgumentOutOfRangeException(nameof(kMax), kMax, "must be at least 2 with 2·kMax <= samples.Length");
+        // past 2^±200 the differences are taken at a power-of-2 scale, so none leaves the doubles;
+        // ln L moves by a constant and the slope does not (ADR 0687)
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        if (Math.Abs(e) > 200)
+            samples = samples.ToArray().Select(v => Math.ScaleB(v, -e)).ToArray();
         var lx = new double[kMax];
         var ly = new double[kMax];
         for (int k = 1; k <= kMax; k++)

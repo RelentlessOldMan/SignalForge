@@ -41,8 +41,7 @@ Updated with every chunk of work. Dates are absolute.
 2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
-   - `higuchi_dimension` returns NaN at `2^1023` (curve lengths overflow, then `∞ − ∞`).
-   - `katz_dimension`, `hill_number`, `hill_evenness`, `renyi_diversity`, `renyi_evenness` and
+   - `hill_number`, `hill_evenness`, `renyi_diversity`, `renyi_evenness` and
      `sharma_mittal_diversity` raise "math domain error" at `2^1023`; `patil_taillie_diversity`,
      `tsallis_diversity` and `tsallis_evenness` warn "divide by zero in log".
    - `runs_test` raises "the runs variance must be above 0" at `2^1023`.
@@ -5282,6 +5281,14 @@ Updated with every chunk of work. Dates are absolute.
   probe that found this recorded more scale leads in Next.
   Python 13685 passed, 2 skipped; .NET 11743 passed; conformance 8738/8738 in both. Version
   2026.12.2.2.
+- **Higuchi and Katz dimensions at any scale** (2026-12-02,
+  [ADR 0687](adr/0687-higuchi-katz-scaled.md)): at `2^1023` Higuchi returned NaN in both
+  languages and Katz raised in Python; C# Katz overflowed from `2^512`. Past `2^±200` Higuchi
+  now runs at a power-of-2 scale, and Katz past `2^200` scales its samples and unit step
+  together. Results within the threshold are bit for bit as before. Tests and mutants in both
+  languages; 4 scaled vectors.
+  Python 13693 passed, 2 skipped; .NET 11751 passed; conformance 8742/8742 in both. Version
+  2026.12.2.3.
 
 ## Not built
 

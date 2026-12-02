@@ -26,3 +26,12 @@ def test_a_slow_sine_is_close_to_one() -> None:
 def test_rejects_a_constant() -> None:
     with pytest.raises(ValueError):
         sf.higuchi_dimension(np.ones(10), 3)
+
+
+@pytest.mark.parametrize("shift", [1023, -900])
+def test_the_slope_does_not_depend_on_scale(shift: int) -> None:
+    # differences past the doubles, or down among the subnormals, are taken at a power-of-2
+    # scale; the slope of ln L is the same, exactly (ADR 0687)
+    x = np.random.default_rng(60).standard_normal(200)
+    x = x / np.max(np.abs(x)) * 1.5
+    assert sf.higuchi_dimension(np.ldexp(x, shift), 8) == sf.higuchi_dimension(x, 8)

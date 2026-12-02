@@ -37,6 +37,17 @@ add("mixed", [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25,
 add("sawtooth", [float(i % 4) for i in range(17)], "a sawtooth of period 4")
 add("three", [0.0, 1.0, 0.5], "the shortest record")
 
+HAND = math.log10(2) / math.log10(4 / 3)
+cases.append({"id": "katz_dimension.huge", "op": "katz_dimension",
+              "args": {"samples": [0.0, math.ldexp(1.5, 1023), math.ldexp(0.75, 1023)]},
+              "expected": HAND, "tol": TOL,
+              "source": "steps 1.5a and -0.75a with a = 2^1023: L = 2.25a and d = 1.5a to far "
+                        "below the rounding, though L is past the doubles, so "
+                        "D = log10 2 / log10(4/3) (ADR 0687)"})
+v = add("tiny", [math.ldexp(v, -1000) for v in [0.0, 1.0, 0.5, 2.0]],
+        "four samples times 2^-1000: L and d are 3 and 3 to the rounding, so D rounds to 1")
+assert abs(v - 1) < 1e-15, v
+
 
 def err(cid, why, samples):
     cases.append({"id": f"katz_dimension.{cid}", "op": "katz_dimension",

@@ -421,6 +421,12 @@ def higuchi_dimension(samples: ArrayLike, k_max: int) -> float:
     size = x.shape[0]
     if kmax < 2 or 2 * kmax > size:
         raise ValueError("k_max must be at least 2 with 2 k_max <= len(samples)")
+    # past 2^±200 the differences are taken at a power-of-2 scale, so none leaves the doubles;
+    # ln L moves by a constant and the slope does not (ADR 0687)
+    top = float(np.max(np.abs(x)))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    if abs(e) > 200:
+        x = np.ldexp(x, -e)
     lengths = np.empty(kmax)
     for k in range(1, kmax + 1):
         total = 0.0
@@ -539,8 +545,15 @@ def katz_dimension(samples: ArrayLike) -> float:
     ``(i, x[i])`` (conventions: Katz fractal dimension; ADR 0334)."""
     x = _at_least_three_real(samples)
     n = x.shape[0] - 1
-    length = float(np.sum(np.hypot(1.0, np.diff(x))))
-    extent = float(np.max(np.hypot(np.arange(n + 1, dtype=np.float64), x - x[0])))
+    # past 2^200 the samples and the unit step are both times 2^-e, so no difference or sum
+    # leaves the doubles; d/L does not change (ADR 0687)
+    top = float(np.max(np.abs(x)))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    unit = 1.0
+    if e > 200:
+        x, unit = np.ldexp(x, -e), math.ldexp(1.0, -e)
+    length = float(np.sum(np.hypot(unit, np.diff(x))))
+    extent = float(np.max(np.hypot(unit * np.arange(n + 1, dtype=np.float64), x - x[0])))
     denominator = math.log10(n) + math.log10(extent / length)
     if not denominator > 0:
         raise ValueError("n d must exceed L for the Katz dimension to be defined")
