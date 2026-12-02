@@ -49,13 +49,16 @@ Updated with every chunk of work. Dates are absolute.
      and the count measures reject non-integers, both correctly.
    - Every-op probe (2026-12-02): each case's float arrays times one power of 2, the largest near
      `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
-     Cronbach's alpha and ICC(3,1) are fixed (ADR 0693). Leads still to check, worst first:
-     - NaN where the result is finite or `±∞`: `spectral_moments` (`rms_bandwidth`),
-       `svd_entropy` and `fisher_information` (an invalid divide); the Allan, modified Allan,
+     Cronbach's alpha and ICC(3,1) are fixed (ADR 0693), and the spectral moments and shape
+     with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
+     - NaN where the result is finite or `±∞`: `svd_entropy` and `fisher_information` (an
+       invalid divide); the Allan, modified Allan,
        Hadamard and time deviations (`drift`); `decimate`, `resample`, `vocoder`,
        `memory_polynomial`, `saleh_amplifier` and `goertzel` (`goertzel_big`).
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
        are unlikely, so this is lowest).
+     - `spectral_flatness` of a flat PSD at `2^±500` is 1 ± a few ulps, above 1 on one side;
+       rounding in the geometric mean, cosmetic unless a caller relies on flatness ≤ 1.
      Flagged but expected: outputs really past the doubles (filters, transforms, levels), ops
      that aren't homogeneous (clippers, quantizers, `bitcrush`, the amplifier models,
      `sine_fold`, `soft_clip`), and arguments that scale with the samples but shouldn't (the
@@ -5348,6 +5351,14 @@ Updated with every chunk of work. Dates are absolute.
   Next.
   Python 13757 passed, 2 skipped; .NET 11815 passed; conformance 8759/8759 in both. Version
   2026.12.2.9.
+- **Spectral moments and shape with the PSD at any scale** (2026-12-02,
+  [ADR 0694](adr/0694-spectral-density-scaled.md)): with a PSD near `2^1018`, the centroid was
+  `+∞`, the RMS bandwidth NaN and the shape raised, though the power was finite; with a subnormal
+  PSD all three drifted. This was so in both languages. Past `2^±200` the density is now taken at a
+  power-of-2 scale, exactly, and within that range results are unchanged to the bit. Tests and
+  mutants in both languages; 4 vectors from rationals.
+  Python 13765 passed, 2 skipped; .NET 11823 passed; conformance 8763/8763 in both. Version
+  2026.12.2.10.
 
 ## Not built
 

@@ -2310,13 +2310,16 @@ def spectral_moments(
     # centroid and RMS bandwidth are times 2^e (ADR 0658).
     e = _exponent_past_200(np.concatenate([a, b]))
     a, b = np.ldexp(a, -e), np.ldexp(b, -e)
+    # A density past 2^+-200 divided by 2^g too, so the power is times 2^(e + g) (ADR 0694).
+    g = _exponent_past_200(d)
+    d = np.ldexp(d, -g)
     total = float(np.sum(d * (b - a)))
     if not total > 0:
         raise ValueError("the band has no power")
     c = float(np.sum(d * (b - a) * (a + b) / 2)) / total
     var = float(np.sum(d * ((b - c) ** 3 - (a - c) ** 3) / 3)) / total
     with np.errstate(over="ignore"):
-        back = np.ldexp([total, c, math.sqrt(max(var, 0.0))], e)
+        back = np.ldexp([total, c, math.sqrt(max(var, 0.0))], [e + g, e, e])
     return SpectralMoments(float(back[0]), float(back[1]), float(back[2]))
 
 
@@ -2334,9 +2337,11 @@ def spectral_shape(
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
     a, b, d = a[keep], b[keep], (power / (right - left))[keep]
-    # The shape does not depend on the scale: edges past 2^+-200 divided by 2^e (ADR 0658).
+    # The shape does not depend on the scale: edges past 2^+-200 divided by 2^e (ADR 0658),
+    # and a density past 2^+-200 by a power of 2 of its own (ADR 0694).
     e = _exponent_past_200(np.concatenate([a, b]))
     a, b = np.ldexp(a, -e), np.ldexp(b, -e)
+    d = np.ldexp(d, -_exponent_past_200(d))
     total = float(np.sum(d * (b - a)))
     if not total > 0:
         raise ValueError("the band has no power")

@@ -60,3 +60,14 @@ def test_power_matches_channel_power() -> None:
     assert sf.spectral_moments(f, p, band=band).power == pytest.approx(
         sf.channel_power(f, p, *band), rel=1e-12
     )
+
+
+@pytest.mark.parametrize("shift", [1018, -1060])
+def test_a_scaled_psd_scales_only_the_power(shift: int) -> None:
+    # near 2^1023 the cubes overflowed, and below the normals the density lost bits; past
+    # 2^+-200 the density is now taken at a power-of-2 scale (ADR 0694)
+    f = np.arange(10.0)
+    p = np.array([0.0, 1.0, 3.0, 2.0, 5.0, 0.5, 0.0, 4.0, 1.0, 0.25])
+    a, b = sf.spectral_moments(f, p), sf.spectral_moments(f, np.ldexp(p, shift))
+    assert b.power == math.ldexp(a.power, shift)
+    assert (b.centroid, b.rms_bandwidth) == (a.centroid, a.rms_bandwidth)

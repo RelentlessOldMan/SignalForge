@@ -93,6 +93,13 @@ case("leaning_high_past_fifth", {"frequencies": [math.ldexp(f, 210) for f in F4]
                                  "psd": [1.0, 1.0, 2.0, 4.0]},
      "leaning_high with the frequencies times 2^210: (f - c)^5 passes the doubles, the cube "
      "does not", scale=210)
+case("offset_axis_psd_huge", {"frequencies": [1000.0, 1001.0, 1002.0],
+                             "psd": [math.ldexp(v, 1018) for v in [1.0, 4.0, 2.0]]},
+     "offset_axis with the PSD times 2^1018: the same shape; the density times the powers of "
+     "(f - c) passes the doubles (ADR 0694)")
+case("leaning_low_psd_tiny", {"frequencies": F4, "psd": [math.ldexp(v, -1062) for v in
+                                                     [4.0, 2.0, 1.0, 1.0]]},
+     "leaning_low with the PSD times 2^-1062, subnormal: the same shape (ADR 0694)")
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

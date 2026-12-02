@@ -68,4 +68,19 @@ public class SpectralMomentsTests
         double[] f = Axis(40);
         Near(Spectral.ChannelPower(f, p, 3.7, 22.2), Spectral.SpectralMoments(f, p, (3.7, 22.2)).Power, 1e-12);
     }
+
+    [Theory]
+    [InlineData(1018)]
+    [InlineData(-1060)]
+    public void AScaledPsdScalesOnlyThePower(int shift)
+    {
+        // near 2^1023 the cubes overflowed, and below the normals the density lost bits; past
+        // 2^±200 the density is now taken at a power-of-2 scale (ADR 0694)
+        double[] p = [0, 1, 3, 2, 5, 0.5, 0, 4, 1, 0.25];
+        var a = Spectral.SpectralMoments(Axis(10), p);
+        var b = Spectral.SpectralMoments(Axis(10), [.. p.Select(v => Math.ScaleB(v, shift))]);
+        Assert.Equal(Math.ScaleB(a.Power, shift), b.Power);
+        Assert.Equal(a.Centroid, b.Centroid);
+        Assert.Equal(a.RmsBandwidth, b.RmsBandwidth);
+    }
 }

@@ -87,6 +87,14 @@ case("asymmetric_huge",
 case("flat_tiny", {"frequencies": [math.ldexp(f, -540) for f in F4], "psd": [1.0] * 4},
      "flat with the frequencies times 2^-540: power, centroid and RMS bandwidth times 2^-540; "
      "(f - c)^3 underflows", F(16, 12) / F(2) ** 1080, SCALED)
+case("asymmetric_psd_huge", {"frequencies": F4, "psd": [math.ldexp(v, 1020) for v in
+                                                    [1.0, 2.0, 0.0, 0.0]]},
+     "asymmetric with the PSD times 2^1020: power 3 x 2^1020, the centroid and RMS bandwidth "
+     "unchanged; the density times (f - c)^3 passes the doubles (ADR 0694)", F(11, 36))
+case("two_ends_psd_tiny", {"frequencies": F4, "psd": [math.ldexp(v, -1065) for v in
+                                                  [1.0, 0.0, 0.0, 1.0]]},
+     "two_ends with the PSD times 2^-1065, subnormal: power 2^-1064, the centroid and RMS "
+     "bandwidth unchanged (ADR 0694)", F(7, 3))
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

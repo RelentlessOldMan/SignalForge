@@ -2062,8 +2062,9 @@ public static partial class Spectral
                 d[k] = power[k] / (right[k] - left[k]);
         }
         // Edges past 2^±200 divided by 2^e, exactly, so no cube leaves the doubles; power,
-        // centroid and RMS bandwidth are times 2^e (ADR 0658).
-        int e = ScaleEdgesPast200(a, b);
+        // centroid and RMS bandwidth are times 2^e (ADR 0658). A density past 2^±200 divided by
+        // 2^g too, so the power is times 2^(e + g) (ADR 0694).
+        int e = ScaleEdgesPast200(a, b), g = ScaleDensityPast200(d);
         double total = 0, first = 0;
         for (int k = 0; k < n; k++)
         {
@@ -2080,7 +2081,7 @@ public static partial class Spectral
             if (b[k] > a[k])
                 second += d[k] * (Math.Pow(b[k] - c, 3) - Math.Pow(a[k] - c, 3)) / 3;
         }
-        return new SpectralMoments(Math.ScaleB(total, e), Math.ScaleB(c, e),
+        return new SpectralMoments(Math.ScaleB(total, e + g), Math.ScaleB(c, e),
             Math.ScaleB(Math.Sqrt(Math.Max(second / total, 0)), e));
     }
 
@@ -2103,6 +2104,21 @@ public static partial class Spectral
             b[k] = Math.ScaleB(b[k], -e);
         }
         return e;
+    }
+
+    // Divides the density by 2^g, exactly, when its largest value is past 2^±200, and returns
+    // g, else 0 (ADR 0694).
+    private static int ScaleDensityPast200(double[] d)
+    {
+        double top = 0;
+        foreach (double v in d)
+            top = Math.Max(top, v);
+        int g = top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
+        if (Math.Abs(g) <= 200)
+            return 0;
+        for (int k = 0; k < d.Length; k++)
+            d[k] = Math.ScaleB(d[k], -g);
+        return g;
     }
 
     /// <summary>
@@ -2179,8 +2195,10 @@ public static partial class Spectral
             if (b[k] > a[k])
                 d[k] = power[k] / (right[k] - left[k]);
         }
-        // The shape does not depend on the scale: edges past 2^±200 divided by 2^e (ADR 0658).
-        int e = ScaleEdgesPast200(a, b);
+        // The shape does not depend on the scale: edges past 2^±200 divided by 2^e (ADR 0658),
+        // and a density past 2^±200 by a power of 2 of its own (ADR 0694).
+        ScaleEdgesPast200(a, b);
+        ScaleDensityPast200(d);
         double total = 0, first = 0;
         for (int k = 0; k < n; k++)
         {

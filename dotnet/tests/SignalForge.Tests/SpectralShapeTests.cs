@@ -50,4 +50,15 @@ public class SpectralShapeTests
         Assert.Equal(0.0, got.Skewness, 1e-12);
         Assert.Equal(1.8, got.Kurtosis, 1e-12);
     }
+
+    [Theory]
+    [InlineData(1018)]
+    [InlineData(-1060)]
+    public void AScaledPsdHasTheSameShape(int shift)
+    {
+        // near 2^1023 the powers of the edges times the density overflowed, and below the normals
+        // the density lost bits; past 2^±200 it is now taken at a power-of-2 scale (ADR 0694)
+        double[] p = [0, 1, 3, 2, 5, 0.5, 0, 4, 1, 0.25];
+        Assert.Equal(Spectral.SpectralShape(Ten, p), Spectral.SpectralShape(Ten, [.. p.Select(v => Math.ScaleB(v, shift))]));
+    }
 }

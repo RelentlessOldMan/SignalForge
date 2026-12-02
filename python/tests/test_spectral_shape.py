@@ -48,3 +48,11 @@ def test_flat_band_is_uniform() -> None:
     got = sf.spectral_shape(F, np.ones(10), band=(1.3, 6.1))
     assert got.skewness == pytest.approx(0.0, abs=1e-12)
     assert got.kurtosis == pytest.approx(9 / 5, rel=1e-12)
+
+
+@pytest.mark.parametrize("shift", [1018, -1060])
+def test_a_scaled_psd_has_the_same_shape(shift: int) -> None:
+    # near 2^1023 the powers of the edges times the density overflowed, and below the normals
+    # the density lost bits; past 2^+-200 it is now taken at a power-of-2 scale (ADR 0694)
+    p = np.array([0.0, 1.0, 3.0, 2.0, 5.0, 0.5, 0.0, 4.0, 1.0, 0.25])
+    assert sf.spectral_shape(F, np.ldexp(p, shift)) == sf.spectral_shape(F, p)
