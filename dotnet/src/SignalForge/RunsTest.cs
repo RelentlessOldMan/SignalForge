@@ -19,18 +19,28 @@ public static partial class Measurements
     {
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
-        double sum = 0;
+        double top = 0;
         foreach (double v in samples)
         {
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
-            sum += v;
+            top = Math.Max(top, Math.Abs(v));
         }
+        // a power-of-2 scale, exact: down only as far as keeps every partial sum finite, so values
+        // far below the largest keep theirs; up when the largest is near the subnormals, so the
+        // mean keeps its bits (ADR 0689)
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        int bits = 32 - System.Numerics.BitOperations.LeadingZeroCount((uint)samples.Length);
+        int shift = e < -900 ? e : Math.Max(0, e + bits + 1 - 1023);
+        double sum = 0;
+        foreach (double v in samples)
+            sum += Math.ScaleB(v, -shift);
         double mean = sum / samples.Length;
         long n1 = 0, n2 = 0;
         int runs = 0, last = 0;
-        foreach (double v in samples)
+        foreach (double sample in samples)
         {
+            double v = Math.ScaleB(sample, -shift);
             if (v == mean)
                 continue;
             int label = v > mean ? 1 : -1;

@@ -410,7 +410,10 @@ rule for code not written yet.
   C# `Measurements.RunsTest`): samples above the float mean (sum / N) labelled +, below −,
   equal dropped; `runs` the number of blocks of equal labels; `n₁`, `n₂` the label counts,
   `n = n₁ + n₂`; `z = (runs − 2n₁n₂/n − 1)/√(2n₁n₂(2n₁n₂ − n)/(n²(n − 1)))`. Real, finite;
-  the variance must be above 0. **(implemented)**
+  the variance must be above 0. The samples are first multiplied by `2^−s`, exactly: with `e`
+  the exponent of the largest `|x|` and `b` the bit length of `N`, `s = e` when `e < −900`,
+  else `s = max(0, e + b + 1 − 1023)`, so the sum stays finite and smaller values keep their
+  bits ([ADR 0689](adr/0689-runs-test-scaled.md)). **(implemented)**
 - **von Neumann ratio** ([ADR 0362](adr/0362-von-neumann-ratio.md); `von_neumann_ratio(samples)`,
   C# `Measurements.VonNeumannRatio`): the plain ratio
   `Σ_{t<N−1} (x_{t+1} − x_t)² / Σ_t (x_t − x̄)²`, not von Neumann's `δ²/s²`, which is

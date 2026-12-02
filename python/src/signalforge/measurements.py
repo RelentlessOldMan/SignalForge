@@ -1428,6 +1428,13 @@ def runs_test(samples: ArrayLike) -> RunsTest:
         raise ValueError("samples must be finite")
     if x.shape[0] == 0:
         raise ValueError("samples must not be empty")
+    # a power-of-2 scale, exact: down only as far as keeps every partial sum finite, so values
+    # far below the largest keep theirs; up when the largest is near the subnormals, so the
+    # mean keeps its bits (ADR 0689)
+    top = float(np.max(np.abs(x)))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    shift = e if e < -900 else max(0, e + x.shape[0].bit_length() + 1 - 1023)
+    x = np.ldexp(x, -shift)
     mean = float(np.sum(x)) / x.shape[0]
     labels = x[x != mean] > mean
     n1 = int(np.count_nonzero(labels))

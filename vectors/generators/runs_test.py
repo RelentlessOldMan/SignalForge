@@ -19,9 +19,9 @@ TOL = {"abs": 1e-14, "rel": 1e-13}
 cases = []
 
 
-def add(cid, x, why):
+def add(cid, x, why, float_mean=True):
     mean = sum((Fr(v) for v in x), Fr(0)) / len(x)
-    assert Fr(math.fsum(x) / len(x)) == mean, cid
+    assert not float_mean or Fr(math.fsum(x) / len(x)) == mean, cid
     labels = [Fr(v) > mean for v in x if Fr(v) != mean]
     n1 = sum(labels)
     n2 = len(labels) - n1
@@ -51,6 +51,18 @@ assert runs == 16
 rng = random.Random(361)
 noise = [rng.randint(-64, 64) / 16 for _ in range(256)]
 add("noise", noise, "256 random sixteenths from random.Random(361)")
+runs, mu, var, z = add("huge", [math.ldexp(v, 1020) for v in [3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0]],
+                       "3 1 4 1 5 9 2 6 times 2^1020, whose float sum is past the doubles: mean "
+                       "31/8 2^1020, - - + - + + - +, six runs (ADR 0689)", float_mean=False)
+assert runs == 6
+runs, mu, var, z = add("subnormal", [math.ldexp(v, -1074) for v in [0.0, 1.0, 0.0, 1.0, 0.0]],
+                       "0 a 0 a 0 with a = 2^-1074: mean 2a/5, - + - + -, five runs; mu = 17/5, "
+                       "var = 21/25 (ADR 0689)", float_mean=False)
+assert (runs, mu, var) == (5, Fr(17, 5), Fr(21, 25))
+runs, mu, var, z = add("far_below", [2.0**1000, -(2.0**1000), 2.0**-80, -(2.0**-80), 2.0**-80],
+                       "2^1000, -2^1000, t, -t, t with t = 2^-80: mean t/5, + - + - +, five runs "
+                       "(ADR 0689)", float_mean=False)
+assert runs == 5
 
 
 def err(cid, why, **args):

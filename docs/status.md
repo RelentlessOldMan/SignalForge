@@ -41,7 +41,6 @@ Updated with every chunk of work. Dates are absolute.
 2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
-   - `runs_test` raises "the runs variance must be above 0" at `2^1023`.
    - `fuzzy_entropy` raises "the memberships underflowed to 0" at `2^1023`: right only if its
      tolerance is absolute; check the conventions.
    - `dfe_least_squares` warns "overflow in ldexp" at `2^−1000`: check whether the taps are
@@ -5297,6 +5296,13 @@ Updated with every chunk of work. Dates are absolute.
   vectors at a total of `2^1024`.
   Python 13725 passed, 2 skipped; .NET 11783 passed; conformance 8746/8746 in both. Version
   2026.12.2.4.
+- **Runs test at any scale** (2026-12-02, [ADR 0689](adr/0689-runs-test-scaled.md)): at `2^1023`
+  the sum overflowed and the test raised, and among the subnormals the mean rounded onto the
+  samples, dropping them; both languages. The samples are now scaled by a power of 2, down only
+  as far as keeps the sum finite and up near the subnormals. Records that were not near either
+  limit are not scaled. Tests and mutants in both languages; 3 vectors from rationals.
+  Python 13732 passed, 2 skipped; .NET 11790 passed; conformance 8749/8749 in both. Version
+  2026.12.2.5.
 
 ## Not built
 
