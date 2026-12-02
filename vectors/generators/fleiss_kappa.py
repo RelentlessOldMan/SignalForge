@@ -18,10 +18,10 @@ cases = []
 
 
 def add(cid, rows, why):
-    big_n, n = len(rows), int(sum(rows[0]))
-    p = [Fr(int(sum(col)), big_n * n) for col in zip(*rows)]
+    big_n, n = len(rows), sum(int(v) for v in rows[0])
+    p = [Fr(sum(int(v) for v in col), big_n * n) for col in zip(*rows)]
     pe = sum(v * v for v in p)
-    pbar = sum(Fr(int(sum(v * v for v in r)) - n, n * (n - 1)) for r in rows) / big_n
+    pbar = sum(Fr(sum(int(v) ** 2 for v in r) - n, n * (n - 1)) for r in rows) / big_n
     kappa = (pbar - pe) / (1 - pe)
     cases.append({"id": f"fleiss_kappa.{cid}", "op": "fleiss_kappa", "args": {"counts": rows},
                   "expected": float(kappa), "tol": TOL, "source": why})
@@ -51,6 +51,12 @@ for _ in range(30):
     rows.append(r)
 add("random_ratings", rows, "30 subjects of 6 ratings in 4 unevenly used categories from "
     "random.Random(382)")
+for k in (600, 1022):
+    x = 2.0**k
+    got = add(f"counts_2_to_{k}", [[x, x], [2 * x, 0.0]],
+              f"x = 2^{k}, past where the squares fit in a double (ADR 0702): Pe = 5/8, "
+              "P = 3/4 - 1/(4 (2x - 1)), kappa = 1/3 - O(1/x)")
+    assert got[1] == Fr(5, 8) and got[0] == Fr(3, 4) - Fr(1, 4 * (2 * 2**k - 1))
 
 
 def err(cid, why, counts):

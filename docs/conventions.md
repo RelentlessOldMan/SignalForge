@@ -532,7 +532,9 @@ rule for code not written yet.
   `Measurements.FleissKappa`): rows are subjects, columns categories, entries the raters
   choosing that category; `p_j = Σ_i n_ij/(Nn)`, `P̄_e = Σp_j²`,
   `P_i = (Σ_j n_ij² − n)/(n(n − 1))`; `κ = (P̄ − P̄_e)/(1 − P̄_e)`. Whole, not negative,
-  2-D; `N ≥ 1`, `q ≥ 2`; equal row sums `n ≥ 2`; `P̄_e < 1`. **(implemented)**
+  2-D; `N ≥ 1`, `q ≥ 2`; equal row sums `n ≥ 2`; `P̄_e < 1`. Computed on the counts times the
+  power of 2 that brings the largest into [1, 2) ([ADR 0702](adr/0702-fleiss-kappa-scaled.md)).
+  **(implemented)**
 - **Cohen's kappa** ([ADR 0383](adr/0383-cohen-kappa.md); `cohen_kappa(a, b)`, C#
   `Measurements.CohenKappa`): categories are the distinct values, compared with `==`; `A`
   the items with `a_i = b_i`, `E = Σ_c a_c b_c` from the counts per category;

@@ -2137,17 +2137,22 @@ def fleiss_kappa(counts: ArrayLike) -> float:
         raise ValueError("counts must have at least 1 subject (row)")
     if categories < 2:
         raise ValueError("counts must have at least 2 categories (columns)")
+    # one rating is u, the largest count in [1, 2), so no sum or square overflows; exact where
+    # no square underflows, and an underflowed square is below an ulp of the row's (ADR 0702)
+    top = float(np.max(a))
+    u = math.ldexp(1.0, -(math.frexp(top)[1] - 1)) if top > 0 else 1.0
+    a = a * u
     sums = np.sum(a, axis=1)
     n = float(sums[0])
     if np.any(sums != n):
         raise ValueError("every subject must have the same number of ratings")
-    if n < 2:
+    if n < 2 * u:
         raise ValueError("every subject must have at least 2 ratings")
     p = np.sum(a, axis=0) / (subjects * n)
     expected = float(np.sum(p**2))
     if expected == 1:
         raise ValueError("every rating is in the same category")
-    observed = float(np.mean((np.sum(a**2, axis=1) - n) / (n * (n - 1))))
+    observed = float(np.mean((np.sum(a**2, axis=1) - n * u) / (n * (n - u))))
     return (observed - expected) / (1 - expected)
 
 

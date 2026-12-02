@@ -50,9 +50,8 @@ Updated with every chunk of work. Dates are absolute.
    - Every-op probe (2026-12-02): each case's float arrays times one power of 2, the largest near
      `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
      Cronbach's alpha and ICC(3,1) are fixed (ADR 0693), and the spectral moments and shape
-     with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
-     - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
-       are unlikely, so this is lowest).
+     with a PSD near `2^1023` (ADR 0694), and Fleiss' kappa of huge counts (ADR 0702). Leads
+     still to check, worst first:
      - `expm1` callers probed 2026-12-02; C#'s overflow from 703 to 709.78 and the Tsallis
        family's subnormal share (ADR 0701) and Sharma–Mittal past `exp`'s range are fixed. The
        Lomb–Scargle forms, time weighting and the channel's sum keep their arguments at most 0
@@ -5440,6 +5439,12 @@ Updated with every chunk of work. Dates are absolute.
   vectors.
   Python 13995 passed, 2 skipped; .NET 12043 passed; conformance 8871/8871 in both. Version
   2026.12.2.22.
+- **Fleiss' kappa of huge counts** (ADR 0702, 2026-12-02): from counts near `2^512` the row
+  term's squares passed the doubles and κ was NaN without an error, in both languages. The counts
+  are now scaled by the power of 2 that brings the largest into [1, 2), exactly; ordinary results
+  are bit for bit as before. Tests, mutants in both languages; 2 vectors.
+  Python 13999 passed, 2 skipped; .NET 12047 passed; conformance 8873/8873 in both. Version
+  2026.12.2.23.
 
 ## Not built
 

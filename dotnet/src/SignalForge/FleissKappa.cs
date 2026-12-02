@@ -20,18 +20,29 @@ public static partial class Measurements
         int q = counts[0]?.Length ?? 0;
         if (q < 2)
             throw new ArgumentException("counts must have at least 2 categories (columns)", nameof(counts));
-        var columns = new double[q];
-        double n = -1, observed = 0;
+        double top = 0;
         foreach (double[] row in counts)
         {
             if (row is null || row.Length != q)
                 throw new ArgumentException("counts rows must all be the same length", nameof(counts));
+            foreach (double v in row)
+            {
+                if (!double.IsFinite(v) || v < 0 || v != Math.Floor(v))
+                    throw new ArgumentException("counts must be whole numbers, not negative", nameof(counts));
+                top = Math.Max(top, v);
+            }
+        }
+        // one rating is u, the largest count in [1, 2), so no sum or square overflows; exact where
+        // no square underflows, and an underflowed square is below an ulp of the row's (ADR 0702)
+        double u = top > 0 ? Math.ScaleB(1.0, -Math.ILogB(top)) : 1.0;
+        var columns = new double[q];
+        double n = -1, observed = 0;
+        foreach (double[] row in counts)
+        {
             double sum = 0, squares = 0;
             for (int j = 0; j < q; j++)
             {
-                double v = row[j];
-                if (!double.IsFinite(v) || v < 0 || v != Math.Floor(v))
-                    throw new ArgumentException("counts must be whole numbers, not negative", nameof(counts));
+                double v = row[j] * u;
                 sum += v;
                 squares += v * v;
                 columns[j] += v;
@@ -40,9 +51,9 @@ public static partial class Measurements
                 n = sum;
             else if (sum != n)
                 throw new ArgumentException("every subject must have the same number of ratings", nameof(counts));
-            if (n < 2)
+            if (n < 2 * u)
                 throw new ArgumentException("every subject must have at least 2 ratings", nameof(counts));
-            observed += (squares - n) / (n * (n - 1));
+            observed += (squares - n * u) / (n * (n - u));
         }
         observed /= subjects;
         double expected = 0;
