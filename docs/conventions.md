@@ -2020,6 +2020,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     `one_sided`, `bin_width = fs/M` (the bin spacing) and `enbw_hz = ENBW·fs/N` (the resolution
     bandwidth, set by the window and `nperseg` alone), and `span`: `(0, fs/2)` when one-sided, else
     none (see Bins as rectangles).
+  - When the largest real or imaginary part's exponent `e` is past `±200`, the segments are taken
+    of the samples times `2^−e` and the PSD is multiplied by `2^(2e)` at the end, `+∞` past the
+    doubles and 0 below them, so tiny samples with a tiny `fs` keep a density in range
+    ([ADR 0683](adr/0683-welch-multitaper-scaled.md)). The same holds for the spectrogram.
   **(implemented)**
 - **Coherence** ([ADR 0192](adr/0192-coherence.md); `coherence(x, y, sample_rate, *,
   nperseg=None, noverlap=None, window="hann", beta=None, detrend="none", nfft=None)`, C#
@@ -2315,7 +2319,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   its own. With `K = 1` this is the plain estimate. `num_segments` stays `K` and `enbw_hz` `2W·fs`.
   Since only the ratios matter, the iteration runs on the samples times `2^−e`, `e` the exponent
   of the largest real or imaginary part, without `/fs`; the result is divided by `fs` and
-  multiplied by `2^(2e)` after it ([ADR 0662](adr/0662-adaptive-multitaper-scaled.md)).
+  multiplied by `2^(2e)` after it ([ADR 0662](adr/0662-adaptive-multitaper-scaled.md)). The
+  plain estimate takes its eigenspectra of the same scaled samples, divided by `fs`, and is
+  multiplied by `2^(2e)` after averaging ([ADR 0683](adr/0683-welch-multitaper-scaled.md)).
   **(implemented)**
 - **Harmonic F-test** (`harmonic_f_test(samples, sample_rate, half_bandwidth, *,
   num_tapers=None, nfft=None)` → `HarmonicFTest(frequencies, amplitudes, f_statistic, p_values,

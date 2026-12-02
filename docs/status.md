@@ -38,10 +38,10 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-   - Welch at mixed extremes (2026-12-01, found after ADR 0682): samples at `2^−600` with
-     `fs = 2^−1000` give 0 where the density is `2^−200`; the squares underflow before the
-     division by `fs`. Check the other PSDs, cross-spectra and coherence the same way, then
-     rescale as ADR 0682 where it helps.
+   - Capon past the doubles (2026-12-01, found by the ADR 0683 probe): `capon_spectrum` of
+     samples at `2^±600` gives NaN, where the true power (`2^∓1200` times the unscaled one) is 0
+     or `+∞`. It is exact wherever the power is a double. Decide whether to return 0 and `+∞`
+     there, and check the eigenvector, MUSIC and min-norm pseudospectra the same way.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5221,6 +5221,17 @@ Updated with every chunk of work. Dates are absolute.
   rate (a true density of `2^−200` from samples at `2^−600` and `fs = 2^−1000`); not fixed.
   Python 13604 passed, 2 skipped; .NET 11654 passed; conformance 8714/8714 in both. Version
   2026.12.1.22.
+- **Welch, spectrogram and plain multitaper PSDs at extreme scales** (2026-12-01,
+  [ADR 0683](adr/0683-welch-multitaper-scaled.md)): the lead from ADR 0682. Welch (mean, median,
+  every detrend), the spectrogram and the non-adaptive multitaper PSD gave 0 for samples at
+  `2^−600` with `fs = 2^−1000` (true density `2^−200`) and `+∞` at `2^600` with `fs = 2^1000`.
+  Welch and the spectrogram now scale the samples past `2^±200` as ADR 0655 does for
+  cross-spectra; the plain multitaper estimate scales them as the adaptive one already did.
+  Exact-scaling tests in both languages, and five vectors (three hand cases, two multitaper)
+  that failed before. The probe found the cross-spectra, AR PSDs, Blackman-Tukey and the F-test
+  already exact; Capon is a new lead.
+  Python 13628 passed, 2 skipped; .NET 11685 passed; conformance 8720/8720 in both. Version
+  2026.12.1.23.
 
 ## Not built
 

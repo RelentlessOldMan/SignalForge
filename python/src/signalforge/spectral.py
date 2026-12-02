@@ -300,6 +300,14 @@ def _cross_segments(
     return gx, np.fft.fftshift(sxy), np.fft.fftshift(sxx), np.fft.fftshift(syy), ex, ey
 
 
+def _past_200_scaled(samples: ArrayLike) -> tuple[NDArray[Any], int]:
+    """The samples times ``2^-e`` and ``e``, the exponent of their largest part when it is past
+    +-200, else 0, so no squared sample leaves the doubles (ADR 0683)."""
+    x = _vector(samples, "samples")
+    e = _exponent_past_200(x) if x.size else 0
+    return _parts_ldexp(x, -e), e
+
+
 def _exponent_past_200(a: NDArray[Any]) -> int:
     """The exponent of the largest real or imaginary part of ``a`` when it is past +-200,
     else 0 (ADR 0655)."""
@@ -714,7 +722,8 @@ def welch_psd(
 ) -> SpectralDensity:
     """Welch PSD: mean (or bias-corrected median) of ``|FFT(w*segment)|^2 / (fs*sum(w^2))`` over
     overlapping, optionally detrended and zero-padded segments."""
-    g = _segments(samples, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
+    x, e = _past_200_scaled(samples)
+    g = _segments(x, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
     if average == "mean":
         acc = np.zeros(g.nfft)
         for s in range(g.count):
@@ -727,7 +736,7 @@ def welch_psd(
         raise ValueError('average must be "mean" or "median"')
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
-        psd=np.asarray(g.fold(two_sided), dtype=np.float64),
+        psd=_power_rescaled(np.asarray(g.fold(two_sided), dtype=np.float64), e),
         sample_rate=float(sample_rate),
         nperseg=g.n,
         num_segments=g.count,
@@ -907,23 +916,23 @@ def multitaper_psd(
         raise ValueError("nfft must be at least the input length")
     nw, k = _taper_args(n, half_bandwidth, num_tapers)
     tapers = _dpss(n, nw / n, k)
+    # Both estimates run on the samples times 2^-e, and the PSD is times 2^(2e) at the end; the
+    # adaptive weights see only ratios, so they run without fs too (ADR 0662, ADR 0683).
+    top = max(float(np.max(np.abs(x.real))), float(np.max(np.abs(x.imag))))
+    shift = math.frexp(top)[1] - 1 if 0 < top < math.inf else 0
+    xs = (
+        np.ldexp(x.real, -shift) + 1j * np.ldexp(x.imag, -shift)
+        if is_complex
+        else np.ldexp(x, -shift)
+    )
     if adaptive:
-        # The weights see only ratios, so they run on the samples times 2^-e and without fs, and
-        # the PSD is times 2^(2e) / fs at the end (ADR 0662).
-        top = max(float(np.max(np.abs(x.real))), float(np.max(np.abs(x.imag))))
-        shift = math.frexp(top)[1] - 1 if 0 < top < math.inf else 0
-        xs = (
-            np.ldexp(x.real, -shift) + 1j * np.ldexp(x.imag, -shift)
-            if is_complex
-            else np.ldexp(x, -shift)
-        )
         eigen = np.array([np.abs(np.fft.fft(v * xs, m)) ** 2 for v in tapers])
         lam = _concentrations(tapers, nw / n)
         noise = float(np.sum(np.abs(xs) ** 2)) / n
-        two = np.ldexp(_adaptive(eigen, lam, noise) / sample_rate, 2 * shift)
+        two = _power_rescaled(_adaptive(eigen, lam, noise) / sample_rate, shift)
     else:
-        eigen = np.array([np.abs(np.fft.fft(v * x, m)) ** 2 / sample_rate for v in tapers])
-        two = np.sum(eigen, axis=0) / k
+        eigen = np.array([np.abs(np.fft.fft(v * xs, m)) ** 2 / sample_rate for v in tapers])
+        two = _power_rescaled(np.sum(eigen, axis=0) / k, shift)
     g = _Segments(x, n, n, 1, tapers[0], 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
@@ -1423,12 +1432,13 @@ def spectrogram(
     """Welch's segments kept, not averaged: row ``s`` is the PSD of segment ``s`` alone."""
     if nperseg is None:
         raise ValueError("nperseg is required")
-    g = _segments(samples, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
+    x, e = _past_200_scaled(samples)
+    g = _segments(x, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
     rows = [g.fold(g.power(s) * g.scale) for s in range(g.count)]
     return Spectrogram(
         frequencies=g.frequencies(sample_rate),
         times=(np.arange(g.count, dtype=np.float64) * g.step + g.n / 2) / sample_rate,
-        psd=np.asarray(rows, dtype=np.float64),
+        psd=_power_rescaled(np.asarray(rows, dtype=np.float64), e),
         sample_rate=float(sample_rate),
         nperseg=g.n,
         num_segments=g.count,

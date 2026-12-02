@@ -257,12 +257,12 @@ def psd_case(case_id, x, fs, nw, src=PSRC, psd=None, **kw):
             "source": src}
 
 
-def scaled_case(case_id, x, fs, nw, k, r, **kw):
-    """The adaptive PSD of ``x`` times 2^k at ``fs`` times 2^r, from the unscaled one: the
-    eigenspectra and the noise are all times 2^(2k - r), the adaptive weights see only their
-    ratios, so the PSD is times 2^(2k - r), exactly, and the frequencies times 2^r. Past the
-    doubles that is +inf."""
-    base = psd_case(case_id, x, fs, nw, adaptive=True, **kw)
+def scaled_case(case_id, x, fs, nw, k, r, adaptive=True, **kw):
+    """The PSD of ``x`` times 2^k at ``fs`` times 2^r, from the unscaled one: the eigenspectra
+    and the noise are all times 2^(2k - r), the adaptive weights see only their ratios, so the
+    PSD is times 2^(2k - r), exactly, and the frequencies times 2^r. Past the doubles that is
+    +inf."""
+    base = psd_case(case_id, x, fs, nw, **({"adaptive": True} if adaptive else {}), **kw)
     big = [v * 2.0**k if isinstance(v, float) else complex(v.real * 2.0**k, v.imag * 2.0**k)
            for v in x]
     base["args"]["samples"] = cplx(big) if any(isinstance(v, complex) for v in x) else big
@@ -274,9 +274,10 @@ def scaled_case(case_id, x, fs, nw, k, r, **kw):
     e["psd"] = [ldexp_or_inf(v, 2 * k - r) for v in e["psd"]]
     tol_abs = ldexp_or_inf(TOL["abs"], 2 * k - r)  # the unscaled tolerance, scaled the same way
     base["tol"] = {"abs": 0 if tol_abs == "inf" else tol_abs, "rel": TOL["rel"]}
-    base["source"] = (ASRC + f"; then the samples times 2^{k} and the sample rate times 2^{r}: "
-                      f"the PSD times 2^{2 * k - r} (homogeneous weights), the frequencies times "
-                      f"2^{r}")
+    why = "homogeneous weights" if adaptive else "each eigenspectrum"
+    base["source"] = ((ASRC if adaptive else PSRC) + f"; then the samples times 2^{k} and the "
+                      f"sample rate times 2^{r}: the PSD times 2^{2 * k - r} ({why}), the "
+                      f"frequencies times 2^{r}")
     return base
 
 
@@ -381,6 +382,9 @@ cases = [
     scaled_case("multitaper.adaptive_complex_tiny", chirp, 1e6, 3.0, -300, 0, num_tapers=5),
     scaled_case("multitaper.adaptive_tone_overflow", tone, 1.0, 3.0, 540, 0),
     scaled_case("multitaper.adaptive_rate_tiny", tone, 1.0, 3.0, 0, -600),
+    scaled_case("multitaper.tone_tiny_rate_tiny", tone, 1.0, 3.0, -600, -1000, adaptive=False),
+    scaled_case("multitaper.complex_huge_rate_huge", chirp, 1e6, 3.0, 600, 1000, adaptive=False,
+                num_tapers=5),
     scaled_case("multitaper.adaptive_rate_huge", ramp, 1000.0, 2.5, 0, 600, one_sided=False,
                 nfft=48),
     f_case("multitaper.f_test_real_tone", tone, 1.0, 3.0),

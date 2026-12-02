@@ -468,20 +468,21 @@ public static partial class Spectral
     {
         if (average is not (WelchAverage.Mean or WelchAverage.Median))
             throw new ArgumentException($"unknown average {average}", nameof(average));
-        var g = Prepare(x, sampleRate, nperseg, noverlap, window, beta, detrend, nfft);
+        Complex[] z = Past200Scaled(x, out int e);
+        var g = Prepare(z, sampleRate, nperseg, noverlap, window, beta, detrend, nfft);
         var buf = new Complex[g.Nfft];
         var acc = new double[g.Nfft];
         double scale = g.Scale / g.Count;
         if (average == WelchAverage.Mean)
         {
             for (int s = 0; s < g.Count; s++)
-                g.AddPower(x, s, buf, acc);
+                g.AddPower(z, s, buf, acc);
         }
         else
         {
             var rows = new double[g.Count][];
             for (int s = 0; s < g.Count; s++)
-                g.AddPower(x, s, buf, rows[s] = new double[g.Nfft]);
+                g.AddPower(z, s, buf, rows[s] = new double[g.Nfft]);
             var col = new double[g.Count];
             int mid = g.Count / 2;
             for (int k = 0; k < g.Nfft; k++)
@@ -493,7 +494,7 @@ public static partial class Spectral
             }
             scale = g.Scale / MedianBias(g.Count);
         }
-        return new SpectralDensity(g.Frequencies(oneSided), g.Fold(acc, scale, oneSided), sampleRate,
+        return new SpectralDensity(g.Frequencies(oneSided), PowerRescaled(g.Fold(acc, scale, oneSided), e), sampleRate,
             g.N, g.Count, oneSided, sampleRate / g.Nfft, WindowStats(g.W).EnbwBins * sampleRate / g.N, g.Nfft);
     }
 
@@ -518,15 +519,16 @@ public static partial class Spectral
     private static Spectrogram Frames(ReadOnlySpan<Complex> x, double sampleRate, int nperseg,
         int? noverlap, WindowType window, double? beta, bool oneSided, Detrend detrend, int? nfft)
     {
-        var g = Prepare(x, sampleRate, nperseg, noverlap, window, beta, detrend, nfft);
+        Complex[] z = Past200Scaled(x, out int e);
+        var g = Prepare(z, sampleRate, nperseg, noverlap, window, beta, detrend, nfft);
         var rows = new double[g.Count][];
         var times = new double[g.Count];
         var buf = new Complex[g.Nfft];
         for (int s = 0; s < g.Count; s++)
         {
             var p = new double[g.Nfft];
-            g.AddPower(x, s, buf, p);
-            rows[s] = g.Fold(p, g.Scale, oneSided);
+            g.AddPower(z, s, buf, p);
+            rows[s] = PowerRescaled(g.Fold(p, g.Scale, oneSided), e);
             times[s] = (s * (double)g.Step + g.N / 2.0) / sampleRate;
         }
         return new Spectrogram(g.Frequencies(oneSided), times, rows, sampleRate, g.N, g.Count, oneSided,
@@ -616,17 +618,14 @@ public static partial class Spectral
             throw new ArgumentException("nfft must be at least the input length", nameof(nfft));
         var (nw, k) = TaperArgs(n, halfBandwidth, numTapers);
         double[][] tapers = Dpss(n, nw / n, k);
-        // The adaptive weights see only ratios, so they run on the samples times 2^-e and
-        // without fs, and the PSD is times 2^(2e) / fs at the end (ADR 0662).
+        // Both estimates run on the samples times 2^-e, and the PSD is times 2^(2e) at the end; the
+        // adaptive weights see only ratios, so they run without fs too (ADR 0662, ADR 0683).
         int shift = 0;
-        if (adaptive)
-        {
-            double top = 0;
-            foreach (Complex v in x)
-                top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
-            if (top > 0 && double.IsFinite(top))
-                shift = Math.ILogB(top);
-        }
+        double top = 0;
+        foreach (Complex v in x)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        if (top > 0 && double.IsFinite(top))
+            shift = Math.ILogB(top);
         double rate = adaptive ? 1.0 : sampleRate;
         var buf = new Complex[m];
         var eigen = new double[k][];
@@ -660,7 +659,7 @@ public static partial class Spectral
                 double s = 0;
                 for (int j = 0; j < k; j++)
                     s += eigen[j][i];
-                two[i] = s / k;
+                two[i] = Math.ScaleB(s / k, 2 * shift);
             }
         }
         var g = new Segments(n, n, 1, tapers[0], sampleRate, 1.0, Detrend.None, m);
@@ -1333,6 +1332,15 @@ public static partial class Spectral
         for (int i = 0; i < scaled.Length; i++)
             scaled[i] = Math.ScaleB(values[i], -e);
         return scaled;
+    }
+
+    // The samples times 2^-e, e the exponent of their largest part when it is past ±200, else 0, so
+    // no squared sample leaves the doubles (ADR 0683).
+    private static Complex[] Past200Scaled(ReadOnlySpan<Complex> x, out int e)
+    {
+        Complex[] a = x.ToArray();
+        e = ExponentPast200(a);
+        return ScaleB(a, -e);
     }
 
     /// <summary><paramref name="power"/> times 2^(2e), exactly, ∞ past the doubles: the power

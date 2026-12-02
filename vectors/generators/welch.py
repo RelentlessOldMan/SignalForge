@@ -230,6 +230,10 @@ cases = [
     {"id": "spectrogram.nfft_padded", "op": "spectrogram",
      "args": {"samples": noisy, "sample_rate": 4.0, "nperseg": 9, "noverlap": 4, "nfft": 20},
      "expected": spectrogram(noisy, 4.0, 9, 4, nfft=20), "tol": TOL, "source": SRC},
+    hand("spectrogram.rows_by_hand", {"samples": [1.0, 1.0, 2.0, 2.0, 5.0, 5.0],
+         "sample_rate": 1.0, "nperseg": 2, **rect}, [[2, 0], [8, 0], [50, 0]],
+         "segments [1,1], [2,2], [5,5]: |X0|^2/(fs*sum w^2) = 4/2, 16/2, 100/2; Nyquist is 0",
+         op="spectrogram"),
     err("welch_psd.nfft_below_nperseg", {"nfft": 1}, "nfft >= nperseg"),
     err("spectrogram.nfft_below_nperseg", {"nfft": 1}, "nfft >= nperseg", op="spectrogram"),
     err("welch_psd.unknown_detrend", {"detrend": "quadratic"}, "detrend is none, constant, linear"),
@@ -243,10 +247,40 @@ for c in cases:
     if not c["source"].startswith("by hand"):
         continue
     a = c["args"]
+    if c["op"] == "spectrogram":
+        got = spectrogram(a["samples"], a["sample_rate"], a["nperseg"], a["noverlap"], a["window"])
+        flat = [v for row in got["psd"] for v in row]
+        want = [v for row in c["expected"]["psd"] for v in row]
+        assert all(abs(x - y) < 1e-12 for x, y in zip(flat, want, strict=True))
+        continue
     got = welch(a["samples"], a["sample_rate"], a["nperseg"], a.get("noverlap"),
                 a.get("window", "hann"), None, a.get("detrend", "none"), a.get("average", "mean"),
                 a.get("nfft"))  # fmt: skip
     assert all(abs(x - y) < 1e-12 for x, y in zip(got["psd"], c["expected"]["psd"], strict=True))
+
+
+
+def scaled(case_id, c, k, j):
+    """Case ``c`` with the samples times 2^k and the rate times 2^j: the density is times
+    2^(2k - j), exactly, though the squared samples leave the doubles (ADR 0683)."""
+    def psd(v):
+        return [psd(u) for u in v] if isinstance(v, list) else math.ldexp(v, 2 * k - j)
+
+    a = c["args"] | {"samples": [math.ldexp(v, k) for v in c["args"]["samples"]],
+                     "sample_rate": math.ldexp(c["args"]["sample_rate"], j)}  # fmt: skip
+    tol = {"abs": math.ldexp(TOL["abs"], 2 * k - j), "rel": TOL["rel"]}
+    return {"id": case_id, "op": c["op"], "args": a, "expected": {"psd": psd(c["expected"]["psd"])},
+            "tol": tol, "source": f"{c['source']}; then the samples times 2^{k} and the rate times "
+            f"2^{j}: the density times 2^{2 * k - j}"}  # fmt: skip
+
+
+by_id = {c["id"]: c for c in cases}
+cases += [
+    scaled("welch_psd.median_of_three_tiny", by_id["welch_psd.median_of_three"], -600, -1000),
+    scaled("welch_psd.nfft_pads_two_samples_huge", by_id["welch_psd.nfft_pads_two_samples"], 600,
+           1000),
+    scaled("spectrogram.rows_tiny", by_id["spectrogram.rows_by_hand"], -560, -1000),
+]
 
 doc = {
     "schema": 1,

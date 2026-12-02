@@ -481,7 +481,7 @@ public static partial class Spectral
         double top = 0;
         foreach (Complex v in a)
             top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
-        int e = top > 0 ? Math.ILogB(top) : 0;
+        int e = top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
         return Math.Abs(e) > 200 ? e : 0;
     }
 
