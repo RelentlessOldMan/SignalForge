@@ -51,9 +51,6 @@ Updated with every chunk of work. Dates are absolute.
      `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
      Cronbach's alpha and ICC(3,1) are fixed (ADR 0693), and the spectral moments and shape
      with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
-     - NaN where the result is finite or `±∞` (SVD entropy and Fisher information are fixed,
-       ADR 0695, and the Allan-family deviations, ADR 0696): `decimate`, `resample`, `vocoder`,
-       `memory_polynomial`, `saleh_amplifier` and `goertzel` (`goertzel_big`).
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
        are unlikely, so this is lowest).
      - `spectral_flatness` of a flat PSD at `2^±500` is 1 ± a few ulps, above 1 on one side;
@@ -62,12 +59,17 @@ Updated with every chunk of work. Dates are absolute.
      that aren't homogeneous (clippers, quantizers, `bitcrush`, the amplifier models,
      `sine_fold`, `soft_clip`), and arguments that scale with the samples but shouldn't (the
      Lomb–Scargle times, the equiripple band edges, `fuzzy_entropy`'s `r`).
+   - NaN leads, done: SVD entropy and Fisher information (ADR 0695) and the Allan-family
+     deviations (ADR 0696) are fixed. `decimate`, `resample`, `goertzel` and the vocoder are
+     exact to the bit at `2^1020` and `2^−1000` wherever the output fits in a double; their NaN
+     at `2^1023` comes from outputs past the doubles. `memory_polynomial` and `saleh_amplifier`
+     are not homogeneous.
    - Checked, not faults: `fuzzy_entropy`'s tolerance `r` is absolute, so at `2^1023` with the
      same `r` its memberships really underflow. `dfe_least_squares` at `2^−1000` has taps near
      `2^2001`, really past the doubles.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
-     results that are really past the doubles. Not faults, but under warnings-as-errors they
-     raise; decide whether to silence them all.
+     results that are really past the doubles. Decided 2026-12-02: keep them. They report a
+     real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -5372,6 +5374,12 @@ Updated with every chunk of work. Dates are absolute.
   scaled back, exactly. Tests and mutants in both languages; 8 vectors.
   Python 13794 passed, 2 skipped; .NET 11852 passed; conformance 8775/8775 in both. Version
   2026.12.2.12.
+- **NaN leads of the every-op probe** (2026-12-02): `decimate`, `resample`, `goertzel` and the
+  vocoder checked at `2^1020`, `2^−1000` and `2^−1060`: exact to the bit wherever the output
+  fits, and only subnormal outputs round. The overflow warnings for results past the doubles
+  are kept. No code change.
+  Python 13794 passed, 2 skipped; .NET 11852 passed; conformance 8775/8775 in both. Version
+  2026.12.2.13.
 
 ## Not built
 
