@@ -19,6 +19,19 @@ public static partial class Measurements
         int n = scores[0]?.Length ?? 0;
         if (n < 2)
             throw new ArgumentException("scores must have at least 2 subjects (columns)", nameof(scores));
+        // past 2^±200 the scores are taken at a power-of-2 scale, so no sum or square leaves the
+        // doubles; the value is a ratio of variances and does not move (ADR 0693)
+        double top = 0;
+        foreach (double[] row in scores)
+        {
+            if (row is null || row.Length != n)
+                throw new ArgumentException("scores rows must all be the same length", nameof(scores));
+            foreach (double v in row)
+                top = Math.Max(top, Math.Abs(v));
+        }
+        int exponent = top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
+        if (Math.Abs(exponent) > 200)
+            scores = [.. scores.Select(r => r.Select(v => Math.ScaleB(v, -exponent)).ToArray())];
         var totals = new double[n];
         double items = 0;
         foreach (double[] row in scores)

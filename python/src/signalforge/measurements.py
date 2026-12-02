@@ -2046,6 +2046,11 @@ def cronbach_alpha(scores: ArrayLike) -> float:
         raise ValueError("scores must have at least 2 items (rows)")
     if n < 2:
         raise ValueError("scores must have at least 2 subjects (columns)")
+    # past 2^±200 the scores are taken at a power-of-2 scale, so no sum or square leaves the
+    # doubles; the value is a ratio of variances and does not move (ADR 0693)
+    e = spectral._largest_exponent(a.ravel())
+    if abs(e) > 200:
+        a = np.ldexp(a, -e)
     items = float(np.sum(np.var(a, axis=1, ddof=1)))
     total = float(np.var(np.sum(a, axis=0), ddof=1))
     if total == 0:
@@ -2072,6 +2077,11 @@ def icc_consistency(ratings: ArrayLike) -> float:
         raise ValueError("ratings must have at least 2 raters (rows)")
     if n < 2:
         raise ValueError("ratings must have at least 2 subjects (columns)")
+    # past 2^±200 the ratings are taken at a power-of-2 scale, so no sum or square leaves the
+    # doubles; the value is a ratio of variances and does not move (ADR 0693)
+    e = spectral._largest_exponent(a.ravel())
+    if abs(e) > 200:
+        a = np.ldexp(a, -e)
     grand = float(np.mean(a))
     rows = np.mean(a, axis=1)
     cols = np.mean(a, axis=0)

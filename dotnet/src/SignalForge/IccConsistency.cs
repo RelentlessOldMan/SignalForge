@@ -19,6 +19,19 @@ public static partial class Measurements
         int n = ratings[0]?.Length ?? 0;
         if (n < 2)
             throw new ArgumentException("ratings must have at least 2 subjects (columns)", nameof(ratings));
+        // past 2^±200 the ratings are taken at a power-of-2 scale, so no sum or square leaves the
+        // doubles; the value is a ratio of variances and does not move (ADR 0693)
+        double top = 0;
+        foreach (double[] row in ratings)
+        {
+            if (row is null || row.Length != n)
+                throw new ArgumentException("ratings rows must all be the same length", nameof(ratings));
+            foreach (double v in row)
+                top = Math.Max(top, Math.Abs(v));
+        }
+        int exponent = top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
+        if (Math.Abs(exponent) > 200)
+            ratings = [.. ratings.Select(r => r.Select(v => Math.ScaleB(v, -exponent)).ToArray())];
         var rows = new double[k];
         var cols = new double[n];
         double grand = 0;

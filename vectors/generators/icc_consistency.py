@@ -7,6 +7,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import random
 import sys
@@ -46,6 +47,14 @@ got = add("shrout_fleiss", sf_table,
           "the example of Shrout and Fleiss (1979), 4 judges by 6 targets; their published "
           "ICC(3,1) is 0.71: MS_S = 11.24, MS_E = 1.02")
 assert round(float(got), 2) == 0.71
+shrout = got
+got = add("shrout_fleiss_huge", [[math.ldexp(v, 1020) for v in r] for r in sf_table],
+          "the Shrout and Fleiss table times 2^1020: the sums and squares are past the doubles, "
+          "the ICC is the same (ADR 0693)")
+assert got == shrout
+got = add("offset_raters_tiny", [[math.ldexp(v, -1060) for v in r] for r in [[1.0, 2.0, 3.0],
+          [2.0, 3.0, 4.0]]], "the offset raters times 2^-1060, subnormal: ICC = 1 (ADR 0693)")
+assert got == 1
 rng = random.Random(381)
 base = [rng.randint(0, 40) / 4 for _ in range(15)]
 rows = [[b + o + rng.randint(-6, 6) / 4 for b in base] for o in (0.0, 1.5, -2.0, 0.25, 3.0)]

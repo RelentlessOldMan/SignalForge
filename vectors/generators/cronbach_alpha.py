@@ -8,6 +8,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import random
 import sys
@@ -45,6 +46,16 @@ got = add("negative", [[1.0, 2.0, 3.0], [3.0, 1.0, 1.0]],
           "the rows disagree: variances 1 and 4/3, totals 4, 3, 4 variance 1/3: "
           "2(1 - 7) = -12")
 assert got == (Fr(7, 3), Fr(1, 3), -12)
+got = add("three_items_huge", [[math.ldexp(v, 1020) for v in r] for r in
+          [[1.0, 2.0, 3.0, 4.0], [2.0, 1.0, 4.0, 3.0], [1.0, 3.0, 2.0, 4.0]]],
+          "the three items times 2^1020: the totals and squares are past the doubles, "
+          "alpha is 21/29 still (ADR 0693)")
+assert got[2] == Fr(21, 29)
+got = add("offset_rows_tiny", [[math.ldexp(v, -1000) for v in r] for r in
+          [[1.0, 2.0, 3.0], [2.0, 3.0, 4.0]]],
+          "the offset rows times 2^-1000: the squares are below the doubles, alpha is 1 "
+          "still (ADR 0693)")
+assert got[2] == 1
 rng = random.Random(380)
 base = [rng.randint(0, 40) / 4 for _ in range(25)]
 rows = [[b + rng.randint(-12, 12) / 4 for b in base] for _ in range(6)]

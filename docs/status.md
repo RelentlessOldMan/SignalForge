@@ -43,11 +43,23 @@ Updated with every chunk of work. Dates are absolute.
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
      `2^1023` or `2^−1000`. Spectral variation, Bray–Curtis and the energy distance are fixed
-     (ADRs 0690–0692). Still open:
-     - `biweight_midcorrelation` (`far_outlier`) and `bray_curtis_gradient` (`records_apart`)
-       raise at `2^−1000`: check whether the values really underflow.
-     The binary-record measures reject scaled 0s and 1s, and the count measures reject
-     non-integers, both correctly.
+     (ADRs 0690–0692). `biweight_midcorrelation` (`far_outlier`) and `bray_curtis_gradient`
+     (`records_apart`) raise at `2^−1000` correctly: those cases span about 2000 binary orders,
+     so the small values really underflow. The binary-record measures reject scaled 0s and 1s,
+     and the count measures reject non-integers, both correctly.
+   - Every-op probe (2026-12-02): each case's float arrays times one power of 2, the largest near
+     `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
+     Cronbach's alpha and ICC(3,1) are fixed (ADR 0693). Leads still to check, worst first:
+     - NaN where the result is finite or `±∞`: `spectral_moments` (`rms_bandwidth`),
+       `svd_entropy` and `fisher_information` (an invalid divide); the Allan, modified Allan,
+       Hadamard and time deviations (`drift`); `decimate`, `resample`, `vocoder`,
+       `memory_polynomial`, `saleh_amplifier` and `goertzel` (`goertzel_big`).
+     - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
+       are unlikely, so this is lowest).
+     Flagged but expected: outputs really past the doubles (filters, transforms, levels), ops
+     that aren't homogeneous (clippers, quantizers, `bitcrush`, the amplifier models,
+     `sine_fold`, `soft_clip`), and arguments that scale with the samples but shouldn't (the
+     Lomb–Scargle times, the equiripple band edges, `fuzzy_entropy`'s `r`).
    - Checked, not faults: `fuzzy_entropy`'s tolerance `r` is absolute, so at `2^1023` with the
      same `r` its memberships really underflow. `dfe_least_squares` at `2^−1000` has taps near
      `2^2001`, really past the doubles.
@@ -5328,6 +5340,14 @@ Updated with every chunk of work. Dates are absolute.
   languages; 2 vectors from rationals.
   Python 13747 passed, 2 skipped; .NET 11805 passed; conformance 8755/8755 in both. Version
   2026.12.2.8.
+- **Cronbach's alpha and ICC(3,1) at any scale** (2026-12-02,
+  [ADR 0693](adr/0693-cronbach-icc-scaled.md)): near `2^1023` they gave NaN, and near `2^−1000`
+  they raised "no spread", in both languages. Past `2^±200` the entries are now taken at a
+  power-of-2 scale, exactly, and within that range results are unchanged to the bit. Tests and
+  mutants in both languages; 4 vectors from rationals. The every-op probe's other leads are in
+  Next.
+  Python 13757 passed, 2 skipped; .NET 11815 passed; conformance 8759/8759 in both. Version
+  2026.12.2.9.
 
 ## Not built
 

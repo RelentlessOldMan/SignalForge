@@ -515,12 +515,15 @@ rule for code not written yet.
 - **Cronbach's alpha** ([ADR 0380](adr/0380-cronbach-alpha.md); `cronbach_alpha(scores)`, C#
   `Measurements.CronbachAlpha`): rows are items, columns subjects; `σ_i²` the sample variance
   (`N − 1`) of row `i`, `σ_t²` that of the column sums; `α = k/(k − 1)(1 − Σσ_i²/σ_t²)`.
-  Real, finite, 2-D; `k ≥ 2`, `N ≥ 2`; `σ_t² > 0`. **(implemented)**
+  Real, finite, 2-D; `k ≥ 2`, `N ≥ 2`; `σ_t² > 0`. When the largest `|score|` has an exponent
+  `e` with `|e| > 200`, the scores are taken times `2^−e`, exactly; `α` does not change
+  ([ADR 0693](adr/0693-cronbach-icc-scaled.md)). **(implemented)**
 - **ICC(3,1)** ([ADR 0381](adr/0381-icc-consistency.md); `icc_consistency(ratings)`, C#
   `Measurements.IccConsistency`): rows are raters, columns subjects; `SS_S = kΣ(c_j − x̄)²`,
   `SS_E = Σ(x_ij − r_i − c_j + x̄)²`, `MS_S = SS_S/(n − 1)`, `MS_E = SS_E/((n − 1)(k − 1))`;
   `(MS_S − MS_E)/(MS_S + (k − 1)MS_E)`. Real, finite, 2-D; `k ≥ 2`, `n ≥ 2`; denominator
-  positive. **(implemented)**
+  positive. Scaled as Cronbach's alpha past `2^±200`
+  ([ADR 0693](adr/0693-cronbach-icc-scaled.md)). **(implemented)**
 - **Fleiss' kappa** ([ADR 0382](adr/0382-fleiss-kappa.md); `fleiss_kappa(counts)`, C#
   `Measurements.FleissKappa`): rows are subjects, columns categories, entries the raters
   choosing that category; `p_j = Σ_i n_ij/(Nn)`, `P̄_e = Σp_j²`,

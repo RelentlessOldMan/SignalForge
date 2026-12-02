@@ -24,6 +24,14 @@ def test_does_not_change_with_an_offset_per_item() -> None:
     assert sf.cronbach_alpha(shifted) == pytest.approx(sf.cronbach_alpha(rows), abs=1e-12)
 
 
+@pytest.mark.parametrize("shift", [1020, -1000, -1060])
+def test_scaled_scores_give_the_same_value(shift: int) -> None:
+    # a ratio of variances: scores times a power of 2 give the same value, here past the
+    # doubles once squared or summed, and below the normals once squared (ADR 0693)
+    scores = np.array([[1.0, 2.0, 3.0, 4.0], [2.0, 1.0, 4.0, 3.0], [1.0, 3.0, 2.0, 5.0]])
+    assert sf.cronbach_alpha(np.ldexp(scores, shift)) == sf.cronbach_alpha(scores)
+
+
 def test_rejects_ragged_rows() -> None:
     with pytest.raises(ValueError):
         sf.cronbach_alpha([[1.0, 2.0, 3.0], [1.0, 2.0]])
