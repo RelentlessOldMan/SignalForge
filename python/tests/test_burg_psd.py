@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import signalforge as sf
 
@@ -24,3 +25,15 @@ def test_complex_tone_peaks_at_its_frequency() -> None:
     x = np.exp(2j * np.pi * -0.3 * n) + 0.1 * np.random.default_rng(53).standard_normal(100)
     d = sf.burg_psd(x, 1.0, 4, nfft=1000)
     assert abs(float(d.frequencies[int(np.argmax(d.psd))]) + 0.3) < 0.005
+
+
+@pytest.mark.parametrize("k", [-540, -700, 520, 600])
+def test_tiny_and_huge_samples_scale_exactly(k: int) -> None:
+    # the fit is done on the samples divided by 2^e (ADR 0682); fs keeps the density normal
+    rng = np.random.default_rng(11)
+    x = rng.standard_normal(16) + 1j * rng.standard_normal(16)
+    base = sf.burg_psd(x, 1.0, 3).psd
+    fs = 2.0 ** (-1000 if k < 0 else 1000)
+    y = np.ldexp(x.real, k) + 1j * np.ldexp(x.imag, k)
+    shift = 2 * k + (1000 if k < 0 else -1000)
+    np.testing.assert_array_equal(sf.burg_psd(y, fs, 3).psd, np.ldexp(base, shift))

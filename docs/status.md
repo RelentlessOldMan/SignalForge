@@ -38,6 +38,10 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
+   - Welch at mixed extremes (2026-12-01, found after ADR 0682): samples at `2^−600` with
+     `fs = 2^−1000` give 0 where the density is `2^−200`; the squares underflow before the
+     division by `fs`. Check the other PSDs, cross-spectra and coherence the same way, then
+     rescale as ADR 0682 where it helps.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5207,6 +5211,16 @@ Updated with every chunk of work. Dates are absolute.
   probe: 300/300 random records, all seven windows, scales `2^−600` to `2^520`.
   Python 13592 passed, 2 skipped; .NET 11642 passed; conformance 8710/8710 in both. Version
   2026.12.1.21.
+- **Yule-Walker and Burg PSDs at extreme scales** (2026-12-01,
+  [ADR 0682](adr/0682-ar-psd-sample-scaling.md)): a re-review after ADR 0681 found both rejected
+  valid records whose samples were below about `2^−530` (the squares underflowed: "r[0] must be
+  positive", "the prediction errors vanish") and broke above about `2^511`. Both now fit the
+  samples divided by `2^e` and multiply the density back by `4^e`, as the covariance method.
+  Regression tests in both languages (records times `2^−540` to `2^600` with matching rates,
+  exact), and two vectors per suite. Welch still underflows to 0 when tiny samples meet a tiny
+  rate (a true density of `2^−200` from samples at `2^−600` and `fs = 2^−1000`); not fixed.
+  Python 13604 passed, 2 skipped; .NET 11654 passed; conformance 8714/8714 in both. Version
+  2026.12.1.22.
 
 ## Not built
 

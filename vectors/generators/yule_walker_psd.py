@@ -40,7 +40,7 @@ def fit(x, p):
     return a, sigma2.real
 
 
-def add(cid, x, fs, p, why, nfft=None, one_sided=None):
+def add(cid, x, fs, p, why, nfft=None, one_sided=None, sample_k=0, rate_k=0):
     is_complex = any(isinstance(v, complex) for v in x)
     side = (not is_complex) if one_sided is None else one_sided
     n = len(x)
@@ -58,9 +58,15 @@ def add(cid, x, fs, p, why, nfft=None, one_sided=None):
         order = [(i + m - m // 2) % m for i in range(m)]
         psd = [two[k] for k in order]
         freqs = [(k if k <= (m - 1) // 2 else k - m) * fs / m for k in order]
-    args = {"samples": ({"re": [complex(v).real for v in x], "im": [complex(v).imag for v in x]}
-                        if is_complex else x),
-            "sample_rate": fs, "order": p}
+    # the samples times 2^sample_k, the rate times 2^rate_k: the density 2^(2 sample_k - rate_k)
+    psd = [math.ldexp(v, 2 * sample_k - rate_k) for v in psd]
+    freqs = [math.ldexp(v, rate_k) for v in freqs]
+    xs = [complex(math.ldexp(complex(v).real, sample_k), math.ldexp(complex(v).imag, sample_k)) if is_complex
+          else math.ldexp(v, sample_k) for v in x]
+    args = {"samples": ({"re": [v.real for v in xs], "im": [v.imag for v in xs]}
+                        if is_complex else xs),
+            "sample_rate": math.ldexp(fs, rate_k), "order": p}
+    fs = math.ldexp(fs, rate_k)
     if nfft is not None:
         args["nfft"] = nfft
     if one_sided is not None:
@@ -88,6 +94,14 @@ add("complex_ar1", [1 + 0j, 1j], 4.0, 1,
     "x = [1, i]: r0 = 1, r1 = i/2, a1 = -i/2, sigma^2 = 3/4; two-sided, shifted, M = 4", nfft=4)
 add("complex_ar2", [1 + 1j, -0.5 + 2j, 1.5 - 1j, 0.25j, -1 + 0j], 1.0, 2,
     "complex order 2 by Cramer's rule with r[-1] = conj r1; M = 5, shifted", )
+
+
+add("tiny_complex", [1 + 1j, -0.5 + 2j, 1.5 - 1j, 0.25j, -1 + 0j], 1.0, 2,
+    "complex_ar2's samples times 2^-540 (squares below the smallest double) and the rate times "
+    "2^-1000: its density times 2^-80 (ADR 0682)", sample_k=-540, rate_k=-1000)
+add("huge_real", [3.0, 1.0, -2.0, 0.0, 1.0, 2.5, -1.5], 1.0, 2,
+    "samples times 2^600 (squares past the largest double), rate times 2^1000: the density "
+    "times 2^200 (ADR 0682)", sample_k=600, rate_k=1000)
 
 
 def err(cid, why, **args):

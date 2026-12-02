@@ -46,13 +46,13 @@ public static partial class Spectral
         int m = nfft ?? n;
         if (m < order + 1)
             throw new ArgumentException("nfft must be at least order + 1", nameof(nfft));
-        ComplexLevinson fit = Dsp.Levinson(Dsp.Autocorrelation(x, order), order);
+        ComplexLevinson fit = Dsp.Levinson(Dsp.Autocorrelation(UnitScaled(x, out int e), order), order);
         var buf = new Complex[m];
         Array.Copy(fit.Coefficients, buf, order + 1);
         Transform(buf);
         var two = new double[m];
         for (int k = 0; k < m; k++)
-            two[k] = fit.Error / (sampleRate * ((buf[k].Real * buf[k].Real) + (buf[k].Imaginary * buf[k].Imaginary)));
+            two[k] = Math.ScaleB(fit.Error / (sampleRate * ((buf[k].Real * buf[k].Real) + (buf[k].Imaginary * buf[k].Imaginary))), 2 * e);
         var g = new Segments(n, n, 1, [], sampleRate, 1.0, Detrend.None, m);
         return new SpectralDensity(g.Frequencies(oneSided), g.Fold(two, 1.0, oneSided), sampleRate,
             n, 1, oneSided, sampleRate / m, sampleRate / n, m);
@@ -156,15 +156,29 @@ public static partial class Spectral
         int m = nfft ?? n;
         if (m < order + 1)
             throw new ArgumentException("nfft must be at least order + 1", nameof(nfft));
-        ComplexLevinson fit = Dsp.Burg(x, order);
+        ComplexLevinson fit = Dsp.Burg(UnitScaled(x, out int e), order);
         var buf = new Complex[m];
         Array.Copy(fit.Coefficients, buf, order + 1);
         Transform(buf);
         var two = new double[m];
         for (int i = 0; i < m; i++)
-            two[i] = fit.Error / (sampleRate * ((buf[i].Real * buf[i].Real) + (buf[i].Imaginary * buf[i].Imaginary)));
+            two[i] = Math.ScaleB(fit.Error / (sampleRate * ((buf[i].Real * buf[i].Real) + (buf[i].Imaginary * buf[i].Imaginary))), 2 * e);
         var g = new Segments(n, n, 1, [], sampleRate, 1.0, Detrend.None, m);
         return new SpectralDensity(g.Frequencies(oneSided), g.Fold(two, 1.0, oneSided), sampleRate,
             n, 1, oneSided, sampleRate / m, sampleRate / n, m);
+    }
+
+    /// <summary><c>x / 2^e</c>, <c>e</c> the exponent of the largest part, so that no square of a sample underflows or
+    /// overflows; <c>e = 0</c> for all-zero samples (ADR 0682).</summary>
+    private static Complex[] UnitScaled(Complex[] x, out int e)
+    {
+        double top = 0;
+        foreach (Complex v in x)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        e = top == 0 ? 0 : Math.ILogB(top);
+        var z = new Complex[x.Length];
+        for (int i = 0; i < x.Length; i++)
+            z[i] = new Complex(Math.ScaleB(x[i].Real, -e), Math.ScaleB(x[i].Imaginary, -e));
+        return z;
     }
 }

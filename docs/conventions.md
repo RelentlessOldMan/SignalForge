@@ -2203,13 +2203,16 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   nfft=None, one_sided=None)`, C# `Spectral.BurgPsd`): `f = b = x`, `σ² = mean |x|²`; per order
   `k = −2 Σ F·B*/Σ(|F|² + |B|²)` with `F = f[1:]`, `B = b[:-1]`, `f ← F + k·B`, `b ← B + k*·F`,
   Levinson's step on `a`, `σ² ← σ²(1 − |k|²)`. Density and fields as Yule-Walker. `|k| ≥ 1` or a
-  zero error energy is `invalid_argument`. **(implemented)**
+  zero error energy is `invalid_argument`. Scaled as Yule-Walker
+  ([ADR 0682](adr/0682-ar-psd-sample-scaling.md)). **(implemented)**
 - **Yule-Walker AR PSD** ([ADR 0203](adr/0203-yule-walker-psd.md); `yule_walker_psd(samples,
   sample_rate, order, *, nfft=None, one_sided=None)`, C# `Spectral.YuleWalkerPsd`): biased
   autocorrelation (no mean removal) to lag `p`, Levinson-Durbin for `a` and `σ²`, two-sided
   `σ²/(fs·|A_k|²)` with `A_k = Σ a_j e^(−2πi jk/M)`, folded as Welch (one-sided interior doubled,
   else shifted). `nperseg = N`, `num_segments = 1`, `bin_width = fs/M`, `enbw_hz = fs/N`.
-  `1 ≤ order < N`, `nfft ≥ order + 1` (default `N`). **(implemented)**
+  `1 ≤ order < N`, `nfft ≥ order + 1` (default `N`). The fit is computed from the samples divided
+  by `2^e`, `e` the exponent of the largest part, and the density multiplied back by `4^e`
+  ([ADR 0682](adr/0682-ar-psd-sample-scaling.md)). **(implemented)**
 - **Coherence confidence interval** ([ADR 0202](adr/0202-coherence-confidence-interval.md);
   `coherence_confidence_interval(coherence, num_segments, confidence=0.95)`, C#
   `Spectral.CoherenceConfidenceInterval`): Fisher transform of `γ = √γ²`, `s = z/√(2K − 2)`

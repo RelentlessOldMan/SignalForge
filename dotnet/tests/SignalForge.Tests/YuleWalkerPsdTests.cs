@@ -25,4 +25,20 @@ public class YuleWalkerPsdTests
         var c = Spectral.YuleWalkerPsd(z, 3.0, 4, nfft: 8192);
         Assert.Equal(complexPower / z.Length, c.Psd.Sum() * c.BinWidth, 1e-9);
     }
+
+    [Theory]
+    [InlineData(-540)]
+    [InlineData(-700)]
+    [InlineData(520)]
+    [InlineData(600)]
+    public void TinyAndHugeSamplesScaleExactly(int k)
+    {
+        // the fit is done on the samples divided by 2^e (ADR 0682); fs keeps the density normal
+        var rng = new Random(11);
+        Complex[] x = [.. Enumerable.Range(0, 16).Select(_ => new Complex(rng.NextDouble() - 0.5, rng.NextDouble() - 0.5))];
+        double[] a = Spectral.YuleWalkerPsd(x, 1.0, 3).Psd;
+        Complex[] y = [.. x.Select(v => new Complex(Math.ScaleB(v.Real, k), Math.ScaleB(v.Imaginary, k)))];
+        int shift = (2 * k) + (k < 0 ? 1000 : -1000);
+        Assert.Equal(a.Select(v => Math.ScaleB(v, shift)), Spectral.YuleWalkerPsd(y, Math.ScaleB(1.0, k < 0 ? -1000 : 1000), 3).Psd);
+    }
 }

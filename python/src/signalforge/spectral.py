@@ -951,6 +951,18 @@ class HarmonicFTest:
     num_tapers: int
 
 
+def _unit_scaled(
+    x: NDArray[np.complex128] | NDArray[np.float64],
+) -> tuple[NDArray[np.complex128] | NDArray[np.float64], int]:
+    """``x / 2^e`` and ``e``, the exponent of the largest part, so that no square of a sample
+    underflows or overflows; ``e = 0`` for all-zero samples (ADR 0682)."""
+    top = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag)), initial=0.0))
+    e = 0 if top == 0 else math.frexp(top)[1] - 1
+    if np.iscomplexobj(x):
+        return np.ldexp(x.real, -e) + 1j * np.ldexp(x.imag, -e), e
+    return np.ldexp(x, -e), e
+
+
 def yule_walker_psd(
     samples: ArrayLike,
     sample_rate: float,
@@ -982,9 +994,11 @@ def yule_walker_psd(
     m = n if nfft is None else count(nfft, "nfft")
     if m < p + 1:
         raise ValueError("nfft must be at least order + 1")
-    fit = levinson(autocorrelation(x, p), p)
+    z, e = _unit_scaled(x)
+    fit = levinson(autocorrelation(z, p), p)
     spectrum = np.fft.fft(fit.coefficients, m)
-    two = fit.error / (sample_rate * (spectrum.real**2 + spectrum.imag**2))
+    with np.errstate(over="ignore"):  # a density past the largest double is +inf
+        two = np.ldexp(fit.error / (sample_rate * (spectrum.real**2 + spectrum.imag**2)), 2 * e)
     g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
@@ -1030,9 +1044,11 @@ def burg_psd(
         raise ValueError("nfft must be at least order + 1")
     from .dsp import burg
 
-    fit = burg(x, p)
+    z, e = _unit_scaled(x)
+    fit = burg(z, p)
     spectrum = np.fft.fft(fit.coefficients, m)
-    two = fit.error / (sample_rate * (spectrum.real**2 + spectrum.imag**2))
+    with np.errstate(over="ignore"):  # a density past the largest double is +inf
+        two = np.ldexp(fit.error / (sample_rate * (spectrum.real**2 + spectrum.imag**2)), 2 * e)
     g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
