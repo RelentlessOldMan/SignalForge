@@ -2715,17 +2715,24 @@ def energy_distance(x: ArrayLike, y: ArrayLike) -> float:
             raise ValueError(f"{name} must be finite")
         pair.append(np.asarray(a, dtype=np.float64))
     xs, ys = pair
+    # a power-of-2 scale, exact: down only as far as keeps every sum of gaps finite (each gap
+    # below 2^(top + 2), at most n^2 of them), then the distance scaled back, +inf past the
+    # doubles (ADR 0692)
+    big = max(float(np.max(np.abs(xs))), float(np.max(np.abs(ys))))
+    top = math.frexp(big)[1] - 1 if big > 0 else 0
+    shift = max(0, top + (max(xs.size, ys.size) ** 2).bit_length() + 2 - 1023)
+    xs, ys = np.ldexp(xs, -shift), np.ldexp(ys, -shift)
 
     def mean_gap(p: NDArray[np.float64], q: NDArray[np.float64]) -> float:
         total = 0.0
         rows = max(1, 2**20 // q.size)  # the gaps a row block at a time, in the loop's order
-        with np.errstate(over="ignore", invalid="ignore"):  # a gap past the largest double is inf
-            for i in range(0, p.size, rows):
-                total = _ordered_sum(np.abs(p[i : i + rows, None] - q[None, :]).ravel(), total)
+        for i in range(0, p.size, rows):
+            total = _ordered_sum(np.abs(p[i : i + rows, None] - q[None, :]).ravel(), total)
         return total / (p.size * q.size)
 
     e = 2.0 * mean_gap(xs, ys) - mean_gap(xs, xs) - mean_gap(ys, ys)
-    return max(e, 0.0)
+    with np.errstate(over="ignore"):
+        return float(np.ldexp(max(e, 0.0), shift))
 
 
 def cramer_von_mises(x: ArrayLike, y: ArrayLike) -> float:

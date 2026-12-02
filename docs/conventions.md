@@ -616,7 +616,10 @@ rule for code not written yet.
   `Measurements.EnergyDistance`): `2A − B − C`, the mean of `|xᵢ − yⱼ|` over all pairs and of
   `|xᵢ − xₖ|`, `|yⱼ − yₗ|` over all ordered pairs with equal indices; the squared form, no root.
   Each sum a double loop in order; below 0 from rounding gives 0. Each sample at least 1,
-  finite. **(implemented)**
+  finite. The gaps are taken on both samples times `2^−s`, exactly, and the distance times `2^s`
+  (`+∞` past the doubles): `e` the exponent of the largest `|value|`, `b` the bit length of
+  `n²`, `n` the larger size, `s = max(0, e + b + 2 − 1023)`, so every sum of gaps stays finite
+  ([ADR 0692](adr/0692-energy-distance-scaled.md)). **(implemented)**
 - **Two-sample Cramér–von Mises statistic** ([ADR 0405](adr/0405-cramer-von-mises.md);
   `cramer_von_mises(x, y)`, C# `Measurements.CramerVonMises`): `n_x·n_y/N² · Σ_k (F_x(z_k) −
   F_y(z_k))²` over every pooled value with its multiplicity (Anderson 1962). Summed as `c·g²`

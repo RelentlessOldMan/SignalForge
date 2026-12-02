@@ -53,6 +53,14 @@ rng = random.Random(404)
 x = [rng.gauss(0.3, 1.0) for _ in range(40)]
 y = [rng.gauss(0.0, 2.0) for _ in range(55)]
 add("gaussian", x, y, "40 and 55 values from random.Random(404), N(0.3, 1) and N(0, 2)")
+got = add("same_huge", [1.5 * 2.0**1023, -1.5 * 2.0**1023], [1.5 * 2.0**1023, -1.5 * 2.0**1023],
+          "the same two values, 3 2^1023 apart, past the doubles: 0 (ADR 0692)")
+assert got == 0
+A = 1.75 * 2.0**1023
+got = add("near_bound", [A] * 40 + [-A] * 5, [A] * 17 + [-A] * 28,
+          "a = 1.75 2^1023, 40 a and 5 -a against 17 a and 28 -a: 1205 of the 2025 cross gaps "
+          "are 2a, past the doubles summed; E = 2 (23/45)^2 2a (ADR 0692)")
+assert got == 2 * Fr(23, 45) ** 2 * 2 * Fr(A)
 
 
 def integral(x, y):

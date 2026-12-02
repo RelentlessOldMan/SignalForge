@@ -42,8 +42,8 @@ Updated with every chunk of work. Dates are absolute.
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
-     `2^1023` or `2^−1000`. Spectral variation is fixed (ADR 0690). Still open:
-     - `energy_distance` gives NaN at `2^1023` (Bray–Curtis is fixed: ADR 0691);
+     `2^1023` or `2^−1000`. Spectral variation, Bray–Curtis and the energy distance are fixed
+     (ADRs 0690–0692). Still open:
      - `biweight_midcorrelation` (`far_outlier`) and `bray_curtis_gradient` (`records_apart`)
        raise at `2^−1000`: check whether the values really underflow.
      The binary-record measures reject scaled 0s and 1s, and the count measures reject
@@ -5321,6 +5321,13 @@ Updated with every chunk of work. Dates are absolute.
   scaled. Tests and mutants in both languages; 2 vectors from rationals.
   Python 13741 passed, 2 skipped; .NET 11799 passed; conformance 8753/8753 in both. Version
   2026.12.2.7.
+- **Energy distance at any scale** (2026-12-02, [ADR 0692](adr/0692-energy-distance-scaled.md)):
+  samples near `2^1023` overflowed a gap sum and gave NaN, in both languages. The gaps are now
+  taken at a power-of-2 scale and the distance is scaled back, so a distance past the doubles is
+  `+∞`. Samples that were already finite are unchanged to the bit. Tests and mutants in both
+  languages; 2 vectors from rationals.
+  Python 13747 passed, 2 skipped; .NET 11805 passed; conformance 8755/8755 in both. Version
+  2026.12.2.8.
 
 ## Not built
 
