@@ -41,9 +41,6 @@ Updated with every chunk of work. Dates are absolute.
 2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
-   - `hill_number`, `hill_evenness`, `renyi_diversity`, `renyi_evenness` and
-     `sharma_mittal_diversity` raise "math domain error" at `2^1023`; `patil_taillie_diversity`,
-     `tsallis_diversity` and `tsallis_evenness` warn "divide by zero in log".
    - `runs_test` raises "the runs variance must be above 0" at `2^1023`.
    - `fuzzy_entropy` raises "the memberships underflowed to 0" at `2^1023`: right only if its
      tolerance is absolute; check the conventions.
@@ -52,6 +49,8 @@ Updated with every chunk of work. Dates are absolute.
    - Other overflow warnings at `2^1023` (FFTs, gains, levels, filters) are for results that are
      really past the doubles. Not faults, but under warnings-as-errors they raise; decide whether
      to silence them all.
+   - Not probed yet: measures of two records (`pianka_overlap`, `czekanowski_similarity` and the
+     other overlaps and divergences), whose arguments are `x` and `y`, not `samples`.
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -5289,6 +5288,15 @@ Updated with every chunk of work. Dates are absolute.
   languages; 4 scaled vectors.
   Python 13693 passed, 2 skipped; .NET 11751 passed; conformance 8742/8742 in both. Version
   2026.12.2.3.
+- **Diversities of shares at any scale** (2026-12-02,
+  [ADR 0688](adr/0688-diversity-scaled.md)): at `2^1023` the totals of the Hill number and the
+  Rényi, Tsallis and Patil–Taillie diversities overflowed, so every share was 0. Python raised
+  or warned and C# gave NaN or a wrong value, and the evenness and Sharma–Mittal measures built
+  on them failed the same way. The values are now scaled by a power of 2 first, which is exact,
+  so results in the normal range are unchanged. Tests and mutants in both languages; 4 hand
+  vectors at a total of `2^1024`.
+  Python 13725 passed, 2 skipped; .NET 11783 passed; conformance 8746/8746 in both. Version
+  2026.12.2.4.
 
 ## Not built
 

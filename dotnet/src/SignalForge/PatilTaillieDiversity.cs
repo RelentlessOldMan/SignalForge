@@ -17,6 +17,7 @@ public static partial class Measurements
         int n = samples.Length;
         if (n < 1)
             throw new ArgumentException("samples must not be empty", nameof(samples));
+        samples = ScaledByPowerOf2(samples); // the shares are the same, and the total stays finite (ADR 0688)
         double total = 0;
         foreach (double v in samples)
         {

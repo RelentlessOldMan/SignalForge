@@ -1393,7 +1393,10 @@ rule for code not written yet.
   C# `Measurements.HillNumber`): `pᵢ = xᵢ/S` over values above 0; the count at `q = 0`,
   `exp(−Σ pᵢ ln pᵢ)` at `q = 1`, `exp(log1p(Σ pᵢ·expm1((q − 1) ln pᵢ))/(1 − q))` when
   `|q − 1| < 1/2`, else `exp((q ln m + ln Σ (pᵢ/m)^q)/(1 − q))`, `m = max pᵢ`; sums in record
-  order. Records as for the Gini coefficient; `order` finite, at least 0. **(implemented)**
+  order. The values are first multiplied by the power of 2 that brings the largest into
+  `[1, 2)`, so `S` stays finite and the shares are unchanged
+  ([ADR 0688](adr/0688-diversity-scaled.md)). Records as for the Gini coefficient; `order`
+  finite, at least 0. **(implemented)**
 - **Hill evenness** ([ADR 0564](adr/0564-hill-evenness.md);
   `hill_evenness(samples, order)`, C# `Measurements.HillEvenness`): the Hill number of
   order `q` over `K`, the count of values above 0; from `1/K` to 1, 1 at `q = 0`. Arguments
@@ -1401,13 +1404,16 @@ rule for code not written yet.
 - **Patil–Taillie diversity** ([ADR 0565](adr/0565-patil-taillie-diversity.md);
   `patil_taillie_diversity(samples, beta)`, C# `Measurements.PatilTaillieDiversity`):
   `pᵢ = xᵢ/S` over values above 0; `−Σ pᵢ ln pᵢ` at `β = 0`, else
-  `−(Σ pᵢ·expm1(β ln pᵢ))/β`, sums in record order. Records as for the Gini coefficient;
-  `beta` finite, at least −1. **(implemented)**
+  `−(Σ pᵢ·expm1(β ln pᵢ))/β`, sums in record order; `S` as for the Hill number
+  ([ADR 0688](adr/0688-diversity-scaled.md)). Records as for the Gini coefficient; `beta`
+  finite, at least −1. **(implemented)**
 - **Rényi diversity of counts** ([ADR 0566](adr/0566-renyi-diversity.md);
   `renyi_diversity(samples, order)`, C# `Measurements.RenyiDiversity`): nats; the Hill
   number's forms without the outer `exp`: `ln K` at `q = 0`, `−Σ pᵢ ln pᵢ` at `q = 1`,
   `log1p(Σ pᵢ·expm1((q − 1) ln pᵢ))/(1 − q)` when `|q − 1| < 1/2`, else
-  `(q ln m + ln Σ (pᵢ/m)^q)/(1 − q)`. Arguments as for the Hill number. **(implemented)**
+  `(q ln m + ln Σ (pᵢ/m)^q)/(1 − q)`; `S` as for the Hill number
+  ([ADR 0688](adr/0688-diversity-scaled.md)). Arguments as for the Hill number.
+  **(implemented)**
 - **Rényi evenness** ([ADR 0567](adr/0567-renyi-evenness.md);
   `renyi_evenness(samples, order)`, C# `Measurements.RenyiEvenness`): the Rényi diversity
   of counts of order `q` over `ln K`, `K` the count of values above 0; from 0 to 1, 1 at
@@ -1415,8 +1421,9 @@ rule for code not written yet.
 - **Tsallis diversity of counts** ([ADR 0568](adr/0568-tsallis-diversity.md);
   `tsallis_diversity(samples, order)`, C# `Measurements.TsallisDiversity`):
   `pᵢ = xᵢ/S` over values above 0; `−Σ pᵢ ln pᵢ` at `q = 1`, else
-  `−(Σ pᵢ·expm1((q − 1) ln pᵢ))/(q − 1)`, sums in record order. Arguments as for the Hill
-  number. **(implemented)**
+  `−(Σ pᵢ·expm1((q − 1) ln pᵢ))/(q − 1)`, sums in record order; `S` as for the Hill number
+  ([ADR 0688](adr/0688-diversity-scaled.md)). Arguments as for the Hill number.
+  **(implemented)**
 - **Tsallis evenness** ([ADR 0569](adr/0569-tsallis-evenness.md);
   `tsallis_evenness(samples, order)`, C# `Measurements.TsallisEvenness`): the Tsallis
   diversity of counts of order `q` over its maximum, `ln K` at `q = 1`, else

@@ -52,6 +52,11 @@ def near(a, b):
 
 assert near(add("simpson", [1.0, 1.0, 2.0], 1.0, "beta = 1: 1 - 3/8 = 5/8"), D(5) / 8)
 assert near(add("even_pair", [1.0, 1.0], 1.0, "two equal shares, beta = 1: 1/2"), D(1) / 2)
+assert near(
+    add("huge", [2.0**1022, 2.0**1022, 2.0**1023], 1.0,
+        "shares 1/4, 1/4, 1/2 of a total 2^1024 past the doubles, beta = 1: 1 - 3/8 (ADR 0688)"),
+    D(5) / 8,
+)
 assert near(add("richness", [0.0, 3.0, 5.0], -1.0, "beta = -1: K - 1 = 1"), 1)
 assert near(add("shannon", [1.0, 1.0], 0.0, "beta = 0: ln 2"), D(2).ln())
 assert near(add("square", [1.0, 1.0, 2.0], 2.0, "beta = 2: (1 - 10/64)/2 = 27/64"), D(27) / 64)

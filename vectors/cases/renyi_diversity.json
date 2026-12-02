@@ -4,6 +4,7 @@
   "description": "The Renyi diversity of counts (conventions: the Renyi diversity of counts; ADR 0566).",
   "cases": [
     {"id": "renyi_diversity.even_pair", "op": "renyi_diversity", "args": {"samples": [1.0, 1.0], "order": 2.0}, "expected": 0.6931471805599453, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "two equal shares: ln 2 at any order"},
+    {"id": "renyi_diversity.huge", "op": "renyi_diversity", "args": {"samples": [4.49423283715579e+307, 4.49423283715579e+307, 8.98846567431158e+307], "order": 2.0}, "expected": 0.9808292530117262, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "shares 1/4, 1/4, 1/2 of a total 2^1024 past the doubles: ln(8/3) (ADR 0688)"},
     {"id": "renyi_diversity.richness", "op": "renyi_diversity", "args": {"samples": [0.0, 3.0, 5.0], "order": 0.0}, "expected": 0.6931471805599453, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "q = 0: ln K = ln 2"},
     {"id": "renyi_diversity.inverse_simpson", "op": "renyi_diversity", "args": {"samples": [1.0, 1.0, 2.0], "order": 2.0}, "expected": 0.9808292530117262, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "shares 1/4, 1/4, 1/2: ln(8/3)"},
     {"id": "renyi_diversity.shannon", "op": "renyi_diversity", "args": {"samples": [1.0, 1.0, 2.0], "order": 1.0}, "expected": 1.0397207708399179, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "ln 4/2 + ln 2/2 = (3/2) ln 2"},

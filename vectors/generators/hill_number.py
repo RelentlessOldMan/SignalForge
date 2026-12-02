@@ -54,6 +54,11 @@ def near(a, b):
 
 
 assert near(add("even_pair", [1.0, 1.0], 2.0, "two equal shares: 2 at any order"), 2)
+assert near(
+    add("huge", [2.0**1022, 2.0**1022, 2.0**1023], 2.0,
+        "shares 1/4, 1/4, 1/2 of a total 2^1024 past the doubles: 8/3 (ADR 0688)"),
+    D(8) / 3,
+)
 assert add("richness", [0.0, 3.0, 5.0], 0.0, "q = 0 counts the values above 0: 2") == 2
 assert near(
     add("inverse_simpson", [1.0, 1.0, 2.0], 2.0, "shares 1/4, 1/4, 1/2: 1/(3/8) = 8/3"), D(8) / 3

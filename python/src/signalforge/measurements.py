@@ -7355,6 +7355,7 @@ def hill_number(samples: ArrayLike, order: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
+    x = _by_power_of_2(x)  # the shares are the same, and the total stays finite (ADR 0688)
     total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
@@ -7401,6 +7402,7 @@ def patil_taillie_diversity(samples: ArrayLike, beta: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
+    x = _by_power_of_2(x)  # the shares are the same, and the total stays finite (ADR 0688)
     total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
@@ -7430,6 +7432,7 @@ def renyi_diversity(samples: ArrayLike, order: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
+    x = _by_power_of_2(x)  # the shares are the same, and the total stays finite (ADR 0688)
     total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
@@ -7478,6 +7481,7 @@ def tsallis_diversity(samples: ArrayLike, order: float) -> float:
         raise ValueError("samples must not be empty")
     if np.any(x < 0):
         raise ValueError("samples must be at least 0")
+    x = _by_power_of_2(x)  # the shares are the same, and the total stays finite (ADR 0688)
     total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
