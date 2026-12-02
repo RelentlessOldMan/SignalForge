@@ -289,6 +289,8 @@ rule for code not written yet.
   C# `Measurements.SvdEntropy`): the singular values `σ` of the `K × order` delay-embedding
   matrix (rows `x_i, x_{i+delay}, …`, mean not removed), `p = σ/Σσ`, `−Σ p ln p / ln(order)`.
   Real, finite, not all 0; `2 ≤ order ≤ 32`, `delay ≥ 1`, `K = N − (order − 1)·delay ≥ order`.
+  When the largest `|sample|` has an exponent `e` with `|e| > 200`, the samples are taken times
+  `2^−e`, exactly; the shares `p` do not change ([ADR 0695](adr/0695-svd-shares-scaled.md)).
   **(implemented)**
 - **Weighted permutation entropy** ([ADR 0343](adr/0343-weighted-permutation-entropy.md);
   `weighted_permutation_entropy(samples, order, delay=1)`, C#
@@ -338,7 +340,7 @@ rule for code not written yet.
   `fisher_information(samples, order, delay=1)`, C# `Measurements.FisherInformation`): the
   singular values of SVD entropy's embedding, sorted largest first and divided by their sum,
   `σ̄_1 ≥ … ≥ σ̄_m`; `Σ_{i<m} (σ̄_{i+1} − σ̄_i)² / σ̄_i`, a term with `σ̄_i = 0` being 0. The
-  rules are SVD entropy's. **(implemented)**
+  rules and the scaling past `2^±200` are SVD entropy's. **(implemented)**
 - **Auto mutual information** ([ADR 0352](adr/0352-auto-mutual-information.md);
   `auto_mutual_information(samples, lags, bins=16)`, C# `Measurements.AutoMutualInformation`):
   sample `x` in bin `min(B − 1, floor((x − lo)·B/(hi − lo)))` over the record's range; at lag

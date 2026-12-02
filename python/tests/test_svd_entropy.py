@@ -30,3 +30,12 @@ def test_scale_changes_nothing() -> None:
 def test_rejects_zeros() -> None:
     with pytest.raises(ValueError):
         sf.svd_entropy(np.zeros(10), 3)
+
+
+@pytest.mark.parametrize("shift", [1020, -1000, -1060])
+def test_scaled_samples_give_the_same_value(shift: int) -> None:
+    # the singular values scale with the samples and the shares do not: near 2^1023 the SVD
+    # overflowed, and near 2^-1000 its squares underflowed; past 2^+-200 the samples are now
+    # taken at a power-of-2 scale (ADR 0695)
+    x = np.array([0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75])
+    assert sf.svd_entropy(np.ldexp(x, shift), 3) == sf.svd_entropy(x, 3)

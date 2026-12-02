@@ -29,8 +29,22 @@ public static partial class Measurements
             throw new ArgumentException("samples must not all be 0", nameof(samples));
         int k = (int)rows;
         var columns = new double[order][];
+        // past 2^±200 the samples are taken at a power-of-2 scale, so the SVD neither overflows
+        // nor underflows; the singular values all scale alike and their shares do not move
+        // (ADR 0695)
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int exponent = Math.ILogB(top);
         for (int j = 0; j < order; j++)
+        {
             columns[j] = samples.Slice(j * delay, k).ToArray();
+            if (Math.Abs(exponent) > 200)
+            {
+                for (int i = 0; i < k; i++)
+                    columns[j][i] = Math.ScaleB(columns[j][i], -exponent);
+            }
+        }
         double[] s = SingularValuesByJacobi(columns);
         Array.Sort(s);
         Array.Reverse(s);

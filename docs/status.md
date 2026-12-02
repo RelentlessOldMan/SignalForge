@@ -51,8 +51,8 @@ Updated with every chunk of work. Dates are absolute.
      `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
      Cronbach's alpha and ICC(3,1) are fixed (ADR 0693), and the spectral moments and shape
      with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
-     - NaN where the result is finite or `±∞`: `svd_entropy` and `fisher_information` (an
-       invalid divide); the Allan, modified Allan,
+     - NaN where the result is finite or `±∞` (SVD entropy and Fisher information are fixed:
+       ADR 0695): the Allan, modified Allan,
        Hadamard and time deviations (`drift`); `decimate`, `resample`, `vocoder`,
        `memory_polynomial`, `saleh_amplifier` and `goertzel` (`goertzel_big`).
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
@@ -5359,6 +5359,13 @@ Updated with every chunk of work. Dates are absolute.
   mutants in both languages; 4 vectors from rationals.
   Python 13765 passed, 2 skipped; .NET 11823 passed; conformance 8763/8763 in both. Version
   2026.12.2.10.
+- **SVD entropy and Fisher information at any scale** (2026-12-02,
+  [ADR 0695](adr/0695-svd-shares-scaled.md)): near `2^1023` the SVD overflowed, and both gave 0
+  or `−0` instead of their values; below the normals they drifted. This was so in both languages,
+  and C#'s Jacobi also underflowed at `2^−1000`. Past `2^±200` the samples are now taken at a
+  power-of-2 scale, exactly. Tests and mutants in both languages; 4 vectors.
+  Python 13775 passed, 2 skipped; .NET 11833 passed; conformance 8767/8767 in both. Version
+  2026.12.2.11.
 
 ## Not built
 

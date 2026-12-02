@@ -792,6 +792,11 @@ def svd_entropy(samples: ArrayLike, order: int, delay: int = 1) -> float:
         raise ValueError("samples are too short: need len(samples) - (order - 1)*delay >= order")
     if not np.any(x != 0):
         raise ValueError("samples must not all be 0")
+    # past 2^±200 the samples are taken at a power-of-2 scale, so the SVD neither overflows nor
+    # underflows; the singular values all scale alike and their shares do not move (ADR 0695)
+    e = spectral._largest_exponent(x)
+    if abs(e) > 200:
+        x = np.ldexp(x, -e)
     idx = np.arange(rows)[:, None] + tau * np.arange(m)[None, :]
     s = np.linalg.svd(x[idx], compute_uv=False)
     p = s / np.sum(s)
@@ -1116,6 +1121,11 @@ def fisher_information(samples: ArrayLike, order: int, delay: int = 1) -> float:
         raise ValueError("samples are too short: need len(samples) - (order - 1)*delay >= order")
     if not np.any(x != 0):
         raise ValueError("samples must not all be 0")
+    # past 2^±200 the samples are taken at a power-of-2 scale, so the SVD neither overflows nor
+    # underflows; the singular values all scale alike and their shares do not move (ADR 0695)
+    e = spectral._largest_exponent(x)
+    if abs(e) > 200:
+        x = np.ldexp(x, -e)
     idx = np.arange(rows)[:, None] + tau * np.arange(m)[None, :]
     s = np.sort(np.linalg.svd(x[idx], compute_uv=False))[::-1]
     p = s / np.sum(s)

@@ -88,6 +88,20 @@ add("noise_order_6", [rng.randint(-32, 32) / 8 for _ in range(90)], 6, 2,
     "90 random eighths from random.Random(351), order 6, delay 2")
 add("square", [0.5, -1.0, 2.0, 0.75, 1.5], 3, 1, "the shortest record for order 3: a 3 x 3 "
     "embedding")
+MIXED = [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75]
+
+
+def add_scaled(cid, x, m, shift, why):
+    """``x`` times 2^shift: every singular value is times 2^shift and the shares are not, so the
+    value is that of ``x`` (ADR 0695)."""
+    add(cid, x, m, 1, why)
+    cases[-1]["args"]["samples"] = [math.ldexp(v, shift) for v in x]
+
+
+add_scaled("mixed_order_3_huge", MIXED, 3, 1020, "mixed_order_3 times 2^1020: the Gram matrix "
+           "is past the doubles, the shares are not (ADR 0695)")
+add_scaled("ramp_tiny", [1.0, 2.0, 3.0, 4.0], 2, -1060, "1, 2, 3, 4 times 2^-1060, subnormal: "
+           "the Gram matrix underflows, the shares do not (ADR 0695)")
 
 
 def err(cid, why, **args):
