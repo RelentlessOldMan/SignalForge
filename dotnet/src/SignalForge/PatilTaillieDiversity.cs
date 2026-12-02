@@ -47,7 +47,7 @@ public static partial class Measurements
             if (v > 0)
             {
                 double p = v / total;
-                acc += p * Spectral.ExpM1(beta * Math.Log(p));
+                acc += TsallisTerm(p, beta);
             }
         }
         return -acc / beta;

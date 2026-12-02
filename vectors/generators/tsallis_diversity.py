@@ -65,6 +65,13 @@ assert add("one_kind", [0.0, 4.0], 2.0, "one kind: 0") == 0
 add("near_one", [2.0, 0.5, 3.25, 1.0], 1.0000001, "q just above 1: the expm1 form")
 add("small_order", [2.0, 0.5, 3.25, 1.0], 0.1, "q = 0.1")
 add("large", [2.0, 0.5, 3.25, 1.0, 0.0], 41.0, "q = 41")
+tiny = 5e-324
+assert near(add("subnormal_share_order_0", [tiny, 1.0], 0.0,
+    "a share near 2^-1074, q = 0: K - 1 = 1 (ADR 0701)"), 1)
+add("subnormal_share_order_0_03", [tiny, 1.0], 0.03,
+    "a share near 2^-1074, q = 0.03: about (1 - 1 + 2^(-1074 0.03))/0.97 (ADR 0701)")
+assert near(add("subnormal_shares_three", [tiny, 1.0, tiny, tiny], 0.0,
+    "three shares near 2^-1074, q = 0: K - 1 = 3 (ADR 0701)"), 3)
 rng = random.Random(568)
 x = [round(rng.uniform(0, 5), 3) for _ in range(30)]
 add("random", x, 1.75, "30 values from random.Random(568).uniform(0, 5), 3 places, q = 1.75")

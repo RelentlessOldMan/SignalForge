@@ -53,12 +53,10 @@ Updated with every chunk of work. Dates are absolute.
      with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
        are unlikely, so this is lowest).
-     - `expm1` callers probed 2026-12-02 (C#'s `Spectral.ExpM1` overflowed from 703 to 709.78,
-       now fixed). Still wrong in both languages: the Tsallis and Patil–Taillie diversities and
-       Tsallis evenness give `∞` for a share near `2^−1074` at an order below about 0.05, where
-       `p·expm1((q − 1) ln p)` is `p^q − p`, at most 1. Sharma–Mittal past `exp`'s range:
-       Python raises `OverflowError` and C# gives `∞`, though `expm1(x)/(1 − r)` is finite for
-       `x` up to about `709.78 + ln(1 − r)` (degree near −1030 with two equal shares). The
+     - `expm1` callers probed 2026-12-02; C#'s overflow from 703 to 709.78 and the Tsallis
+       family's subnormal share (ADR 0701) are fixed. Sharma–Mittal past `exp`'s range: Python
+       raises `OverflowError` and C# gives `∞`, though `expm1(x)/(1 − r)` is finite for `x` up to
+       about `709.78 + ln(1 − r)` (degree near −1030 with two equal shares). The
        Lomb–Scargle forms, time weighting and the channel's sum keep their arguments at most 0
        or small; Hill and Rényi use `expm1` only within 1/2 of order 1.
      - `spectral_flatness` of a flat PSD at `2^±500` is 1 ± a few ulps, above 1 on one side;
@@ -5430,6 +5428,13 @@ Updated with every chunk of work. Dates are absolute.
   vectors; mutants in C#.
   Python 13977 passed, 2 skipped; .NET 12025 passed; conformance 8863/8863 in both. Version
   2026.12.2.20.
+- **Tsallis terms of a share near the smallest double** (ADR 0701, 2026-12-02): the Tsallis
+  and Patil–Taillie diversities and Tsallis evenness gave `∞` for a share near `2^−1074` at an
+  order below about 0.05, where `expm1((q − 1) ln p)` passes the doubles though
+  `p·expm1(...) = p^q − p` is at most 1. Such a term is now `p^q`. Tests, mutants in both
+  languages; 6 vectors.
+  Python 13991 passed, 2 skipped; .NET 12039 passed; conformance 8869/8869 in both. Version
+  2026.12.2.21.
 
 ## Not built
 

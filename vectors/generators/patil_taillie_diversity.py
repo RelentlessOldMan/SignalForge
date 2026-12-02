@@ -67,6 +67,11 @@ assert add("one_kind", [0.0, 4.0], 1.0, "one kind: 0") == 0
 add("near_zero", [2.0, 0.5, 3.25, 1.0], 1e-7, "beta just above 0: the expm1 form")
 add("negative_beta", [2.0, 0.5, 3.25, 1.0], -0.9, "beta = -0.9")
 add("large", [2.0, 0.5, 3.25, 1.0, 0.0], 40.0, "beta = 40")
+tiny = 5e-324
+assert near(add("subnormal_share_beta_minus_1", [tiny, 1.0], -1.0,
+    "a share near 2^-1074, beta = -1: K - 1 = 1 (ADR 0701)"), 1)
+add("subnormal_share_beta_minus_0_97", [tiny, 1.0], -0.97,
+    "a share near 2^-1074, beta = -0.97: about 2^(-1074 0.03)/0.97 (ADR 0701)")
 rng = random.Random(565)
 x = [round(rng.uniform(0, 5), 3) for _ in range(30)]
 add("random", x, 0.75, "30 values from random.Random(565).uniform(0, 5), 3 places, beta = 0.75")

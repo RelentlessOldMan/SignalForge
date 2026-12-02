@@ -1421,7 +1421,8 @@ rule for code not written yet.
   `pᵢ = xᵢ/S` over values above 0; `−Σ pᵢ ln pᵢ` at `β = 0`, else
   `−(Σ pᵢ·expm1(β ln pᵢ))/β`, sums in record order; `S` as for the Hill number
   ([ADR 0688](adr/0688-diversity-scaled.md)). Records as for the Gini coefficient; `beta`
-  finite, at least −1. **(implemented)**
+  finite, at least −1. A term whose `expm1` passes the doubles is `p^(β + 1)`
+  ([ADR 0701](adr/0701-tsallis-subnormal-share.md)). **(implemented)**
 - **Rényi diversity of counts** ([ADR 0566](adr/0566-renyi-diversity.md);
   `renyi_diversity(samples, order)`, C# `Measurements.RenyiDiversity`): nats; the Hill
   number's forms without the outer `exp`: `ln K` at `q = 0`, `−Σ pᵢ ln pᵢ` at `q = 1`,
@@ -1437,7 +1438,8 @@ rule for code not written yet.
   `tsallis_diversity(samples, order)`, C# `Measurements.TsallisDiversity`):
   `pᵢ = xᵢ/S` over values above 0; `−Σ pᵢ ln pᵢ` at `q = 1`, else
   `−(Σ pᵢ·expm1((q − 1) ln pᵢ))/(q − 1)`, sums in record order; `S` as for the Hill number
-  ([ADR 0688](adr/0688-diversity-scaled.md)). Arguments as for the Hill number.
+  ([ADR 0688](adr/0688-diversity-scaled.md)). Arguments as for the Hill number. A term whose
+  `expm1` passes the doubles is `p^q` ([ADR 0701](adr/0701-tsallis-subnormal-share.md)).
   **(implemented)**
 - **Tsallis evenness** ([ADR 0569](adr/0569-tsallis-evenness.md);
   `tsallis_evenness(samples, order)`, C# `Measurements.TsallisEvenness`): the Tsallis

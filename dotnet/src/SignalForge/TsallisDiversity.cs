@@ -47,9 +47,20 @@ public static partial class Measurements
             if (v > 0)
             {
                 double p = v / total;
-                acc += p * Spectral.ExpM1(b * Math.Log(p));
+                acc += TsallisTerm(p, b);
             }
         }
         return -acc / b;
+    }
+
+    /// <summary><c>p·expm1(b ln p)</c>, which is <c>p^(b + 1) − p</c>. Where <c>expm1</c>
+    /// passes the doubles (a share near 2^−1074 with <c>b</c> near −1), <c>p^(b + 1)</c>, at
+    /// most 1: <c>p^b</c> is then over 2^1024, so <c>p</c> is below an ulp of
+    /// <c>p^(b + 1)</c> (ADR 0701).</summary>
+    internal static double TsallisTerm(double p, double b)
+    {
+        double log = Math.Log(p);
+        double t = p * Spectral.ExpM1(b * log);
+        return double.IsInfinity(t) ? Math.Exp((b + 1.0) * log) : t;
     }
 }

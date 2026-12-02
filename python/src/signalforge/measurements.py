@@ -7433,6 +7433,18 @@ def hill_evenness(samples: ArrayLike, order: float) -> float:
     return d / k
 
 
+def _tsallis_terms(shares: NDArray[np.float64], b: float) -> NDArray[np.float64]:
+    """``p expm1(b ln p)`` for each share ``p``, which is ``p^(b + 1) - p``. Where ``expm1``
+    passes the doubles (a share near 2^-1074 with ``b`` near -1), ``p^(b + 1)``, at most 1:
+    ``p^b`` is then over 2^1024, so ``p`` is below an ulp of ``p^(b + 1)`` (ADR 0701)."""
+    logs = np.log(shares)
+    with np.errstate(over="ignore"):
+        t: NDArray[np.float64] = shares * np.expm1(b * logs)
+    big = np.isinf(t)
+    t[big] = np.exp((b + 1.0) * logs[big])
+    return t
+
+
 def patil_taillie_diversity(samples: ArrayLike, beta: float) -> float:
     """The Patil-Taillie diversity of order ``beta`` of a record of values at least 0, not
     all 0: ``(1 - sum p**(beta+1))/beta`` over the shares above 0, the Shannon entropy at
@@ -7460,7 +7472,7 @@ def patil_taillie_diversity(samples: ArrayLike, beta: float) -> float:
     shares = x[x > 0] / total
     if b == 0:
         return -_ordered_sum(shares * np.log(shares))
-    return -_ordered_sum(shares * np.expm1(b * np.log(shares))) / b
+    return -_ordered_sum(_tsallis_terms(shares, b)) / b
 
 
 def renyi_diversity(samples: ArrayLike, order: float) -> float:
@@ -7540,7 +7552,7 @@ def tsallis_diversity(samples: ArrayLike, order: float) -> float:
     if q == 1:
         return -_ordered_sum(shares * np.log(shares))
     b = q - 1.0
-    return -_ordered_sum(shares * np.expm1(b * np.log(shares))) / b
+    return -_ordered_sum(_tsallis_terms(shares, b)) / b
 
 
 def tsallis_evenness(samples: ArrayLike, order: float) -> float:
