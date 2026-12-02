@@ -165,6 +165,21 @@ class Spectrogram:
 
 
 @dataclass(frozen=True)
+class Stft:
+    """Welch segments' DFTs kept complex, one row per segment, every bin in FFT order;
+    see docs/conventions.md (Short-time Fourier transform, ADR 0684)."""
+
+    frequencies: NDArray[np.float64]
+    times: NDArray[np.float64]
+    values: NDArray[np.complex128]
+    sample_rate: float
+    nperseg: int
+    noverlap: int
+    nfft: int
+    num_segments: int
+
+
+@dataclass(frozen=True)
 class _Segments:
     x: NDArray[Any]
     n: int
@@ -1451,6 +1466,82 @@ def spectrogram(
         enbw_hz=window_stats(g.w).enbw_bins * sample_rate / g.n,
         nfft=g.nfft,
     )
+
+
+def stft(
+    samples: ArrayLike,
+    sample_rate: float,
+    nperseg: int,
+    *,
+    noverlap: int | None = None,
+    window: str = "hann",
+    beta: float | None = None,
+    nfft: int | None = None,
+) -> Stft:
+    """The unscaled DFT of each windowed segment, every bin (ADR 0684)."""
+    if nperseg is None:
+        raise ValueError("nperseg is required")
+    g = _segments(samples, sample_rate, nperseg, noverlap, window, False, beta, "none", nfft)
+    rows = np.empty((g.count, g.nfft), dtype=np.complex128)
+    for s in range(g.count):
+        rows[s] = g.spectrum(s)
+    return Stft(
+        frequencies=fft_frequencies(g.nfft, sample_rate),
+        times=(np.arange(g.count, dtype=np.float64) * g.step + g.n / 2) / sample_rate,
+        values=rows,
+        sample_rate=float(sample_rate),
+        nperseg=g.n,
+        noverlap=g.n - g.step,
+        nfft=g.nfft,
+        num_segments=g.count,
+    )
+
+
+def istft(
+    values: ArrayLike,
+    nperseg: int,
+    *,
+    noverlap: int | None = None,
+    window: str = "hann",
+    beta: float | None = None,
+) -> NDArray[np.complex128]:
+    """The least-squares signal whose STFT is nearest ``values``, by weighted overlap-add
+    (Griffin and Lim, 1984; ADR 0684)."""
+    v = np.asarray(values)
+    if v.ndim != 2:
+        raise ValueError("values must be two-dimensional: one row per segment")
+    if v.size and v.dtype.kind not in "iufc":
+        raise ValueError("values must be numbers")
+    n = count(nperseg, "nperseg")
+    if n < 1:
+        raise ValueError("nperseg must be at least 1")
+    overlap = n // 2 if noverlap is None else count(noverlap, "noverlap")
+    if not overlap < n:
+        raise ValueError("noverlap must satisfy 0 <= noverlap < nperseg")
+    segments, m = v.shape
+    if segments < 1:
+        raise ValueError("values needs at least one row")
+    if m < n:
+        raise ValueError("each row needs at least nperseg bins")
+    w = _window_for_psd(window, n, beta)
+    step = n - overlap
+    y = np.fft.ifft(np.asarray(v, dtype=np.complex128), axis=1)[:, :n]
+    length = (segments - 1) * step + n
+    # sum w*y / sum w^2 as sum u*y / sum u*w, u = w / 2^(e+1) with 2^e <= the sample's largest
+    # weight, so a tiny window edge's square does not underflow
+    top = np.zeros(length)
+    for s in range(segments):
+        top[s * step : s * step + n] = np.maximum(top[s * step : s * step + n], np.abs(w))
+    _, e = np.frexp(top)
+    num = np.zeros(length, dtype=np.complex128)
+    den = np.zeros(length)
+    for s in range(segments):
+        u = np.ldexp(w, -e[s * step : s * step + n])
+        num[s * step : s * step + n] += u * y[s]
+        den[s * step : s * step + n] += u * w
+    out = np.zeros(length, dtype=np.complex128)
+    np.divide(num, den, out=out, where=den > 0)
+    return out
 
 
 def _finite_reals(x: ArrayLike, what: str) -> NDArray[np.float64]:

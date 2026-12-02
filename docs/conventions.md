@@ -2283,6 +2283,34 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   - The result carries `frequencies`, `times`, `psd`, `sample_rate`, `nperseg`, `nfft`,
     `num_segments`, `one_sided`, `bin_width`, `enbw_hz` and `span`, with the PSD's meanings.
   **(implemented)**
+- **Short-time Fourier transform** ([ADR 0684](adr/0684-stft.md); `stft(samples, sample_rate,
+  nperseg, noverlap=None, window="hann", beta=None, nfft=None)` → `Stft`, and `istft(values,
+  nperseg, noverlap=None, window="hann", beta=None)`; C# `Spectral.Stft`, `Spectral.Istft`): the
+  spectrogram's segments kept complex, and their inverse.
+  - Segments as for the spectrogram: `n = nperseg` (`1 ≤ n ≤ L`), `noverlap` default `⌊n/2⌋`
+    with `0 ≤ noverlap < n`, `step = n − noverlap`, `S = ⌊(L − n)/step⌋ + 1` segments, no
+    padding at either end (samples after the last whole segment are unused), `M = nfft`
+    (default `n`, at least `n`), the window as for the PSD (periodic unless named otherwise; all
+    zeros is an error). No detrending.
+  - `values[s][k] = Σ_{m=0}^{n−1} w[m]·x[s·step + m]·e^{−2πi·k·m/M}` for `k = 0 … M−1`: the
+    unscaled DFT of the windowed segment, every bin, in FFT order, for real input too.
+    `frequencies = fft_frequencies(M, fs)` (unshifted), `times` as for the spectrogram.
+  - The result carries `frequencies`, `times`, `values` (`S` rows of `M` complex bins: Python a
+    2-D array, C# an array of rows), `sample_rate`, `nperseg`, `noverlap`, `nfft` and
+    `num_segments`.
+  - `istft` takes `S ≥ 1` rows of `M ≥ n` bins (the row length is `nfft`) and returns `(S −
+    1)·step + n` complex samples by weighted overlap-add: with `y_s` the first `n` samples of the
+    inverse DFT (`1/M`) of row `s`, sample `t` is `Σ_s w[t − s·step]·y_s[t − s·step] / Σ_s
+    w[t − s·step]²` over the segments that hold it. That is the least-squares signal whose STFT is
+    nearest the given rows (Griffin and Lim, 1984), so it inverts `stft` to rounding and accepts
+    modified rows. A sample whose window weights are all 0 (sample 0 under a periodic Hann) is
+    0, the minimum-norm choice. Both sums are divided by the power of two `2^(e+1)`, `e` the
+    exponent of the largest weight at that sample (`Σ u·y / Σ u·w` with `u = w·2^−(e+1)`), so a
+    tiny window edge does not underflow when squared. A sample whose weights are all near the
+    rounding (Blackman's first, `−1.4·10^−17`; Kaiser's edges at large `β`) is that value, but
+    recovers `stft`'s input only to the FFT's rounding divided by the weight. Real input comes
+    back complex; take the real part.
+  **(implemented)**
 - **DPSS tapers** (`dpss_tapers(length, half_bandwidth, num_tapers=None)` → `TaperSet(tapers,
   concentrations)`, [ADR 0078](adr/0078-multitaper.md)): `N = length ≥ 1`, `NW = half_bandwidth`
   finite with `0 < NW < N/2`, `W = NW/N`; `K = num_tapers` with `1 ≤ K ≤ N`, default

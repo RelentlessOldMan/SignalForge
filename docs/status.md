@@ -38,13 +38,16 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+2. **Overflow warnings in `measurements.py`** (found 2026-12-02): the Python conformance run
+   prints NumPy's "overflow encountered in ldexp" at `measurements.py` lines 1265 and 10467 (a
+   `np.ldexp(…, 2 * shift)` scale back). Under warnings-as-errors that is an exception, as it
+   was for Welch (ADR 0683). Find the cases, confirm, and ignore overflow there if the `+∞` is
+   right.
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
-   - Candidate (2026-12-01): a complex STFT and its inverse by weighted overlap-add. The
-     spectrogram keeps only each segment's power, and nothing inverts it. Conventions first:
-     scaling, padding at the ends, and the condition on window and overlap for the inverse.
-     A zoom FFT or chirp-z transform is not a candidate: `goertzel` already gives the
-     unscaled DTFT at any frequencies, so it would add only speed.
+   - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
+     candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
+     only speed.
 
 ## Built
 
@@ -5243,6 +5246,15 @@ Updated with every chunk of work. Dates are absolute.
   is now ignored there. Tests in both languages.
   Python 13634 passed, 2 skipped; .NET 11691 passed; conformance 8720/8720 in both. Version
   2026.12.1.24.
+- **Short-time Fourier transform and its inverse** (2026-12-02,
+  [ADR 0684](adr/0684-stft.md)): `stft` keeps each spectrogram segment's complex DFT, unscaled,
+  every bin in FFT order; `istft` is Griffin and Lim's least-squares weighted overlap-add, exact
+  to rounding wherever a window weight is not 0, 0 where every weight is 0, and the nearest
+  signal for modified rows. Tiny window edges are divided by a power of two so their squares do
+  not underflow. Both runners now compare 2-D complex results. Tests in both languages, 14
+  vectors from the defining sums.
+  Python 13669 passed, 2 skipped; .NET 11727 passed; conformance 8734/8734 in both. Version
+  2026.12.2.0.
 
 ## Not built
 

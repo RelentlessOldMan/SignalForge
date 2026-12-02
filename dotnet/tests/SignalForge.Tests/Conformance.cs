@@ -111,6 +111,7 @@ public static class Conformance
         },
         double[] ds => new JsonArray([.. ds.Select(d => Encode(d))]),
         double[][] rows => new JsonArray([.. rows.Select(r => Encode(r))]),
+        Complex[][] rows => new JsonArray([.. rows.Select(r => Encode(r))]),
         Dictionary<string, object?> m => new JsonObject(m.Select(kv => KeyValuePair.Create(kv.Key, Encode(kv.Value)))),
         List<object?> l => new JsonArray([.. l.Select(Encode)]),
         _ => throw new InvalidOperationException($"cannot encode {v.GetType()}"),
@@ -736,6 +737,10 @@ public static class Conformance
             "harmonic_f_test" => FTestOp(a),
             "multitaper_line_removal" => LineRemovalOp(a),
             "spectrogram" => SpectrogramOp(a),
+            "stft" => StftOp(a),
+            "istft" => Bind((ComplexRows(a.Get("values")), a.I("nperseg"), a.OptInt("noverlap"),
+                a.Has("window") ? WindowName(a.Get("window")) : WindowType.Hann, a.OptD("beta")),
+                t => Spectral.Istft(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "lomb_scargle_false_alarm" => Bind((a.D("power"), a.I("num_samples"), a.Has("num_frequencies") ? a.I("num_frequencies") : 1, a.Flag("center", true)),
                 t => Spectral.LombScargleFalseAlarm(t.Item1, t.Item2, t.Item3, t.Item4)),
             "lomb_scargle_false_alarm_level" => Bind((a.D("probability"), a.I("num_samples"), a.Has("num_frequencies") ? a.I("num_frequencies") : 1, a.Flag("center", true)),
@@ -1623,6 +1628,19 @@ public static class Conformance
         return () => Spectral.Spectrogram(x, fs, nperseg, noverlap, window, oneSided, beta, detrend, nfft);
     }
 
+    private static Func<object?> StftOp(Args a)
+    {
+        object? samples = a.Get("samples");
+        var (fs, nperseg, noverlap) = (a.D("sample_rate"), a.I("nperseg"), a.OptInt("noverlap"));
+        var window = a.Has("window") ? WindowName(a.Get("window")) : WindowType.Hann;
+        double? beta = a.OptD("beta");
+        int? nfft = a.OptInt("nfft");
+        if (samples is Complex[] cs)
+            return () => Spectral.Stft(cs, fs, nperseg, noverlap, window, beta, nfft);
+        double[] x = Reals(samples);
+        return () => Spectral.Stft(x, fs, nperseg, noverlap, window, beta, nfft);
+    }
+
     private static PanLaw Pan(Args a) => a.Has("law") ? Str(a, "law") switch
     {
         "constant_power" => PanLaw.ConstantPower,
@@ -2092,7 +2110,7 @@ public static class Conformance
     public static object? Canonical(object? v) => v switch
     {
         null => null,
-        double or Complex or Complex[] or double[] or double[][] or bool or string => v,
+        double or Complex or Complex[] or double[] or double[][] or Complex[][] or bool or string => v,
         long l => (double)l,
         Dictionary<string, object?> m => m.ToDictionary(kv => kv.Key, kv => Canonical(kv.Value)),
         List<object?> l when l.All(x => x is long or double) => l.Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(),
@@ -2155,6 +2173,13 @@ public static class Conformance
                 return;
             case Complex[] ec when actual is Complex[] ac:
                 CompareArrays(ac, ec, abs, rel, where, msgs);
+                return;
+            case Complex[][] er when actual is Complex[][] ar:
+                if (ar.Length != er.Length)
+                    msgs.Add($"{where}: {ar.Length} rows != expected {er.Length}");
+                else
+                    for (int r = 0; r < er.Length; r++)
+                        CompareArrays(ar[r], er[r], abs, rel, $"{where}[{r}]", msgs);
                 return;
             case List<object?> el:
                 if (actual is not List<object?> al)

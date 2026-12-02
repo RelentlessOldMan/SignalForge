@@ -483,6 +483,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "multitaper_line_removal": spectral.multitaper_line_removal,
     "multitaper_psd": spectral.multitaper_psd,
     "spectrogram": spectral.spectrogram,
+    "stft": spectral.stft,
+    "istft": spectral.istft,
     "lomb_scargle": spectral.lomb_scargle,
     "lomb_scargle_false_alarm": spectral.lomb_scargle_false_alarm,
     "lomb_scargle_false_alarm_baluev": spectral.lomb_scargle_false_alarm_baluev,
@@ -940,6 +942,8 @@ def encode(v: Any) -> Any:
     if isinstance(v, list):
         return [encode(x) for x in v]
     if isinstance(v, np.ndarray):
+        if np.iscomplexobj(v) and v.ndim > 1:  # complex rows, one object per row
+            return [encode(row) for row in v]
         if np.iscomplexobj(v):
             return {
                 "re": [encode(float(x)) for x in v.real],

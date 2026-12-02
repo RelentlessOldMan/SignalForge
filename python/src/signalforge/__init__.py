@@ -648,6 +648,7 @@ from .spectral import (
     SpectralShape,
     SpectralSlope,
     Spectrogram,
+    Stft,
     TaperSet,
     Tone,
     TransferFunction,
@@ -693,6 +694,7 @@ from .spectral import (
     inharmonicity,
     instantaneous_frequency,
     interpolate_peak,
+    istft,
     lomb_scargle,
     lomb_scargle_bootstrap,
     lomb_scargle_false_alarm,
@@ -731,6 +733,7 @@ from .spectral import (
     spectral_slope,
     spectral_variation,
     spectrogram,
+    stft,
     transfer_function,
     transfer_function_h2,
     tristimulus,
@@ -815,7 +818,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.1.24"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.2.0"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -891,6 +894,7 @@ __all__ = [
     "SpectralShape",
     "SpectralSlope",
     "Spectrogram",
+    "Stft",
     "TaperSet",
     "TemporalCentroid",
     "TimingRecovery",
@@ -1224,6 +1228,7 @@ __all__ = [
     "interpolate_peak",
     "iq_image_rejection_db",
     "iq_imbalance",
+    "istft",
     "itakura_saito",
     "ivlev_electivity",
     "jaccard_index",
@@ -1537,6 +1542,7 @@ __all__ = [
     "square",
     "stage_support",
     "stereo_width",
+    "stft",
     "stiles_coefficient",
     "strauss_selection",
     "strong_dominance",

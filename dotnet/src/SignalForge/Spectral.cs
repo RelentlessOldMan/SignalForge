@@ -134,6 +134,28 @@ public sealed record Spectrogram(
 }
 
 /// <summary>
+/// A short-time Fourier transform: the unscaled DFT of each windowed segment, every bin in FFT order
+/// (conventions: Spectra, Short-time Fourier transform; ADR 0684).
+/// </summary>
+/// <param name="Frequencies">Bin frequencies in Hz, unshifted, as <see cref="Spectral.FftFrequencies"/>.</param>
+/// <param name="Times">Each segment's center, in seconds from the first sample.</param>
+/// <param name="Values">One row per segment, each <c>Nfft</c> complex bins.</param>
+/// <param name="SampleRate">Sample rate in Hz.</param>
+/// <param name="Nperseg">Segment length.</param>
+/// <param name="Noverlap">Samples shared by neighboring segments.</param>
+/// <param name="Nfft">Transform length: nperseg plus the zero padding.</param>
+/// <param name="NumSegments">Number of segments (rows).</param>
+public sealed record Stft(
+    double[] Frequencies,
+    double[] Times,
+    Complex[][] Values,
+    double SampleRate,
+    int Nperseg,
+    int Noverlap,
+    int Nfft,
+    int NumSegments);
+
+/// <summary>
 /// DPSS (Slepian) tapers, one per row, and the fraction of each one's energy in [−W, W]
 /// (conventions: Spectra, DPSS tapers; ADR 0078).
 /// </summary>
@@ -533,6 +555,94 @@ public static partial class Spectral
         }
         return new Spectrogram(g.Frequencies(oneSided), times, rows, sampleRate, g.N, g.Count, oneSided,
             sampleRate / g.Nfft, WindowStats(g.W).EnbwBins * sampleRate / g.N, g.Nfft);
+    }
+
+    /// <summary>
+    /// Short-time Fourier transform of complex samples: Welch's segments, windowed, each kept as its
+    /// unscaled DFT at every bin, no detrending (conventions: Spectra, Short-time Fourier transform;
+    /// ADR 0684). <paramref name="beta"/> is the Kaiser β.
+    /// </summary>
+    public static Stft Stft(ReadOnlySpan<Complex> samples, double sampleRate, int nperseg,
+        int? noverlap = null, WindowType window = WindowType.Hann, double? beta = null, int? nfft = null)
+    {
+        var g = Prepare(samples, sampleRate, nperseg, noverlap, window, beta, Detrend.None, nfft);
+        var rows = new Complex[g.Count][];
+        var times = new double[g.Count];
+        for (int s = 0; s < g.Count; s++)
+        {
+            rows[s] = new Complex[g.Nfft];
+            g.Spectrum(samples, s, rows[s]);
+            times[s] = (s * (double)g.Step + g.N / 2.0) / sampleRate;
+        }
+        return new Stft(FftFrequencies(g.Nfft, sampleRate), times, rows, sampleRate, g.N, g.N - g.Step, g.Nfft, g.Count);
+    }
+
+    /// <summary>Short-time Fourier transform of real samples; every bin, as for complex samples.</summary>
+    public static Stft Stft(ReadOnlySpan<double> samples, double sampleRate, int nperseg,
+        int? noverlap = null, WindowType window = WindowType.Hann, double? beta = null, int? nfft = null) =>
+        Stft(ToComplex(samples), sampleRate, nperseg, noverlap, window, beta, nfft);
+
+    /// <summary>
+    /// The least-squares signal whose STFT is nearest <paramref name="values"/>, by weighted
+    /// overlap-add (Griffin and Lim, 1984): it inverts <see cref="Stft(ReadOnlySpan{Complex}, double, int, int?, WindowType, double?, int?)"/>
+    /// to rounding wherever a window weight is not 0 (conventions: Spectra, Short-time Fourier
+    /// transform; ADR 0684).
+    /// </summary>
+    /// <param name="values">At least one row, all the same length (nfft), at least <paramref name="nperseg"/>.</param>
+    /// <param name="nperseg">Segment length, at least 1.</param>
+    /// <param name="noverlap">0 … nperseg − 1; null for ⌊nperseg/2⌋.</param>
+    /// <param name="window">The analysis window.</param>
+    /// <param name="beta">The Kaiser β.</param>
+    /// <returns>(rows − 1)·step + nperseg samples; 0 where every window weight is 0.</returns>
+    public static Complex[] Istft(Complex[][] values, int nperseg, int? noverlap = null,
+        WindowType window = WindowType.Hann, double? beta = null)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        int n = nperseg;
+        if (n < 1)
+            throw new ArgumentException("nperseg must be at least 1", nameof(nperseg));
+        int overlap = noverlap ?? n / 2;
+        if (overlap < 0 || overlap >= n)
+            throw new ArgumentException("noverlap must satisfy 0 <= noverlap < nperseg", nameof(noverlap));
+        if (values.Length < 1)
+            throw new ArgumentException("values needs at least one row", nameof(values));
+        int m = values[0]?.Length ?? 0;
+        foreach (Complex[] row in values)
+        {
+            if (row is null || row.Length != m)
+                throw new ArgumentException("values must be rows of one length", nameof(values));
+        }
+        if (m < n)
+            throw new ArgumentException("each row needs at least nperseg bins", nameof(values));
+        double[] w = Window(window, n, beta: beta);
+        if (w.All(v => v == 0))
+            throw new ArgumentException($"{window} window of length {n} is all zeros", nameof(window));
+        int step = n - overlap, length = ((values.Length - 1) * step) + n;
+        // Σ w·y / Σ w² as Σ u·y / Σ u·w, u = w / 2^(e+1) with 2^e <= the sample's largest weight,
+        // so a tiny window edge's square does not underflow
+        var top = new double[length];
+        for (int s = 0; s < values.Length; s++)
+        {
+            for (int i = 0; i < n; i++)
+                top[(s * step) + i] = Math.Max(top[(s * step) + i], Math.Abs(w[i]));
+        }
+        var num = new Complex[length];
+        var den = new double[length];
+        for (int s = 0; s < values.Length; s++)
+        {
+            Complex[] y = Ifft(values[s]);
+            for (int i = 0; i < n; i++)
+            {
+                int t = (s * step) + i;
+                double u = top[t] > 0 ? Math.ScaleB(w[i], -(Math.ILogB(top[t]) + 1)) : 0;
+                num[t] += u * y[i];
+                den[t] += u * w[i];
+            }
+        }
+        var out_ = new Complex[length];
+        for (int t = 0; t < length; t++)
+            out_[t] = den[t] > 0 ? num[t] / den[t] : Complex.Zero;
+        return out_;
     }
 
     /// <summary>
