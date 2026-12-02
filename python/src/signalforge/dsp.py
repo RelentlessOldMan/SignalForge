@@ -2659,13 +2659,9 @@ def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetecti
     return CfarDetection(np.ldexp(thresholds, e), detections)
 
 
-def _os_multiplier(cells: int, k: int, target: float) -> float:
-    """The ``alpha`` with ``sum(log1p(alpha / (cells - i)) for i < k) = target``, by bisection
-    (conventions: Ordered-statistic CFAR)."""
-
-    def over(a: float) -> bool:
-        return math.fsum(math.log1p(a / (cells - i)) for i in range(k)) > target
-
+def _cfar_bisect(over: Callable[[float], bool]) -> float:
+    """The CFAR multiplier where ``over`` turns true, by bisection (conventions:
+    Ordered-statistic CFAR)."""
     lo, hi = 0.0, 1.0
     while not over(hi):
         lo, hi = hi, 2 * hi
@@ -2679,6 +2675,12 @@ def _os_multiplier(cells: int, k: int, target: float) -> float:
             hi = mid
         else:
             lo = mid
+
+
+def _os_multiplier(cells: int, k: int, target: float) -> float:
+    """The ``alpha`` with ``sum(log1p(alpha / (cells - i)) for i < k) = target`` (conventions:
+    Ordered-statistic CFAR)."""
+    return _cfar_bisect(lambda a: math.fsum(math.log1p(a / (cells - i)) for i in range(k)) > target)
 
 
 def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> CfarDetection:
@@ -2704,6 +2706,92 @@ def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> 
         thresholds[n] = alpha * float(np.partition(cells, k - 1)[k - 1])
     detections = np.flatnonzero(y > thresholds).astype(np.int64)
     return CfarDetection(np.ldexp(thresholds, e), detections)
+
+
+def _go_so_log_pfa(p: int, q: int, a: float, greatest: bool) -> float:
+    """The log of greatest-of or smallest-of CFAR's false-alarm probability with ``p`` and
+    ``q`` training cells a side and multiplier ``a`` (conventions: Greatest-of and smallest-of
+    CFAR)."""
+    parts = []
+    for u, v in ((p, q), (q, p)):
+        t = -u * math.log1p((v + a) / u)
+        if greatest:
+            for j in range(1, v + 1):
+                t += math.log((u + j - 1) * v / (j * (u + v + a)))
+            total, step, j = 1.0, 0.0, v
+            while True:
+                j += 1
+                step += math.log((u + j - 1) * v / (j * (u + v + a)))
+                grown = total + math.exp(step)
+                if grown == total:
+                    break
+                total = grown
+            parts.append(t + math.log(total))
+        else:
+            logs = [t]
+            for j in range(1, v):
+                t += math.log((u + j - 1) * v / (j * (u + v + a)))
+                logs.append(t)
+            top = max(logs)
+            total = 0.0
+            for x in logs:
+                total += math.exp(x - top)
+            parts.append(top + math.log(total))
+    big, small = max(parts), min(parts)
+    return big + math.log1p(math.exp(small - big))
+
+
+def _go_so_multiplier(p: int, q: int, log_pfa: float, greatest: bool) -> float:
+    """The multiplier of greatest-of or smallest-of CFAR (conventions: Greatest-of and
+    smallest-of CFAR)."""
+    return _cfar_bisect(lambda a: _go_so_log_pfa(p, q, a, greatest) < log_pfa)
+
+
+def _go_so_cfar(
+    power: ArrayLike, guard: int, train: int, pfa: float, greatest: bool
+) -> CfarDetection:
+    y, g, t, p, e = _cfar_power(power, guard, train, pfa)
+    size = y.size
+    log_pfa = math.log(p)
+    multipliers: dict[tuple[int, int], float] = {}
+    thresholds = np.empty(size)
+    for n in range(size):
+        left = y[max(n - g - t, 0) : max(n - g, 0)]
+        right = y[n + g + 1 : n + g + t + 1]
+        key = (min(left.size, right.size), max(left.size, right.size))
+        if key not in multipliers:
+            if key[0] == 0:
+                try:
+                    multipliers[key] = math.expm1(-log_pfa / key[1])
+                except OverflowError:
+                    raise ValueError(
+                        "pfa is too small: the threshold multiplier passes the doubles"
+                    ) from None
+            else:
+                multipliers[key] = _go_so_multiplier(key[0], key[1], log_pfa, greatest)
+        if key[0] == 0:
+            thresholds[n] = multipliers[key] * (float(np.sum(left)) + float(np.sum(right)))
+        else:
+            means = (float(np.sum(left)) / left.size, float(np.sum(right)) / right.size)
+            thresholds[n] = multipliers[key] * (max(means) if greatest else min(means))
+    detections = np.flatnonzero(y > thresholds).astype(np.int64)
+    return CfarDetection(np.ldexp(thresholds, e), detections)
+
+
+def go_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
+    """Greatest-of CFAR: each cell's threshold is ``alpha`` times the greater of its two sides'
+    mean training power, with ``alpha`` set so that exponential noise crosses it with probability
+    ``pfa``; a cell with one side uses cell-averaging CFAR's threshold (conventions: Greatest-of
+    and smallest-of CFAR; ADR 0700)."""
+    return _go_so_cfar(power, guard, train, pfa, True)
+
+
+def so_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
+    """Smallest-of CFAR: each cell's threshold is ``alpha`` times the smaller of its two sides'
+    mean training power, with ``alpha`` set so that exponential noise crosses it with probability
+    ``pfa``; a cell with one side uses cell-averaging CFAR's threshold (conventions: Greatest-of
+    and smallest-of CFAR; ADR 0700)."""
+    return _go_so_cfar(power, guard, train, pfa, False)
 
 
 def dc_blocker(samples: ArrayLike, pole: float) -> NDArray[np.complex128] | NDArray[np.float64]:

@@ -4169,6 +4169,28 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   Rules: those of cell-averaging CFAR, and an integer `1 ≤ rank ≤ 2·train`. A `pfa` so small
   that `α` passes the doubles is `invalid_argument`. The power-of-2 scale past `2^±200` is taken
   as for cell-averaging CFAR. **(implemented)**
+- **Greatest-of and smallest-of CFAR** (`go_cfar(power, guard, train, pfa)` and
+  `so_cfar(power, guard, train, pfa)`, C# `Dsp.GoCfar` and `Dsp.SoCfar`,
+  [ADR 0700](adr/0700-go-so-cfar.md)): the training cells of cell-averaging CFAR, `p` on one
+  side with mean `m₁` and `q` on the other with mean `m₂`. The threshold is
+  `T = α·max(m₁, m₂)` (greatest-of) or `T = α·min(m₁, m₂)` (smallest-of). Where one side is
+  empty, `T` is the cell-averaging threshold of the other side alone. Otherwise `α > 0` makes
+  `P(x[n] > T) = pfa` for independent exponential noise. With
+  `t_j(p, q) = C(p+j−1, j)·p^p·q^j/(p+q+α)^(p+j)`, that probability is
+  `Σ_{j≥q} t_j(p, q) + Σ_{j≥p} t_j(q, p)` (greatest-of) and
+  `Σ_{j<q} t_j(p, q) + Σ_{j<p} t_j(q, p)` (smallest-of); the two add up to
+  `(p/(p+α))^p + (q/(q+α))^q`. `α` is bisected as in ordered-statistic CFAR, with "the sum
+  exceeds `−ln(pfa)`" read as "the probability is below `pfa`". The probability is compared
+  through its logarithm, and each sum is taken from its terms' logarithms:
+  `ln t_0(p, q) = −p·log1p((q+α)/p)` and
+  `ln t_j = ln t_{j−1} + ln((p+j−1)·q/(j·(p+q+α)))`. Each finite sum is shifted by its
+  largest term. Each greatest-of series runs from `j = q`, where its terms start falling, and
+  stops when the sum, shifted by its first term, no longer changes. Detection is strict,
+  `x[n] > T`. Gives `CfarDetection` as cell-averaging CFAR does.
+
+  Rules: those of cell-averaging CFAR. A `pfa` so small that `α`, or a one-sided cell's
+  `expm1(−ln(pfa)/q)`, passes the doubles is `invalid_argument`. The power-of-2 scale past
+  `2^±200` is taken as for cell-averaging CFAR. **(implemented)**
 
 ## Channel
 

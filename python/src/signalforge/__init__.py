@@ -108,6 +108,7 @@ from .dsp import (
     fir_response,
     flanger,
     gammatone,
+    go_cfar,
     haas,
     hampel_filter,
     hard_clip,
@@ -174,6 +175,7 @@ from .dsp import (
     sine_fold,
     slew_limiter,
     slicer,
+    so_cfar,
     soft_clip,
     sos_group_delay,
     sos_response,
@@ -823,7 +825,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.2.18"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.2.19"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1174,6 +1176,7 @@ __all__ = [
     "gini_coefficient",
     "glass_delta",
     "gleason_index",
+    "go_cfar",
     "goertzel",
     "goodman_kruskal_gamma",
     "goodman_kruskal_lambda",
@@ -1522,6 +1525,7 @@ __all__ = [
     "slope_entropy",
     "smith_wilson_evenness",
     "snht",
+    "so_cfar",
     "soft_clip",
     "sokal_sneath_coefficient",
     "sokal_sneath_iii",

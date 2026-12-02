@@ -80,8 +80,8 @@ Updated with every chunk of work. Dates are absolute.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
      only speed.
-   - Cell-averaging and ordered-statistic CFAR are built (ADRs 0697, 0699). Greatest-of and
-     smallest-of CFAR, and 2-D CFAR, are candidates.
+   - Cell-averaging, ordered-statistic, greatest-of and smallest-of CFAR are built (ADRs 0697,
+     0699, 0700). 2-D CFAR is a candidate.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
 
 ## Built
@@ -5412,6 +5412,13 @@ Updated with every chunk of work. Dates are absolute.
   doubles instead of NaN. Tests and mutants in both languages; 1 vector.
   Python 13908 passed, 2 skipped; .NET 11956 passed; conformance 8828/8828 in both. Version
   2026.12.2.18.
+- **Greatest-of and smallest-of CFAR** (2026-12-02, [ADR 0700](adr/0700-go-so-cfar.md)):
+  `go_cfar` and `so_cfar` / `Dsp.GoCfar` and `Dsp.SoCfar` set each threshold to `α` times the
+  greater or smaller side mean, with `α` bisected on the closed-form false-alarm probability in
+  logs; a cell with one side uses CA-CFAR's threshold. OS-CFAR shares the bisection. Tests and
+  mutants in both languages; 32 vectors.
+  Python 13971 passed, 2 skipped; .NET 12019 passed; conformance 8860/8860 in both. Version
+  2026.12.2.19.
 
 ## Not built
 

@@ -1172,6 +1172,8 @@ public static class Conformance
             "median_filter" => Bind((Reals(a.Get("samples")), a.I("length")), t => Dsp.MedianFilter(t.Item1, t.Item2)),
             "ca_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.CaCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "os_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.I("rank"), a.D("pfa")), t => Dsp.OsCfar(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
+            "go_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.GoCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "so_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.SoCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "savgol_filter" => Bind((Reals(a.Get("samples")), a.I("length"), a.I("order"), a.Has("derivative") ? a.I("derivative") : 0),
                 t => Dsp.SavgolFilter(t.Item1, t.Item2, t.Item3, t.Item4)),
             "cic_interpolate" => a.Get("samples") is Complex[] cici

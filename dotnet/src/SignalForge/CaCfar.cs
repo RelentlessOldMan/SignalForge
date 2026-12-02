@@ -88,6 +88,8 @@ public static partial class Dsp
             {
                 int k = ((rank * count) + (2 * train) - 1) / (2 * train);
                 m = (k, OsMultiplier(count, k, target));
+                if (double.IsInfinity(m.Alpha))
+                    throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
                 multipliers[count] = m;
             }
             cells.Sort();
@@ -99,36 +101,168 @@ public static partial class Dsp
         return new CfarDetection(thresholds, [.. detections]);
     }
 
-    /// <summary>The <c>α</c> with <c>Σ_{i&lt;k} log1p(α/(cells − i)) = target</c>, by bisection
-    /// (conventions: Ordered-statistic CFAR).</summary>
-    private static double OsMultiplier(int cells, int k, double target)
+    /// <summary>The CFAR multiplier where <paramref name="over"/> turns true, by bisection, or
+    /// +∞ when it passes the doubles (conventions: Ordered-statistic CFAR).</summary>
+    private static double CfarBisect(Func<double, bool> over)
     {
-        bool Over(double a)
-        {
-            double sum = 0;
-            for (int i = 0; i < k; i++)
-                sum += Spectral.LogP1(a / (cells - i));
-            return sum > target;
-        }
         double lo = 0, hi = 1;
-        while (!Over(hi))
+        while (!over(hi))
         {
             lo = hi;
             hi *= 2;
             if (double.IsInfinity(hi))
-                throw new ArgumentOutOfRangeException(nameof(target), "pfa is too small: the threshold multiplier passes the doubles");
+                return hi;
         }
         while (true)
         {
             double mid = lo + ((hi - lo) / 2);
             if (mid <= lo || mid >= hi)
                 return hi;
-            if (Over(mid))
+            if (over(mid))
                 hi = mid;
             else
                 lo = mid;
         }
     }
+
+    /// <summary>The <c>α</c> with <c>Σ_{i&lt;k} log1p(α/(cells − i)) = target</c> (conventions:
+    /// Ordered-statistic CFAR).</summary>
+    private static double OsMultiplier(int cells, int k, double target) =>
+        CfarBisect(a =>
+        {
+            double sum = 0;
+            for (int i = 0; i < k; i++)
+                sum += Spectral.LogP1(a / (cells - i));
+            return sum > target;
+        });
+
+    /// <summary>
+    /// Greatest-of CFAR (conventions: Greatest-of and smallest-of CFAR; ADR 0700): each cell's
+    /// threshold is <c>α</c> times the greater of its two sides' mean training power, the training
+    /// cells of <see cref="CaCfar"/>, with <c>α</c> set so that exponential noise crosses it with
+    /// probability <paramref name="pfa"/>. A cell with one side uses <see cref="CaCfar"/>'s
+    /// threshold. A cell is detected when its power is above its threshold.
+    /// </summary>
+    /// <param name="power">A square-law detector's output, one cell per sample: real, finite and
+    /// non-negative, at least <c>2·(guard + train) + 1</c> cells.</param>
+    /// <param name="guard">Guard cells on each side, at least 0.</param>
+    /// <param name="train">Training cells on each side, at least 1.</param>
+    /// <param name="pfa">The false-alarm probability in exponential noise, in (0, 1).</param>
+    /// <returns>The thresholds and the detected cells' indices.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static CfarDetection GoCfar(ReadOnlySpan<double> power, int guard, int train, double pfa) =>
+        GoSoCfar(power, guard, train, pfa, true);
+
+    /// <summary>
+    /// Smallest-of CFAR (conventions: Greatest-of and smallest-of CFAR; ADR 0700): each cell's
+    /// threshold is <c>α</c> times the smaller of its two sides' mean training power, the training
+    /// cells of <see cref="CaCfar"/>, with <c>α</c> set so that exponential noise crosses it with
+    /// probability <paramref name="pfa"/>. A cell with one side uses <see cref="CaCfar"/>'s
+    /// threshold. A cell is detected when its power is above its threshold.
+    /// </summary>
+    /// <param name="power">A square-law detector's output, one cell per sample: real, finite and
+    /// non-negative, at least <c>2·(guard + train) + 1</c> cells.</param>
+    /// <param name="guard">Guard cells on each side, at least 0.</param>
+    /// <param name="train">Training cells on each side, at least 1.</param>
+    /// <param name="pfa">The false-alarm probability in exponential noise, in (0, 1).</param>
+    /// <returns>The thresholds and the detected cells' indices.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static CfarDetection SoCfar(ReadOnlySpan<double> power, int guard, int train, double pfa) =>
+        GoSoCfar(power, guard, train, pfa, false);
+
+    private static CfarDetection GoSoCfar(ReadOnlySpan<double> power, int guard, int train, double pfa, bool greatest)
+    {
+        double[] y = CfarPower(power, guard, train, pfa, out int exponent);
+        int size = y.Length;
+        double logPfa = Math.Log(pfa);
+        var multipliers = new Dictionary<(int, int), double>();
+        var thresholds = new double[size];
+        var detections = new List<int>();
+        for (int n = 0; n < size; n++)
+        {
+            int leftStart = Math.Max(n - guard - train, 0), leftEnd = Math.Max(n - guard, 0);
+            int rightStart = Math.Min(n + guard + 1, size), rightEnd = Math.Min(n + guard + train + 1, size);
+            double left = 0, right = 0;
+            for (int i = leftStart; i < leftEnd; i++)
+                left += y[i];
+            for (int i = rightStart; i < rightEnd; i++)
+                right += y[i];
+            int p = leftEnd - leftStart, q = rightEnd - rightStart;
+            var key = (Math.Min(p, q), Math.Max(p, q));
+            if (!multipliers.TryGetValue(key, out double alpha))
+            {
+                alpha = key.Item1 == 0
+                    ? Spectral.ExpM1(-logPfa / key.Item2)
+                    : GoSoMultiplier(key.Item1, key.Item2, logPfa, greatest);
+                if (double.IsInfinity(alpha))
+                    throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
+                multipliers[key] = alpha;
+            }
+            double threshold;
+            if (key.Item1 == 0)
+            {
+                threshold = alpha * (left + right);
+            }
+            else
+            {
+                double leftMean = left / p, rightMean = right / q;
+                threshold = alpha * (greatest ? Math.Max(leftMean, rightMean) : Math.Min(leftMean, rightMean));
+            }
+            if (y[n] > threshold)
+                detections.Add(n);
+            thresholds[n] = Math.ScaleB(threshold, exponent);
+        }
+        return new CfarDetection(thresholds, [.. detections]);
+    }
+
+    /// <summary>The log of greatest-of or smallest-of CFAR's false-alarm probability with
+    /// <paramref name="p"/> and <paramref name="q"/> training cells a side and multiplier
+    /// <paramref name="a"/> (conventions: Greatest-of and smallest-of CFAR).</summary>
+    private static double GoSoLogPfa(int p, int q, double a, bool greatest)
+    {
+        Span<double> parts = stackalloc double[2];
+        for (int side = 0; side < 2; side++)
+        {
+            int u = side == 0 ? p : q, v = side == 0 ? q : p;
+            double t = -u * Spectral.LogP1((v + a) / u);
+            if (greatest)
+            {
+                for (int j = 1; j <= v; j++)
+                    t += Math.Log((u + j - 1.0) * v / (j * (u + v + a)));
+                double total = 1, step = 0;
+                for (int j = v + 1; ; j++)
+                {
+                    step += Math.Log((u + j - 1.0) * v / (j * (u + v + a)));
+                    double grown = total + Math.Exp(step);
+                    if (grown == total)
+                        break;
+                    total = grown;
+                }
+                parts[side] = t + Math.Log(total);
+            }
+            else
+            {
+                var logs = new double[v];
+                logs[0] = t;
+                for (int j = 1; j < v; j++)
+                {
+                    t += Math.Log((u + j - 1.0) * v / (j * (u + v + a)));
+                    logs[j] = t;
+                }
+                double top = logs.Max(), total = 0;
+                foreach (double x in logs)
+                    total += Math.Exp(x - top);
+                parts[side] = top + Math.Log(total);
+            }
+        }
+        double big = Math.Max(parts[0], parts[1]), small = Math.Min(parts[0], parts[1]);
+        return big + Spectral.LogP1(Math.Exp(small - big));
+    }
+
+    /// <summary>The multiplier of greatest-of or smallest-of CFAR (conventions: Greatest-of and
+    /// smallest-of CFAR).</summary>
+    private static double GoSoMultiplier(int p, int q, double logPfa, bool greatest) =>
+        CfarBisect(a => GoSoLogPfa(p, q, a, greatest) < logPfa);
 
     /// <summary>A CFAR detector's checked power at its power-of-2 scale, and the exponent it was
     /// scaled by (conventions: Cell-averaging CFAR).</summary>
