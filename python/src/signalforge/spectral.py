@@ -3486,6 +3486,9 @@ def spectral_variation(
         a, b = np.maximum(left, lo), np.minimum(right, hi)
         keep = b > a
         w, d = (b - a)[keep], (power / (right - left))[keep]
+        # The variation does not depend on either frame's scale: each divided by 2^e, the
+        # exponent of its largest density, exactly, so no product leaves the doubles (ADR 0690).
+        d = np.ldexp(d, -_largest_exponent(d))
         if not float(np.sum(d * w)) > 0:
             raise ValueError("each frame needs power in the band")
         frames.append(d)

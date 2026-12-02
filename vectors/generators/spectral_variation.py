@@ -73,6 +73,14 @@ case("span_clipped", {"frequencies": F4, "previous": ONES, "current": [2.0, 1.0,
                       "span": [0.0, 3.0]}, F(8, 9),
      "span (0, 3), outer bins halved: densities 2, 1, 1, 2 and 4, 1, 1, 2; cross 8, "
      "norms^2 6 and 12")
+case("uneven_huge", {"frequencies": F4, "previous": [math.ldexp(v, 1020) for v in UP],
+                     "current": ONES}, F(25, 28),
+     "the uneven case with the first frame times 2^1020: its squares are past the doubles, the "
+     "correlation does not change (ADR 0690)")
+case("uneven_tiny", {"frequencies": F4, "previous": [math.ldexp(v, -1000) for v in UP],
+                     "current": [math.ldexp(v, -1000) for v in ONES]}, F(25, 28),
+     "the uneven case with both frames times 2^-1000: the products underflow, the correlation "
+     "does not change (ADR 0690)")
 
 err("no_power", {"frequencies": F4, "previous": ONES, "current": [0.0] * 4},
     "each frame needs power in the band")

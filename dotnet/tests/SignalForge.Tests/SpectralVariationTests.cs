@@ -35,4 +35,16 @@ public class SpectralVariationTests
             Assert.InRange(v, 0.0, 1.0);
         }
     }
+
+    [Theory]
+    [InlineData(1015, 1015)]
+    [InlineData(-1000, -1000)]
+    [InlineData(1015, -1000)]
+    public void FramesPastTheSquaresVaryAsAtUnitScale(int s0, int s1)
+    {
+        // each frame divided by a power of 2 of its own, exactly, so the squares stay finite and
+        // nonzero: the same value to the bit (ADR 0690)
+        double want = Spectral.SpectralVariation(Ten, A, B);
+        Assert.Equal(want, Spectral.SpectralVariation(Ten, [.. A.Select(v => Math.ScaleB(v, s0))], [.. B.Select(v => Math.ScaleB(v, s1))]));
+    }
 }

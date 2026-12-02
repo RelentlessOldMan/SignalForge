@@ -41,15 +41,19 @@ Updated with every chunk of work. Dates are absolute.
 2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
-   - `fuzzy_entropy` raises "the memberships underflowed to 0" at `2^1023`: right only if its
-     tolerance is absolute; check the conventions.
-   - `dfe_least_squares` warns "overflow in ldexp" at `2^−1000`: check whether the taps are
-     really past the doubles.
-   - Other overflow warnings at `2^1023` (FFTs, gains, levels, filters) are for results that are
-     really past the doubles. Not faults, but under warnings-as-errors they raise; decide whether
-     to silence them all.
-   - Not probed yet: measures of two records (`pianka_overlap`, `czekanowski_similarity` and the
-     other overlaps and divergences), whose arguments are `x` and `y`, not `samples`.
+   - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
+     `2^1023` or `2^−1000`. Spectral variation is fixed (ADR 0690). Still open:
+     - `bray_curtis` and `energy_distance` give NaN at `2^1023`;
+     - `biweight_midcorrelation` (`far_outlier`) and `bray_curtis_gradient` (`records_apart`)
+       raise at `2^−1000`: check whether the values really underflow.
+     The binary-record measures reject scaled 0s and 1s, and the count measures reject
+     non-integers, both correctly.
+   - Checked, not faults: `fuzzy_entropy`'s tolerance `r` is absolute, so at `2^1023` with the
+     same `r` its memberships really underflow. `dfe_least_squares` at `2^−1000` has taps near
+     `2^2001`, really past the doubles.
+   - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
+     results that are really past the doubles. Not faults, but under warnings-as-errors they
+     raise; decide whether to silence them all.
 3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -5303,6 +5307,14 @@ Updated with every chunk of work. Dates are absolute.
   limit are not scaled. Tests and mutants in both languages; 3 vectors from rationals.
   Python 13732 passed, 2 skipped; .NET 11790 passed; conformance 8749/8749 in both. Version
   2026.12.2.5.
+- **Spectral variation at any scale** (2026-12-02, [ADR
+  0690](adr/0690-spectral-variation-scaled.md)): with frames near `2^1023` the squares
+  overflowed and the result was NaN; near `2^−1000` they underflowed and Python raised
+  `ZeroDivisionError`. Both languages. Each frame is now divided by a power of 2 of its own,
+  exactly, so normal-range results are unchanged to the bit. Tests and mutants in both
+  languages; 2 scaled vectors.
+  Python 13737 passed, 2 skipped; .NET 11795 passed; conformance 8751/8751 in both. Version
+  2026.12.2.6.
 
 ## Not built
 

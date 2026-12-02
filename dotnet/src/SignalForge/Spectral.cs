@@ -3241,13 +3241,26 @@ public static partial class Spectral
         var (p0, left, right) = Bins(frequencies, previous, span);
         var (p1, _, _) = Bins(frequencies, current, span);
         var (lo, hi) = BandEdges(band, left, right);
-        double total0 = 0, total1 = 0, cross = 0, sq0 = 0, sq1 = 0;
+        var pieces = new List<(double W, double D0, double D1)>();
+        double top0 = 0, top1 = 0;
         for (int k = 0; k < p0.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (!(b > a))
                 continue;
-            double w = b - a, d0 = p0[k] / (right[k] - left[k]), d1 = p1[k] / (right[k] - left[k]);
+            double d0 = p0[k] / (right[k] - left[k]), d1 = p1[k] / (right[k] - left[k]);
+            pieces.Add((b - a, d0, d1));
+            top0 = Math.Max(top0, d0);
+            top1 = Math.Max(top1, d1);
+        }
+        // The variation does not depend on either frame's scale: each divided by 2^e, the
+        // exponent of its largest density, exactly, so no product leaves the doubles (ADR 0690).
+        int e0 = top0 > 0 && double.IsFinite(top0) ? Math.ILogB(top0) : 0;
+        int e1 = top1 > 0 && double.IsFinite(top1) ? Math.ILogB(top1) : 0;
+        double total0 = 0, total1 = 0, cross = 0, sq0 = 0, sq1 = 0;
+        foreach (var (w, r0, r1) in pieces)
+        {
+            double d0 = Math.ScaleB(r0, -e0), d1 = Math.ScaleB(r1, -e1);
             total0 += d0 * w;
             total1 += d1 * w;
             cross += d0 * d1 * w;
