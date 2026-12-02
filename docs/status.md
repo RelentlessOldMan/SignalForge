@@ -43,7 +43,7 @@ Updated with every chunk of work. Dates are absolute.
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
      `2^1023` or `2^−1000`. Spectral variation is fixed (ADR 0690). Still open:
-     - `bray_curtis` and `energy_distance` give NaN at `2^1023`;
+     - `energy_distance` gives NaN at `2^1023` (Bray–Curtis is fixed: ADR 0691);
      - `biweight_midcorrelation` (`far_outlier`) and `bray_curtis_gradient` (`records_apart`)
        raise at `2^−1000`: check whether the values really underflow.
      The binary-record measures reject scaled 0s and 1s, and the count measures reject
@@ -5315,6 +5315,12 @@ Updated with every chunk of work. Dates are absolute.
   languages; 2 scaled vectors.
   Python 13737 passed, 2 skipped; .NET 11795 passed; conformance 8751/8751 in both. Version
   2026.12.2.6.
+- **Bray–Curtis at any scale** (2026-12-02, [ADR 0691](adr/0691-bray-curtis-scaled.md)): records
+  near `2^1023` overflowed both sums and gave NaN, in both languages. They are now scaled down by
+  a power of 2, only as far as keeps the sums finite; records that were already finite are not
+  scaled. Tests and mutants in both languages; 2 vectors from rationals.
+  Python 13741 passed, 2 skipped; .NET 11799 passed; conformance 8753/8753 in both. Version
+  2026.12.2.7.
 
 ## Not built
 

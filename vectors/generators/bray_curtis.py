@@ -8,6 +8,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import random
 import sys
@@ -48,6 +49,15 @@ rng = random.Random(418)
 x = [rng.randint(0, 20) / 4 for _ in range(16)]
 y = [rng.randint(0, 20) / 4 for _ in range(16)]
 add("random", x, y, "16 quarters each from random.Random(418), 0 to 5")
+got = add("huge", [math.ldexp(v, 1020) for v in [3.0, 1.0, 4.0, 1.0, 5.0]],
+          [math.ldexp(v, 1020) for v in [2.0, 7.0, 1.0, 8.0, 2.0]],
+          "3 1 4 1 5 and 2 7 1 8 2 times 2^1020, the total past the doubles: 20/34 = 10/17 "
+          "(ADR 0691)")
+assert got == Fr(10, 17)
+got = add("each_term_past", [math.ldexp(1.75, 1023)] * 7, [math.ldexp(1.5, 1023)] * 7,
+          "seven 1.75 2^1023 against seven 1.5 2^1023, each x + y past the doubles: "
+          "0.25/3.25 = 1/13 (ADR 0691)")
+assert got == Fr(1, 13)
 
 
 def err(cid, why, **args):

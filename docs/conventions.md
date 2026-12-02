@@ -682,7 +682,9 @@ rule for code not written yet.
 - **Bray–Curtis dissimilarity** ([ADR 0418](adr/0418-bray-curtis.md); `bray_curtis(x, y)`,
   C# `Measurements.BrayCurtis`): `Σ|xᵢ − yᵢ| / Σ(xᵢ + yᵢ)`, both sums in order in one pass,
   clamped to at most 1. `x` and `y` finite, non-negative, of equal length at least 1, not
-  both all zero; not normalized. **(implemented)**
+  both all zero; not normalized. Both are first multiplied by `2^−s`, exactly: `e` the
+  exponent of the largest value, `b` the bit length of `N`, `s = max(0, e + b + 2 − 1023)`, so
+  both sums stay finite ([ADR 0691](adr/0691-bray-curtis-scaled.md)). **(implemented)**
 - **Minkowski distance** ([ADR 0419](adr/0419-minkowski-distance.md);
   `minkowski_distance(x, y, order)`, C# `Measurements.MinkowskiDistance`):
   `m·pow(Σ pow(|xᵢ − yᵢ|/m, p), 1/p)`, `m` the largest difference (`0` when `m = 0`), the

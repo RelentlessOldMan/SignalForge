@@ -2993,9 +2993,14 @@ def bray_curtis(x: ArrayLike, y: ArrayLike) -> float:
     if len(xv) != len(yv):
         raise ValueError("x and y must have the same length")
     xa, ya = np.asarray(xv), np.asarray(yv)
-    with np.errstate(over="ignore", invalid="ignore"):  # as the scalar operations, inf or NaN
-        num = _ordered_sum(np.abs(xa - ya))
-        den = _ordered_sum(xa + ya)
+    # a power-of-2 scale, exact: down only as far as keeps both sums finite (each term below
+    # 2^(e+2)), so smaller values keep their bits (ADR 0691)
+    top = max(float(np.max(xa)), float(np.max(ya)))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    shift = max(0, e + len(xv).bit_length() + 2 - 1023)
+    xa, ya = np.ldexp(xa, -shift), np.ldexp(ya, -shift)
+    num = _ordered_sum(np.abs(xa - ya))
+    den = _ordered_sum(xa + ya)
     if den <= 0:
         raise ValueError("x and y must not both be all zero")
     return min(num / den, 1.0)
