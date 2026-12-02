@@ -40,7 +40,7 @@ def add(cid, x, q, deg, why):
             "id": f"sharma_mittal_diversity.{cid}",
             "op": "sharma_mittal_diversity",
             "args": {"samples": x, "order": q, "degree": deg},
-            "expected": float(v) + 0.0,
+            "expected": float(v) + 0.0 if v < D("1.7976931348623157e308") else "inf",
             "tol": TOL,
             "source": why,
         }
@@ -67,6 +67,11 @@ add("negative_degree", [2.0, 0.5, 3.25, 1.0, 0.0], 0.5, -3.0, "r = -3")
 add("degree_near_top", [1.0, 1.0], 2.0, -1015.0,
     "R = ln 2, r = -1015: (2^1016 - 1)/1016; expm1 near 704, where (exp(x) - 1) x passes the "
     "doubles")
+big = add("degree_past_exp", [1.0, 1.0], 2.0, -1030.0,
+    "R = ln 2, r = -1030: (2^1031 - 1)/1031, finite though exp((1 - r) R) is not")
+assert abs(big / ((D(2) ** 1031 - 1) / 1031) - 1) < D(10) ** -50
+add("degree_past_doubles", [1.0, 1.0], 2.0, -1100.0,
+    "R = ln 2, r = -1100: (2^1101 - 1)/1101, past the doubles")
 rng = random.Random(570)
 x = [round(rng.uniform(0, 5), 3) for _ in range(30)]
 add(

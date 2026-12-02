@@ -7577,7 +7577,12 @@ def sharma_mittal_diversity(samples: ArrayLike, order: float, degree: float) -> 
     h = renyi_diversity(samples, order)
     if r == 1:
         return h
-    return math.expm1((1.0 - r) * h) / (1.0 - r)
+    x = (1.0 - r) * h
+    if x > 709.0:
+        # past exp's range the quotient can still be finite, and 1/(1 - r) is below its ulp
+        with np.errstate(over="ignore"):
+            return float(np.exp(x - math.log(1.0 - r)))
+    return math.expm1(x) / (1.0 - r)
 
 
 def pianka_overlap(x: ArrayLike, y: ArrayLike) -> float:

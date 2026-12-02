@@ -24,3 +24,14 @@ def test_sharma_mittal_with_a_degree_near_the_top() -> None:
     # two equal shares: R = ln 2, so expm1((1 - r) ln 2)/(1 - r) = (2^1016 - 1)/1016 at r = -1015
     want = math.ldexp(1.0, 1016) / 1016
     assert sf.sharma_mittal_diversity([1.0, 1.0], 2.0, -1015.0) == pytest.approx(want, rel=1e-12)
+
+
+def test_sharma_mittal_past_the_range_of_exp() -> None:
+    # (2^(1 - r) - 1)/(1 - r) at r = -1030: 2^1031/1031, finite though exp((1 - r) ln 2) is not
+    want = math.ldexp(1.0 / 1031, 1031)
+    assert sf.sharma_mittal_diversity([1.0, 1.0], 2.0, -1030.0) == pytest.approx(want, rel=1e-12)
+
+
+def test_sharma_mittal_past_the_doubles() -> None:
+    # 2^1101/1101 is past the doubles
+    assert sf.sharma_mittal_diversity([1.0, 1.0], 2.0, -1100.0) == math.inf

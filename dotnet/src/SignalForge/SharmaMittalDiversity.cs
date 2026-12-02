@@ -19,8 +19,8 @@ public static partial class Measurements
         if (degree == 1)
             return h;
         double x = (1.0 - degree) * h;
-        double e = Math.Exp(x);
-        double em1 = double.IsInfinity(e) ? e : Spectral.ExpM1(x);
-        return em1 / (1.0 - degree);
+        if (x > 709.0) // past exp's range the quotient can still be finite, and 1/(1 - r) is below its ulp
+            return Math.Exp(x - Math.Log(1.0 - degree));
+        return Spectral.ExpM1(x) / (1.0 - degree);
     }
 }

@@ -54,9 +54,7 @@ Updated with every chunk of work. Dates are absolute.
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
        are unlikely, so this is lowest).
      - `expm1` callers probed 2026-12-02; C#'s overflow from 703 to 709.78 and the Tsallis
-       family's subnormal share (ADR 0701) are fixed. Sharma–Mittal past `exp`'s range: Python
-       raises `OverflowError` and C# gives `∞`, though `expm1(x)/(1 − r)` is finite for `x` up to
-       about `709.78 + ln(1 − r)` (degree near −1030 with two equal shares). The
+       family's subnormal share (ADR 0701) and Sharma–Mittal past `exp`'s range are fixed. The
        Lomb–Scargle forms, time weighting and the channel's sum keep their arguments at most 0
        or small; Hill and Rényi use `expm1` only within 1/2 of order 1.
      - `spectral_flatness` of a flat PSD at `2^±500` is 1 ± a few ulps, above 1 on one side;
@@ -5435,6 +5433,13 @@ Updated with every chunk of work. Dates are absolute.
   languages; 6 vectors.
   Python 13991 passed, 2 skipped; .NET 12039 passed; conformance 8869/8869 in both. Version
   2026.12.2.21.
+- **Sharma–Mittal past `exp`'s range** (2026-12-02): with `x = (1 − r) R` above about 709.78,
+  Python raised `OverflowError` and C# gave `∞`, though `expm1(x)/(1 − r)` is finite up to about
+  `709.78 + ln(1 − r)` (two equal shares at degree −1030: `2^1031/1031`). Past 709 both now give
+  `exp(x − ln(1 − r))`, and `+∞` once that passes the doubles. Tests, mutants in both languages; 2
+  vectors.
+  Python 13995 passed, 2 skipped; .NET 12043 passed; conformance 8871/8871 in both. Version
+  2026.12.2.22.
 
 ## Not built
 

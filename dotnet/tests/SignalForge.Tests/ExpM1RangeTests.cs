@@ -33,4 +33,19 @@ public class ExpM1RangeTests
         double want = Math.ScaleB(1.0, 1016) / 1016;
         Assert.Equal(want, Measurements.SharmaMittalDiversity([1.0, 1.0], 2.0, -1015.0), want * 1e-12);
     }
+
+    [Fact]
+    public void SharmaMittalPastTheRangeOfExp()
+    {
+        // (2^(1 - r) - 1)/(1 - r) at r = -1030: 2^1031/1031, finite though exp((1 - r) ln 2) is not
+        double want = Math.ScaleB(1.0 / 1031, 1031);
+        Assert.Equal(want, Measurements.SharmaMittalDiversity([1.0, 1.0], 2.0, -1030.0), want * 1e-12);
+    }
+
+    [Fact]
+    public void SharmaMittalPastTheDoubles()
+    {
+        // 2^1101/1101 is past the doubles
+        Assert.Equal(double.PositiveInfinity, Measurements.SharmaMittalDiversity([1.0, 1.0], 2.0, -1100.0));
+    }
 }

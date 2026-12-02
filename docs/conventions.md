@@ -1449,8 +1449,9 @@ rule for code not written yet.
 - **Sharma–Mittal diversity of counts**
   ([ADR 0570](adr/0570-sharma-mittal-diversity.md); `sharma_mittal_diversity(samples,
   order, degree)`, C# `Measurements.SharmaMittalDiversity`): with `R` the Rényi diversity
-  of counts of order `q`, `R` at `r = 1`, else `expm1((1 − r) R)/(1 − r)`. Arguments as for
-  the Hill number; `degree` finite. **(implemented)**
+  of counts of order `q`, `R` at `r = 1`, else `expm1((1 − r) R)/(1 − r)`; past 709,
+  `exp((1 − r) R − ln(1 − r))`, finite to about `709.78 + ln(1 − r)` and `+∞` above.
+  Arguments as for the Hill number; `degree` finite. **(implemented)**
 - **Pianka's niche overlap** ([ADR 0571](adr/0571-pianka-overlap.md);
   `pianka_overlap(x, y)`, C# `Measurements.PiankaOverlap`): each record over its largest
   value, then `Σ xᵢyᵢ/√(Σ xᵢ² · Σ yᵢ²)`, sums in record order, capped at 1. Records real,
