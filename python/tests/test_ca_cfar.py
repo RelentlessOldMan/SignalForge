@@ -1,0 +1,90 @@
+"""Cell-averaging CFAR (ADR 0697)."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+import signalforge as sf
+
+
+def test_one_target_with_pfa_one_sixteenth() -> None:
+    # pfa = 1/16 and four training cells: 16^(1/4) - 1 = 1, so the threshold is the training sum
+    power = [1.0, 1.0, 1.0, 1.0, 9.0, 1.0, 1.0, 1.0, 1.0]
+    r = sf.ca_cfar(power, 0, 2, 1 / 16)
+    assert r.thresholds[4] == pytest.approx(4.0, rel=1e-15)
+    assert r.thresholds[2] == pytest.approx(12.0, rel=1e-15)
+    np.testing.assert_array_equal(r.detections, [4])
+    assert r.detections.dtype == np.int64
+
+
+def test_ends_use_the_cells_inside_the_record() -> None:
+    # cell 0 has only its right side, x[1] and x[2]: N = 2 and 16^(1/2) - 1 = 3
+    power = [1.0, 2.0, 0.5, 1.0, 1.0]
+    r = sf.ca_cfar(power, 0, 2, 1 / 16)
+    assert r.thresholds[0] == pytest.approx(3 * 2.5, rel=1e-15)
+    # cell 1 has x[0] on the left and x[2], x[3] on the right: N = 3
+    assert r.thresholds[1] == pytest.approx((16 ** (1 / 3) - 1) * 2.5, rel=1e-15)
+
+
+def test_guard_cells_keep_a_wide_target_out_of_its_own_training() -> None:
+    power = [1.0, 1.0, 1.0, 8.0, 8.0, 1.0, 1.0, 1.0]
+    without = sf.ca_cfar(power, 0, 2, 1 / 16)
+    with_guard = sf.ca_cfar(power, 1, 2, 1 / 16)
+    assert 3 not in without.detections
+    np.testing.assert_array_equal(with_guard.detections, [3, 4])
+
+
+def test_false_alarm_rate_in_exponential_noise() -> None:
+    # independent exponential noise of any level: P(x > T) = pfa at every cell
+    rng = np.random.default_rng(697)
+    power = rng.exponential(5.0, 200_000)
+    r = sf.ca_cfar(power, 2, 8, 0.01)
+    assert abs(r.detections.size / power.size - 0.01) < 0.0015
+
+
+@pytest.mark.parametrize("shift", [1020, -1000, -1060])
+def test_scaled_power_scales_the_thresholds(shift: int) -> None:
+    # past 2^+-200 the sums are taken at a power-of-2 scale, so near 2^1023 they do not overflow
+    power = np.array([3.0, 2.0, 3.0, 2.0, 12.0, 2.0, 3.0, 2.0, 3.0])
+    plain = sf.ca_cfar(power, 0, 2, 0.5)
+    scaled = sf.ca_cfar(np.ldexp(power, shift), 0, 2, 0.5)
+    np.testing.assert_array_equal(scaled.thresholds, np.ldexp(plain.thresholds, shift))
+    np.testing.assert_array_equal(scaled.detections, plain.detections)
+
+
+def test_subnormal_power_is_compared_at_scale() -> None:
+    # in units of 2^-1074, cell 4's threshold (2^(1/4) - 1) 21 = 3.97 would round to 4, its own
+    # power, and cell 8's 4.56 to 5; taken at scale, every cell stays above its threshold
+    power = np.array([5.0, 5.0, 5.0, 5.0, 4.0, 5.0, 6.0, 5.0, 5.0])
+    r = sf.ca_cfar(np.ldexp(power, -1074), 0, 2, 0.5)
+    np.testing.assert_array_equal(r.detections, range(9))
+
+
+def test_all_zero_power_detects_nothing() -> None:
+    r = sf.ca_cfar([0.0] * 5, 0, 2, 0.1)
+    np.testing.assert_array_equal(r.thresholds, [0.0] * 5)
+    assert r.detections.size == 0
+
+
+@pytest.mark.parametrize(
+    ("power", "guard", "train", "pfa"),
+    [
+        ([1.0] * 5, -1, 2, 0.1),
+        ([1.0] * 5, 0, 0, 0.1),
+        ([1.0] * 5, 0, 2, 0.0),
+        ([1.0] * 5, 0, 2, 1.0),
+        ([1.0] * 5, 0, 2, math.nan),
+        ([1.0] * 4, 0, 2, 0.1),
+        ([1.0] * 6, 1, 2, 0.1),
+        ([1.0, -1.0, 1.0, 1.0, 1.0], 0, 2, 0.1),
+        ([1.0, math.inf, 1.0, 1.0, 1.0], 0, 2, 0.1),
+        ([1.0 + 1j] * 5, 0, 2, 0.1),
+        ([[1.0] * 5], 0, 2, 0.1),
+    ],
+)
+def test_bad_arguments_raise(power: list[float], guard: int, train: int, pfa: float) -> None:
+    with pytest.raises(ValueError):
+        sf.ca_cfar(power, guard, train, pfa)

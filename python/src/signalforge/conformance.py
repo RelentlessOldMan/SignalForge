@@ -583,6 +583,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "savgol_filter": dsp.savgol_filter,
     "median_filter": dsp.median_filter,
     "hampel_filter": dsp.hampel_filter,
+    "ca_cfar": dsp.ca_cfar,
     "dc_blocker": dsp.dc_blocker,
     "comb_filter": dsp.comb_filter,
     "envelope_follower": dsp.envelope_follower,

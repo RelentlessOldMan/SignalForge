@@ -4127,6 +4127,24 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   the other kind raises, until `reset()`. An empty chunk returns an empty output and changes
   nothing.
 
+## Detection
+
+- **Cell-averaging CFAR** (`ca_cfar(power, guard, train, pfa)`, C# `Dsp.CaCfar`,
+  [ADR 0697](adr/0697-ca-cfar.md)): `power` is a square-law detector's output, one cell per
+  sample. Cell `n`'s training cells are `x[n−guard−train … n−guard−1]` and
+  `x[n+guard+1 … n+guard+train]`, those inside the record, so near the ends one side is short or
+  empty. With `N` their count and `S` their sum, the threshold is `T = expm1(−ln(pfa)/N)·S`,
+  which is `α·S/N` with `α = N·(pfa^(−1/N) − 1)`. For independent exponential noise of any
+  level, `P(x[n] > T) = pfa` at every cell. Cell `n` is detected when `x[n] > T` (strict).
+  Gives `CfarDetection(thresholds, detections)`: a threshold per cell, and the detected cells'
+  indices in order.
+
+  Rules: integers `guard ≥ 0` and `train ≥ 1`; finite `0 < pfa < 1`; power real, finite and
+  `≥ 0`, with at least `2·(guard + train) + 1` cells, so every cell has `N ≥ train`. When the
+  largest power has an exponent `e` with `|e| > 200`, the sums and thresholds are taken with the
+  power times `2^−e`, and the comparisons made there. The thresholds are then scaled back by
+  `2^e`, exactly, and `+∞` past the doubles. **(implemented)**
+
 ## Channel
 
 Python: `signalforge.channel`; C#: `SignalForge.Channel`.

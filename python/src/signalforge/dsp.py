@@ -2584,6 +2584,53 @@ def hampel_filter(samples: ArrayLike, length: int, threshold: float = 3.0) -> ND
     return np.asarray(y, dtype=np.float64)
 
 
+@dataclass(frozen=True, eq=False)
+class CfarDetection:
+    """A CFAR detector's threshold for every cell, and the indices of the cells above theirs, in
+    order (ADR 0697)."""
+
+    thresholds: NDArray[np.float64]
+    detections: NDArray[np.int64]
+
+
+def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
+    """Cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)`` times the sum of its
+    ``N`` training cells, up to ``train`` on each side beyond ``guard`` guard cells, those inside
+    the record (conventions: Cell-averaging CFAR; ADR 0697)."""
+    g = count(guard, "guard")
+    t = count(train, "train")
+    if t < 1:
+        raise ValueError("train must be at least 1")
+    p = real(pfa, "pfa")
+    if not 0 < p < 1:
+        raise ValueError("pfa must be in (0, 1)")
+    x = _vector(power, "power")
+    if np.iscomplexobj(x):
+        raise ValueError("power must be real")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("power must be finite")
+    if np.any(x < 0):
+        raise ValueError("power must be non-negative")
+    size = x.size
+    if size < 2 * (g + t) + 1:
+        raise ValueError("power must have at least 2 (guard + train) + 1 cells")
+    # past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
+    # comparisons are made there and the thresholds scaled back, exactly (ADR 0697)
+    top = float(np.max(x))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    if abs(e) <= 200:
+        e = 0
+    y = np.ldexp(x, -e)
+    thresholds = np.empty(size)
+    for n in range(size):
+        left = y[max(n - g - t, 0) : max(n - g, 0)]
+        right = y[n + g + 1 : n + g + t + 1]
+        k = math.expm1(-math.log(p) / (left.size + right.size))
+        thresholds[n] = k * (float(np.sum(left)) + float(np.sum(right)))
+    detections = np.flatnonzero(y > thresholds).astype(np.int64)
+    return CfarDetection(np.ldexp(thresholds, e), detections)
+
+
 def dc_blocker(samples: ArrayLike, pole: float) -> NDArray[np.complex128] | NDArray[np.float64]:
     """The one-pole, one-zero DC blocker ``y[n] = (x[n] - x[n-1]) + pole y[n-1]`` from rest
     (conventions: DC blocker; ADR 0236)."""

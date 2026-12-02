@@ -75,6 +75,8 @@ Updated with every chunk of work. Dates are absolute.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
      only speed.
+   - Cell-averaging CFAR is built (ADR 0697). Other CFAR variants (greatest-of, smallest-of,
+     ordered-statistic) and 2-D CFAR are candidates.
 
 ## Built
 
@@ -5380,6 +5382,12 @@ Updated with every chunk of work. Dates are absolute.
   are kept. No code change.
   Python 13794 passed, 2 skipped; .NET 11852 passed; conformance 8775/8775 in both. Version
   2026.12.2.13.
+- **Cell-averaging CFAR** (2026-12-02, [ADR 0697](adr/0697-ca-cfar.md)): `ca_cfar` /
+  `Dsp.CaCfar` give each cell's threshold `expm1(−ln(pfa)/N)·S` from its training cells inside
+  the record, and the indices of the cells above theirs. Past `2^±200` the power is taken at a
+  power-of-2 scale. Tests and mutants in both languages; 15 vectors.
+  Python 13829 passed, 2 skipped; .NET 11885 passed; conformance 8790/8790 in both. Version
+  2026.12.2.14.
 
 ## Not built
 

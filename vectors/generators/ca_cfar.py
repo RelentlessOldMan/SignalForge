@@ -1,0 +1,105 @@
+"""Writes vectors/cases/ca_cfar.json, stdlib only.
+
+Cell-averaging CFAR (conventions: Cell-averaging CFAR; ADR 0697): for each cell, the training
+cells up to `train` on each side beyond `guard` guard cells, those inside the record; with N of
+them summing to S (exact, in rationals, from dyadic powers), the threshold is
+expm1(-ln(pfa) / N) * S in float, and the cell is detected when its power is above it. The
+hand cases take pfa = 1/16, where 16^(1/N) - 1 is 1 at N = 4 and 3 at N = 2, and are checked
+against hand values.
+
+Run from the repo root: python vectors/generators/ca_cfar.py [--check]
+With --check it writes nothing and exits 1 unless the file matches what it would write.
+"""
+
+import json
+import math
+import pathlib
+import sys
+from fractions import Fraction as Fr
+
+TOL = {"abs": 0.0, "rel": 1e-14}
+cases = []
+
+
+def cfar(x, guard, train, pfa):
+    q = [Fr(v) for v in x]
+    thresholds, detections = [], []
+    for n in range(len(q)):
+        cells = q[max(n - guard - train, 0):max(n - guard, 0)] + q[n + guard + 1:n + guard + train + 1]
+        t = math.expm1(-math.log(pfa) / len(cells)) * sum(cells, Fr(0))
+        thresholds.append(float(t))
+        if q[n] > Fr(t):
+            detections.append(n)
+    return thresholds, detections
+
+
+def add(cid, x, guard, train, pfa, why, shift=0):
+    thresholds, detections = cfar(x, guard, train, pfa)
+    expected = {"thresholds": [math.ldexp(v, shift) for v in thresholds], "detections": detections}
+    cases.append({"id": f"ca_cfar.{cid}", "op": "ca_cfar",
+                  "args": {"power": [math.ldexp(v, shift) for v in x], "guard": guard,
+                           "train": train, "pfa": pfa},
+                  "expected": expected, "tol": TOL, "source": why})
+    return thresholds, detections
+
+
+t, d = add("one_target", [1.0, 1.0, 1.0, 1.0, 9.0, 1.0, 1.0, 1.0, 1.0], 0, 2, 1 / 16,
+           "pfa = 1/16: at N = 4 the threshold is the training sum, at N = 3 (cells 1 and 7) "
+           "(16^(1/3) - 1) S, at N = 2 (the ends) 3 S; the 9 is above its 4")
+assert abs(t[4] - 4) < 1e-15 and abs(t[2] - 12) < 1e-14 and abs(t[0] - 6) < 1e-14, t
+assert d == [4], d
+t, d = add("guard_cells", [1.0, 1.0, 1.0, 8.0, 8.0, 1.0, 1.0, 1.0], 1, 2, 1 / 16,
+           "a two-cell target: with a guard cell each 8 trains on four 1s, so 8 > 4")
+assert abs(t[3] - 4) < 1e-15 and abs(t[4] - 4) < 1e-15 and d == [3, 4], (t, d)
+t, d = add("shortest", [1.0, 2.0, 0.5, 1.0, 1.0], 0, 2, 1 / 16,
+           "the shortest record for train 2: pfa = 1/16, so 3 S at the ends (N = 2), "
+           "S at the middle (N = 4)")
+assert abs(t[0] - 7.5) < 1e-14 and abs(t[2] - 5) < 1e-14 and d == [], (t, d)
+add("mixed", [0.25, 1.5, 3.0, 0.75, 0.5, 0.125, 6.0, 2.25, 0.375, 2.5, 1.25, 0.75, 0.0, 1.5],
+    1, 3, 0.01, "fourteen dyadic powers, guard 1, train 3, pfa 0.01")
+add("zeros", [0.0] * 5, 0, 2, 0.5, "all zero: every threshold 0 and nothing above it")
+t, d = add("huge", [3.0, 2.0, 3.0, 2.0, 12.0, 2.0, 3.0, 2.0, 3.0], 0, 2, 0.5,
+           "dyadic powers times 2^1020: the training sums are past the doubles, the thresholds "
+           "are not; the unscaled thresholds times 2^1020 (ADR 0697)", shift=1020)
+# by hand: 3 > (sqrt 2 - 1) 5 at the ends and 12 > (2^(1/4) - 1) 10 at the middle
+assert d == [0, 4, 8], d
+add("tiny", [3.0, 2.0, 3.0, 2.0, 12.0, 2.0, 3.0, 2.0, 3.0], 0, 2, 0.5,
+    "the same powers times 2^-1000 (ADR 0697)", shift=-1000)
+
+t, d = add("subnormal", [5.0, 5.0, 5.0, 5.0, 4.0, 5.0, 6.0, 5.0, 5.0], 0, 2, 0.5,
+           "integer multiples of 2^-1074: each cell is above its threshold, (2^(1/4) - 1) 21 = 3.97 "
+           "at cell 4; unscaled, that threshold would round to 4 (ADR 0697)", shift=-1074)
+assert d == list(range(9)), d
+
+def err(cid, why, **args):
+    base = {"power": [1.0] * 5, "guard": 0, "train": 2, "pfa": 0.1}
+    base.update(args)
+    cases.append({"id": f"ca_cfar.{cid}", "op": "ca_cfar", "args": base,
+                  "error": "invalid_argument", "source": why})
+
+
+err("guard_negative", "guard must be non-negative", guard=-1)
+err("train_zero", "train must be at least 1", train=0)
+err("pfa_zero", "pfa must be in (0, 1)", pfa=0.0)
+err("pfa_one", "pfa must be in (0, 1)", pfa=1.0)
+err("too_short", "2 (guard + train) + 1 = 7 cells needed", guard=1)
+err("negative", "power must be non-negative", power=[1.0, -1.0, 1.0, 1.0, 1.0])
+err("inf", "power must be finite", power=[1.0, "inf", 1.0, 1.0, 1.0])
+
+doc = {
+    "schema": 1,
+    "suite": "ca_cfar",
+    "description": "Cell-averaging CFAR (conventions: Cell-averaging CFAR; ADR 0697).",
+    "cases": cases,
+}
+out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "ca_cfar.json"
+lines = ",\n".join("    " + json.dumps(c) for c in cases)
+head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, indent=2)[:-2]
+text = head + ',\n  "cases": [\n' + lines + "\n  ]\n}\n"
+if "--check" in sys.argv[1:]:
+    if json.loads(out.read_text(encoding="utf-8")) != json.loads(text):
+        sys.exit(f"{out} is out of date: run python vectors/generators/ca_cfar.py")
+    print(f"{out} is up to date")
+    sys.exit(0)
+out.write_text(text, encoding="utf-8", newline="\n")
+print(f"wrote {out} ({len(cases)} cases)")
