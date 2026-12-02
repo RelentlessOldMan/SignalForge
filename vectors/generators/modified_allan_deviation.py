@@ -52,6 +52,23 @@ add("mixed", [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25,
     1e-2, [4, 1, 2, 3], "thirteen arbitrary dyadic samples; m = 4 has three terms (M - 3m + 2)")
 add("edge", [0.5, -0.25, 1.0, 0.75, -1.0], 1.0, [2], "five samples, m = 2: 3m = M + 1, one term")
 
+MIXED = [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75, 0.0]
+
+
+def add_scaled(cid, shift, why):
+    """MIXED times 2^shift: every deviation is times 2^shift, so the expected values are the
+    unscaled exact ones times 2^shift; abs 0, so a deviation lost to 0 fails (ADR 0696)."""
+    e = add(cid, MIXED, 0.5, [1, 2, 4], why)
+    cases[-1]["args"]["fractional_frequency"] = [math.ldexp(v, shift) for v in MIXED]
+    e["deviations"] = [math.ldexp(v, shift) for v in e["deviations"]]
+    cases[-1]["tol"] = {"abs": 0.0, "rel": TOL["rel"]}
+
+
+add_scaled("mixed_huge", 1020, "thirteen dyadic samples times 2^1020: the squares are past the "
+           "doubles, the deviations are not (ADR 0696)")
+add_scaled("mixed_tiny", -1000, "thirteen dyadic samples times 2^-1000: the squares underflow, "
+           "the deviations do not (ADR 0696)")
+
 
 def err(cid, why, **args):
     base = {"fractional_frequency": [0.0, 1.0, 0.5, 2.0, 1.5], "sample_interval": 1.0,

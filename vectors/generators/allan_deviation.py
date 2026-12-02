@@ -51,6 +51,23 @@ add("offset", [1.0 + v / 2**30 for v in (3, -1, 4, 1, -5, 9, 2, -6, 5, 3, -5, 8)
     [2, 1, 6, 2], "a large offset with small dyadic wander, factors out of order and repeated")
 add("short", [0.25, -0.75], 10.0, [1], "two samples: one difference, sigma^2 = 1/2")
 
+MIXED = [0.25, -1.5, 3.0, 2.75, -0.5, 0.125, 1.0, -2.25, 0.375, 2.5, -1.25, 0.75, 0.0]
+
+
+def add_scaled(cid, shift, why):
+    """MIXED times 2^shift: every deviation is times 2^shift, so the expected values are the
+    unscaled exact ones times 2^shift; abs 0, so a deviation lost to 0 fails (ADR 0696)."""
+    e = add(cid, MIXED, 0.5, [1, 2, 4], why)
+    cases[-1]["args"]["fractional_frequency"] = [math.ldexp(v, shift) for v in MIXED]
+    e["deviations"] = [math.ldexp(v, shift) for v in e["deviations"]]
+    cases[-1]["tol"] = {"abs": 0.0, "rel": TOL["rel"]}
+
+
+add_scaled("mixed_huge", 1020, "thirteen dyadic samples times 2^1020: the squares are past the "
+           "doubles, the deviations are not (ADR 0696)")
+add_scaled("mixed_tiny", -1000, "thirteen dyadic samples times 2^-1000: the squares underflow, "
+           "the deviations do not (ADR 0696)")
+
 
 def err(cid, why, **args):
     base = {"fractional_frequency": [0.0, 1.0, 0.5, 2.0], "sample_interval": 1.0,

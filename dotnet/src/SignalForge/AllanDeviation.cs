@@ -37,6 +37,9 @@ public static partial class Measurements
             if (m < 1 || m > size / 2)
                 throw new ArgumentException("each averaging factor m must be at least 1 with 2m <= N", nameof(averagingFactors));
         }
+        // past 2^±200 the samples are taken at a power-of-2 scale, so no square leaves the
+        // doubles, and the deviations are scaled back, exactly (ADR 0696)
+        double[] y = ScaledPast200(fractionalFrequency, out int exponent);
         var taus = new double[averagingFactors.Length];
         var deviations = new double[averagingFactors.Length];
         for (int f = 0; f < averagingFactors.Length; f++)
@@ -47,7 +50,7 @@ public static partial class Measurements
             {
                 double s = 0;
                 for (int i = k; i < k + m; i++)
-                    s += fractionalFrequency[i];
+                    s += y[i];
                 means[k] = s / m;
             }
             int terms = size - (2 * m) + 1;
@@ -58,7 +61,7 @@ public static partial class Measurements
                 sum += d * d;
             }
             taus[f] = m * sampleInterval;
-            deviations[f] = Math.Sqrt(sum / (2.0 * terms));
+            deviations[f] = Math.ScaleB(Math.Sqrt(sum / (2.0 * terms)), exponent);
         }
         return new AllanDeviation(taus, deviations);
     }
@@ -93,6 +96,9 @@ public static partial class Measurements
             if (m < 1 || m > (size + 1) / 3)
                 throw new ArgumentException("each averaging factor m must be at least 1 with 3m <= N + 1", nameof(averagingFactors));
         }
+        // past 2^±200 the samples are taken at a power-of-2 scale, so no square leaves the
+        // doubles, and the deviations are scaled back, exactly (ADR 0696)
+        double[] y = ScaledPast200(fractionalFrequency, out int exponent);
         var taus = new double[averagingFactors.Length];
         var deviations = new double[averagingFactors.Length];
         for (int f = 0; f < averagingFactors.Length; f++)
@@ -103,7 +109,7 @@ public static partial class Measurements
             {
                 double s = 0;
                 for (int i = k; i < k + m; i++)
-                    s += fractionalFrequency[i];
+                    s += y[i];
                 means[k] = s / m;
             }
             var d = new double[size - (2 * m) + 1];
@@ -119,7 +125,7 @@ public static partial class Measurements
                 sum += s * s;
             }
             taus[f] = m * sampleInterval;
-            deviations[f] = Math.Sqrt(sum / (2.0 * m * m * terms));
+            deviations[f] = Math.ScaleB(Math.Sqrt(sum / (2.0 * m * m * terms)), exponent);
         }
         return new AllanDeviation(taus, deviations);
     }
@@ -154,6 +160,9 @@ public static partial class Measurements
             if (m < 1 || m > size / 3)
                 throw new ArgumentException("each averaging factor m must be at least 1 with 3m <= N", nameof(averagingFactors));
         }
+        // past 2^±200 the samples are taken at a power-of-2 scale, so no square leaves the
+        // doubles, and the deviations are scaled back, exactly (ADR 0696)
+        double[] y = ScaledPast200(fractionalFrequency, out int exponent);
         var taus = new double[averagingFactors.Length];
         var deviations = new double[averagingFactors.Length];
         for (int f = 0; f < averagingFactors.Length; f++)
@@ -164,7 +173,7 @@ public static partial class Measurements
             {
                 double s = 0;
                 for (int i = k; i < k + m; i++)
-                    s += fractionalFrequency[i];
+                    s += y[i];
                 means[k] = s / m;
             }
             int terms = size - (3 * m) + 1;
@@ -175,9 +184,23 @@ public static partial class Measurements
                 sum += d * d;
             }
             taus[f] = m * sampleInterval;
-            deviations[f] = Math.Sqrt(sum / (6.0 * terms));
+            deviations[f] = Math.ScaleB(Math.Sqrt(sum / (6.0 * terms)), exponent);
         }
         return new AllanDeviation(taus, deviations);
+    }
+
+    private static double[] ScaledPast200(ReadOnlySpan<double> samples, out int exponent)
+    {
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        exponent = top > 0 ? Math.ILogB(top) : 0;
+        if (Math.Abs(exponent) <= 200)
+            exponent = 0;
+        var y = new double[samples.Length];
+        for (int i = 0; i < y.Length; i++)
+            y[i] = Math.ScaleB(samples[i], -exponent);
+        return y;
     }
 
     /// <summary>The time deviation <c>(τ/√3)·MDEV(τ)</c> in seconds for each averaging factor

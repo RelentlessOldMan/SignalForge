@@ -51,9 +51,8 @@ Updated with every chunk of work. Dates are absolute.
      `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
      Cronbach's alpha and ICC(3,1) are fixed (ADR 0693), and the spectral moments and shape
      with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
-     - NaN where the result is finite or `±∞` (SVD entropy and Fisher information are fixed:
-       ADR 0695): the Allan, modified Allan,
-       Hadamard and time deviations (`drift`); `decimate`, `resample`, `vocoder`,
+     - NaN where the result is finite or `±∞` (SVD entropy and Fisher information are fixed,
+       ADR 0695, and the Allan-family deviations, ADR 0696): `decimate`, `resample`, `vocoder`,
        `memory_polynomial`, `saleh_amplifier` and `goertzel` (`goertzel_big`).
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
        are unlikely, so this is lowest).
@@ -5366,6 +5365,13 @@ Updated with every chunk of work. Dates are absolute.
   power-of-2 scale, exactly. Tests and mutants in both languages; 4 vectors.
   Python 13775 passed, 2 skipped; .NET 11833 passed; conformance 8767/8767 in both. Version
   2026.12.2.11.
+- **The Allan-family deviations at any scale** (2026-12-02,
+  [ADR 0696](adr/0696-allan-family-scaled.md)): with samples near `2^1023`, the Allan, modified
+  Allan, Hadamard and time deviations were `∞` or NaN, and near `2^−1000` they were 0, in both
+  languages. Past `2^±200` the samples are now taken at a power-of-2 scale and the deviations
+  scaled back, exactly. Tests and mutants in both languages; 8 vectors.
+  Python 13794 passed, 2 skipped; .NET 11852 passed; conformance 8775/8775 in both. Version
+  2026.12.2.12.
 
 ## Not built
 

@@ -330,13 +330,17 @@ def allan_deviation(
     size = y.shape[0]
     if any(m < 1 or 2 * m > size for m in factors):
         raise ValueError("each averaging factor m must be at least 1 with 2 m <= len")
+    # past 2^±200 the samples are taken at a power-of-2 scale, so no square leaves the doubles,
+    # and the deviations are scaled back, exactly (ADR 0696)
+    e = spectral._exponent_past_200(y)
+    y = np.ldexp(y, -e)
     deviations = np.empty(len(factors))
     for i, m in enumerate(factors):
         means = np.lib.stride_tricks.sliding_window_view(y, m).mean(axis=1)
         d = means[m:] - means[: size - 2 * m + 1]
         deviations[i] = math.sqrt(float(np.sum(d * d)) / (2 * (size - 2 * m + 1)))
     taus = np.array(factors, dtype=np.float64) * tau0
-    return AllanDeviation(taus, deviations)
+    return AllanDeviation(taus, np.ldexp(deviations, e))
 
 
 def modified_allan_deviation(
@@ -362,6 +366,10 @@ def modified_allan_deviation(
     size = y.shape[0]
     if any(m < 1 or 3 * m > size + 1 for m in factors):
         raise ValueError("each averaging factor m must be at least 1 with 3 m <= len + 1")
+    # past 2^±200 the samples are taken at a power-of-2 scale, so no square leaves the doubles,
+    # and the deviations are scaled back, exactly (ADR 0696)
+    e = spectral._exponent_past_200(y)
+    y = np.ldexp(y, -e)
     deviations = np.empty(len(factors))
     view = np.lib.stride_tricks.sliding_window_view
     for i, m in enumerate(factors):
@@ -370,7 +378,7 @@ def modified_allan_deviation(
         s = view(d, m).sum(axis=1)
         deviations[i] = math.sqrt(float(np.sum(s * s)) / (2 * m * m * (size - 3 * m + 2)))
     taus = np.array(factors, dtype=np.float64) * tau0
-    return AllanDeviation(taus, deviations)
+    return AllanDeviation(taus, np.ldexp(deviations, e))
 
 
 def hadamard_deviation(
@@ -396,6 +404,10 @@ def hadamard_deviation(
     size = y.shape[0]
     if any(m < 1 or 3 * m > size for m in factors):
         raise ValueError("each averaging factor m must be at least 1 with 3 m <= len")
+    # past 2^±200 the samples are taken at a power-of-2 scale, so no square leaves the doubles,
+    # and the deviations are scaled back, exactly (ADR 0696)
+    e = spectral._exponent_past_200(y)
+    y = np.ldexp(y, -e)
     deviations = np.empty(len(factors))
     for i, m in enumerate(factors):
         means = np.lib.stride_tricks.sliding_window_view(y, m).mean(axis=1)
@@ -403,7 +415,7 @@ def hadamard_deviation(
         d = (means[2 * m :] - means[m : m + terms]) - (means[m : m + terms] - means[:terms])
         deviations[i] = math.sqrt(float(np.sum(d * d)) / (6 * terms))
     taus = np.array(factors, dtype=np.float64) * tau0
-    return AllanDeviation(taus, deviations)
+    return AllanDeviation(taus, np.ldexp(deviations, e))
 
 
 def higuchi_dimension(samples: ArrayLike, k_max: int) -> float:

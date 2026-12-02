@@ -203,19 +203,21 @@ rule for code not written yet.
   `y[k … k+m−1]`, `σ² = Σ_{j=0}^{M−2m} (ȳ_{j+m} − ȳ_j)² / (2(M − 2m + 1))`, `τ = m·τ₀`. Gives
   `AllanDeviation(taus, deviations)` in the factors' order. Real, finite, `M ≥ 2`; finite
   positive `sample_interval`; non-empty integer factors with `1 ≤ m` and `2m ≤ M`.
+  When the largest `|y|` has an exponent `e` with `|e| > 200`, `y` is taken times `2^−e` and
+  the deviations times `2^e`, exactly ([ADR 0696](adr/0696-allan-family-scaled.md)).
   **(implemented)**
 - **Modified Allan deviation** ([ADR 0328](adr/0328-modified-allan-deviation.md);
   `modified_allan_deviation(fractional_frequency, sample_interval, averaging_factors)`, C#
   `Measurements.ModifiedAllanDeviation`): `ȳ_k` as for the Allan deviation, `d_i = ȳ_{i+m} −
   ȳ_i`, `S_j = Σ_{i=j}^{j+m−1} d_i` for `j = 0 … M−3m+1`, `σ² = Σ S_j² / (2m²(M − 3m + 2))`,
-  `τ = m·τ₀`. Gives `AllanDeviation(taus, deviations)`. Rules as the Allan deviation but
-  `3m ≤ M + 1`. **(implemented)**
+  `τ = m·τ₀`. Gives `AllanDeviation(taus, deviations)`. Rules and scaling as the Allan
+  deviation, but `3m ≤ M + 1`. **(implemented)**
 - **Hadamard deviation** ([ADR 0329](adr/0329-hadamard-deviation.md);
   `hadamard_deviation(fractional_frequency, sample_interval, averaging_factors)`, C#
   `Measurements.HadamardDeviation`): overlapping; `ȳ_k` as for the Allan deviation,
   `σ² = Σ_{j=0}^{M−3m} ((ȳ_{j+2m} − ȳ_{j+m}) − (ȳ_{j+m} − ȳ_j))² / (6(M − 3m + 1))`,
-  `τ = m·τ₀`. Gives `AllanDeviation(taus, deviations)`. Rules as the Allan deviation but
-  `3m ≤ M`. **(implemented)**
+  `τ = m·τ₀`. Gives `AllanDeviation(taus, deviations)`. Rules and scaling as the Allan
+  deviation, but `3m ≤ M`. **(implemented)**
 - **Higuchi fractal dimension** ([ADR 0330](adr/0330-higuchi-dimension.md);
   `higuchi_dimension(samples, k_max)`, C# `Measurements.HiguchiDimension`): for `k = 1 … k_max`,
   starts `m < k`, `n_m = floor((N−1−m)/k)`, `L_m(k) = Σ_{i=1}^{n_m} |x[m+ik] − x[m+(i−1)k]| ·
