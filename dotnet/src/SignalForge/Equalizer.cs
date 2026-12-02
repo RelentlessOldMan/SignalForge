@@ -75,6 +75,33 @@ public static partial class Dsp
     private static double[][] EqSection(double b0, double b1, double b2, double a0, double a1, double a2) =>
         Usable([[b0 / a0, b1 / a0, b2 / a0, 1.0, a1 / a0, a2 / a0]]);
 
+    /// <summary>Notch section: 0 at <paramref name="frequency"/>, unity at DC and fs/2
+    /// (conventions: Notch and peak filters; ADR 0698).</summary>
+    /// <param name="frequency">The notch, Hz, above 0 and below half the sample rate.</param>
+    /// <param name="q">The quality factor, finite and positive.</param>
+    /// <param name="sampleRate">The sample rate, Hz, finite and positive.</param>
+    /// <returns>One second-order section <c>[b0, b1, b2, 1, a1, a2]</c>.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[][] NotchFilter(double frequency, double q, double sampleRate)
+    {
+        (_, double c, double al, _) = EqTerms(frequency, 0.0, q, sampleRate);
+        return EqSection(1.0, -2 * c, 1.0, 1 + al, -2 * c, 1 - al);
+    }
+
+    /// <summary>Peak (band-pass) section: unity at <paramref name="frequency"/>, 0 at DC and
+    /// fs/2; the notch's complement (conventions: Notch and peak filters; ADR 0698). Not
+    /// <see cref="PeakingEq"/>, which boosts or cuts.</summary>
+    /// <param name="frequency">The centre, Hz, above 0 and below half the sample rate.</param>
+    /// <param name="q">The quality factor, finite and positive.</param>
+    /// <param name="sampleRate">The sample rate, Hz, finite and positive.</param>
+    /// <returns>One second-order section <c>[b0, b1, b2, 1, a1, a2]</c>.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[][] PeakFilter(double frequency, double q, double sampleRate)
+    {
+        (_, double c, double al, _) = EqTerms(frequency, 0.0, q, sampleRate);
+        return EqSection(al, 0.0, -al, 1 + al, -2 * c, 1 - al);
+    }
+
     /// <summary>Tilt EQ section: <c>−gainDb/2</c> at DC, <c>+gainDb/2</c> at fs/2, unity at
     /// <paramref name="frequency"/> (conventions: Tilt EQ; ADR 0283).</summary>
     /// <param name="frequency">The pivot, Hz, above 0 and below half the sample rate.</param>

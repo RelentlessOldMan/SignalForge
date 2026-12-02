@@ -4015,6 +4015,16 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   Gain `A²` at DC (low shelf), fs/2 (high shelf) or `w0` (peaking), 1 at the other end(s).
   `0 < frequency < fs/2`, finite `q > 0`, finite `gain_db` with `A` finite (a `gain_db` past
   about 12330 overflows it and is `invalid_argument`). **(implemented)**
+- **Notch and peak filters** (`notch_filter`, `peak_filter`, each `(frequency, q, sample_rate)`,
+  C# `Dsp.NotchFilter`, `Dsp.PeakFilter`, [ADR 0698](adr/0698-notch-peak.md)): one section with
+  `a0 = 1`, from `w0`, `c` and `α` as for shelving and peaking EQ: the bilinear transforms of
+  `(s² + 1)/(s² + s/q + 1)` and `(s/q)/(s² + s/q + 1)`, prewarped to `w0`. Notch
+  `b = [1, −2c, 1]`, peak `b = [α, 0, −α]`, both with `a = [1 + α, −2c, 1 − α]`, all divided by
+  `1 + α`. The notch is 0 at `w0` and 1 at DC and fs/2; the peak is 1 at `w0` and 0 at DC and
+  fs/2; they sum to 1 at every frequency, and both are `1/√2` in magnitude at
+  `ω = acos(c/√(1 + α²)) ± atan α`. `0 < frequency < fs/2`, finite `q > 0`; a `q` so large (or a
+  `frequency` so near 0 or fs/2) that the poles round onto the unit circle is
+  `invalid_argument`, as for the IIR designs. **(implemented)**
 - **Tilt EQ** (`tilt_eq(frequency, gain_db, sample_rate)`, C# `Dsp.TiltEq`,
   [ADR 0283](adr/0283-tilt-eq.md)): one section `[b0, b1, 0, 1, a1, 0]` from
   `H(s) = (T·s + 1)/(s + T)`, `T = 10^(gain_db/40)`: with `t = tan(π·(frequency/fs))`,

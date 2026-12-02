@@ -140,9 +140,11 @@ from .dsp import (
     multitap_delay,
     noise_gate,
     normalize_peak,
+    notch_filter,
     octave_down,
     octave_up,
     pan,
+    peak_filter,
     peak_hold,
     peaking_eq,
     phaser,
@@ -820,7 +822,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.2.14"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.2.16"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1349,6 +1351,7 @@ __all__ = [
     "noise_gate",
     "noise_power_ratio",
     "normalize_peak",
+    "notch_filter",
     "number_needed_to_treat",
     "occupied_bandwidth",
     "ochiai_coefficient",
@@ -1364,6 +1367,7 @@ __all__ = [
     "pan",
     "patil_taillie_diversity",
     "pattern_difference",
+    "peak_filter",
     "peak_hold",
     "peak_widths",
     "peaking_eq",

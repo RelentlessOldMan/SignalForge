@@ -670,6 +670,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "low_shelf": dsp.low_shelf,
     "high_shelf": dsp.high_shelf,
     "peaking_eq": dsp.peaking_eq,
+    "notch_filter": dsp.notch_filter,
+    "peak_filter": dsp.peak_filter,
     "tilt_eq": dsp.tilt_eq,
     "bessel_highpass": dsp.bessel_highpass,
     "bessel_bandpass": dsp.bessel_bandpass,

@@ -1764,6 +1764,21 @@ def high_shelf(
     )
 
 
+def notch_filter(frequency: float, q: float, sample_rate: float) -> NDArray[np.float64]:
+    """Notch section: 0 at ``frequency``, unity at DC and fs/2 (conventions: Notch and peak
+    filters; ADR 0698)."""
+    _, c, al, _ = _eq_terms(frequency, 0.0, q, sample_rate)
+    return _eq_section(1.0, -2 * c, 1.0, 1 + al, -2 * c, 1 - al)
+
+
+def peak_filter(frequency: float, q: float, sample_rate: float) -> NDArray[np.float64]:
+    """Peak (band-pass) section: unity at ``frequency``, 0 at DC and fs/2; the notch's
+    complement (conventions: Notch and peak filters; ADR 0698). Not ``peaking_eq``, which
+    boosts or cuts."""
+    _, c, al, _ = _eq_terms(frequency, 0.0, q, sample_rate)
+    return _eq_section(al, 0.0, -al, 1 + al, -2 * c, 1 - al)
+
+
 def tilt_eq(frequency: float, gain_db: float, sample_rate: float) -> NDArray[np.float64]:
     """Tilt EQ section: ``-gain_db/2`` at DC, ``+gain_db/2`` at fs/2, unity at ``frequency``
     (conventions: Tilt EQ; ADR 0283)."""

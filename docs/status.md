@@ -77,6 +77,7 @@ Updated with every chunk of work. Dates are absolute.
      only speed.
    - Cell-averaging CFAR is built (ADR 0697). Other CFAR variants (greatest-of, smallest-of,
      ordered-statistic) and 2-D CFAR are candidates.
+   - Notch and peak (band-pass) biquads are built (ADR 0698).
 
 ## Built
 
@@ -5388,6 +5389,12 @@ Updated with every chunk of work. Dates are absolute.
   power-of-2 scale. Tests and mutants in both languages; 15 vectors.
   Python 13829 passed, 2 skipped; .NET 11885 passed; conformance 8790/8790 in both. Version
   2026.12.2.14.
+- **Notch and peak filters** (2026-12-02, [ADR 0698](adr/0698-notch-peak.md)): `notch_filter`
+  and `peak_filter` / `Dsp.NotchFilter` and `Dsp.PeakFilter` give one section each, the
+  bilinear transforms of `(s² + 1)/(s² + s/q + 1)` and `(s/q)/(s² + s/q + 1)`, prewarped to the
+  centre. Tests and mutants in both languages; 22 vectors.
+  Python 13874 passed, 2 skipped; .NET 11922 passed; conformance 8812/8812 in both. Version
+  2026.12.2.16.
 
 ## Not built
 
