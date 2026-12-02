@@ -77,6 +77,23 @@ public class CaCfarTests
         Assert.Empty(r.Detections);
     }
 
+    [Fact]
+    public void TinyPfaGivesHugeThresholdsWhileTheyFit()
+    {
+        // one training cell at the ends: 1/pfa - 1 = 1e300; two in the middle: 2 (1e150 - 1)
+        CfarDetection r = Dsp.CaCfar([1.0, 1.0, 1.0], 0, 1, 1e-300);
+        double[] expected = [1e300, 2e150, 1e300];
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(expected[i], r.Thresholds[i], expected[i] * 1e-13);
+    }
+
+    [Fact]
+    public void PfaWhoseMultiplierPassesTheDoublesThrows()
+    {
+        var e = Assert.Throws<ArgumentOutOfRangeException>(() => Dsp.CaCfar([1.0, 1.0, 1.0], 0, 1, 1e-320));
+        Assert.Equal("pfa", e.ParamName);
+    }
+
     [Theory]
     [InlineData(-1, 2, 0.1, 5, 1.0)]
     [InlineData(0, 0, 0.1, 5, 1.0)]

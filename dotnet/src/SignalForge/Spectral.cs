@@ -1731,6 +1731,7 @@ public static partial class Spectral
     {
         double u = Math.Exp(x);
         if (u == 1) return x;
+        if (double.IsPositiveInfinity(u)) return u;
         double um1 = u - 1;
         return um1 == -1 ? -1 : um1 * x / Math.Log(u);
     }

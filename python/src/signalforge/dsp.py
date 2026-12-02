@@ -2648,7 +2648,12 @@ def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetecti
     for n in range(size):
         left = y[max(n - g - t, 0) : max(n - g, 0)]
         right = y[n + g + 1 : n + g + t + 1]
-        k = math.expm1(-math.log(p) / (left.size + right.size))
+        try:
+            k = math.expm1(-math.log(p) / (left.size + right.size))
+        except OverflowError:
+            raise ValueError(
+                "pfa is too small: the threshold multiplier passes the doubles"
+            ) from None
         thresholds[n] = k * (float(np.sum(left)) + float(np.sum(right)))
     detections = np.flatnonzero(y > thresholds).astype(np.int64)
     return CfarDetection(np.ldexp(thresholds, e), detections)

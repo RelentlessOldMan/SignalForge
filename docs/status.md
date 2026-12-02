@@ -53,6 +53,11 @@ Updated with every chunk of work. Dates are absolute.
      with a PSD near `2^1023` (ADR 0694). Leads still to check, worst first:
      - `fleiss_kappa` with counts near `2^1023` overflows its squares (whole counts that large
        are unlikely, so this is lowest).
+     - C#'s `Spectral.ExpM1` gave NaN past `exp`'s range until 2026-12-02 (now `+∞`). Its
+       other callers (the Hill, Rényi, Tsallis, Patil–Taillie and Sharma–Mittal diversities,
+       Alatalo's evenness, the μ-law expander, the channel's fading sum, time weighting and the
+       Lomb–Scargle false-alarm forms) may have given NaN where Python gives `inf` or raises:
+       probe each with arguments that push `expm1` past 709.
      - `spectral_flatness` of a flat PSD at `2^±500` is 1 ± a few ulps, above 1 on one side;
        rounding in the geometric mean, cosmetic unless a caller relies on flatness ≤ 1.
      Flagged but expected: outputs really past the doubles (filters, transforms, levels), ops
@@ -5401,6 +5406,12 @@ Updated with every chunk of work. Dates are absolute.
   probability `pfa` at every cell. Tests and mutants in both languages; 15 vectors.
   Python 13905 passed, 2 skipped; .NET 11953 passed; conformance 8827/8827 in both. Version
   2026.12.2.17.
+- **CA-CFAR's tiny `pfa`** (2026-12-02, amendment to [ADR 0697](adr/0697-ca-cfar.md)): a `pfa`
+  whose multiplier passes the doubles raised `OverflowError` in Python and gave NaN thresholds
+  in C#; it is now `invalid_argument` in both, and C#'s `Spectral.ExpM1` gives `+∞` past the
+  doubles instead of NaN. Tests and mutants in both languages; 1 vector.
+  Python 13908 passed, 2 skipped; .NET 11956 passed; conformance 8828/8828 in both. Version
+  2026.12.2.18.
 
 ## Not built
 

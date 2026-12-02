@@ -69,6 +69,12 @@ def test_all_zero_power_detects_nothing() -> None:
     assert r.detections.size == 0
 
 
+def test_tiny_pfa_gives_huge_thresholds_while_they_fit() -> None:
+    # one training cell at the ends: 1/pfa - 1 = 1e300; two in the middle: 2 (1e150 - 1)
+    r = sf.ca_cfar([1.0] * 3, 0, 1, 1e-300)
+    np.testing.assert_allclose(r.thresholds, [1e300, 2e150, 1e300], rtol=1e-13)
+
+
 @pytest.mark.parametrize(
     ("power", "guard", "train", "pfa"),
     [
@@ -83,6 +89,7 @@ def test_all_zero_power_detects_nothing() -> None:
         ([1.0, math.inf, 1.0, 1.0, 1.0], 0, 2, 0.1),
         ([1.0 + 1j] * 5, 0, 2, 0.1),
         ([[1.0] * 5], 0, 2, 0.1),
+        ([1.0] * 3, 0, 1, 1e-320),
     ],
 )
 def test_bad_arguments_raise(power: list[float], guard: int, train: int, pfa: float) -> None:

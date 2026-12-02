@@ -17,6 +17,7 @@
     {"id": "ca_cfar.pfa_one", "op": "ca_cfar", "args": {"power": [1.0, 1.0, 1.0, 1.0, 1.0], "guard": 0, "train": 2, "pfa": 1.0}, "error": "invalid_argument", "source": "pfa must be in (0, 1)"},
     {"id": "ca_cfar.too_short", "op": "ca_cfar", "args": {"power": [1.0, 1.0, 1.0, 1.0, 1.0], "guard": 1, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "2 (guard + train) + 1 = 7 cells needed"},
     {"id": "ca_cfar.negative", "op": "ca_cfar", "args": {"power": [1.0, -1.0, 1.0, 1.0, 1.0], "guard": 0, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "power must be non-negative"},
-    {"id": "ca_cfar.inf", "op": "ca_cfar", "args": {"power": [1.0, "inf", 1.0, 1.0, 1.0], "guard": 0, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "power must be finite"}
+    {"id": "ca_cfar.inf", "op": "ca_cfar", "args": {"power": [1.0, "inf", 1.0, 1.0, 1.0], "guard": 0, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "power must be finite"},
+    {"id": "ca_cfar.pfa_tiny", "op": "ca_cfar", "args": {"power": [1.0, 1.0, 1.0], "guard": 0, "train": 1, "pfa": 1e-320}, "error": "invalid_argument", "source": "one training cell at the ends: 1/pfa - 1 passes the doubles"}
   ]
 }

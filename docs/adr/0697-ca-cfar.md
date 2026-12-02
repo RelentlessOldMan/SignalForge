@@ -46,3 +46,12 @@ can be tested against analytical values.
 - 15 vectors from a stdlib generator: sums in rationals, hand-checked detections. 7 of them are
   error cases.
 - Not built: other CFAR variants (greatest-of, smallest-of, ordered-statistic) and 2-D CFAR.
+
+## Amendment, 2026-12-02
+
+Found while building greatest-of CFAR: with one training cell, `pfa` below about `1e-308` makes
+`expm1(−ln(pfa)/N)` pass the doubles. Python's `math.expm1` raised `OverflowError` instead of
+`ValueError`, and C#'s `Spectral.ExpM1` gave NaN, from `∞·x/ln(∞)`, so the thresholds were NaN
+and nothing was detected. Such a `pfa` is now `invalid_argument` in both languages, and
+`Spectral.ExpM1` gives `+∞` when `exp` overflows. Tests (the error, and `pfa = 1e−300` still
+working), mutants in both languages, and one more error vector.

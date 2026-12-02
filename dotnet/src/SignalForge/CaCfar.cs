@@ -38,7 +38,10 @@ public static partial class Dsp
             for (int i = rightStart; i < rightEnd; i++)
                 right += y[i];
             int count = leftEnd - leftStart + (rightEnd - rightStart);
-            double threshold = Spectral.ExpM1(-Math.Log(pfa) / count) * (left + right);
+            double multiplier = Spectral.ExpM1(-Math.Log(pfa) / count);
+            if (double.IsInfinity(multiplier))
+                throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
+            double threshold = multiplier * (left + right);
             if (y[n] > threshold)
                 detections.Add(n);
             thresholds[n] = Math.ScaleB(threshold, exponent);

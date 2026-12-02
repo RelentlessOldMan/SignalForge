@@ -4153,7 +4153,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `≥ 0`, with at least `2·(guard + train) + 1` cells, so every cell has `N ≥ train`. When the
   largest power has an exponent `e` with `|e| > 200`, the sums and thresholds are taken with the
   power times `2^−e`, and the comparisons made there. The thresholds are then scaled back by
-  `2^e`, exactly, and `+∞` past the doubles. **(implemented)**
+  `2^e`, exactly, and `+∞` past the doubles. A `pfa` so small that `expm1(−ln(pfa)/N)` passes
+  the doubles at some cell is `invalid_argument`. **(implemented)**
 - **Ordered-statistic CFAR** (`os_cfar(power, guard, train, rank, pfa)`, C# `Dsp.OsCfar`,
   [ADR 0699](adr/0699-os-cfar.md)): the training cells of cell-averaging CFAR, `N` of them.
   The rank used is `k = ⌈rank·N/(2·train)⌉`, which is `rank` wherever both sides are full. The
