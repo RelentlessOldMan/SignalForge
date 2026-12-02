@@ -38,10 +38,6 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-   - Capon past the doubles (2026-12-01, found by the ADR 0683 probe): `capon_spectrum` of
-     samples at `2^±600` gives NaN, where the true power (`2^∓1200` times the unscaled one) is 0
-     or `+∞`. It is exact wherever the power is a double. Decide whether to return 0 and `+∞`
-     there, and check the eigenvector, MUSIC and min-norm pseudospectra the same way.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
 
@@ -5228,8 +5224,8 @@ Updated with every chunk of work. Dates are absolute.
   Welch and the spectrogram now scale the samples past `2^±200` as ADR 0655 does for
   cross-spectra; the plain multitaper estimate scales them as the adaptive one already did.
   Exact-scaling tests in both languages, and five vectors (three hand cases, two multitaper)
-  that failed before. The probe found the cross-spectra, AR PSDs, Blackman-Tukey and the F-test
-  already exact; Capon is a new lead.
+  that failed before. The probe found the cross-spectra, AR PSDs, Blackman-Tukey, the F-test and
+  Capon already exact. (The commit first called Capon a lead; its NaN was the probe's own 0/0.)
   Python 13628 passed, 2 skipped; .NET 11685 passed; conformance 8720/8720 in both. Version
   2026.12.1.23.
 
@@ -5336,6 +5332,9 @@ make them agree; the conventions entry says so. Closed 2026-12-01 rather than fi
   window of ±k% needs about `(300/k)²` errors to sit at 3σ (500 for ±15 %). The FSK tests first
   had about 200 errors and ±12 %, passed in Python and failed in C# with unbiased code; ten
   seeds showed no bias, and resizing fixed it.
+- 2026-12-01: A relative-error probe divides by the expected value, so where that value
+  underflows to 0 it reports NaN (0/0) for a correct result. Print the raw values before
+  recording a lead.
 - 2026-11-13: A statistic over many symbols is only as tight as its least-averaged part. An
   OFDM run's channel estimate comes from `P` preamble blocks and is shared by every data block,
   so its error does not average out over the data: a binomial or per-symbol sd understates the

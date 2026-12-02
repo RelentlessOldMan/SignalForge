@@ -15,8 +15,10 @@ of `2^200`. A probe of the other PSDs at those scales found:
   scaled by ADR 0662.
 - The cross-spectral density, coherence, H1 and H2 (ADR 0655), Blackman-Tukey (ADR 0681), the
   AR PSDs (ADRs 0680 and 0682) and the harmonic F-test: already exact.
-- Capon's power, in sample units squared with no `fs`, is exact wherever it is a double, and
-  NaN only where the true power is past them (samples at `2^±600`). Left as a lead.
+- Capon's power, in sample units squared with no `fs`, is already exact in both languages: 0
+  and `+∞` where the true power is past the doubles (samples at `2^∓600`), and the same
+  subnormals at `2^−530`. The probe first reported NaN there, but that came from its own
+  relative error, 0/0.
 
 ## Decision
 
