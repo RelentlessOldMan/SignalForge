@@ -486,9 +486,9 @@ def detrended_fluctuation(samples: ArrayLike, scales: Sequence[int]) -> Detrende
     ly = np.log(fluctuations)
     dx = lx - lx.mean()
     alpha = float(np.sum(dx * (ly - ly.mean())) / np.sum(dx * dx))
-    return DetrendedFluctuation(
-        np.array(sizes, dtype=np.int64), np.ldexp(fluctuations, shift), alpha
-    )
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0685)
+        back = np.ldexp(fluctuations, shift)
+    return DetrendedFluctuation(np.array(sizes, dtype=np.int64), back, alpha)
 
 
 def approximate_entropy(samples: ArrayLike, m: int, r: float) -> float:
@@ -1261,9 +1261,9 @@ def aggregated_variance(samples: ArrayLike, sizes: Sequence[int]) -> AggregatedV
     ly = np.log(values)
     dx = lx - lx.mean()
     beta = float(np.sum(dx * (ly - ly.mean())) / np.sum(dx * dx))
-    return AggregatedVariance(
-        np.array(s, dtype=np.int64), np.ldexp(values, 2 * shift), 1 + beta / 2
-    )
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0685)
+        back = np.ldexp(values, 2 * shift)
+    return AggregatedVariance(np.array(s, dtype=np.int64), back, 1 + beta / 2)
 
 
 def tsallis_entropy(samples: ArrayLike, q: float, bins: int = 16) -> float:
@@ -10464,7 +10464,8 @@ def teager_energy(samples: ArrayLike) -> NDArray[np.float64]:
     mid = x[1:-1]
     cross = x[:-2] * np.conj(x[2:])
     psi = mid.real * mid.real + mid.imag * mid.imag - cross.real
-    return np.asarray(np.ldexp(psi, 2 * shift), dtype=np.float64)
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0685)
+        return np.asarray(np.ldexp(psi, 2 * shift), dtype=np.float64)
 
 
 def gcc_phat(

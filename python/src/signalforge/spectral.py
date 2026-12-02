@@ -3742,7 +3742,8 @@ def analytic_signal(samples: ArrayLike) -> NDArray[np.complex128]:
     w[0] = 1.0
     z = np.fft.ifft(np.fft.fft(np.ldexp(x, -e)) * w)
     out = np.empty(n, dtype=np.complex128)
-    out.real, out.imag = np.ldexp(z.real, e), np.ldexp(z.imag, e)
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0685)
+        out.real, out.imag = np.ldexp(z.real, e), np.ldexp(z.imag, e)
     return out
 
 

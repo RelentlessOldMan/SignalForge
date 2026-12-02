@@ -38,12 +38,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Overflow warnings in `measurements.py`** (found 2026-12-02): the Python conformance run
-   prints NumPy's "overflow encountered in ldexp" at `measurements.py` lines 1265 and 10467 (a
-   `np.ldexp(…, 2 * shift)` scale back). Under warnings-as-errors that is an exception, as it
-   was for Welch (ADR 0683). Find the cases, confirm, and ignore overflow there if the `+∞` is
-   right.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5255,6 +5250,14 @@ Updated with every chunk of work. Dates are absolute.
   vectors from the defining sums.
   Python 13669 passed, 2 skipped; .NET 11727 passed; conformance 8734/8734 in both. Version
   2026.12.2.0.
+- **Scale-backs past the doubles without a warning** (2026-12-02,
+  [ADR 0685](adr/0685-scale-back-overflow.md)): Python's `aggregated_variance`,
+  `teager_energy`, `detrended_fluctuation` and `analytic_signal` raised NumPy's overflow warning
+  for a correct `±∞` result, an exception under warnings-as-errors. Three vectors did it; a grep
+  of every unguarded positive `np.ldexp` and probes found the other two. Overflow is now ignored
+  there. C# already gave `±∞`. Tests in both languages.
+  Python 13673 passed, 2 skipped; .NET 11731 passed; conformance 8734/8734 in both. Version
+  2026.12.2.1.
 
 ## Not built
 
