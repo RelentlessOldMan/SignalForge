@@ -43,6 +43,11 @@ bias, and the fold are all homogeneous, so they are unaffected.
 - Five vectors: Welch's median of three at `2^−600`, the zero-padded pair at `2^600`, the hand
   spectrogram (added unscaled too) at `2^−560`, and two plain multitaper cases. Each has the hand
   or stdlib value of the unscaled case times the exact power of two. All five failed before.
+- A re-review found that Python's Welch PSD and spectrogram still raised NumPy's overflow
+  warning when the density left the doubles below the threshold (samples at `2^150`, `fs =
+  2^−1000`), though the result, `+∞`, was right. Under warnings-as-errors that became an
+  exception, so the scale is now applied with overflow ignored, as `_power_rescaled` already
+  did. Tests in Python (no warning) and C# (`+∞`) cover it.
 - Mutation checks: never scaling, not scaling the Welch or spectrogram result back, summing the
   unscaled samples, and multitaper without the scale back or on unscaled samples each failed
   tests in both languages.

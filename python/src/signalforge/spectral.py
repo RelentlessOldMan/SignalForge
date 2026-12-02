@@ -724,19 +724,22 @@ def welch_psd(
     overlapping, optionally detrended and zero-padded segments."""
     x, e = _past_200_scaled(samples)
     g = _segments(x, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
-    if average == "mean":
-        acc = np.zeros(g.nfft)
-        for s in range(g.count):
-            acc += g.power(s)
-        two_sided = acc * (g.scale / g.count)
-    elif average == "median":
-        rows = np.array([g.power(s) for s in range(g.count)])
-        two_sided = np.median(rows, axis=0) * (g.scale / _median_bias(g.count))
-    else:
+    if average not in ("mean", "median"):
         raise ValueError('average must be "mean" or "median"')
+    # a density past the doubles is +inf, without a warning (ADR 0683)
+    with np.errstate(over="ignore"):
+        if average == "mean":
+            acc = np.zeros(g.nfft)
+            for s in range(g.count):
+                acc += g.power(s)
+            two_sided = acc * (g.scale / g.count)
+        else:
+            rows = np.array([g.power(s) for s in range(g.count)])
+            two_sided = np.median(rows, axis=0) * (g.scale / _median_bias(g.count))
+        psd = np.asarray(g.fold(two_sided), dtype=np.float64)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
-        psd=_power_rescaled(np.asarray(g.fold(two_sided), dtype=np.float64), e),
+        psd=_power_rescaled(psd, e),
         sample_rate=float(sample_rate),
         nperseg=g.n,
         num_segments=g.count,
@@ -1434,7 +1437,8 @@ def spectrogram(
         raise ValueError("nperseg is required")
     x, e = _past_200_scaled(samples)
     g = _segments(x, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
-    rows = [g.fold(g.power(s) * g.scale) for s in range(g.count)]
+    with np.errstate(over="ignore"):  # a density past the doubles is +inf (ADR 0683)
+        rows = [g.fold(g.power(s) * g.scale) for s in range(g.count)]
     return Spectrogram(
         frequencies=g.frequencies(sample_rate),
         times=(np.arange(g.count, dtype=np.float64) * g.step + g.n / 2) / sample_rate,

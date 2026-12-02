@@ -2022,8 +2022,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     none (see Bins as rectangles).
   - When the largest real or imaginary part's exponent `e` is past `±200`, the segments are taken
     of the samples times `2^−e` and the PSD is multiplied by `2^(2e)` at the end, `+∞` past the
-    doubles and 0 below them, so tiny samples with a tiny `fs` keep a density in range
-    ([ADR 0683](adr/0683-welch-multitaper-scaled.md)). The same holds for the spectrogram.
+    doubles (with no warning in Python) and 0 below them, so tiny samples with a tiny `fs` keep
+    a density in range ([ADR 0683](adr/0683-welch-multitaper-scaled.md)). The same holds for
+    the spectrogram.
   **(implemented)**
 - **Coherence** ([ADR 0192](adr/0192-coherence.md); `coherence(x, y, sample_rate, *,
   nperseg=None, noverlap=None, window="hann", beta=None, detrend="none", nfft=None)`, C#

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 
 import numpy as np
@@ -44,3 +45,18 @@ def test_spectrogram_and_adaptive_multitaper_too() -> None:
     base = sf.multitaper_psd(x, 1.0, 2.5, adaptive=True).psd
     got = sf.multitaper_psd(np.ldexp(x, 600), 2.0**1000, 2.5, adaptive=True).psd
     np.testing.assert_array_equal(got, np.ldexp(base, 200))
+
+
+@pytest.mark.parametrize("name", [*PSDS, "multitaper_adaptive", "spectrogram"])
+def test_a_density_past_the_doubles_is_inf_without_a_warning(name: str) -> None:
+    # samples at 2^150 are below the 2^200 threshold, so only fs = 2^-1000 leaves the doubles
+    psds = PSDS | {
+        "multitaper_adaptive": lambda x, fs: sf.multitaper_psd(x, fs, 2.5, adaptive=True).psd,
+        "spectrogram": lambda x, fs: sf.spectrogram(x, fs, 16).psd.ravel(),
+    }
+    rng = np.random.default_rng(15)
+    x = np.ldexp(rng.standard_normal(48), 150) + 1j * np.ldexp(rng.standard_normal(48), 150)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got = psds[name](x, 2.0**-1000)
+    assert np.all(got == np.inf)

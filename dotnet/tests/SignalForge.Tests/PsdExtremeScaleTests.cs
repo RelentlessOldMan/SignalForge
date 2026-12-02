@@ -39,6 +39,19 @@ public class PsdExtremeScaleTests
         Assert.Equal(a.Select(v => Math.ScaleB(v, (2 * k) - j)), Psds[name](y, Math.ScaleB(1.0, j)));
     }
 
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void ADensityPastTheDoublesIsInfinite(string name)
+    {
+        // samples at 2^150 are below the 2^200 threshold, so only fs = 2^-1000 leaves the doubles
+        var rng = new Random(15);
+        Complex[] x = [.. Enumerable.Range(0, 48).Select(_ => new Complex(
+            Math.ScaleB(rng.NextDouble() - 0.5, 150), Math.ScaleB(rng.NextDouble() - 0.5, 150)))];
+        Assert.All(Psds[name](x, Math.ScaleB(1.0, -1000)), v => Assert.Equal(double.PositiveInfinity, v));
+    }
+
+    public static TheoryData<string> Names() => [.. Psds.Keys];
+
     [Fact]
     public void RealSamplesToo()
     {

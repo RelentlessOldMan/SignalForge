@@ -5233,6 +5233,16 @@ Updated with every chunk of work. Dates are absolute.
   Capon already exact. (The commit first called Capon a lead; its NaN was the probe's own 0/0.)
   Python 13628 passed, 2 skipped; .NET 11685 passed; conformance 8720/8720 in both. Version
   2026.12.1.23.
+- **Welch and spectrogram overflow without a warning** (2026-12-01, re-review of
+  [ADR 0683](adr/0683-welch-multitaper-scaled.md)): a parity probe of 300 random records at
+  scales `2^±700` with rates `2^±1000` agreed on 298. The other 2 were `nperseg = 2` with
+  linear detrending, where every segment is exactly a line and both languages return their own
+  rounding residue. Not a fault. The probe also showed that Python's Welch PSD and
+  spectrogram raised NumPy's overflow warning for a correct `+∞` density when the samples are
+  below the `2^200` threshold. That became an exception under warnings-as-errors, so overflow
+  is now ignored there. Tests in both languages.
+  Python 13634 passed, 2 skipped; .NET 11691 passed; conformance 8720/8720 in both. Version
+  2026.12.1.24.
 
 ## Not built
 
