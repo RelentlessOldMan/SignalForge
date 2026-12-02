@@ -40,6 +40,11 @@ Updated with every chunk of work. Dates are absolute.
      case and argument gave each NaN.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
+   - Candidate (2026-12-01): a complex STFT and its inverse by weighted overlap-add. The
+     spectrogram keeps only each segment's power, and nothing inverts it. Conventions first:
+     scaling, padding at the ends, and the condition on window and overlap for the inverse.
+     A zoom FFT or chirp-z transform is not a candidate: `goertzel` already gives the
+     unscaled DTFT at any frequencies, so it would add only speed.
 
 ## Built
 
