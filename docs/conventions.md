@@ -3009,7 +3009,9 @@ C#: `Measurements.AmAmPm`.
 
 ## Bits and symbols
 
-- Bits are integers 0 or 1 (`uint8` / `byte`). **(implemented)**
+- Bits are integers 0 or 1 (`uint8` / `byte`). Every bit argument, `bit_errors`'s two
+  sequences included, refuses any other value; in Python `True` and `False` count as 1 and 0
+  (ADR 0709). **(implemented)**
 - Bits group into symbols **MSB first**: for a symbol of `k` bits, the first bit in the stream is the
   most significant bit of the symbol index. **(implemented)**
 - **QPSK (Gray):** a bit pair `(b0, b1)` maps to `((1 − 2·b0) + j·(1 − 2·b1)) / √2`. So

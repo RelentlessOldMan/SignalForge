@@ -21,13 +21,16 @@ class ErrorCount:
 
 
 def bit_errors(reference: ArrayLike, received: ArrayLike) -> ErrorCount:
-    """Count differing bits between two equal-length bit sequences."""
+    """Count differing bits between two equal-length bit sequences of 0s and 1s."""
     a = np.asarray(reference)
     b = np.asarray(received)
     if a.ndim != 1 or b.ndim != 1:
         raise ValueError("bit sequences must be one-dimensional")
     if a.shape != b.shape:
         raise ValueError(f"length mismatch: {a.shape[0]} reference vs {b.shape[0]} received")
+    for v, what in ((a, "reference"), (b, "received")):
+        if v.size and not np.all((v == 0) | (v == 1)):
+            raise ValueError(f"{what} bits must be 0 or 1")
     errors = int(np.count_nonzero(a != b))
     n = int(a.shape[0])
     return ErrorCount(errors, n, errors / n if n else float("nan"))

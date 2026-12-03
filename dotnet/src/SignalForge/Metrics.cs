@@ -20,12 +20,18 @@ public sealed record Evm(double Rms, double RmsPercent, double RmsDb, double Pea
 /// <summary>Error-rate metrics, EVM and theoretical error rates.</summary>
 public static class Metrics
 {
-    /// <summary>Count differing bits between two equal-length bit sequences.</summary>
+    /// <summary>Count differing bits between two equal-length bit sequences of 0s and 1s.</summary>
     public static ErrorCount BitErrors(ReadOnlySpan<byte> reference, ReadOnlySpan<byte> received)
     {
         if (reference.Length != received.Length)
             throw new ArgumentException(
                 $"length mismatch: {reference.Length} reference vs {received.Length} received", nameof(received));
+        foreach (byte bit in reference)
+            if (bit > 1)
+                throw new ArgumentException("reference bits must be 0 or 1", nameof(reference));
+        foreach (byte bit in received)
+            if (bit > 1)
+                throw new ArgumentException("received bits must be 0 or 1", nameof(received));
         int errors = 0;
         for (int i = 0; i < reference.Length; i++)
             if (reference[i] != received[i])

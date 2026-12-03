@@ -7,9 +7,9 @@ Updated with every chunk of work. Dates are absolute.
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
    - Python array dtypes (ADR 0709): `dsp`, `spectral` and `measurements` are done, and bits
-     take bools by decision; still flagged by the probe (bools or digit strings accepted,
-     `10**400` raising `OverflowError`): 4 `channel` ops, `bit_errors` (strings and huge ints),
-     4 `waveforms` and `write_wav`. One module per change, rerunning the probe.
+     take bools by decision, `bit_errors` included; still flagged by the probe (bools or digit
+     strings accepted, `10**400` raising `OverflowError`): 4 `channel` ops, 4 `waveforms` and
+     `write_wav`. One module per change, rerunning the probe.
    - Cost: Python `go_cfar`/`so_cfar` grow as `train^2` (0.7 s at train 50, 7.6 s at 200);
      Python `os_cfar_2d` holds a `cols x N_full` array per row (290 MB at a 3 x 2001 map, train
      (1, 1000)); C# holds `N_full`.
@@ -5570,6 +5570,12 @@ Updated with every chunk of work. Dates are absolute.
   allows for every bit argument. 85 new bad cases, all failing before. Python only.
   Python 14556 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
   2026.12.3.8.
+- 2026-12-03: `bit_errors` checks its bits: neither language checked that the two sequences
+  held 0s and 1s, so `[0, 2]` against `[0, 2]` counted no errors and Python took digit strings
+  and huge ints; both now refuse any other value, written in the conventions (Bits and symbols)
+  and ADR 0709. Two new vectors, failing in both languages before.
+  Python 14558 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
+  2026.12.3.9.
 
 ## Not built
 
