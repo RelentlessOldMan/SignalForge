@@ -7,7 +7,7 @@ import math
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import count, real
+from ._checks import count, real, sample_values
 
 _INV_SQRT2 = 1.0 / np.sqrt(2.0)
 _INV_SQRT10 = 1.0 / math.sqrt(10.0)
@@ -40,7 +40,7 @@ def qpsk_map(bits: ArrayLike) -> NDArray[np.complex128]:
 
 def qpsk_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     """Hard-decision QPSK demapping: bit is 1 where I (or Q) is negative; exactly 0 gives bit 0."""
-    s = np.asarray(symbols, dtype=np.complex128)
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
     out = np.empty(2 * s.size, dtype=np.uint8)
@@ -74,7 +74,7 @@ def psk8_map(bits: ArrayLike) -> NDArray[np.complex128]:
 
 def psk8_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     """Hard-decision 8-PSK: the nearest point's label; 0 decides ``000``."""
-    s = np.asarray(symbols, dtype=np.complex128)
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
     if np.isnan(s).any():
@@ -95,7 +95,7 @@ def qam16_map(bits: ArrayLike) -> NDArray[np.complex128]:
 
 def qam16_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     """Hard-decision 16-QAM: per component, first bit ``v < 0``, second ``|v| < 2/sqrt(10)``."""
-    s = np.asarray(symbols, dtype=np.complex128)
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
     if np.isnan(s).any():
@@ -120,7 +120,7 @@ def qam64_map(bits: ArrayLike) -> NDArray[np.complex128]:
 def qam64_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     """Hard-decision 64-QAM: per component ``v`` with ``a = |v|``, bits ``v < 0``,
     ``a < 4/sqrt(42)`` and ``2/sqrt(42) < a < 6/sqrt(42)``."""
-    s = np.asarray(symbols, dtype=np.complex128)
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
     if np.isnan(s).any():
@@ -142,7 +142,7 @@ def _label_bits(k: int) -> NDArray[np.uint8]:
 def _demap_llr(
     symbols: ArrayLike, noise_variance: float, points: NDArray[np.complex128], k: int
 ) -> NDArray[np.float64]:
-    s = np.asarray(symbols, dtype=np.complex128)
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
     if not np.isfinite(s).all():
@@ -241,7 +241,7 @@ def fsk_demod_noncoherent(
     """Square-law M-FSK detection, one block of ``samples_per_symbol`` per symbol; the label with
     the most energy wins, ties to the smallest (conventions: Bits and symbols, FSK; ADR 0054)."""
     k, sps, h = _fsk_args(order, samples_per_symbol, modulation_index)
-    x = np.asarray(samples, dtype=np.complex128)
+    x = sample_values(np.asarray(samples), "samples").astype(np.complex128)
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     if x.size % sps:

@@ -61,5 +61,7 @@ such case.
   are `multipath`'s gains, which refused them already). `sync` next: its shared complex
   conversions (the estimators' input, the carrier loop's symbols, Gardner's samples, the
   equalizers' samples, training and initial taps) check with `sample_values`; 21 arguments,
-  168 bad cases, all failing before. The rest are in Next.
+  168 bad cases, all failing before. Then `modulation`: the hard and LLR demappers' symbols and
+  `fsk_demod_noncoherent`'s samples; 9 arguments, 72 bad cases, all failing before. The rest
+  are in Next.
 - Python only.

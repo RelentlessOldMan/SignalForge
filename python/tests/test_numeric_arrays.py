@@ -207,6 +207,15 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "psk8_phase_offset": (lambda v: sf.psk8_phase_offset(v), _S),
     "psk8_block_phases": (lambda v: sf.psk8_block_phases(v, 8), _S),
     "gardner_timing": (lambda v: sf.gardner_timing(v, 4, 0.01, 0.001), _S),
+    "qpsk_demap_hard": (lambda v: sf.qpsk_demap_hard(v), _S),
+    "qpsk_demap_llr": (lambda v: sf.qpsk_demap_llr(v, 0.1), _S),
+    "psk8_demap_hard": (lambda v: sf.psk8_demap_hard(v), _S),
+    "psk8_demap_llr": (lambda v: sf.psk8_demap_llr(v, 0.1), _S),
+    "qam16_demap_hard": (lambda v: sf.qam16_demap_hard(v), _S),
+    "qam16_demap_llr": (lambda v: sf.qam16_demap_llr(v, 0.1), _S),
+    "qam64_demap_hard": (lambda v: sf.qam64_demap_hard(v), _S),
+    "qam64_demap_llr": (lambda v: sf.qam64_demap_llr(v, 0.1), _S),
+    "fsk_demod_noncoherent": (lambda v: sf.fsk_demod_noncoherent(v, 2, 8, 1.0), _S),
 }
 
 
