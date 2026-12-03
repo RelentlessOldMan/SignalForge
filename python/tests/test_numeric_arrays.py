@@ -177,6 +177,36 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "clock_jitter": (lambda v: sf.clock_jitter(v, 0.01, seed=1), _S),
     "clock_offset": (lambda v: sf.clock_offset(v, 10.0), _S),
     "fractional_delay": (lambda v: sf.fractional_delay(v, 0.5), _S),
+    "qpsk_carrier_tracking": (lambda v: sf.qpsk_carrier_tracking(v, 0.1, 0.01), _S),
+    "psk8_carrier_tracking": (lambda v: sf.psk8_carrier_tracking(v, 0.1, 0.01), _S),
+    "qam16_carrier_tracking": (lambda v: sf.qam16_carrier_tracking(v, 0.1, 0.01), _S),
+    "qam64_carrier_tracking": (lambda v: sf.qam64_carrier_tracking(v, 0.1, 0.01), _S),
+    "cma_equalizer": (lambda v: sf.cma_equalizer(v, 3, 0.01), _S),
+    "cma_equalizer.initial_taps": (
+        lambda v: sf.cma_equalizer(_S, 3, 0.01, initial_taps=v),
+        [0.0, 1.0, 0.0],
+    ),
+    "dfe_equalizer.samples": (
+        lambda v: sf.dfe_equalizer(v, _S[:8], 3, 1, 0.01, decision="qpsk"),
+        _S,
+    ),
+    "dfe_equalizer.training": (
+        lambda v: sf.dfe_equalizer(_S, v, 3, 1, 0.01, decision="qpsk"),
+        _S[:8],
+    ),
+    "dfe_least_squares.samples": (lambda v: sf.dfe_least_squares(v, _D, 3, 1), _S),
+    "dfe_least_squares.training": (lambda v: sf.dfe_least_squares(_S, v, 3, 1), _D),
+    "lms_equalizer.samples": (lambda v: sf.lms_equalizer(v, _S[:8], 3, 0.01), _S),
+    "lms_equalizer.training": (lambda v: sf.lms_equalizer(_S, v, 3, 0.01), _S[:8]),
+    "rls_equalizer": (lambda v: sf.rls_equalizer(v, _S[:8], 3, 0.99), _S),
+    "timing_offset": (lambda v: sf.timing_offset(v, 4), _S),
+    "qpsk_frequency_offset": (lambda v: sf.qpsk_frequency_offset(v, 1000.0), _S),
+    "qpsk_phase_offset": (lambda v: sf.qpsk_phase_offset(v), _S),
+    "power_frequency_offset": (lambda v: sf.power_frequency_offset(v, 1000.0, 4), _S),
+    "qpsk_block_phases": (lambda v: sf.qpsk_block_phases(v, 8), _S),
+    "psk8_phase_offset": (lambda v: sf.psk8_phase_offset(v), _S),
+    "psk8_block_phases": (lambda v: sf.psk8_block_phases(v, 8), _S),
+    "gardner_timing": (lambda v: sf.gardner_timing(v, 4, 0.01, 0.001), _S),
 }
 
 

@@ -5,10 +5,9 @@ Updated with every chunk of work. Dates are absolute.
 ## Next
 
 1. **Python complex array dtypes** (ADR 0709 correction, 2026-12-03): the dtype probe now
-   swaps complex arrays too (bools, digit strings, `10**400`). `channel` is done; still
-   flagged: 17 `sync` ops (carrier tracking, equalizers, timing and phase estimators), 9
-   `modulation` (the demappers, `fsk_demod_noncoherent`), `am_am_pm`, `kay_frequency` and
-   `evm`. One module per change, rerunning the probe.
+   swaps complex arrays too (bools, digit strings, `10**400`). `channel` and `sync` are done;
+   still flagged: 9 `modulation` (the demappers, `fsk_demod_noncoherent`), `am_am_pm`,
+   `kay_frequency` and `evm`. One module per change, rerunning the probe.
 2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
@@ -5595,6 +5594,12 @@ Updated with every chunk of work. Dates are absolute.
   them). 120 new bad cases, 113 failing before, and two accept cases failing before. Python
   only. Python 14773 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
   2026.12.3.12.
+- 2026-12-03: Python complex array dtypes in `sync` (ADR 0709 correction): the estimators'
+  shared input, the carrier loop's symbols, Gardner's samples and the equalizers' samples,
+  training and initial taps now check with `sample_values`; the probe flagged 17 `sync` ops.
+  168 new bad cases, all failing before. Python only.
+  Python 14962 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
+  2026.12.3.13.
 
 ## Not built
 

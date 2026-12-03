@@ -16,7 +16,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import modulation as _mod
-from ._checks import count, real
+from ._checks import count, real, sample_values
 from .channel import _interpolate
 from .modulation import _INV_SQRT10, _QAM16_THRESHOLD
 
@@ -27,7 +27,7 @@ def _complex(x: ArrayLike, what: str, minimum: int) -> NDArray[np.complex128]:
         raise ValueError(f"{what} must be one-dimensional")
     if a.size < minimum:
         raise ValueError(f"{what} needs at least {minimum}")
-    a = np.asarray(a, dtype=np.complex128)
+    a = sample_values(a, what).astype(np.complex128)
     if not np.all(np.isfinite(a)):
         raise ValueError(f"{what} must be finite")
     # The estimates do not depend on scale. Scaling by a power of two is exact and keeps |z|^4
@@ -219,7 +219,7 @@ def gardner_timing(
     y = np.asarray(samples)
     if y.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    y = np.asarray(y, dtype=np.complex128)
+    y = sample_values(y, "samples").astype(np.complex128)
     if not np.all(np.isfinite(y)):
         raise ValueError("samples must be finite")
     p = real(kp, "kp")
@@ -276,7 +276,7 @@ def _carrier_loop(
     z = np.asarray(symbols)
     if z.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
-    z = np.asarray(z, dtype=np.complex128)
+    z = sample_values(z, "symbols").astype(np.complex128)
     if not np.all(np.isfinite(z)):
         raise ValueError("symbols must be finite")
     p = real(kp, "kp")
@@ -845,7 +845,7 @@ def _start(values: ArrayLike, size: int, name: str) -> list[complex]:
     v = np.asarray(values)
     if v.ndim != 1 or v.size != size:
         raise ValueError(f"{name} must hold {size} values")
-    v = np.asarray(v, dtype=np.complex128)
+    v = sample_values(v, name).astype(np.complex128)
     if not np.all(np.isfinite(v)):
         raise ValueError(f"{name} must be finite")
     return [complex(z) for z in v.tolist()]
@@ -863,8 +863,8 @@ def _equalizer_args(
     t = np.asarray(training)
     if x.ndim != 1 or t.ndim != 1:
         raise ValueError("samples and training must be one-dimensional")
-    x = np.asarray(x, dtype=np.complex128)
-    t = np.asarray(t, dtype=np.complex128)
+    x = sample_values(x, "samples").astype(np.complex128)
+    t = sample_values(t, "training").astype(np.complex128)
     if x.size < 1:
         raise ValueError("samples needs at least 1")
     if not (np.all(np.isfinite(x)) and np.all(np.isfinite(t))):

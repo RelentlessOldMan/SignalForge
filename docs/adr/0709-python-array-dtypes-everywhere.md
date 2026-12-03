@@ -58,5 +58,8 @@ such case.
   checks with `sample_values`, and so do `memory_polynomial`'s coefficients and `multipath`'s
   gains, which now take object arrays of numbers as ADR 0622 says (they refused them, and
   `multipath`'s samples did too). 15 arguments, 120 bad cases, 113 failing before (the other 7
-  are `multipath`'s gains, which refused them already). The rest are in Next.
+  are `multipath`'s gains, which refused them already). `sync` next: its shared complex
+  conversions (the estimators' input, the carrier loop's symbols, Gardner's samples, the
+  equalizers' samples, training and initial taps) check with `sample_values`; 21 arguments,
+  168 bad cases, all failing before. The rest are in Next.
 - Python only.
