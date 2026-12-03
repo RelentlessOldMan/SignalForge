@@ -77,7 +77,8 @@ Updated with every chunk of work. Dates are absolute.
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
      only speed.
    - Cell-averaging, ordered-statistic, greatest-of and smallest-of CFAR are built (ADRs 0697,
-     0699, 0700). 2-D CFAR is a candidate.
+     0699, 0700), and 2-D cell-averaging CFAR (ADR 0704). 2-D versions of the others are
+     candidates.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
 
 ## Built
@@ -5451,6 +5452,13 @@ Updated with every chunk of work. Dates are absolute.
   Tests, mutants in both languages; 3 vectors worked by hand.
   Python 14009 passed, 2 skipped; .NET 12057 passed; conformance 8876/8876 in both. Version
   2026.12.2.24.
+- 2026-12-02: two-dimensional cell-averaging CFAR (ADR 0704): `ca_cfar_2d` and `Dsp.CaCfar2D`,
+  a rectangle of training cells round a guard rectangle, clipped to the map, with each cell's
+  multiplier from its own count; one row is `ca_cfar` exactly; power-of-2 scaling as in 1-D; an
+  empty JSON array now matches an empty result of any shape in both runners. Tests and mutants
+  in both languages, 19 vectors.
+  Python 14062 passed, 2 skipped; .NET 12106 passed; conformance 8895/8895 in both. Version
+  2026.12.2.25.
 
 ## Not built
 

@@ -26,6 +26,7 @@ from .dsp import (
     ArOrderSelection,
     Bands,
     CfarDetection,
+    CfarDetection2D,
     Crossover,
     FirFilter,
     IirFilter,
@@ -61,6 +62,7 @@ from .dsp import (
     butterworth_lowpass,
     c_weighting_sos,
     ca_cfar,
+    ca_cfar_2d,
     cepstral_distance,
     cepstrum_to_lpc,
     chebyshev1_bandpass,
@@ -825,7 +827,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.2.24"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.2.25"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -842,6 +844,7 @@ __all__ = [
     "CascadeNoiseFigure",
     "CepstrumPitch",
     "CfarDetection",
+    "CfarDetection2D",
     "Coherence",
     "CorrelationSum",
     "CrossSpectralDensity",
@@ -1000,6 +1003,7 @@ __all__ = [
     "c_weighting",
     "c_weighting_sos",
     "ca_cfar",
+    "ca_cfar_2d",
     "camargo_evenness",
     "canberra_distance",
     "capon_spectrum",

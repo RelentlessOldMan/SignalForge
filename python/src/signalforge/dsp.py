@@ -2629,13 +2629,19 @@ def _cfar_power(
         raise ValueError("power must be non-negative")
     if x.size < 2 * (g + t) + 1:
         raise ValueError("power must have at least 2 (guard + train) + 1 cells")
+    y, e = _cfar_scale(np.asarray(x, dtype=np.float64))
+    return y, g, t, p, e
+
+
+def _cfar_scale(x: NDArray[np.float64]) -> tuple[NDArray[np.float64], int]:
+    """Checked CFAR power at its power-of-2 scale, and the exponent ``e`` it was scaled by."""
     # past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
     # comparisons are made there and the thresholds scaled back, exactly (ADR 0697)
     top = float(np.max(x))
     e = math.frexp(top)[1] - 1 if top > 0 else 0
     if abs(e) <= 200:
         e = 0
-    return np.ldexp(x, -e), g, t, p, e
+    return np.ldexp(x, -e), e
 
 
 def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
@@ -2657,6 +2663,92 @@ def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetecti
         thresholds[n] = k * (float(np.sum(left)) + float(np.sum(right)))
     detections = np.flatnonzero(y > thresholds).astype(np.int64)
     return CfarDetection(np.ldexp(thresholds, e), detections)
+
+
+@dataclass(frozen=True, eq=False)
+class CfarDetection2D:
+    """A two-dimensional CFAR detector's threshold for every cell, rows by columns, and the
+    ``(row, column)`` pairs of the cells above theirs, shape ``(k, 2)``, in row-major order
+    (ADR 0704)."""
+
+    thresholds: NDArray[np.float64]
+    detections: NDArray[np.int64]
+
+
+def _pair(value: tuple[int, int], what: str) -> tuple[int, int]:
+    """A pair of non-negative integers ``(rows, columns)``, as a sequence or an array."""
+    try:
+        items = [] if isinstance(value, str | bytes) else list(value)
+    except TypeError:
+        items = []
+    if len(items) != 2:
+        raise ValueError(f"{what} must be a pair (rows, columns)")
+    return count(items[0], what), count(items[1], what)
+
+
+def ca_cfar_2d(
+    power: ArrayLike, guard: tuple[int, int], train: tuple[int, int], pfa: float
+) -> CfarDetection2D:
+    """Two-dimensional cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)``
+    times the sum of its ``N`` training cells, a window of ``guard + train`` cells a side, rows
+    and columns, with the ``guard`` rectangle round the cell cut out, those inside the map
+    (conventions: Two-dimensional cell-averaging CFAR; ADR 0704)."""
+    gr, gc = _pair(guard, "guard")
+    tr, tc = _pair(train, "train")
+    if tr == 0 and tc == 0:
+        raise ValueError("train must not be (0, 0)")
+    p = real(pfa, "pfa")
+    if not 0 < p < 1:
+        raise ValueError("pfa must be in (0, 1)")
+    a = np.asarray(power)
+    if a.ndim != 2:
+        raise ValueError("power must be a 2-D array")
+    if np.iscomplexobj(a):
+        raise ValueError("power must be real")
+    x = np.asarray(a, dtype=np.float64)
+    if not np.all(np.isfinite(x)):
+        raise ValueError("power must be finite")
+    if np.any(x < 0):
+        raise ValueError("power must be non-negative")
+    rows, cols = x.shape
+    if rows < 2 * (gr + tr) + 1 or cols < 2 * (gc + tc) + 1:
+        raise ValueError(
+            "power must have at least 2 (guard + train) + 1 rows and as many columns, each way"
+        )
+    y, e = _cfar_scale(x)
+    pr, pc = gr + tr, gc + tc
+    # rectangles as (first row, rows, first column, columns) from the cell: the rows above the
+    # guard rows and below, across the window, then the guard rows left and right of the guard
+    parts = [
+        (-pr, tr, -pc, 2 * pc + 1),
+        (gr + 1, tr, -pc, 2 * pc + 1),
+        (-gr, 2 * gr + 1, -pc, tc),
+        (-gr, 2 * gr + 1, gc + 1, tc),
+    ]
+
+    def boxes(z: NDArray[np.float64]) -> NDArray[np.float64]:
+        padded = np.pad(z, ((pr, pr), (pc, pc)))
+        total = np.zeros((rows, cols))
+        for r0, h, c0, w in parts:
+            if h == 0 or w == 0:
+                continue
+            view = np.lib.stride_tricks.sliding_window_view(padded, (h, w))
+            total += view[r0 + pr : r0 + pr + rows, c0 + pc : c0 + pc + cols].sum(axis=(2, 3))
+        return total
+
+    sums = boxes(y)
+    counts = boxes(np.ones((rows, cols))).astype(np.int64)
+    k = np.empty((rows, cols))
+    for n in np.unique(counts):
+        try:
+            k[counts == n] = math.expm1(-math.log(p) / int(n))
+        except OverflowError:
+            raise ValueError(
+                "pfa is too small: the threshold multiplier passes the doubles"
+            ) from None
+    thresholds = k * sums
+    detections = np.argwhere(y > thresholds).astype(np.int64).reshape(-1, 2)
+    return CfarDetection2D(np.ldexp(thresholds, e), detections)
 
 
 def _cfar_bisect(over: Callable[[float], bool]) -> float:

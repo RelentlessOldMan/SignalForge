@@ -584,6 +584,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "median_filter": dsp.median_filter,
     "hampel_filter": dsp.hampel_filter,
     "ca_cfar": dsp.ca_cfar,
+    "ca_cfar_2d": dsp.ca_cfar_2d,
     "os_cfar": dsp.os_cfar,
     "go_cfar": dsp.go_cfar,
     "so_cfar": dsp.so_cfar,
@@ -1036,6 +1037,8 @@ def compare(actual: Any, expected: Any, tol: dict[str, float], path: str = "") -
             [] if bool(actual) == bool(expected) else [f"{where}: {actual} != expected {expected}"]
         )
     if isinstance(expected, np.ndarray):
+        if expected.shape == (0,) and actual.size == 0:  # JSON's [] is empty of any shape
+            return []
         if actual.shape != expected.shape:
             return [f"{where}: shape {actual.shape} != expected {expected.shape}"]
         if expected.ndim > 1:  # rows of a 2-D result compare element by element, row-major

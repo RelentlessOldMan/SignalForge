@@ -1171,6 +1171,7 @@ public static class Conformance
                 t => Dsp.HampelFilter(t.Item1, t.Item2, t.Item3)),
             "median_filter" => Bind((Reals(a.Get("samples")), a.I("length")), t => Dsp.MedianFilter(t.Item1, t.Item2)),
             "ca_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.CaCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "ca_cfar_2d" => Bind((Rows(a.Get("power")), Pair(a.Get("guard")), Pair(a.Get("train")), a.D("pfa")), t => CfarRecord2D(Dsp.CaCfar2D(t.Item1, t.Item2, t.Item3, t.Item4))),
             "os_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.I("rank"), a.D("pfa")), t => Dsp.OsCfar(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "go_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.GoCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "so_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.SoCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
@@ -1885,6 +1886,21 @@ public static class Conformance
         return isComplex ? () => MatrixRecord(SignalFiles.ReadNpy2D<Complex>(path)) : () => MatrixRecord(SignalFiles.ReadNpy2D<double>(path));
     }
 
+    /// <summary>A pair of whole numbers <c>(rows, columns)</c>.</summary>
+    private static (int, int) Pair(object? v)
+    {
+        int[] x = Ints(v);
+        return x.Length == 2 ? (x[0], x[1]) : throw new InvalidDataException("expected a pair");
+    }
+
+    /// <summary>A two-dimensional CFAR result with its detections as rows <c>[row, column]</c>,
+    /// as Python gives them.</summary>
+    private static Dictionary<string, object?> CfarRecord2D(CfarDetection2D r) => new()
+    {
+        ["thresholds"] = r.Thresholds,
+        ["detections"] = r.Detections.Select(d => new double[] { d.Row, d.Column }).ToArray(),
+    };
+
     /// <summary>A 2-D array as its shape and its values flat in C order.</summary>
     private static Dictionary<string, object?> MatrixRecord<T>(T[,] m) => new()
     {
@@ -2164,6 +2180,8 @@ public static class Conformance
                     else msgs.Add($"{p}: missing");
                 }
                 return;
+            case double[] { Length: 0 } when actual is Array { Length: 0 }:
+                return; // JSON's [] is empty of any shape
             case double[] ed when actual is double[] ad:
                 if (ad.Length != ed.Length)
                     msgs.Add($"{where}: length {ad.Length} != expected {ed.Length}");

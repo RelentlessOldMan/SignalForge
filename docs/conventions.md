@@ -4162,6 +4162,27 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   power times `2^−e`, and the comparisons made there. The thresholds are then scaled back by
   `2^e`, exactly, and `+∞` past the doubles. A `pfa` so small that `expm1(−ln(pfa)/N)` passes
   the doubles at some cell is `invalid_argument`. **(implemented)**
+- **Two-dimensional cell-averaging CFAR** (`ca_cfar_2d(power, guard, train, pfa)`, C#
+  `Dsp.CaCfar2D`, [ADR 0704](adr/0704-ca-cfar-2d.md)): `power` is a map of a square-law
+  detector's output, rows by columns (say Doppler by range), one cell per element. `guard` and
+  `train` are pairs `(rows, columns)`. Cell `(r, c)`'s training cells are the cells `(i, j)` of
+  the map with `|i − r| ≤ guard_r + train_r` and `|j − c| ≤ guard_c + train_c` but not both
+  `|i − r| ≤ guard_r` and `|j − c| ≤ guard_c`: a rectangle with the guard rectangle, which holds
+  the cell, cut out, clipped at the edges of the map. They are summed as four rectangles: the
+  rows above the guard rows and those below, across the whole window's columns, then the guard
+  rows to the left of the guard columns and to the right. With `N` of them summing to `S`, the
+  threshold is `T = expm1(−ln(pfa)/N)·S`, as in one dimension, so `P(x > T) = pfa` at every
+  cell for independent exponential noise. Detection is strict, `x[r, c] > T`. Gives
+  `CfarDetection2D(thresholds, detections)`: a threshold per cell, rows by columns, and the
+  detected cells as `(row, column)` pairs in row-major order (Python an integer array of shape
+  `(k, 2)`).
+
+  Rules: integers `guard_r, guard_c ≥ 0`; integers `train_r, train_c ≥ 0`, not both 0; finite
+  `0 < pfa < 1`; power two-dimensional, real, finite and `≥ 0`, with at least
+  `2·(guard_r + train_r) + 1` rows and `2·(guard_c + train_c) + 1` columns, so every cell has
+  `N ≥ 1`. A map of one row with `guard = (0, g)` and `train = (0, t)` gives `ca_cfar` with `g`
+  and `t`. The power-of-2 scale past `2^±200` and the `pfa` too small for the doubles are as
+  for cell-averaging CFAR. **(implemented)**
 - **Ordered-statistic CFAR** (`os_cfar(power, guard, train, rank, pfa)`, C# `Dsp.OsCfar`,
   [ADR 0699](adr/0699-os-cfar.md)): the training cells of cell-averaging CFAR, `N` of them.
   The rank used is `k = ⌈rank·N/(2·train)⌉`, which is `rank` wherever both sides are full. The

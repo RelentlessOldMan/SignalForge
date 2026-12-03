@@ -7,6 +7,13 @@ namespace SignalForge;
 /// <param name="Detections">The indices of the cells above their thresholds, in order.</param>
 public sealed record CfarDetection(double[] Thresholds, int[] Detections);
 
+/// <summary>
+/// A two-dimensional CFAR detector's result (ADR 0704).
+/// </summary>
+/// <param name="Thresholds">The threshold for every cell, rows by columns.</param>
+/// <param name="Detections">The cells above their thresholds, in row-major order.</param>
+public sealed record CfarDetection2D(double[][] Thresholds, (int Row, int Column)[] Detections);
+
 public static partial class Dsp
 {
     /// <summary>
@@ -286,14 +293,124 @@ public static partial class Dsp
                 throw new ArgumentException("power must be non-negative", nameof(power));
             top = Math.Max(top, v);
         }
-        // past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
-        // comparisons are made there and the thresholds scaled back, exactly
-        exponent = top > 0 ? Math.ILogB(top) : 0;
-        if (Math.Abs(exponent) <= 200)
-            exponent = 0;
+        exponent = CfarExponent(top);
         var y = new double[size];
         for (int i = 0; i < size; i++)
             y[i] = Math.ScaleB(power[i], -exponent);
         return y;
+    }
+
+    /// <summary>The power-of-2 exponent a CFAR detector's power is taken at, from its largest
+    /// value (conventions: Cell-averaging CFAR).</summary>
+    private static int CfarExponent(double top)
+    {
+        // past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
+        // comparisons are made there and the thresholds scaled back, exactly
+        int exponent = top > 0 ? Math.ILogB(top) : 0;
+        return Math.Abs(exponent) <= 200 ? 0 : exponent;
+    }
+
+    /// <summary>
+    /// Two-dimensional cell-averaging CFAR (conventions: Two-dimensional cell-averaging CFAR; ADR
+    /// 0704): each cell's threshold is <c>expm1(−ln(pfa)/N)</c> times the sum of its <c>N</c>
+    /// training cells, a window of <c>guard + train</c> cells a side, rows and columns, with the
+    /// <paramref name="guard"/> rectangle round the cell cut out, those inside the map. A cell is
+    /// detected when its power is above its threshold.
+    /// </summary>
+    /// <param name="power">A map of a square-law detector's output, rows by columns, all rows the
+    /// same length: real, finite and non-negative, at least <c>2·(guard + train) + 1</c> cells
+    /// each way.</param>
+    /// <param name="guard">Guard cells on each side, rows and columns, each at least 0.</param>
+    /// <param name="train">Training cells on each side beyond the guard cells, rows and columns,
+    /// each at least 0, not both 0.</param>
+    /// <param name="pfa">The false-alarm probability in exponential noise, in (0, 1).</param>
+    /// <returns>The thresholds and the detected cells, in row-major order.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static CfarDetection2D CaCfar2D(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, double pfa)
+    {
+        ArgumentNullException.ThrowIfNull(power);
+        var (gr, gc) = guard;
+        var (tr, tc) = train;
+        if (gr < 0 || gc < 0)
+            throw new ArgumentOutOfRangeException(nameof(guard), "guard must be non-negative");
+        if (tr < 0 || tc < 0)
+            throw new ArgumentOutOfRangeException(nameof(train), "train must be non-negative");
+        if (tr == 0 && tc == 0)
+            throw new ArgumentOutOfRangeException(nameof(train), "train must not be (0, 0)");
+        if (!(pfa > 0 && pfa < 1))
+            throw new ArgumentOutOfRangeException(nameof(pfa), "pfa must be in (0, 1)");
+        int rows = power.Length, cols = rows > 0 ? power[0]?.Length ?? 0 : 0;
+        double top = 0;
+        foreach (double[] row in power)
+        {
+            if (row is null || row.Length != cols)
+                throw new ArgumentException("power's rows must all be the same length", nameof(power));
+            foreach (double v in row)
+            {
+                if (!double.IsFinite(v))
+                    throw new ArgumentException("power must be finite", nameof(power));
+                if (v < 0)
+                    throw new ArgumentException("power must be non-negative", nameof(power));
+                top = Math.Max(top, v);
+            }
+        }
+        if (rows < (2 * (gr + tr)) + 1 || cols < (2 * (gc + tc)) + 1)
+            throw new ArgumentException("power must have at least 2 (guard + train) + 1 rows and as many columns, each way", nameof(power));
+        int exponent = CfarExponent(top);
+        var y = new double[rows][];
+        for (int r = 0; r < rows; r++)
+        {
+            y[r] = new double[cols];
+            for (int c = 0; c < cols; c++)
+                y[r][c] = Math.ScaleB(power[r][c], -exponent);
+        }
+        int pr = gr + tr, pc = gc + tc;
+        // rectangles as (first row, rows, first column, columns) from the cell: the rows above the
+        // guard rows and below, across the window, then the guard rows left and right of the guard
+        (int R0, int H, int C0, int W)[] parts =
+        [
+            (-pr, tr, -pc, (2 * pc) + 1),
+            (gr + 1, tr, -pc, (2 * pc) + 1),
+            (-gr, (2 * gr) + 1, -pc, tc),
+            (-gr, (2 * gr) + 1, gc + 1, tc),
+        ];
+        double logPfa = Math.Log(pfa);
+        var multipliers = new Dictionary<int, double>();
+        var thresholds = new double[rows][];
+        var detections = new List<(int Row, int Column)>();
+        for (int r = 0; r < rows; r++)
+        {
+            thresholds[r] = new double[cols];
+            for (int c = 0; c < cols; c++)
+            {
+                double sum = 0;
+                int count = 0;
+                foreach (var (r0, h, c0, w) in parts)
+                {
+                    int i0 = Math.Max(r + r0, 0), i1 = Math.Min(r + r0 + h, rows);
+                    int j0 = Math.Max(c + c0, 0), j1 = Math.Min(c + c0 + w, cols);
+                    double part = 0;
+                    for (int i = i0; i < i1; i++)
+                    {
+                        for (int j = j0; j < j1; j++)
+                            part += y[i][j];
+                    }
+                    sum += part;
+                    count += Math.Max(i1 - i0, 0) * Math.Max(j1 - j0, 0);
+                }
+                if (!multipliers.TryGetValue(count, out double multiplier))
+                {
+                    multiplier = Spectral.ExpM1(-logPfa / count);
+                    if (double.IsInfinity(multiplier))
+                        throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
+                    multipliers[count] = multiplier;
+                }
+                double threshold = multiplier * sum;
+                if (y[r][c] > threshold)
+                    detections.Add((r, c));
+                thresholds[r][c] = Math.ScaleB(threshold, exponent);
+            }
+        }
+        return new CfarDetection2D(thresholds, [.. detections]);
     }
 }
