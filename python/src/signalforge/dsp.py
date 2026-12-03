@@ -2869,20 +2869,23 @@ def os_cfar_2d(
     multipliers: dict[int, tuple[int, float]] = {}
     alpha_map = np.empty((rows, cols))
     kth = np.empty((rows, cols))
+    # columns go in blocks of about 2^16 cells, so memory does not grow as cols x N_full
+    block = max(1, 2**16 // full)
     for i in range(rows):
-        cells = windows[i][:, mask]
-        ordered = np.sort(cells, axis=1)
-        counts = np.sum(~np.isnan(cells), axis=1)
-        ks = np.empty(cols, dtype=np.int64)
-        alphas = np.empty(cols)
-        for big_n in np.unique(counts):
-            n = int(big_n)
-            if n not in multipliers:
-                k = -(-r * n // full)
-                multipliers[n] = (k, _os_multiplier(n, k, target))
-            ks[counts == big_n], alphas[counts == big_n] = multipliers[n]
-        alpha_map[i] = alphas
-        kth[i] = ordered[np.arange(cols), ks - 1]
+        for c in range(0, cols, block):
+            cells = windows[i][c : c + block][:, mask]
+            ordered = np.sort(cells, axis=1)
+            counts = np.sum(~np.isnan(cells), axis=1)
+            ks = np.empty(counts.size, dtype=np.int64)
+            alphas = np.empty(counts.size)
+            for big_n in np.unique(counts):
+                n = int(big_n)
+                if n not in multipliers:
+                    k = -(-r * n // full)
+                    multipliers[n] = (k, _os_multiplier(n, k, target))
+                ks[counts == big_n], alphas[counts == big_n] = multipliers[n]
+            alpha_map[i, c : c + block] = alphas
+            kth[i, c : c + block] = ordered[np.arange(counts.size), ks - 1]
     with np.errstate(over="ignore"):
         detections = np.argwhere(y > alpha_map * kth).astype(np.int64).reshape(-1, 2)
     return CfarDetection2D(_cfar_scale_back(alpha_map, kth, e), detections)

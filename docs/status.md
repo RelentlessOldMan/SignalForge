@@ -4,12 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
-   each with a probe, test first):
-   - Cost: Python `go_cfar`/`so_cfar` grow as `train^2` (0.7 s at train 50, 7.6 s at 200);
-     Python `os_cfar_2d` holds a `cols x N_full` array per row (290 MB at a 3 x 2001 map, train
-     (1, 1000)); C# holds `N_full`.
-2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -43,7 +38,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -76,7 +71,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5579,9 +5574,23 @@ Updated with every chunk of work. Dates are absolute.
   directly), so the dtype lead is closed. Python only.
   Python 14636 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
   2026.12.3.10.
+- 2026-12-03: `os_cfar_2d` memory bounded: Python held every window of a row at once with a
+  sorted copy (290 MB at a 3 x 2001 map, train (1, 1000); 62 MB in the new test, which failed
+  before); rows now go in column blocks of about `2^16` cells, with thresholds equal bit for bit
+  to before. A second test checks cells either side of the block edges against the definition;
+  mutants of the block size and of the k-th pick each fail one. The cost half of the lead is a
+  limitation (Not built). Python only.
+  Python 14638 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
+  2026.12.3.11.
 
 ## Not built
 
+- Python CFAR multiplier cost: each distinct pair of side lengths (`go_cfar`, `so_cfar`) or
+  training count (`os_cfar`, `os_cfar_2d`) costs a bisection of about 57 steps over `O(train)`
+  terms added in order, so Python takes 4 s for `go_cfar` and `so_cfar` at train 200 on 2000
+  cells and 470 s for `os_cfar_2d` at train (1, 1000), where about 2000 edge counts each need
+  one. A NumPy version of the GO/SO terms was 2.6 times faster at train 200 and slower at 50,
+  and would make Python's result rest on NumPy's vectorized `log`; not done (2026-12-03).
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
   is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 

@@ -141,6 +141,37 @@ def test_rank_outside_the_full_window_raises(rank: int) -> None:
         sf.os_cfar_2d(np.ones((3, 3)), (0, 0), (1, 1), rank, 0.1)
 
 
+def test_rows_split_into_column_blocks_match_the_definition() -> None:
+    # 122 training cells a window: the columns go in blocks of 2^16 // 122 = 537
+    guard, train, rank = (0, 0), (1, 20), 61
+    power = np.random.default_rng(6).exponential(1.0, (3, 1200))
+    r = sf.os_cfar_2d(power, guard, train, rank, 0.05)
+    full = full_count(guard, train)
+    for i in range(3):
+        for j in [0, 1, 19, 20, 535, 536, 537, 538, 1073, 1074, 1075, 1179, 1180, 1199]:
+            cells = sorted(training(power, i, j, guard, train))
+            n = len(cells)
+            k = -(-rank * n // full)
+            alpha = r.thresholds[i, j] / cells[k - 1]
+            p = math.prod((n - m) / (n - m + alpha) for m in range(k))
+            assert p == pytest.approx(0.05, rel=1e-12, abs=0), (i, j)
+
+
+def test_memory_does_not_grow_with_the_row_times_the_window() -> None:
+    # A row's 20001 windows of 122 cells are 19.5 MB; held at once, with a sorted copy, they
+    # passed 39 MB. The map's own arrays are 0.5 MB each.
+    import tracemalloc
+
+    y = np.random.default_rng(3).exponential(size=(3, 20001))
+    tracemalloc.start()
+    try:
+        sf.os_cfar_2d(y, (0, 0), (1, 20), 61, 1e-3)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 10e6
+
+
 def test_all_zero_power_detects_nothing() -> None:
     r = sf.os_cfar_2d(np.zeros((3, 3)), (0, 0), (1, 1), 4, 0.1)
     np.testing.assert_array_equal(r.thresholds, np.zeros((3, 3)))
