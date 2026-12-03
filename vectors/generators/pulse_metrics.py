@@ -113,6 +113,9 @@ add("huge_scale", [-big, -big, big, big, -big], 1, "from -1.5 2^1023 to 1.5 2^10
 add("tiny_scale", [v * 2.0**-1000 for v in ring], 4, "the ringing case at 2^-1000, exact",
     tol={"abs": 1e-300, "rel": 1e-12}, top_level=2.0**-1000)
 
+add("span_overflows", [0.0, 1.0, 2.0**1023, -(2.0**1023)], 1, "fractions 2^1023 then -2^1023 "
+    "differ by more than the largest double: every level is crossed half way along",
+    top_level=1.0)
 
 def err(cid, why, **args):
     cases.append({"id": f"pulse_metrics.{cid}", "op": "pulse_metrics", "args": args,

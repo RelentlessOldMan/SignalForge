@@ -91,6 +91,17 @@ public class PulseMetricsTests
     }
 
     [Fact]
+    public void ASegmentWhoseSpanOverflowsIsInterpolated()
+    {
+        // fractions from 2^1023 to -2^1023 differ by 2^1024: every level is crossed half way along
+        double h = Math.ScaleB(1.0, 1023);
+        PulseMetrics r = Measurements.PulseMetrics([0.0, 1.0, h, -h], 1, topLevel: 1.0);
+        Assert.Equal((2.5, 0.0, 2.0), (r.TrailingEdge, r.FallTime, r.Width));
+        r = Measurements.PulseMetrics([0.0, -h, h, 0.0], 1, topLevel: 1.0);
+        Assert.Equal((1.5, 0.0, 3.0), (r.LeadingEdge, r.RiseTime, r.TrailingEdge));
+    }
+
+    [Fact]
     public void ExcursionBeyondTheDoubleRangeThrows() =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.PulseMetrics([1e-320, 1e300, 2e-320], 1, topLevel: 2e-320));
 

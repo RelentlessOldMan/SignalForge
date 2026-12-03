@@ -68,7 +68,7 @@ public static partial class Measurements
             for (int k = top + 1; k < n; k++)
             {
                 if (s[k] < level)
-                    return (k - 1 + (s[k - 1] - level) / (s[k - 1] - s[k])) / sampleRate;
+                    return (k - 1 + Crossing(s[k - 1], s[k], level)) / sampleRate;
             }
             return double.NaN;
         }

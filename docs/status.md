@@ -5699,6 +5699,16 @@ Updated with every chunk of work. Dates are absolute.
   step throws the same exception).
   Python 15435 passed, 2 skipped; .NET 12413 passed; conformance 9082/9082 in both. Version
   2026.12.3.26.
+- 2026-12-03: Step response and pulse metrics across a segment wider than a double (ADR 0714,
+  re-review of ADR 0716): two fractions such as `2^1023` and `−2^1023` are doubles but the span
+  between them is not, so the interpolation divided by infinity and put every crossing at the
+  segment's start (a pulse's trailing edge 2 instead of 2.5, a settling time 1 instead of 1.2).
+  The fraction along a segment is now taken from halves when the span overflows, in one helper
+  for the rise, settling and both pulse edges; other results are bit for bit as before. Tests
+  first in both languages; 2 vectors from the exact generators. Mutants: 3 of 3 killed in each
+  language.
+  Python 15439 passed, 2 skipped; .NET 12417 passed; conformance 9084/9084 in both. Version
+  2026.12.3.27.
 
 ## Not built
 

@@ -95,6 +95,15 @@ def test_excursion_beyond_the_double_range_raises() -> None:
         sf.step_response([1e-320, 1e300, 2e-320], 1.0)
 
 
+def test_a_segment_whose_span_overflows_is_interpolated() -> None:
+    # fractions -1.5 2^1023 then 2^1023: the band edge 1 - 2^1023 is a fifth of the way along
+    h = math.ldexp(1.0, 1023)
+    r = sf.step_response([0.0, -1.5 * h, h, 1.0], 1.0, settling_band=h)
+    assert r.settling_time == pytest.approx(1.2, rel=1e-15)
+    r = sf.step_response([0.0, -1.5 * h, h, 1.0], 1.0)
+    assert r.rise_time == 0.0
+
+
 def test_differences_that_overflow_are_halved() -> None:
     big = 1.5 * 2.0**1023
     r = sf.step_response([-big, -big, 0.0, big, 1.25 * big, big], 1.0)

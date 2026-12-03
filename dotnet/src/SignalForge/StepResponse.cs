@@ -67,7 +67,7 @@ public static partial class Measurements
         else
         {
             double edge = s[last] > 1.0 ? 1.0 + settlingBand : 1.0 - settlingBand;
-            settle = (last + (edge - s[last]) / (s[last + 1] - s[last])) / sampleRate;
+            settle = (last + Crossing(s[last], s[last + 1], edge)) / sampleRate;
         }
         int peak = 0;
         double low = s[0];
@@ -112,6 +112,14 @@ public static partial class Measurements
         return s;
     }
 
+    /// <summary>How far along the segment from <paramref name="a"/> to <paramref name="b"/> it meets
+    /// <paramref name="level"/>, from halves if <c>b - a</c> overflows.</summary>
+    private static double Crossing(double a, double b, double level)
+    {
+        double span = b - a;
+        return double.IsInfinity(span) ? (level / 2 - a / 2) / (b / 2 - a / 2) : (level - a) / span;
+    }
+
     /// <summary>Seconds until <paramref name="s"/> first reaches <paramref name="level"/>, interpolated; 0 at
     /// <c>s[0]</c>, NaN if never.</summary>
     private static double FirstReach(double[] s, double level, double sampleRate)
@@ -121,7 +129,7 @@ public static partial class Measurements
         for (int k = 1; k < s.Length; k++)
         {
             if (s[k] >= level)
-                return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / sampleRate;
+                return (k - 1 + Crossing(s[k - 1], s[k], level)) / sampleRate;
         }
         return double.NaN;
     }

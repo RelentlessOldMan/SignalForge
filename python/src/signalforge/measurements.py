@@ -354,7 +354,7 @@ def step_response(
         settle = math.nan
     else:
         edge = 1.0 + band if s[last] > 1.0 else 1.0 - band
-        settle = (last + (edge - s[last]) / (s[last + 1] - s[last])) / fs
+        settle = (last + _crossing(s[last], s[last + 1], edge)) / fs
     top = max(range(n), key=lambda k: (s[k], -k))
     return StepResponse(
         rise_time=rise,
@@ -381,13 +381,22 @@ def _step_fractions(xs: list[float], y0: float, yf: float) -> list[float]:
     return s
 
 
+def _crossing(a: float, b: float, level: float) -> float:
+    """How far along the segment from ``a`` to ``b`` it meets ``level``, from halves if ``b - a``
+    overflows."""
+    span = b - a
+    if math.isinf(span):
+        return (level / 2 - a / 2) / (b / 2 - a / 2)
+    return (level - a) / span
+
+
 def _first_reach(s: list[float], level: float, fs: float) -> float:
     """Seconds until ``s`` first reaches ``level``, interpolated; 0 at ``s[0]``, NaN if never."""
     if s[0] >= level:
         return 0.0
     for k in range(1, len(s)):
         if s[k] >= level:
-            return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / fs
+            return (k - 1 + _crossing(s[k - 1], s[k], level)) / fs
     return math.nan
 
 
@@ -447,7 +456,7 @@ def pulse_metrics(
     def fell(level: float) -> float:
         for k in range(k_top + 1, n):
             if s[k] < level:
-                return (k - 1 + (s[k - 1] - level) / (s[k - 1] - s[k])) / fs
+                return (k - 1 + _crossing(s[k - 1], s[k], level)) / fs
         return math.nan
 
     trail_hi, trail_md, trail_lo = fell(hi), fell(md), fell(lo)

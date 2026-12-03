@@ -59,6 +59,15 @@ public class StepResponseTests
     }
 
     [Fact]
+    public void ASegmentWhoseSpanOverflowsIsInterpolated()
+    {
+        // fractions -1.5 2^1023 then 2^1023: the band edge 1 - 2^1023 is a fifth of the way along
+        double h = Math.ScaleB(1.0, 1023);
+        Assert.Equal(1.2, Measurements.StepResponse([0.0, -1.5 * h, h, 1.0], 1, settlingBand: h).SettlingTime, 1e-15);
+        Assert.Equal(0.0, Measurements.StepResponse([0.0, -1.5 * h, h, 1.0], 1).RiseTime);
+    }
+
+    [Fact]
     public void DifferencesThatOverflowAreHalved()
     {
         double big = Math.ScaleB(1.5, 1023);

@@ -88,6 +88,15 @@ def test_differences_that_overflow_are_halved() -> None:
     assert (r.leading_edge, r.trailing_edge, r.width) == (1.5, 3.5, 2.0)
 
 
+def test_a_segment_whose_span_overflows_is_interpolated() -> None:
+    # fractions from 2^1023 to -2^1023 differ by 2^1024: every level is crossed half way along
+    h = math.ldexp(1.0, 1023)
+    r = sf.pulse_metrics([0.0, 1.0, h, -h], 1.0, top_level=1.0)
+    assert (r.trailing_edge, r.fall_time, r.width) == (2.5, 0.0, 2.0)
+    r = sf.pulse_metrics([0.0, -h, h, 0.0], 1.0, top_level=1.0)
+    assert (r.leading_edge, r.rise_time, r.trailing_edge) == (1.5, 0.0, 3.0)
+
+
 def test_excursion_beyond_the_double_range_raises() -> None:
     with pytest.raises(ValueError):
         sf.pulse_metrics([1e-320, 1e300, 2e-320], 1.0, top_level=2e-320)

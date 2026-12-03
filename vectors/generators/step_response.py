@@ -116,6 +116,10 @@ add("sample_overflows", [-1.5 * 2.0**1023, 1.5 * 2.0**1023, 0.0, 0.0], 1, "the s
 add("tiny_scale", [v * 2.0**-1000 for v in ring], 8, "the ringing case at 2^-1000: times and "
     "fractions as at 1, exact", tol={"abs": 1e-300, "rel": 1e-12})
 
+add("span_overflows", [0.0, -1.5 * 2.0**1023, 2.0**1023, 1.0], 1, "fractions -1.5 2^1023 then "
+    "2^1023 differ by more than the largest double: the band edge 1 - 2^1023 is crossed a fifth "
+    "of the way along", band=2.0**1023)
+
 
 def err(cid, why, **args):
     cases.append({"id": f"step_response.{cid}", "op": "step_response", "args": args,

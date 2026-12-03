@@ -44,5 +44,9 @@ decided. SignalForge had no such measurement.
   never less accurate. Only when a difference overflows are the values halved first. Fractions
   of the step that are not doubles (beyond `1.8e308`) are refused, since the interpolations
   would turn them into NaN: found in review, the day it was built.
+- **Segments wider than a double.** Two fractions can each be doubles while the segment between
+  them is not (`2^1023` to `−2^1023`). Its interpolation then divided by infinity and put every
+  crossing at the segment's start. Now the fraction along a segment is taken from halves when
+  the span overflows. Found in ADR 0716's re-review; pulse metrics share the code.
 - **Vectors** are exact: every value is a rational function of the samples.
 - **Cost** `O(N)`.

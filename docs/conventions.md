@@ -207,7 +207,8 @@ rule for code not written yet.
   `overshoot = max(0, max s − 1)` and `undershoot = max(0, −min s)`, fractions of the step;
   `peak` is the sample of largest `s` (the first if tied) in the samples' units and `peak_time`
   its time. `x − y₀` and `A` are plain differences, or if one overflows, `x/2 − y₀/2` and
-  `y_f/2 − y₀/2`. Rules: samples real, finite, at least 2; finite
+  `y_f/2 − y₀/2`. A fraction along a segment, `(L − a)/(b − a)`, is
+  `(L/2 − a/2)/(b/2 − a/2)` when `b − a` overflows. Rules: samples real, finite, at least 2; finite
   `sample_rate > 0`; `initial` and `final` finite when given; `A ≠ 0`; every `s[n]` finite
   (a sample `10^600` steps away is refused); finite `settling_band > 0`;
   `0 < rise_low < rise_high ≤ 1`. **(implemented)**
