@@ -45,11 +45,53 @@ REAL: dict[str, tuple[Callable[[Any], object], object]] = {
     "analytic_signal": (lambda v: sf.analytic_signal(v), _S),
     "bass_ratio": (lambda v: sf.bass_ratio(v), _T),
     "treble_ratio": (lambda v: sf.treble_ratio(v), _T),
+    "FirFilter.taps": (lambda v: sf.FirFilter(v), _P),
+    "IirFilter.sos": (lambda v: sf.IirFilter(v), [[1.0, 0.5, 0.0, 1.0, -0.2, 0.0]]),
+    "fir_response.frequencies": (lambda v: sf.fir_response(_P, v, 8.0), [0.0, 1.0]),
+    "fir_frequency_sampling.gains": (
+        lambda v: sf.fir_frequency_sampling(9, [0.0, 4.0], v, 8.0),
+        [1.0, 0.0],
+    ),
+    "fir_least_squares.bands": (
+        lambda v: sf.fir_least_squares(11, v, [1.0, 1.0, 0.0, 0.0], 8.0),
+        [0.0, 1.0, 2.0, 4.0],
+    ),
+    "fir_least_squares.desired": (
+        lambda v: sf.fir_least_squares(11, [0.0, 1.0, 2.0, 4.0], v, 8.0),
+        [1.0, 1.0, 0.0, 0.0],
+    ),
+    "fir_equiripple.bands": (
+        lambda v: sf.fir_equiripple(11, v, [1.0, 0.0], 8.0),
+        [0.0, 1.0, 2.0, 4.0],
+    ),
+    "fir_equiripple.desired": (
+        lambda v: sf.fir_equiripple(11, [0.0, 1.0, 2.0, 4.0], v, 8.0),
+        [1.0, 0.0],
+    ),
+    "multitap_delay.gains": (lambda v: sf.multitap_delay(_S, [1, 2], v), [0.5, 0.25]),
+    "schroeder_reverb.comb_gains": (
+        lambda v: sf.schroeder_reverb(_S, [3], v, [2], 0.5, 0.5),
+        [0.7],
+    ),
+    "ca_cfar_2d": (lambda v: sf.ca_cfar_2d(v, (0, 0), (1, 1), 0.5), _F),
+}
+# Arrays checked as samples, real or complex, then refused when complex ("must be real").
+SAMPLED: dict[str, tuple[Callable[[Any], object], object]] = {
+    "ca_cfar": (lambda v: sf.ca_cfar(v, 0, 1, 0.5), _P),
+    "saturate": (lambda v: sf.saturate(v, 2.0), _S),
 }
 # Arrays that may also be complex.
 COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "Signal": (lambda v: sf.Signal(v, 1.0), _S),
     "iq_imbalance": (lambda v: sf.iq_imbalance(v, 1.0, 0.1), _S),
+    "convolve.x": (lambda v: sf.convolve(v, _P), _S),
+    "convolve.h": (lambda v: sf.convolve(_S, v), _P),
+    "FirFilter.process": (lambda v: sf.FirFilter(_P).process(v), _S),
+    "IirFilter.process": (
+        lambda v: sf.IirFilter([[1.0, 0.5, 0.0, 1.0, -0.2, 0.0]]).process(v),
+        _S,
+    ),
+    "Resampler.process": (lambda v: sf.Resampler(2, 1).process(v), _S),
 }
 
 
@@ -78,21 +120,20 @@ def _bad(good: object, complex_ok: bool) -> dict[str, object]:
     return out
 
 
-CASES = [(k, b) for k in sorted(REAL) for b in sorted(_bad(REAL[k][1], False))] + [
-    (k, b) for k in sorted(COMPLEX) for b in sorted(_bad(COMPLEX[k][1], True))
-]
+_ALL = {**REAL, **COMPLEX, **SAMPLED}
+CASES = [(k, b) for k in sorted(_ALL) for b in sorted(_bad(_ALL[k][1], k not in REAL))]
 
 
 @pytest.mark.parametrize(("name", "bad"), CASES)
 def test_rejects_non_numbers(name: str, bad: str) -> None:
-    call, good = REAL.get(name) or COMPLEX[name]
+    call, good = _ALL[name]
     with pytest.raises(ValueError, match="numbers"):
-        call(_bad(good, name in COMPLEX)[bad])
+        call(_bad(good, name not in REAL)[bad])
 
 
-@pytest.mark.parametrize("name", sorted(REAL) + sorted(COMPLEX))
+@pytest.mark.parametrize("name", sorted(_ALL))
 def test_accepts_numbers(name: str) -> None:
-    call, good = REAL.get(name) or COMPLEX[name]
+    call, good = _ALL[name]
     g = np.asarray(good, dtype=np.float64)
     for v in (good, g.astype(np.float32), g.astype(object)):
         call(v)

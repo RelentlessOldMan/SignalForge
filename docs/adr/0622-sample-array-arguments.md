@@ -40,6 +40,8 @@ samples too, so they need a check that lets complex values through.
 
 - No array argument in the Python library takes bools, strings, bytes, dates or times as
   numbers any more.
+  (Wrong: dsp's `_vector` and most array arguments outside `measurements` and `spectral`'s
+  converted functions still did; a probe of 2026-12-03 flagged 220 ops. ADR 0709.)
 - `real_values` converts with `copy=False`, where the old `astype` copied. None of the 15
   functions writes to the array after converting it, so caller data is not changed.
 - `python/tests/test_numeric_arrays.py` derives each bad input from a working input of the

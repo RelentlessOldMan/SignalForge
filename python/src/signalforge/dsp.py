@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import units
-from ._checks import count, real
+from ._checks import count, real, real_values, sample_values
 from .spectral import window as _window
 
 
@@ -25,9 +25,18 @@ def _vector(x: ArrayLike, what: str) -> NDArray[np.complex128] | NDArray[np.floa
     a = np.asarray(x)
     if a.ndim != 1 or a.size == 0:
         raise ValueError(f"{what} must be a non-empty 1-D array")
+    a = sample_values(a, what)  # bools, strings and times are not numbers (ADR 0622)
     if np.iscomplexobj(a):
         return np.asarray(a, dtype=np.complex128)
     return np.asarray(a, dtype=np.float64)
+
+
+def _reals(x: ArrayLike, what: str) -> NDArray[np.float64]:
+    """``x`` as a float64 array, which must hold real numbers (ADR 0621)."""
+    a = np.asarray(x)
+    if np.iscomplexobj(a):
+        raise ValueError(f"{what} must be real")
+    return real_values(a, what)
 
 
 def convolve(x: ArrayLike, h: ArrayLike) -> NDArray[np.complex128] | NDArray[np.float64]:
@@ -830,16 +839,16 @@ def _equiripple_grid(
     if not 1 <= density <= 64:
         raise ValueError("grid_density must be in [1, 64]")
     fs = _rate(sample_rate)
-    b = np.asarray(bands, dtype=np.float64)
+    b = _reals(bands, "bands")
     if b.ndim != 1 or b.size < 2 or b.size % 2 or not np.all(np.isfinite(b)):
         raise ValueError("bands must be a finite 1-D array of edge pairs")
     if b[0] < 0 or b[-1] > fs / 2 or np.any(np.diff(b) <= 0):
         raise ValueError("band edges must increase strictly from >= 0 to <= sample_rate/2")
     nb = b.size // 2
-    d = np.asarray(desired, dtype=np.float64)
+    d = _reals(desired, "desired")
     if d.shape != (nb,) or not np.all(np.isfinite(d)):
         raise ValueError("desired must have one finite value per band")
-    w = np.ones(nb) if weights is None else np.asarray(weights, dtype=np.float64)
+    w = np.ones(nb) if weights is None else _reals(weights, "weights")
     if w.shape != (nb,) or not np.all(np.isfinite(w)) or np.any(w <= 0):
         raise ValueError("weights must have one positive finite value per band")
     odd = n % 2 == 1
@@ -1083,7 +1092,7 @@ def _taps(taps: ArrayLike) -> NDArray[np.float64]:
     h = np.asarray(taps)
     if h.ndim != 1 or h.size == 0 or np.iscomplexobj(h):
         raise ValueError("taps must be a non-empty 1-D real array")
-    h = np.array(h, dtype=np.float64)  # a copy: callers may change theirs
+    h = np.array(real_values(h, "taps"), dtype=np.float64)  # a copy: callers may change theirs
     if not np.all(np.isfinite(h)):
         raise ValueError("taps must be finite")
     return h
@@ -1110,16 +1119,16 @@ def fir_least_squares(
     elif not 1 <= n <= 1001:
         raise ValueError("num_taps must be in [1, 1001]")
     fs = _rate(sample_rate)
-    b = np.asarray(bands, dtype=np.float64)
+    b = _reals(bands, "bands")
     if b.ndim != 1 or b.size < 2 or b.size % 2 or not np.all(np.isfinite(b)):
         raise ValueError("bands must be a finite 1-D array of edge pairs")
     if b[0] < 0 or b[-1] > fs / 2 or np.any(np.diff(b) <= 0):
         raise ValueError("band edges must increase strictly from >= 0 to <= sample_rate/2")
     nb = b.size // 2
-    d = np.asarray(desired, dtype=np.float64)
+    d = _reals(desired, "desired")
     if d.shape != (2 * nb,) or not np.all(np.isfinite(d)):
         raise ValueError("desired must have two finite values per band (its edge gains)")
-    w = np.ones(nb) if weights is None else np.asarray(weights, dtype=np.float64)
+    w = np.ones(nb) if weights is None else _reals(weights, "weights")
     if w.shape != (nb,) or not np.all(np.isfinite(w)) or np.any(w <= 0):
         raise ValueError("weights must have one positive finite value per band")
     if kind != "filter":
@@ -1232,12 +1241,12 @@ def fir_frequency_sampling(
     if n < 1:
         raise ValueError("num_taps must be at least 1")
     fs = _rate(sample_rate)
-    f = np.asarray(frequencies, dtype=np.float64)
+    f = _reals(frequencies, "frequencies")
     if f.ndim != 1 or f.size < 2 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array of at least two values")
     if f[0] != 0 or f[-1] != fs / 2 or np.any(np.diff(f) <= 0):
         raise ValueError("frequencies must increase strictly from 0 to sample_rate/2")
-    g = np.asarray(gains, dtype=np.float64)
+    g = _reals(gains, "gains")
     if g.shape != f.shape or not np.all(np.isfinite(g)):
         raise ValueError("gains must have one finite value per frequency")
     if kind not in ("filter", "hilbert", "differentiator"):
@@ -1279,7 +1288,7 @@ def fir_response(
     """Complex response ``H(f) = sum h[n] exp(-j 2 pi f n / fs)`` at each frequency."""
     h = _taps(taps)
     fs = _rate(sample_rate)
-    f = np.asarray(frequencies, dtype=np.float64)
+    f = _reals(frequencies, "frequencies")
     if f.ndim != 1 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array")
     n = np.arange(h.size, dtype=np.float64)
@@ -1295,7 +1304,7 @@ def fir_group_delay(
     the response is within rounding of 0 (conventions: FIR filters, Group delay)."""
     h = _taps(taps)
     fs = _rate(sample_rate)
-    f = np.asarray(frequencies, dtype=np.float64)
+    f = _reals(frequencies, "frequencies")
     if f.ndim != 1 or not np.all(np.isfinite(f)):
         raise ValueError("frequencies must be a finite 1-D array")
     return _poly_delay(h, np.fmod(f, fs) / fs)  # the exact remainder first (ADR 0666)
@@ -1339,6 +1348,7 @@ class FirFilter:
         a = np.asarray(chunk)
         if a.ndim != 1:
             raise ValueError("chunk must be a 1-D array")
+        a = sample_values(a, "chunk")
         is_complex = bool(np.iscomplexobj(a))
         x = np.asarray(a, dtype=np.complex128 if is_complex else np.float64)
         if x.size == 0:
@@ -1366,7 +1376,7 @@ def _sos(sos: ArrayLike) -> NDArray[np.float64]:
         raise ValueError(
             "sos must be a real array of shape (sections, 6) with at least one section"
         )
-    s = np.array(s, dtype=np.float64)
+    s = np.array(real_values(s, "sos"), dtype=np.float64)
     if not np.all(np.isfinite(s)):
         raise ValueError("sos must be finite")
     if np.any(s[:, 3] == 0):
@@ -2171,6 +2181,7 @@ class IirFilter:
         a = np.asarray(chunk)
         if a.ndim != 1:
             raise ValueError("chunk must be a 1-D array")
+        a = sample_values(a, "chunk")
         is_complex = bool(np.iscomplexobj(a))
         dtype = np.complex128 if is_complex else np.float64
         if a.size == 0:
@@ -2316,6 +2327,7 @@ class Resampler:
         a = np.asarray(chunk)
         if a.ndim != 1:
             raise ValueError("chunk must be a 1-D array")
+        a = sample_values(a, "chunk")
         is_complex = bool(np.iscomplexobj(a))
         x = np.asarray(a, dtype=np.complex128 if is_complex else np.float64)
         if x.size == 0:
@@ -2720,7 +2732,7 @@ def _cfar_map(
         raise ValueError("power must be a 2-D array")
     if np.iscomplexobj(a):
         raise ValueError("power must be real")
-    x = np.asarray(a, dtype=np.float64)
+    x = real_values(a, "power")
     if not np.all(np.isfinite(x)):
         raise ValueError("power must be finite")
     if np.any(x < 0):
@@ -3264,7 +3276,7 @@ def schroeder_reverb(
     cd = [count(d, "combs") for d in combs]
     if not 1 <= len(cd) <= 64:
         raise ValueError("combs must hold 1 to 64 delays")
-    g = np.asarray(comb_gains, dtype=np.float64)
+    g = _reals(comb_gains, "comb_gains")
     if g.ndim != 1 or g.size != len(cd):
         raise ValueError("comb_gains must hold one gain per comb")
     ad = [count(d, "allpasses") for d in allpasses]
@@ -3358,7 +3370,7 @@ def multitap_delay(
         raise ValueError("delays must hold 1 to 64 taps")
     if min(ds) < 1:
         raise ValueError("delays must be at least 1")
-    g = np.asarray(gains, dtype=np.float64)
+    g = _reals(gains, "gains")
     if g.ndim != 1 or g.size != len(ds):
         raise ValueError("gains must hold one gain per delay")
     if not np.all(np.isfinite(g)):

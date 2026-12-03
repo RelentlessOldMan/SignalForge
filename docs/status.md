@@ -6,9 +6,11 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
-   - Python accepts bool and string arrays in the 1-D and 2-D CFARs (`np.asarray(..., float64)`),
-     against ADR 0621's real-values policy; `ca_cfar([10**400] * 3, 0, 1, .5)` raises
-     `OverflowError`, not `ValueError`.
+   - Python array dtypes (ADR 0709): `dsp` is done; still flagged by the probe (bools or digit
+     strings accepted, `10**400` raising `OverflowError`): 53 `spectral` ops (`fft`, `stft`,
+     the PSDs, the spectral features), 31 `measurements` ops (room acoustics, two-tone, CCDF),
+     4 `channel`, 5 `modulation` (bits: decide whether bools are bits), `bit_errors`, 4
+     `waveforms` and `write_wav`. One module per change, rerunning the probe.
    - Cost: Python `go_cfar`/`so_cfar` grow as `train^2` (0.7 s at train 50, 7.6 s at 200);
      Python `os_cfar_2d` holds a `cols x N_full` array per row (290 MB at a 3 x 2001 map, train
      (1, 1000)); C# holds `N_full`.
@@ -5545,6 +5547,15 @@ Updated with every chunk of work. Dates are absolute.
   the thresholds are compared within tolerance; written in `docs/testing.md`.
   Python 14151 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
   2026.12.3.5.
+- 2026-12-03: Python array dtypes in `dsp` (ADR 0709): ADR 0622 said no array argument took
+  bools, strings or times as numbers, but a probe of all 720 ops (each numeric array swapped for
+  bools, digit strings and an object `10**400`) flagged 220, 118 in `dsp`, whose `_vector`,
+  `_taps`, `_sos` and several direct conversions had no dtype check. They now go through
+  `sample_values`, `real_values` or a new `_reals`; the probe flags no `dsp` op. 18 more
+  arguments in `test_numeric_arrays.py`, whose 155 bad cases all failed before. Python only; the
+  other modules are in Next.
+  Python 14324 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
+  2026.12.3.6.
 
 ## Not built
 
