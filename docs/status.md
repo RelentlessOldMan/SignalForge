@@ -4,7 +4,12 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+1. **Python complex array dtypes** (ADR 0709 correction, 2026-12-03): the dtype probe now
+   swaps complex arrays too (bools, digit strings, `10**400`). `channel` is done; still
+   flagged: 17 `sync` ops (carrier tracking, equalizers, timing and phase estimators), 9
+   `modulation` (the demappers, `fsk_demod_noncoherent`), `am_am_pm`, `kay_frequency` and
+   `evm`. One module per change, rerunning the probe.
+2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -38,7 +43,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -71,7 +76,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5582,6 +5587,14 @@ Updated with every chunk of work. Dates are absolute.
   limitation (Not built). Python only.
   Python 14638 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
   2026.12.3.11.
+- 2026-12-03: Python complex array dtypes in `channel` (ADR 0709 correction): the dtype probe
+  had swapped only arrays the vectors gave as real, so arguments given only as complex were
+  never tried; swapping those flagged 42 more ops. In `channel` every samples conversion now
+  checks with `sample_values`, and so do `memory_polynomial`'s coefficients and `multipath`'s
+  gains, which now take object arrays of numbers (they and `multipath`'s samples refused
+  them). 120 new bad cases, 113 failing before, and two accept cases failing before. Python
+  only. Python 14773 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
+  2026.12.3.12.
 
 ## Not built
 

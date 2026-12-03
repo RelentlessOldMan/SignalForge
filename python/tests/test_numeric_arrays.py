@@ -156,6 +156,27 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "time_weighting": (lambda v: sf.time_weighting(v, 1000.0, 0.01), _S),
     "farrow_delay.samples": (lambda v: sf.farrow_delay(v, [0.5] * 4), _S[:4]),
     "farrow_resample": (lambda v: sf.farrow_resample(v, 1.5), _S),
+    "saleh_amplifier": (lambda v: sf.saleh_amplifier(v, 2.0, 1.0, 1.0, 1.0), _S),
+    "rapp_amplifier": (lambda v: sf.rapp_amplifier(v, 1.0, 1.0, 2.0), _S),
+    "ghorbani_amplifier": (
+        lambda v: sf.ghorbani_amplifier(v, 8.0, 1.5, 6.5, -0.07, 4.0, 2.0, 5.0, -0.003),
+        _S,
+    ),
+    "memory_polynomial.samples": (lambda v: sf.memory_polynomial(v, [[1.0, 0.1]]), _S),
+    "memory_polynomial.coefficients": (
+        lambda v: sf.memory_polynomial(_S, v),
+        [[1.0, 0.1], [0.0, 0.02]],
+    ),
+    "frequency_offset": (lambda v: sf.frequency_offset(v, 1.0, 8.0), _S),
+    "dc_offset": (lambda v: sf.dc_offset(v, 0.1), _S),
+    "phase_noise": (lambda v: sf.phase_noise(v, 1.0, 8.0, seed=1), _S),
+    "multipath.samples": (lambda v: sf.multipath(v, [0, 2], [1.0, 0.5]), _S),
+    "multipath.gains": (lambda v: sf.multipath(_S, [0, 2], v), [1.0, 0.5]),
+    "rician_fading": (lambda v: sf.rician_fading(v, 3.0, 4, seed=1), _S),
+    "clock_drift": (lambda v: sf.clock_drift(v, 10.0, 20.0), _S),
+    "clock_jitter": (lambda v: sf.clock_jitter(v, 0.01, seed=1), _S),
+    "clock_offset": (lambda v: sf.clock_offset(v, 10.0), _S),
+    "fractional_delay": (lambda v: sf.fractional_delay(v, 0.5), _S),
 }
 
 

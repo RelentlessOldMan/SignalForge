@@ -27,6 +27,7 @@ def awgn(
     ``P`` is ``signal_power``, or the measured mean ``|x|^2`` if not given.
     """
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1 or x.size == 0 or not np.iscomplexobj(x):
         raise ValueError("samples must be a non-empty 1-D complex array")
     x = np.asarray(x, dtype=np.complex128)
@@ -61,6 +62,7 @@ def frequency_offset(
 ) -> NDArray[np.complex128]:
     """``x[n] * exp(j*(2*pi*offset_hz*n/sample_rate + phase))``."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     if not 0 < sample_rate < math.inf:
@@ -84,6 +86,7 @@ def phase_noise(
     """Wiener phase noise: ``x[n] * exp(j*phi[n])``, ``phi[0] = 0``, Gaussian increments of
     variance ``2*pi*linewidth_hz/sample_rate`` (conventions: Channel, Phase noise)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     if not 0 < sample_rate < math.inf:
@@ -105,6 +108,7 @@ def multipath(samples: ArrayLike, delays: ArrayLike, gains: ArrayLike) -> NDArra
     """Static tapped delay line: ``y[n] = sum_i gains[i] * x[n - delays[i]]``, as long as the
     input (conventions: Channel, Multipath)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     d = np.asarray(delays)
@@ -112,9 +116,7 @@ def multipath(samples: ArrayLike, delays: ArrayLike, gains: ArrayLike) -> NDArra
     if d.ndim != 1 or g.ndim != 1 or d.size != g.size or d.size == 0:
         raise ValueError("delays and gains must be one-dimensional, of equal non-zero length")
     lags = [count(v, "delays") for v in d.tolist()]
-    if not np.issubdtype(g.dtype, np.number) or g.dtype == np.bool_:
-        raise ValueError("gains must be numbers")
-    taps = g.astype(np.complex128)
+    taps = sample_values(g, "gains").astype(np.complex128)
     if not np.all(np.isfinite(taps)):
         raise ValueError("gains must be finite")
     y = np.zeros(x.size, dtype=np.complex128)
@@ -134,6 +136,7 @@ def fractional_delay(
     """Delay by ``delay`` samples through a Kaiser-windowed sinc of ``2*half_width`` taps,
     as long as the input (conventions: Channel, Fractional delay)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     d = real(delay, "delay")
@@ -252,6 +255,7 @@ def clock_offset(samples: ArrayLike, ppm: float, *, half_width: int = 16) -> NDA
     """The input read every ``1 + ppm/1e6`` samples through the fractional-delay kernel: a
     receiver whose sample clock is off by ``ppm`` (conventions: Channel, Sample clock offset)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     e = real(ppm, "ppm")
@@ -272,6 +276,7 @@ def clock_drift(
     """The input read by a receiver whose clock offset moves linearly from ``ppm_start`` at the
     first input sample to ``ppm_end`` at the last (conventions: Channel, Sample clock drift)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     p0, p1 = real(ppm_start, "ppm_start"), real(ppm_end, "ppm_end")
@@ -304,6 +309,7 @@ def clock_jitter(
     fractional-delay kernel: white sampling jitter of ``rms`` samples (conventions: Channel,
     Sample clock jitter)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     sigma = real(rms, "rms")
@@ -331,6 +337,7 @@ def rician_fading(
     """Flat block fading: each block of ``block_length`` samples times one Rician gain of unit
     mean power, ``k_factor = 0`` for Rayleigh (conventions: Channel, Block fading)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     if isinstance(k_factor, bool | np.bool_) or not isinstance(k_factor, numbers.Real):
@@ -413,6 +420,7 @@ def iq_image_rejection_db(gain_db: float, phase: float) -> float:
 
 def _envelope(samples: ArrayLike) -> NDArray[np.complex128]:
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     return np.asarray(x, dtype=np.complex128)
@@ -512,7 +520,7 @@ def memory_polynomial(samples: ArrayLike, coefficients: ArrayLike) -> NDArray[np
     (conventions: Channel, Amplifier models; ADR 0647)."""
     x = _envelope(samples)
     try:
-        a = np.asarray(coefficients, dtype=np.complex128)
+        a = sample_values(np.asarray(coefficients), "coefficients").astype(np.complex128)
     except (TypeError, ValueError):
         raise ValueError("coefficients must be a table of equal rows of numbers") from None
     if a.ndim != 2 or a.shape[0] == 0 or a.shape[1] == 0:
@@ -557,6 +565,7 @@ def color_noise(white: ArrayLike, exponent: float) -> NDArray[np.float64]:
 def dc_offset(samples: ArrayLike, offset: complex) -> NDArray[np.complex128]:
     """``samples + offset`` (conventions: Channel, DC offset)."""
     x = np.asarray(samples)
+    x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     c = complex(offset)

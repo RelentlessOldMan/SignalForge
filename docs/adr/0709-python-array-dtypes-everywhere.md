@@ -51,4 +51,12 @@ such case.
   taking bools, counts of `10**400` (`multipath` delays, `schroeder_reverb` combs) that are
   valid counts, and `write_wav` and the stream filters' chunks, where the flag comes from the
   conformance adapter; called directly, each refuses all three.
+- **Correction (2026-12-03):** that probe swapped only arrays a vector gave as real numbers, so
+  arguments given only as complex (symbols, equalizer inputs, impaired samples) were never
+  tried. Swapping those too flagged 42 more ops: 13 in `channel`, 17 in `sync`, 9 in
+  `modulation`, 2 in `measurements` and `evm`. `channel` is done: every samples conversion
+  checks with `sample_values`, and so do `memory_polynomial`'s coefficients and `multipath`'s
+  gains, which now take object arrays of numbers as ADR 0622 says (they refused them, and
+  `multipath`'s samples did too). 15 arguments, 120 bad cases, 113 failing before (the other 7
+  are `multipath`'s gains, which refused them already). The rest are in Next.
 - Python only.
