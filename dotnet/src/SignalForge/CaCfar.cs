@@ -92,7 +92,7 @@ public static partial class Dsp
             int count = cells.Count;
             if (!multipliers.TryGetValue(count, out (int K, double Alpha) m))
             {
-                int k = ((rank * count) + (2 * train) - 1) / (2 * train);
+                int k = (int)((((long)rank * count) + (2 * train) - 1) / (2 * train)); // rank·count passes int past N = 46340
                 m = (k, OsMultiplier(count, k, target));
                 if (double.IsInfinity(m.Alpha))
                     throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
@@ -483,7 +483,7 @@ public static partial class Dsp
                 int count = cells.Count;
                 if (!multipliers.TryGetValue(count, out (int K, double Alpha) m))
                 {
-                    int k = ((rank * count) + full - 1) / full;
+                    int k = (int)((((long)rank * count) + full - 1) / full);
                     m = (k, OsMultiplier(count, k, target));
                     if (double.IsInfinity(m.Alpha))
                         throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");

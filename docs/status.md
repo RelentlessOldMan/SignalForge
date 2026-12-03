@@ -7,8 +7,6 @@ Updated with every chunk of work. Dates are absolute.
 1. **Re-review leads, ADRs 0697–0705** (2026-12-02; confirm with a probe, test first):
    - `ca_cfar_2d` sums with `sliding_window_view(...).sum`, so one row differs from `ca_cfar`
      at the ulp level (3 of 20 cells at `train` 20), though ADR 0704 says "exactly".
-   - C# `OsCfar` and `OsCfar2D` compute `rank·count` in `int`, which overflows once
-     `N_full` passes 46340 (unconfirmed).
 2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
@@ -5494,6 +5492,13 @@ Updated with every chunk of work. Dates are absolute.
   languages match the closed forms exactly. No code change.
   Python 14122 passed, 2 skipped; .NET 12165 passed; conformance 8916/8916 in both. Version
   2026.12.2.29.
+- 2026-12-02: C# ordered-statistic CFAR past `N_full = 46340`: `OsCfar` and `OsCfar2D` formed
+  `rank·count` in `int`, so `OsCfar` of 46343 ones with `train` 23171 and `rank` 46342 got a
+  negative `k` and threw "pfa is too small" after 13 minutes, where Python gives a threshold; the
+  product is now a `long`. Confirmed by a one-off probe before and after (pfa of the middle cell's
+  `α` 0.5 to 7e-15); no suite test or vector, since the input takes about 13 minutes in C#.
+  Python 14122 passed, 2 skipped; .NET 12165 passed; conformance 8916/8916 in both. Version
+  2026.12.2.30.
 
 ## Not built
 
