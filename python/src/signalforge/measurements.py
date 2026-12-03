@@ -508,6 +508,86 @@ def state_levels(samples: ArrayLike, *, bins: int = 100) -> StateLevels:
     return StateLevels(low=centre(k_low), high=centre(k_high))
 
 
+@dataclass(frozen=True)
+class PulseTrainMetrics:
+    """The edges of a train of pulses (conventions: Pulse train metrics; ADR 0718). Times are in
+    seconds from the first sample; ``period``, ``width`` and ``duty_cycle`` are NaN when there are
+    too few edges to measure them."""
+
+    rising_edges: NDArray[np.float64]
+    falling_edges: NDArray[np.float64]
+    period: float
+    width: float
+    duty_cycle: float
+
+
+def pulse_train_metrics(
+    samples: ArrayLike,
+    sample_rate: float,
+    *,
+    base_level: float | None = None,
+    top_level: float | None = None,
+    low: float = 0.1,
+    mid: float = 0.5,
+    high: float = 0.9,
+) -> PulseTrainMetrics:
+    """The mid-level edges of a train of pulses from ``base_level`` to ``top_level`` (default the
+    state levels), with hysteresis between ``low`` and ``high``, and the train's period, mean
+    width and duty cycle (conventions: Pulse train metrics; ADR 0718)."""
+    x = reals(samples, "samples")
+    if x.ndim != 1 or x.shape[0] < 2:
+        raise ValueError("samples must be a one-dimensional array of at least two samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    fs = real(sample_rate, "sample_rate")
+    if fs <= 0:
+        raise ValueError("sample_rate must be positive")
+    y0 = None if base_level is None else real(base_level, "base_level")
+    y1 = None if top_level is None else real(top_level, "top_level")
+    lo, md, hi = real(low, "low"), real(mid, "mid"), real(high, "high")
+    if not 0 < lo < md < hi <= 1:
+        raise ValueError("the levels must satisfy 0 < low < mid < high <= 1")
+    if y0 is None or y1 is None:
+        states = state_levels(x)
+        y0 = states.low if y0 is None else y0
+        y1 = states.high if y1 is None else y1
+    if y1 == y0:
+        raise ValueError("top_level must differ from base_level")
+    s = _step_fractions(x.tolist(), y0, y1)
+    rising: list[float] = []
+    falling: list[float] = []
+    up = start_high = s[0] >= md
+    cross = math.nan
+    for k in range(1, len(s)):
+        a, b = s[k - 1], s[k]
+        if not up:
+            if a < md <= b:
+                cross = (k - 1 + _crossing(a, b, md)) / fs
+            if b >= hi:
+                rising.append(cross)
+                up = True
+        else:
+            if a >= md > b:
+                cross = (k - 1 + _crossing(a, b, md)) / fs
+            if b < lo:
+                falling.append(cross)
+                up = False
+    period = (rising[-1] - rising[0]) / (len(rising) - 1) if len(rising) > 1 else math.nan
+    # a record that starts high has its first falling edge before its first rising edge
+    pairs = list(zip(rising, falling[1:] if start_high else falling, strict=False))
+    total = 0.0
+    for r, f in pairs:
+        total += f - r
+    width = total / len(pairs) if pairs else math.nan
+    return PulseTrainMetrics(
+        rising_edges=np.array(rising, dtype=np.float64),
+        falling_edges=np.array(falling, dtype=np.float64),
+        period=period,
+        width=width,
+        duty_cycle=width / period,
+    )
+
+
 def zero_crossing_rate(samples: ArrayLike) -> float:
     """The fraction of adjacent sample pairs whose signs differ, a sample being positive when
     ``x >= 0`` (conventions: Zero-crossing rate; ADR 0146)."""

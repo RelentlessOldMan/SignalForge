@@ -237,6 +237,21 @@ rule for code not written yet.
   (`2·(a/2 + c·(b/2 − a/2))` if `w` overflows); a tie goes to the lowest bin for `low` and
   the highest for `high`. Rules: samples real, finite, 1-D, not all equal; integer
   `bins ≥ 2`. **(implemented)**
+- **Pulse train metrics** ([ADR 0718](adr/0718-pulse-train-metrics.md);
+  `pulse_train_metrics(samples, sample_rate, *, base_level=None, top_level=None, low=0.1, mid=0.5,
+  high=0.9)`, C# `Measurements.PulseTrainMetrics`, result `PulseTrainMetrics(rising_edges,
+  falling_edges, period, width, duty_cycle)`): the mid-level edges of a train of pulses, with
+  hysteresis. `y₀` and `y₁` default to `state_levels(samples)`'s `low` and `high`; `s[n]` is as in
+  the step response. The state starts high if `s[0] ≥ mid`, else low. In the low state, each `n`
+  with `s[n−1] < mid ≤ s[n]` is an upward mid crossing at `n − 1 + (mid − s[n−1])/(s[n] − s[n−1])`
+  samples, and the first `n` with `s[n] ≥ high` ends a rising edge, timed at the last upward
+  crossing up to `n`; the state turns high. In the high state, each `n` with `s[n−1] ≥ mid > s[n]`
+  is a downward crossing, and the first `n` with `s[n] < low` ends a falling edge at the last
+  downward crossing; the state turns low. Times are in seconds. `period` is `(last − first rising
+  edge)/(count − 1)`, NaN with fewer than 2 rising edges; `width` is the mean of each rising edge's
+  time to the next falling edge, summed in order, NaN if none (a record starting high pairs rising
+  edge `i` with falling edge `i + 1`); `duty_cycle = width/period`. Rules: as pulse metrics, and
+  samples not all equal when a level defaults. **(implemented)**
 - **Zero-crossing rate** ([ADR 0146](adr/0146-zero-crossing-rate.md);
   `zero_crossing_rate(samples)`, C# `Measurements.ZeroCrossingRate`): a sample is positive when
   `x ≥ 0` (so 0 and −0.0 are positive), negative otherwise; `rate = #{n : sign x[n] ≠ sign

@@ -53,4 +53,8 @@ from a histogram of the record: the mode of the lower half and the mode of the u
 - **Vectors.** The generator bins the samples in exact rationals and places each level at its
   bin's exact centre. It refuses a sample within `10⁻⁹` of an interior edge. One case is
   checked by hand.
+- **Re-review.** A fuzz of 3926 records (2 to 30 samples, 2 to 1001 bins, scales from
+  subnormal to `2¹⁰²²`) against the exact binning found every level within `4.5·10⁻¹⁶` of the
+  range of the exact one; 59 records with a sample near an edge were skipped. The rounding is
+  the centre's, `a + c·(b − a)`, not the binning's.
 - **Cost** `O(N + bins)`.

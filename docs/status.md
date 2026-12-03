@@ -88,8 +88,9 @@ Updated with every chunk of work. Dates are absolute.
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
      metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. State levels
-     by the histogram mode are built (ADR 0717); the mean method is not. Pulse trains (period,
-     duty cycle) are not.
+     by the histogram mode are built (ADR 0717); the mean method is not. Pulse train metrics
+     (edges with hysteresis, period, width, duty cycle) are built (ADR 0718); per-edge rise
+     and fall times of a train are not.
 
 ## Built
 
@@ -5721,6 +5722,19 @@ Updated with every chunk of work. Dates are absolute.
   and `max` raises `ValueError` itself.
   Python 15473 passed, 2 skipped; .NET 12443 passed; conformance 9102/9102 in both. Version
   2026.12.3.28.
+- 2026-12-03: Pulse train metrics (ADR 0718): `pulse_train_metrics(samples, sample_rate, *,
+  base_level=None, top_level=None, low=0.1, mid=0.5, high=0.9)` in `measurements` (C#
+  `Measurements.PulseTrainMetrics`), returning the rising and falling mid-level edges with
+  hysteresis (an edge ends when the far reference level is reached, timed at the last mid
+  crossing before it), the period from the rising edges, the mean width and the duty cycle.
+  Levels default to the state levels (ADR 0717). Named after `pulse_metrics`, since
+  `pulse_train` is the waveform generator. 30 vectors from exact rationals in the samples' own
+  units, one checked by hand. Mutants: 12 of 12 killed in each language, after adding cases for
+  a sample exactly on the low and high levels, a record starting on the mid level and one
+  level given. ADR 0717 notes its re-review: a fuzz of 3926 records against exact binning, every
+  level within 4.5e-16 of the range.
+  Python 15532 passed, 2 skipped; .NET 12488 passed; conformance 9132/9132 in both. Version
+  2026.12.3.29.
 
 ## Not built
 

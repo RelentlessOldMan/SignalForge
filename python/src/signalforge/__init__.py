@@ -246,6 +246,7 @@ from .measurements import (
     PowerCcdf,
     PowerStats,
     PulseMetrics,
+    PulseTrainMetrics,
     RecurrenceQuantification,
     RescaledRange,
     RunsTest,
@@ -507,6 +508,7 @@ from .measurements import (
     power_stats,
     prevalence_threshold,
     pulse_metrics,
+    pulse_train_metrics,
     quintile_share_ratio,
     rarefied_richness,
     recurrence_quantification,
@@ -840,7 +842,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.28"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.29"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -899,6 +901,7 @@ __all__ = [
     "PowerStats",
     "PronyModel",
     "PulseMetrics",
+    "PulseTrainMetrics",
     "QpskLinkConfig",
     "QpskLinkReport",
     "RecurrenceQuantification",
@@ -1446,6 +1449,7 @@ __all__ = [
     "pulse_metrics",
     "pulse_shape",
     "pulse_train",
+    "pulse_train_metrics",
     "pwm",
     "qam16_ber_theory",
     "qam16_carrier_tracking",
