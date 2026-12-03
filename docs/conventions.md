@@ -2559,7 +2559,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   / W)`, `A = Σ w_k d_k / W`; result `SpectralFlatness(geometric_mean, arithmetic_mean, flatness =
   G/A, flatness_db = 10·log10(G/A))`, `0` and `−∞` dB when a weighted bin is zero. Band edges
   finite, `low < high`, inside the spectrum as ACPR's channels are (same slack); `A > 0` required.
-  **(implemented)**
+  The logs are taken of each density's mantissa, its exponent relative to `A`'s added as a whole
+  multiple of `ln 2`; flatness is `exp(min(ln(G/A), 0))`, never `G/A` of a rounded `G`, and `G` is
+  at most `A` ([ADR 0703](adr/0703-spectral-flatness-exponent-split.md)). **(implemented)**
 - **Spectral crest factor** (`spectral_crest(frequencies, psd, band=None, span=None)`,
   [ADR 0125](adr/0125-spectral-crest.md)): on the spectral flatness's bins, densities `d_k` and
   overlap weights `w_k`: `mean = Σ w_k d_k / Σ w_k`, `peak = max d_k` over bins with `w_k > 0`;

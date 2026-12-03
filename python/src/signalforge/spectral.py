@@ -3548,8 +3548,16 @@ def spectral_flatness(
         raise ValueError("the band has no power")
     if np.any(d == 0):
         return SpectralFlatness(0.0, arith, 0.0, -math.inf)
-    geo = math.exp(float(np.sum(w * np.log(d))) / total)
-    return SpectralFlatness(geo, arith, geo / arith, 10 * (math.log10(geo) - math.log10(arith)))
+    # d = m 2^e: the exponents relative to A's are whole, so the mean log is exact in them and
+    # its rounding scales with the spread, not with |ln d| (ADR 0703)
+    ln2 = math.log(2.0)
+    mant, ex = np.frexp(d)
+    ma, ea = math.frexp(arith)
+    t = float(np.sum(w * (np.log(mant) + (ex - ea) * ln2))) / total  # ln G - ea ln 2
+    lr = min(t - math.log(ma), 0.0)  # ln(G/A), at most 0 by the AM-GM inequality
+    j = round(t / ln2)
+    geo = min(math.ldexp(math.exp(t - j * ln2), ea + j), arith)
+    return SpectralFlatness(geo, arith, math.exp(lr), 10 * lr / math.log(10))
 
 
 def spectral_rolloff(

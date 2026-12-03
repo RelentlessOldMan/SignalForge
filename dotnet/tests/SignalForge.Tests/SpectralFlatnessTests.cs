@@ -73,4 +73,56 @@ public class SpectralFlatnessTests
             Assert.InRange(f, 0, 1 + 1e-15);
         }
     }
+
+    [Theory]
+    [InlineData(-900)]
+    [InlineData(-500)]
+    [InlineData(500)]
+    [InlineData(900)]
+    public void FlatPsdFarFromOne(int k)
+    {
+        // a flat PSD has G = A = its level and flatness exactly 1; the logs of a level near 2^±900
+        // are near ±624, whose rounding exp used to magnify 600 times (ADR 0703)
+        double level = Math.ScaleB(1.7, k);
+        SpectralFlatness r = Spectral.SpectralFlatness(Axis(10), [.. Enumerable.Repeat(level, 10)]);
+        Assert.InRange(r.Flatness, 1 - 4.5e-16, 1);
+        Assert.Equal(level, r.GeometricMean, level * 4.5e-16);
+        Assert.InRange(r.FlatnessDb, -2e-15, 0);
+    }
+
+    [Fact]
+    public void FlatPsdRoundingAboveTheMean()
+    {
+        // at this level the mean log rounds just above ln A: flatness is still exactly 1, and G is
+        // within an ulp of the level but not above A
+        double level = BitConverter.Int64BitsToDouble(0x416F35196BBC152A);
+        SpectralFlatness r = Spectral.SpectralFlatness(Axis(6), [.. Enumerable.Repeat(level, 6)]);
+        Assert.Equal(1.0, r.Flatness);
+        Assert.Equal(0.0, r.FlatnessDb);
+        Assert.True(r.GeometricMean <= r.ArithmeticMean);
+        Assert.InRange(r.GeometricMean, Math.BitDecrement(level), Math.BitIncrement(level));
+    }
+
+    [Fact]
+    public void SubnormalGeometricMean()
+    {
+        // G = 3^0.5 2^-1037, subnormal with 37 bits; A = (2^-1074 + 3 2^-1000)/2, so to well below an
+        // ulp G/A = 2^-36 / 3^0.5, which G/A computed from the subnormal G would miss by about 1e-11
+        SpectralFlatness r = Spectral.SpectralFlatness(Axis(2), [double.Epsilon, Math.ScaleB(3.0, -1000)]);
+        double f = Math.ScaleB(1.0, -36) / Math.Sqrt(3), db = -360 * Math.Log10(2) - 5 * Math.Log10(3);
+        Assert.Equal(f, r.Flatness, f * 1e-14);
+        Assert.Equal(db, r.FlatnessDb, -db * 1e-14);
+    }
+
+    [Fact]
+    public void GeometricMeanFarBelowTheMean()
+    {
+        // G = 2^-25.5 while A = 2^1022: ln(G/A) is about -726, past exp's range; the mean log's
+        // rounding, near 1e-13 for this spread, passes to G
+        SpectralFlatness r = Spectral.SpectralFlatness(Axis(2), [double.Epsilon, Math.ScaleB(1.0, 1023)]);
+        double g = Math.ScaleB(Math.Sqrt(2), -26);
+        Assert.Equal(g, r.GeometricMean, g * 1e-12);
+        Assert.Equal(Math.ScaleB(1.0, 1022), r.ArithmeticMean);
+        Assert.Equal(-10475 * Math.Log10(2), r.FlatnessDb, 10475 * Math.Log10(2) * 1e-15);
+    }
 }

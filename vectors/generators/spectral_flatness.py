@@ -17,13 +17,15 @@ TOL = {"abs": 1e-12, "rel": 1e-12}
 cases = []
 
 
-def case(cid, args, geo, arith, why):
-    flat = geo / arith
-    db = 10 * (math.log10(geo) - math.log10(arith)) if geo > 0 else "-inf"
+def case(cid, args, geo, arith, why, flat=None, db=None, tol=TOL):
+    if flat is None:
+        flat = geo / arith
+    if db is None:
+        db = 10 * (math.log10(geo) - math.log10(arith)) if geo > 0 else "-inf"
     cases.append({"id": f"spectral_flatness.{cid}", "op": "spectral_flatness", "args": args,
                   "expected": {"geometric_mean": geo, "arithmetic_mean": arith,
                                "flatness": flat, "flatness_db": db},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -52,6 +54,25 @@ case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "span": [0
      4 ** (1 / 3), 2.0,
      "by hand: span (0, 3) halves bins 0 and 3, which keep their power 2, so density 4 over "
      "width 0.5; W = 3, ln G = (0.5 ln 4 + 0.5 ln 4) / 3, G = 4^(1/3); A = (2 + 1 + 1 + 2) / 3 = 2")
+LEVEL = math.ldexp(1.7, 900)
+case("flat_far_level", {"frequencies": F4, "psd": [LEVEL] * 4}, LEVEL, LEVEL,
+     "by hand: a constant density 1.7 x 2^900; both means are the level, flatness 1, 0 dB "
+     "(ADR 0703: the logs near 625 once left flatness 4e-14 above 1)",
+     tol={"abs": 2e-15, "rel": 1e-15})
+case("subnormal_geometric_mean", {"frequencies": [0.0, 1.0], "psd": [5e-324, math.ldexp(3, -1000)]},
+     math.sqrt(3) * math.ldexp(1, -1037), (5e-324 + math.ldexp(3, -1000)) / 2,
+     "by hand: G = (2^-1074 x 3 x 2^-1000)^(1/2) = 3^0.5 2^-1037, a subnormal with 37 bits; "
+     "A = 3 x 2^-1001 to 1 part in 2^75, so flatness = 2^-36 / 3^0.5 and "
+     "dB = -360 log10 2 - 5 log10 3, from the closed form, not from the rounded G (ADR 0703)",
+     flat=math.ldexp(1, -36) / math.sqrt(3), db=-360 * math.log10(2) - 5 * math.log10(3),
+     tol={"abs": 1e-300, "rel": 1e-14})
+case("geometric_mean_past_exp", {"frequencies": [0.0, 1.0], "psd": [5e-324, math.ldexp(1, 1023)]},
+     math.sqrt(2) * math.ldexp(1, -26), math.ldexp(1, 1022),
+     "by hand: G = (2^-1074 x 2^1023)^(1/2) = 2^-25.5, A = 2^1022 to 1 part in 2^2096; "
+     "ln(G/A) = -1047.5 ln 2, about -726, past exp's range; flatness 2^-1047.5 is subnormal, "
+     "dB = -10475 log10 2 (ADR 0703)",
+     flat=math.ldexp(math.sqrt(2), -1048), db=-10475 * math.log10(2),
+     tol={"abs": 1e-300, "rel": 1e-12})
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

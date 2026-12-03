@@ -3361,7 +3361,7 @@ public static partial class Spectral
     {
         var (power, left, right) = Bins(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
-        double total = 0, sum = 0, logSum = 0;
+        double total = 0, sum = 0;
         bool zero = false;
         for (int k = 0; k < power.Length; k++)
         {
@@ -3373,16 +3373,30 @@ public static partial class Spectral
             sum += w * d;
             if (d == 0)
                 zero = true;
-            else
-                logSum += w * Math.Log(d);
         }
         double arith = sum / total;
         if (!(arith > 0))
             throw new ArgumentException("the band has no power", nameof(psd));
         if (zero)
             return new SpectralFlatness(0, arith, 0, double.NegativeInfinity);
-        double geo = Math.Exp(logSum / total);
-        return new SpectralFlatness(geo, arith, geo / arith, 10 * (Math.Log10(geo) - Math.Log10(arith)));
+        // d = m 2^e: the exponents relative to A's are whole, so the mean log is exact in them and
+        // its rounding scales with the spread, not with |ln d| (ADR 0703)
+        int ea = Math.ILogB(arith);
+        double logSum = 0;
+        for (int k = 0; k < power.Length; k++)
+        {
+            double w = Math.Max(Math.Min(right[k], hi) - Math.Max(left[k], lo), 0.0);
+            if (!(w > 0))
+                continue;
+            double d = power[k] / (right[k] - left[k]);
+            int e = Math.ILogB(d);
+            logSum += w * (Math.Log(Math.ScaleB(d, -e)) + (e - ea) * Math.Log(2.0));
+        }
+        double t = logSum / total; // ln G - ea ln 2
+        double lr = Math.Min(t - Math.Log(Math.ScaleB(arith, -ea)), 0.0); // ln(G/A), at most 0 by the AM-GM inequality
+        double j = Math.Round(t / Math.Log(2.0));
+        double geo = Math.Min(Math.ScaleB(Math.Exp(t - j * Math.Log(2.0)), ea + (int)j), arith);
+        return new SpectralFlatness(geo, arith, Math.Exp(lr), 10 * lr / Math.Log(10.0));
     }
 
     /// <summary>

@@ -50,14 +50,12 @@ Updated with every chunk of work. Dates are absolute.
    - Every-op probe (2026-12-02): each case's float arrays times one power of 2, the largest near
      `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
      Cronbach's alpha and ICC(3,1) are fixed (ADR 0693), and the spectral moments and shape
-     with a PSD near `2^1023` (ADR 0694), and Fleiss' kappa of huge counts (ADR 0702). Leads
-     still to check, worst first:
+     with a PSD near `2^1023` (ADR 0694), Fleiss' kappa of huge counts (ADR 0702) and spectral
+     flatness far from 1 (ADR 0703). Leads still to check, worst first:
      - `expm1` callers probed 2026-12-02; C#'s overflow from 703 to 709.78 and the Tsallis
        family's subnormal share (ADR 0701) and Sharma–Mittal past `exp`'s range are fixed. The
        Lomb–Scargle forms, time weighting and the channel's sum keep their arguments at most 0
        or small; Hill and Rényi use `expm1` only within 1/2 of order 1.
-     - `spectral_flatness` of a flat PSD at `2^±500` is 1 ± a few ulps, above 1 on one side;
-       rounding in the geometric mean, cosmetic unless a caller relies on flatness ≤ 1.
      Flagged but expected: outputs really past the doubles (filters, transforms, levels), ops
      that aren't homogeneous (clippers, quantizers, `bitcrush`, the amplifier models,
      `sine_fold`, `soft_clip`), and arguments that scale with the samples but shouldn't (the
@@ -5445,6 +5443,14 @@ Updated with every chunk of work. Dates are absolute.
   are bit for bit as before. Tests, mutants in both languages; 2 vectors.
   Python 13999 passed, 2 skipped; .NET 12047 passed; conformance 8873/8873 in both. Version
   2026.12.2.23.
+- **Spectral flatness far from 1** (ADR 0703, 2026-12-02): the geometric mean took the logs of
+  the densities whole, so at a level near `2^900` their rounding reached `G` as up to `4e-14`, and
+  a flat PSD gave flatness above 1 at about half of levels; a subnormal `G` also cost `G/A` bits.
+  Both languages now split each density's exponent from its log, take flatness from the log ratio
+  clamped at 0 and keep `G ≤ A`; worst error on random PSDs went from `2.4e-13` to `9e-15`.
+  Tests, mutants in both languages; 3 vectors worked by hand.
+  Python 14009 passed, 2 skipped; .NET 12057 passed; conformance 8876/8876 in both. Version
+  2026.12.2.24.
 
 ## Not built
 
