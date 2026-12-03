@@ -586,6 +586,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "ca_cfar": dsp.ca_cfar,
     "ca_cfar_2d": dsp.ca_cfar_2d,
     "os_cfar": dsp.os_cfar,
+    "os_cfar_2d": dsp.os_cfar_2d,
     "go_cfar": dsp.go_cfar,
     "so_cfar": dsp.so_cfar,
     "dc_blocker": dsp.dc_blocker,

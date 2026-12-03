@@ -1173,6 +1173,7 @@ public static class Conformance
             "ca_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.CaCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "ca_cfar_2d" => Bind((Rows(a.Get("power")), Pair(a.Get("guard")), Pair(a.Get("train")), a.D("pfa")), t => CfarRecord2D(Dsp.CaCfar2D(t.Item1, t.Item2, t.Item3, t.Item4))),
             "os_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.I("rank"), a.D("pfa")), t => Dsp.OsCfar(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
+            "os_cfar_2d" => Bind((Rows(a.Get("power")), Pair(a.Get("guard")), Pair(a.Get("train")), a.I("rank"), a.D("pfa")), t => CfarRecord2D(Dsp.OsCfar2D(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5))),
             "go_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.GoCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "so_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.SoCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "savgol_filter" => Bind((Reals(a.Get("samples")), a.I("length"), a.I("order"), a.Has("derivative") ? a.I("derivative") : 0),

@@ -2686,13 +2686,11 @@ def _pair(value: tuple[int, int], what: str) -> tuple[int, int]:
     return count(items[0], what), count(items[1], what)
 
 
-def ca_cfar_2d(
+def _cfar_map(
     power: ArrayLike, guard: tuple[int, int], train: tuple[int, int], pfa: float
-) -> CfarDetection2D:
-    """Two-dimensional cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)``
-    times the sum of its ``N`` training cells, a window of ``guard + train`` cells a side, rows
-    and columns, with the ``guard`` rectangle round the cell cut out, those inside the map
-    (conventions: Two-dimensional cell-averaging CFAR; ADR 0704)."""
+) -> tuple[NDArray[np.float64], int, tuple[int, int], tuple[int, int], float]:
+    """Checked 2-D CFAR power at its power-of-2 scale, the exponent ``e`` it was scaled by, the
+    checked ``guard``, ``train`` and ``pfa`` (conventions: Two-dimensional cell-averaging CFAR)."""
     gr, gc = _pair(guard, "guard")
     tr, tc = _pair(train, "train")
     if tr == 0 and tc == 0:
@@ -2716,6 +2714,18 @@ def ca_cfar_2d(
             "power must have at least 2 (guard + train) + 1 rows and as many columns, each way"
         )
     y, e = _cfar_scale(x)
+    return y, e, (gr, gc), (tr, tc), p
+
+
+def ca_cfar_2d(
+    power: ArrayLike, guard: tuple[int, int], train: tuple[int, int], pfa: float
+) -> CfarDetection2D:
+    """Two-dimensional cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)``
+    times the sum of its ``N`` training cells, a window of ``guard + train`` cells a side, rows
+    and columns, with the ``guard`` rectangle round the cell cut out, those inside the map
+    (conventions: Two-dimensional cell-averaging CFAR; ADR 0704)."""
+    y, e, (gr, gc), (tr, tc), p = _cfar_map(power, guard, train, pfa)
+    rows, cols = y.shape
     pr, pc = gr + tr, gc + tc
     # rectangles as (first row, rows, first column, columns) from the cell: the rows above the
     # guard rows and below, across the window, then the guard rows left and right of the guard
@@ -2798,6 +2808,45 @@ def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> 
         thresholds[n] = alpha * float(np.partition(cells, k - 1)[k - 1])
     detections = np.flatnonzero(y > thresholds).astype(np.int64)
     return CfarDetection(np.ldexp(thresholds, e), detections)
+
+
+def os_cfar_2d(
+    power: ArrayLike, guard: tuple[int, int], train: tuple[int, int], rank: int, pfa: float
+) -> CfarDetection2D:
+    """Two-dimensional ordered-statistic CFAR: each cell's threshold is ``alpha`` times the
+    ``k``-th smallest of its ``N`` training cells, those of :func:`ca_cfar_2d`, with
+    ``k = ceil(rank N / N_full)`` and ``alpha`` as in :func:`os_cfar` (conventions:
+    Two-dimensional ordered-statistic CFAR; ADR 0705)."""
+    y, e, (gr, gc), (tr, tc), p = _cfar_map(power, guard, train, pfa)
+    rows, cols = y.shape
+    pr, pc = gr + tr, gc + tc
+    full = (2 * pr + 1) * (2 * pc + 1) - (2 * gr + 1) * (2 * gc + 1)
+    r = count(rank, "rank")
+    if not 1 <= r <= full:
+        raise ValueError("rank must be in [1, N_full], the training cells of a full window")
+    mask = np.ones((2 * pr + 1, 2 * pc + 1), dtype=bool)
+    mask[tr : tr + 2 * gr + 1, tc : tc + 2 * gc + 1] = False
+    # cells outside the map are NaN, which sorts after every number
+    padded = np.pad(y, ((pr, pr), (pc, pc)), constant_values=np.nan)
+    windows = np.lib.stride_tricks.sliding_window_view(padded, mask.shape)
+    target = -math.log(p)
+    multipliers: dict[int, tuple[int, float]] = {}
+    thresholds = np.empty((rows, cols))
+    for i in range(rows):
+        cells = windows[i][:, mask]
+        ordered = np.sort(cells, axis=1)
+        counts = np.sum(~np.isnan(cells), axis=1)
+        ks = np.empty(cols, dtype=np.int64)
+        alphas = np.empty(cols)
+        for big_n in np.unique(counts):
+            n = int(big_n)
+            if n not in multipliers:
+                k = -(-r * n // full)
+                multipliers[n] = (k, _os_multiplier(n, k, target))
+            ks[counts == big_n], alphas[counts == big_n] = multipliers[n]
+        thresholds[i] = alphas * ordered[np.arange(cols), ks - 1]
+    detections = np.argwhere(y > thresholds).astype(np.int64).reshape(-1, 2)
+    return CfarDetection2D(np.ldexp(thresholds, e), detections)
 
 
 def _go_so_log_pfa(p: int, q: int, a: float, greatest: bool) -> float:

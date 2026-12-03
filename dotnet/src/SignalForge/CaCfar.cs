@@ -310,23 +310,9 @@ public static partial class Dsp
         return Math.Abs(exponent) <= 200 ? 0 : exponent;
     }
 
-    /// <summary>
-    /// Two-dimensional cell-averaging CFAR (conventions: Two-dimensional cell-averaging CFAR; ADR
-    /// 0704): each cell's threshold is <c>expm1(−ln(pfa)/N)</c> times the sum of its <c>N</c>
-    /// training cells, a window of <c>guard + train</c> cells a side, rows and columns, with the
-    /// <paramref name="guard"/> rectangle round the cell cut out, those inside the map. A cell is
-    /// detected when its power is above its threshold.
-    /// </summary>
-    /// <param name="power">A map of a square-law detector's output, rows by columns, all rows the
-    /// same length: real, finite and non-negative, at least <c>2·(guard + train) + 1</c> cells
-    /// each way.</param>
-    /// <param name="guard">Guard cells on each side, rows and columns, each at least 0.</param>
-    /// <param name="train">Training cells on each side beyond the guard cells, rows and columns,
-    /// each at least 0, not both 0.</param>
-    /// <param name="pfa">The false-alarm probability in exponential noise, in (0, 1).</param>
-    /// <returns>The thresholds and the detected cells, in row-major order.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static CfarDetection2D CaCfar2D(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, double pfa)
+    /// <summary>Checked 2-D CFAR power at its power-of-2 scale, and the exponent it was scaled by
+    /// (conventions: Two-dimensional cell-averaging CFAR).</summary>
+    private static double[][] CfarMap(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, double pfa, out int exponent)
     {
         ArgumentNullException.ThrowIfNull(power);
         var (gr, gc) = guard;
@@ -356,7 +342,7 @@ public static partial class Dsp
         }
         if (rows < (2 * (gr + tr)) + 1 || cols < (2 * (gc + tc)) + 1)
             throw new ArgumentException("power must have at least 2 (guard + train) + 1 rows and as many columns, each way", nameof(power));
-        int exponent = CfarExponent(top);
+        exponent = CfarExponent(top);
         var y = new double[rows][];
         for (int r = 0; r < rows; r++)
         {
@@ -364,6 +350,31 @@ public static partial class Dsp
             for (int c = 0; c < cols; c++)
                 y[r][c] = Math.ScaleB(power[r][c], -exponent);
         }
+        return y;
+    }
+
+    /// <summary>
+    /// Two-dimensional cell-averaging CFAR (conventions: Two-dimensional cell-averaging CFAR; ADR
+    /// 0704): each cell's threshold is <c>expm1(−ln(pfa)/N)</c> times the sum of its <c>N</c>
+    /// training cells, a window of <c>guard + train</c> cells a side, rows and columns, with the
+    /// <paramref name="guard"/> rectangle round the cell cut out, those inside the map. A cell is
+    /// detected when its power is above its threshold.
+    /// </summary>
+    /// <param name="power">A map of a square-law detector's output, rows by columns, all rows the
+    /// same length: real, finite and non-negative, at least <c>2·(guard + train) + 1</c> cells
+    /// each way.</param>
+    /// <param name="guard">Guard cells on each side, rows and columns, each at least 0.</param>
+    /// <param name="train">Training cells on each side beyond the guard cells, rows and columns,
+    /// each at least 0, not both 0.</param>
+    /// <param name="pfa">The false-alarm probability in exponential noise, in (0, 1).</param>
+    /// <returns>The thresholds and the detected cells, in row-major order.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static CfarDetection2D CaCfar2D(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, double pfa)
+    {
+        double[][] y = CfarMap(power, guard, train, pfa, out int exponent);
+        var (gr, gc) = guard;
+        var (tr, tc) = train;
+        int rows = y.Length, cols = y[0].Length;
         int pr = gr + tr, pc = gc + tc;
         // rectangles as (first row, rows, first column, columns) from the cell: the rows above the
         // guard rows and below, across the window, then the guard rows left and right of the guard
@@ -406,6 +417,74 @@ public static partial class Dsp
                     multipliers[count] = multiplier;
                 }
                 double threshold = multiplier * sum;
+                if (y[r][c] > threshold)
+                    detections.Add((r, c));
+                thresholds[r][c] = Math.ScaleB(threshold, exponent);
+            }
+        }
+        return new CfarDetection2D(thresholds, [.. detections]);
+    }
+
+    /// <summary>
+    /// Two-dimensional ordered-statistic CFAR (conventions: Two-dimensional ordered-statistic
+    /// CFAR; ADR 0705): each cell's threshold is <c>α</c> times the <c>k</c>-th smallest of its
+    /// <c>N</c> training cells, those of <see cref="CaCfar2D"/>, with
+    /// <c>k = ⌈rank·N/N_full⌉</c>, <c>N_full</c> the training cells of a full window, and
+    /// <c>α</c> as in <see cref="OsCfar"/>. A cell is detected when its power is above its
+    /// threshold.
+    /// </summary>
+    /// <param name="power">A map of a square-law detector's output, rows by columns, all rows the
+    /// same length: real, finite and non-negative, at least <c>2·(guard + train) + 1</c> cells
+    /// each way.</param>
+    /// <param name="guard">Guard cells on each side, rows and columns, each at least 0.</param>
+    /// <param name="train">Training cells on each side beyond the guard cells, rows and columns,
+    /// each at least 0, not both 0.</param>
+    /// <param name="rank">The rank among the <c>N_full</c> training cells of a full window, from
+    /// 1 (the smallest) to <c>N_full</c> (the largest).</param>
+    /// <param name="pfa">The false-alarm probability in exponential noise, in (0, 1).</param>
+    /// <returns>The thresholds and the detected cells, in row-major order.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static CfarDetection2D OsCfar2D(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, int rank, double pfa)
+    {
+        double[][] y = CfarMap(power, guard, train, pfa, out int exponent);
+        var (gr, gc) = guard;
+        var (tr, tc) = train;
+        int rows = y.Length, cols = y[0].Length;
+        int pr = gr + tr, pc = gc + tc;
+        int full = (((2 * pr) + 1) * ((2 * pc) + 1)) - (((2 * gr) + 1) * ((2 * gc) + 1));
+        if (rank < 1 || rank > full)
+            throw new ArgumentOutOfRangeException(nameof(rank), "rank must be in [1, N_full], the training cells of a full window");
+        double target = -Math.Log(pfa);
+        var multipliers = new Dictionary<int, (int K, double Alpha)>();
+        var thresholds = new double[rows][];
+        var detections = new List<(int Row, int Column)>();
+        var cells = new List<double>(full);
+        for (int r = 0; r < rows; r++)
+        {
+            thresholds[r] = new double[cols];
+            for (int c = 0; c < cols; c++)
+            {
+                cells.Clear();
+                for (int i = Math.Max(r - pr, 0); i <= Math.Min(r + pr, rows - 1); i++)
+                {
+                    bool guardRow = Math.Abs(i - r) <= gr;
+                    for (int j = Math.Max(c - pc, 0); j <= Math.Min(c + pc, cols - 1); j++)
+                    {
+                        if (!guardRow || Math.Abs(j - c) > gc)
+                            cells.Add(y[i][j]);
+                    }
+                }
+                int count = cells.Count;
+                if (!multipliers.TryGetValue(count, out (int K, double Alpha) m))
+                {
+                    int k = ((rank * count) + full - 1) / full;
+                    m = (k, OsMultiplier(count, k, target));
+                    if (double.IsInfinity(m.Alpha))
+                        throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
+                    multipliers[count] = m;
+                }
+                cells.Sort();
+                double threshold = m.Alpha * cells[m.K - 1];
                 if (y[r][c] > threshold)
                     detections.Add((r, c));
                 thresholds[r][c] = Math.ScaleB(threshold, exponent);

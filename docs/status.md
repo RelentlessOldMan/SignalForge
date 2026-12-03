@@ -77,8 +77,8 @@ Updated with every chunk of work. Dates are absolute.
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
      only speed.
    - Cell-averaging, ordered-statistic, greatest-of and smallest-of CFAR are built (ADRs 0697,
-     0699, 0700), and 2-D cell-averaging CFAR (ADR 0704). 2-D versions of the others are
-     candidates.
+     0699, 0700), and 2-D cell-averaging and ordered-statistic CFAR (ADRs 0704, 0705). 2-D
+     greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
 
 ## Built
@@ -5459,6 +5459,12 @@ Updated with every chunk of work. Dates are absolute.
   in both languages, 19 vectors.
   Python 14062 passed, 2 skipped; .NET 12106 passed; conformance 8895/8895 in both. Version
   2026.12.2.25.
+- 2026-12-02: two-dimensional ordered-statistic CFAR (ADR 0705): `os_cfar_2d` and
+  `Dsp.OsCfar2D`, the training cells of `ca_cfar_2d` with `rank` counted among a full window's
+  and `k = ⌈rank·N/N_full⌉` at each cell; one row is `os_cfar` bit for bit; the 2-D argument
+  checks and scaling are now shared. Tests and mutants in both languages, 16 vectors.
+  Python 14113 passed, 2 skipped; .NET 12156 passed; conformance 8911/8911 in both. Version
+  2026.12.2.26.
 
 ## Not built
 
