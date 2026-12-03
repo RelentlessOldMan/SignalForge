@@ -227,6 +227,16 @@ rule for code not written yet.
   Rules: samples real, finite, at least 2; finite `sample_rate > 0`; `base_level` and
   `top_level` finite when given; `y₁ ≠ y₀`; every `s[n]` finite; `0 < low < mid < high ≤ 1`.
   **(implemented)**
+- **State levels** ([ADR 0717](adr/0717-state-levels.md); `state_levels(samples, *, bins=100)`,
+  C# `Measurements.StateLevels`, result `StateLevels(low, high)`): IEEE 181's histogram mode
+  levels of a two-state record. With `a = min x`, `b = max x`, `w = b − a` and
+  `t = (x − a)/w` (or `(x/2 − a/2)/(b/2 − a/2)` if `w` overflows), sample `x` is in bin
+  `k = min(⌊t·bins⌋, bins − 1)`. Bin `k` is in the lower half if `2k + 1 < bins` and the upper
+  half if `2k + 1 > bins`; with an odd `bins` the middle bin is in neither. Each level is the
+  centre `a + c·w` of its half's bin with the most samples, `c = (2k + 1)/(2·bins)` rounded
+  (`2·(a/2 + c·(b/2 − a/2))` if `w` overflows); a tie goes to the lowest bin for `low` and
+  the highest for `high`. Rules: samples real, finite, 1-D, not all equal; integer
+  `bins ≥ 2`. **(implemented)**
 - **Zero-crossing rate** ([ADR 0146](adr/0146-zero-crossing-rate.md);
   `zero_crossing_rate(samples)`, C# `Measurements.ZeroCrossingRate`): a sample is positive when
   `x ≥ 0` (so 0 and −0.0 are positive), negative otherwise; `rate = #{n : sign x[n] ≠ sign

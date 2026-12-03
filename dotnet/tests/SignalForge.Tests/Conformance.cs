@@ -625,6 +625,7 @@ public static class Conformance
             "pulse_metrics" => Bind((Reals(a.Get("samples")), a.D("sample_rate"), a.OptD("base_level"),
                 a.OptD("top_level"), a.OptD("low") ?? 0.1, a.OptD("mid") ?? 0.5, a.OptD("high") ?? 0.9),
                 t => Measurements.PulseMetrics(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7)),
+            "state_levels" => Bind((Reals(a.Get("samples")), a.OptInt("bins") ?? 100), t => Measurements.StateLevels(t.Item1, t.Item2)),
             "sfdr" => SfdrOp(a),
             "two_tone_imd" => TwoToneImdOp(a),
             "two_tone_ip2" => TwoToneIp2Op(a),

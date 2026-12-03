@@ -245,11 +245,13 @@ from .measurements import (
     PhaseNoiseSpurs,
     PowerCcdf,
     PowerStats,
+    PulseMetrics,
     RecurrenceQuantification,
     RescaledRange,
     RunsTest,
     Sfdr,
     Snht,
+    StateLevels,
     StepResponse,
     TemporalCentroid,
     ToneMetrics,
@@ -559,6 +561,7 @@ from .measurements import (
     spearman_correlation,
     speech_transmission_index,
     stage_support,
+    state_levels,
     step_response,
     stiles_coefficient,
     strauss_selection,
@@ -837,7 +840,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.27"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.28"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -895,6 +898,7 @@ __all__ = [
     "PowerCcdf",
     "PowerStats",
     "PronyModel",
+    "PulseMetrics",
     "QpskLinkConfig",
     "QpskLinkReport",
     "RecurrenceQuantification",
@@ -916,6 +920,7 @@ __all__ = [
     "SpectralShape",
     "SpectralSlope",
     "Spectrogram",
+    "StateLevels",
     "StepResponse",
     "Stft",
     "TaperSet",
@@ -1577,6 +1582,7 @@ __all__ = [
     "speech_transmission_index",
     "square",
     "stage_support",
+    "state_levels",
     "step_response",
     "stereo_width",
     "stft",

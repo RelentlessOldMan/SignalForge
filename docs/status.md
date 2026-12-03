@@ -87,8 +87,9 @@ Updated with every chunk of work. Dates are absolute.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
-     metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. Levels from a
-     histogram of the two states, and pulse trains (period, duty cycle), are not.
+     metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. State levels
+     by the histogram mode are built (ADR 0717); the mean method is not. Pulse trains (period,
+     duty cycle) are not.
 
 ## Built
 
@@ -5709,6 +5710,17 @@ Updated with every chunk of work. Dates are absolute.
   language.
   Python 15439 passed, 2 skipped; .NET 12417 passed; conformance 9084/9084 in both. Version
   2026.12.3.27.
+- 2026-12-03: State levels (ADR 0717): `state_levels(samples, *, bins=100)` in `measurements`
+  (C# `Measurements.StateLevels`), IEEE 181's histogram mode levels of a two-state record: the
+  centres of the fullest bins of the lower and upper halves of equal bins over the range, the
+  halves split in integers, the middle bin of an odd count in neither, ties going outward, the
+  span halved if it overflows. They feed `step_response` and `pulse_metrics` as given levels.
+  `PulseMetrics` is now exported at the package top, as `StepResponse` is. 18 vectors from exact
+  rational binning, one checked by hand. Mutants: 8 of 9 killed in Python, 9 of 9 in C#; the
+  survivor (`bins < 1` for `bins < 2`) is equivalent, since one bin leaves an empty lower half
+  and `max` raises `ValueError` itself.
+  Python 15473 passed, 2 skipped; .NET 12443 passed; conformance 9102/9102 in both. Version
+  2026.12.3.28.
 
 ## Not built
 

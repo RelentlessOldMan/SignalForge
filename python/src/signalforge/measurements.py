@@ -469,6 +469,45 @@ def pulse_metrics(
     )
 
 
+@dataclass(frozen=True)
+class StateLevels:
+    """The low and high states of a two-state record (conventions: State levels; ADR 0717)."""
+
+    low: float
+    high: float
+
+
+def state_levels(samples: ArrayLike, *, bins: int = 100) -> StateLevels:
+    """IEEE 181's histogram mode state levels: the centres of the fullest bins of the lower and
+    upper halves of ``bins`` equal bins over the samples' range (conventions: State levels; ADR
+    0717)."""
+    x = reals(samples, "samples")
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    m = count(bins, "bins")
+    if m < 2:
+        raise ValueError("bins must be at least 2")
+    if x.shape[0] == 0 or not x.max() > x.min():
+        raise ValueError("samples must not all be equal")
+    a, b = float(x.min()), float(x.max())
+    w = b - a
+    halved = math.isinf(w)
+    t = (x / 2 - a / 2) / (b / 2 - a / 2) if halved else (x - a) / w
+    k = np.minimum(np.floor(t * m), m - 1).astype(np.int64)
+    counts: list[int] = np.bincount(k, minlength=m).tolist()
+    # bins with 2j + 1 below bins are the lower half, above it the upper; ties go outward
+    k_low = max(range(m // 2), key=lambda j: (counts[j], -j))
+    k_high = max(range((m + 1) // 2, m), key=lambda j: (counts[j], j))
+
+    def centre(j: int) -> float:
+        c = (2 * j + 1) / (2 * m)
+        return 2 * (a / 2 + c * (b / 2 - a / 2)) if halved else a + c * w
+
+    return StateLevels(low=centre(k_low), high=centre(k_high))
+
+
 def zero_crossing_rate(samples: ArrayLike) -> float:
     """The fraction of adjacent sample pairs whose signs differ, a sample being positive when
     ``x >= 0`` (conventions: Zero-crossing rate; ADR 0146)."""
