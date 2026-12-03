@@ -2211,6 +2211,20 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   arbitrary), repeated or nearly equal poles, which side of `π` a complex sample's pole within
   rounding of the negative real axis falls, the order of poles whose angles tie within rounding,
   and powers `z^n` or amplitudes that overflow. **(implemented)**
+- **ESPRIT model** ([ADR 0712](adr/0712-esprit-model.md); `esprit_model(samples, num_signals,
+  order, *, total_least_squares=False)`, C# `Spectral.EspritModel`, result `PronyModel`): the
+  model of Prony's method, `x[n] ≈ Σ_k h_k z_k^n`, with `p = num_signals` poles found by ESPRIT
+  instead of linear prediction, so it is robust to noise. The poles are the eigenvalues `λ_k` of
+  ESPRIT's rotation `Φ` (least squares or total least squares, as in ESPRIT frequencies, without
+  forward-backward averaging, which assumes undamped tones), with `m = order`; for real samples a
+  pole within `2^−30·|z|` of the real axis is real. Then the order and the amplitudes are exactly
+  as in Prony's method: ascending angle in `(−π, π]`, ties by ascending `|z|`, and the
+  least-squares fit over all `N` samples by Householder QR, an exactly 0 diagonal entry of `R`
+  `invalid_argument`. Arguments as for ESPRIT frequencies, less the sample rate: finite samples,
+  not all 0, at least `order`; `order ≥ 2`; `1 ≤ num_signals < order`. For noise-free
+  `x[n] = Σ_{k=1}^{p} h_k z_k^n` with distinct nonzero `z_k`, nonzero `h_k`, `p < m` and at least
+  `p` snapshots (`N − m + 1 ≥ p`), the poles and amplitudes are recovered up to rounding. Not
+  specified: what ESPRIT frequencies and Prony's method leave unspecified. **(implemented)**
 - **Capon spectrum** ([ADR 0678](adr/0678-capon-spectrum.md); `capon_spectrum(samples,
   sample_rate, frequencies, order, *, forward_backward=False)`, C# `Spectral.CaponSpectrum`):
   the minimum-variance (Capon) power estimate `1 / (e(f)ᴴ R̂⁻¹ e(f))`, `R̂` the mean snapshot

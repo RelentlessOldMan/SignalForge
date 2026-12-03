@@ -80,8 +80,8 @@ Updated with every chunk of work. Dates are absolute.
      0699, 0700), and 2-D cell-averaging and ordered-statistic CFAR (ADRs 0704, 0705). 2-D
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
-   - The Hodrick–Prescott trend is built (ADR 0710), and Prony's method (ADR 0711). A
-     total-least-squares or matrix-pencil Prony, for noisy data, is not.
+   - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
+     model of damped exponentials (ADR 0712), its noise-robust form.
 
 ## Built
 
@@ -5632,6 +5632,15 @@ Updated with every chunk of work. Dates are absolute.
   raises its `ValueError` subclass anyway). Not built: a noise-robust variant.
   Python 15181 passed, 2 skipped; .NET 12248 passed; conformance 8969/8969 in both. Version
   2026.12.3.18.
+- 2026-12-03: ESPRIT model of damped exponentials (ADR 0712): `esprit_model(samples,
+  num_signals, order, *, total_least_squares=False)` in `spectral` and `Spectral.EspritModel`,
+  returning Prony's `PronyModel`: the poles are ESPRIT's rotation eigenvalues, now computed by one
+  helper that `esprit_frequencies` shares, and the order and amplitudes are Prony's, by one shared
+  fit. 19 vectors from exact rational sums of chosen modes, one checked by hand; a noise test in
+  each language checks it is far less biased than Prony. Mutants caught: Python 3 of 3, C# 3 of 3
+  (the real-axis rule only after a C# test was added for it).
+  Python 15215 passed, 2 skipped; .NET 12273 passed; conformance 8988/8988 in both. Version
+  2026.12.3.19.
 
 ## Not built
 

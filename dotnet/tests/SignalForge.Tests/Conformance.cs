@@ -698,6 +698,11 @@ public static class Conformance
             "prony" => a.Get("samples") is Complex[] pry
                 ? Bind((pry, a.I("order")), t => Spectral.Prony(t.Item1, t.Item2))
                 : Bind((Reals(a.Get("samples")), a.I("order")), t => Spectral.Prony(t.Item1, t.Item2)),
+            "esprit_model" => a.Get("samples") is Complex[] esm
+                ? Bind((esm, a.I("num_signals"), a.I("order"), a.Flag("total_least_squares", false)),
+                    t => Spectral.EspritModel(t.Item1, t.Item2, t.Item3, t.Item4))
+                : Bind((Reals(a.Get("samples")), a.I("num_signals"), a.I("order"), a.Flag("total_least_squares", false)),
+                    t => Spectral.EspritModel(t.Item1, t.Item2, t.Item3, t.Item4)),
             "capon_spectrum" => a.Get("samples") is Complex[] cap
                 ? Bind((cap, a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("order"), a.Flag("forward_backward", false)),
                     t => Spectral.CaponSpectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5))

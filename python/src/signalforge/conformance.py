@@ -466,6 +466,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "capon_spectrum": spectral.capon_spectrum,
     "exponential_amplitudes": spectral.exponential_amplitudes,
     "prony": spectral.prony,
+    "esprit_model": spectral.esprit_model,
     "esprit_frequencies": spectral.esprit_frequencies,
     "correlation_eigenvalues": spectral.correlation_eigenvalues,
     "signal_count_selection": spectral.signal_count_selection,

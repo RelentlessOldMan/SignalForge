@@ -43,8 +43,8 @@ Prony's method fits that model directly, poles and amplitudes, from a short nois
   systems, which grows as poles crowd together or decay fast.
 - **Limitation: noise.** The plain least-squares Prony estimate is biased with noise, and with
   fewer modes than `order` the extra poles are arbitrary (the prediction is rank-deficient).
-  Neither language specifies them. A total-least-squares or matrix-pencil variant would be
-  the fix; neither is built.
+  Neither language specifies them. A subspace method is the fix: ADR 0712 adds the ESPRIT
+  model, which takes its poles from ESPRIT and its amplitudes from this fit.
 - **Vectors.** Samples are computed in exact rational arithmetic from chosen poles and
   amplitudes with rational real and imaginary parts, and those poles and amplitudes are the
   expected values. One case is checked by hand: `x = (2, 1, 1/2, 1/4)`, order 1, gives the pole

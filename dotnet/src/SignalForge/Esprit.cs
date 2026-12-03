@@ -40,6 +40,23 @@ public static partial class Spectral
         bool forwardBackward, bool totalLeastSquares, bool real)
     {
         double top = CheckSubspace(samples, sampleRate, numSignals, order);
+        Complex[] lambda = EspritPoles(samples, top, numSignals, order, forwardBackward, totalLeastSquares, real);
+        var f = new double[numSignals];
+        for (int k = 0; k < numSignals; k++)
+        {
+            f[k] = sampleRate * (Math.Atan2(lambda[k].Imaginary, lambda[k].Real) / (2.0 * Math.PI));
+            if (f[k] == -0.5 * sampleRate)
+                f[k] = 0.5 * sampleRate; // (−fs/2, fs/2]: an angle of −π is reported as π
+        }
+        Array.Sort(f);
+        return f;
+    }
+
+    /// <summary>The eigenvalues of ESPRIT's rotation, real within rounding for real samples (conventions: ESPRIT
+    /// frequencies; ADRs 0670, 0675 and 0712); the arguments already checked.</summary>
+    private static Complex[] EspritPoles(ReadOnlySpan<Complex> samples, double top, int numSignals, int order,
+        bool forwardBackward, bool totalLeastSquares, bool real)
+    {
         var (values, vectors) = CorrelationEigen(samples, top, order, forwardBackward);
         int m = order, p = numSignals;
         int[] idx = [.. Enumerable.Range(0, m).OrderBy(k => values[k])];
@@ -70,19 +87,14 @@ public static partial class Spectral
                 throw new ArgumentException("the shifted signal subspace has rank below numSignals");
         }
         Complex[] lambda = GeneralEigenvalues(phi);
-        var f = new double[p];
         for (int k = 0; k < p; k++)
         {
             // Real samples: Φ is real up to the eigenvectors' phases, so a λ within rounding of the real
             // axis is real (ADR 0670).
             if (real && Math.Abs(lambda[k].Imaginary) <= Math.ScaleB(Complex.Abs(lambda[k]), -30))
                 lambda[k] = new Complex(lambda[k].Real, 0);
-            f[k] = sampleRate * (Math.Atan2(lambda[k].Imaginary, lambda[k].Real) / (2.0 * Math.PI));
-            if (f[k] == -0.5 * sampleRate)
-                f[k] = 0.5 * sampleRate; // (−fs/2, fs/2]: an angle of −π is reported as π
         }
-        Array.Sort(f);
-        return f;
+        return lambda;
     }
 
     /// <summary>The transpose of the total-least-squares rotation <c>Φ = −V12 V22⁻¹</c>, which has the same

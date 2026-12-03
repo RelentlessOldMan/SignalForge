@@ -3041,6 +3041,17 @@ def esprit_frequencies(
     by least squares or total least squares (conventions: ESPRIT frequencies; ADRs 0670 and
     0675)."""
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
+    lam = _esprit_poles(x, p, m, forward_backward, total_least_squares)
+    f = fs * (np.arctan2(lam.imag, lam.real) / (2.0 * math.pi))
+    f[f == -0.5 * fs] = 0.5 * fs  # (-fs/2, fs/2]: an angle of -pi is reported as pi
+    return np.sort(np.asarray(f, dtype=np.float64))
+
+
+def _esprit_poles(
+    x: NDArray[Any], p: int, m: int, forward_backward: bool, total_least_squares: bool
+) -> NDArray[np.complex128]:
+    """The eigenvalues of ESPRIT's rotation, real within rounding for real samples
+    (conventions: ESPRIT frequencies; ADRs 0670, 0675 and 0712)."""
     vecs = _correlation_eigenvectors(x, m, forward_backward)
     sig = vecs[:, m - p :]
     e1, e2 = sig[:-1], sig[1:]
@@ -3058,9 +3069,7 @@ def esprit_frequencies(
         # Real samples: Phi is real up to the eigenvectors' phases, so a lambda within rounding
         # of the real axis is real (ADR 0670).
         lam = np.where(np.abs(lam.imag) <= 2.0**-30 * np.abs(lam), lam.real + 0j, lam)
-    f = fs * (np.arctan2(lam.imag, lam.real) / (2.0 * math.pi))
-    f[f == -0.5 * fs] = 0.5 * fs  # (-fs/2, fs/2]: an angle of -pi is reported as pi
-    return np.sort(np.asarray(f, dtype=np.float64))
+    return np.asarray(lam, dtype=np.complex128)
 
 
 def root_music_frequencies(
@@ -3293,10 +3302,7 @@ def prony(samples: ArrayLike, order: int) -> PronyModel:
         raise ValueError("there must be at least 2 * order samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
-    z = np.asarray(x, dtype=np.complex128)
-    top = float(max(np.max(np.abs(z.real)), np.max(np.abs(z.imag))))
-    e = math.frexp(top)[1] - 1 if top > 0 else 0
-    z = np.ldexp(z.real, -e) + 1j * np.ldexp(z.imag, -e)
+    z, e = _power_scaled(x)
     n = z.size
     # row n - p holds x[n - 1], ..., x[n - p]; the prediction is x[n] + sum a_k x[n - k] = 0
     lagged = np.stack([z[p - k : n - k] for k in range(1, p + 1)], axis=1)
@@ -3308,6 +3314,36 @@ def prony(samples: ArrayLike, order: int) -> PronyModel:
     if not np.iscomplexobj(x):
         # Real samples: within rounding of the real axis is real, as for ESPRIT (ADR 0670).
         poles = np.where(np.abs(poles.imag) <= 2.0**-30 * np.abs(poles), poles.real + 0j, poles)
+    return _exponential_model(z, e, poles)
+
+
+def esprit_model(
+    samples: ArrayLike, num_signals: int, order: int, *, total_least_squares: bool = False
+) -> PronyModel:
+    """The ``num_signals`` poles and complex amplitudes of the sum of exponentials that fits the
+    samples, the poles from ESPRIT's rotation and the amplitudes as in Prony's method
+    (conventions: ESPRIT model; ADR 0712)."""
+    x, _, p, m = _subspace_args(samples, 1.0, num_signals, order)
+    poles = _esprit_poles(x, p, m, False, total_least_squares)
+    z, e = _power_scaled(x)
+    return _exponential_model(z, e, poles)
+
+
+def _power_scaled(x: NDArray[Any]) -> tuple[NDArray[np.complex128], int]:
+    """The samples divided by ``2^e``, ``e`` the exponent of the largest real or imaginary part
+    (0 for all-zero samples), and ``e``."""
+    z = np.asarray(x, dtype=np.complex128)
+    top = float(max(np.max(np.abs(z.real)), np.max(np.abs(z.imag))))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    return np.ldexp(z.real, -e) + 1j * np.ldexp(z.imag, -e), e
+
+
+def _exponential_model(
+    z: NDArray[np.complex128], e: int, poles: NDArray[np.complex128]
+) -> PronyModel:
+    """The poles in the conventions' order and the amplitudes fitting the samples ``z``,
+    multiplied back by ``2^e`` (conventions: Prony's method; ADRs 0711 and 0712)."""
+    n, p = z.size, poles.size
     angle = np.arctan2(poles.imag, poles.real)
     angle[angle == -math.pi] = math.pi
     poles = poles[np.lexsort((np.abs(poles), angle))]
