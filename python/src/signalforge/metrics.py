@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._checks import count
+from ._checks import count, sample_values
 
 
 @dataclass(frozen=True)
@@ -50,8 +50,8 @@ class Evm:
 
 def evm(measured: ArrayLike, reference: ArrayLike) -> Evm:
     """RMS and peak EVM of measured symbols against reference symbols; see docs/conventions.md."""
-    m = np.asarray(measured, dtype=np.complex128)
-    r = np.asarray(reference, dtype=np.complex128)
+    m = sample_values(np.asarray(measured), "measured").astype(np.complex128)
+    r = sample_values(np.asarray(reference), "reference").astype(np.complex128)
     if m.ndim != 1 or m.shape != r.shape or m.size == 0:
         raise ValueError("measured and reference must be non-empty 1-D arrays of the same length")
     if not (np.all(np.isfinite(m)) and np.all(np.isfinite(r))):

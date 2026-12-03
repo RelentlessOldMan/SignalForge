@@ -216,6 +216,11 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "qam64_demap_hard": (lambda v: sf.qam64_demap_hard(v), _S),
     "qam64_demap_llr": (lambda v: sf.qam64_demap_llr(v, 0.1), _S),
     "fsk_demod_noncoherent": (lambda v: sf.fsk_demod_noncoherent(v, 2, 8, 1.0), _S),
+    "evm.measured": (lambda v: sf.evm(v, _S), _S),
+    "evm.reference": (lambda v: sf.evm(_S, v), _S),
+    "kay_frequency": (lambda v: sf.kay_frequency(v, 1000.0), _S),
+    "am_am_pm.input": (lambda v: sf.am_am_pm(v, _S, [-40.0, 0.0, 10.0]), _S),
+    "am_am_pm.output": (lambda v: sf.am_am_pm(_S, v, [-40.0, 0.0, 10.0]), _S),
 }
 
 

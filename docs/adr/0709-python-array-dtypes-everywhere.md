@@ -62,6 +62,7 @@ such case.
   conversions (the estimators' input, the carrier loop's symbols, Gardner's samples, the
   equalizers' samples, training and initial taps) check with `sample_values`; 21 arguments,
   168 bad cases, all failing before. Then `modulation`: the hard and LLR demappers' symbols and
-  `fsk_demod_noncoherent`'s samples; 9 arguments, 72 bad cases, all failing before. The rest
-  are in Next.
+  `fsk_demod_noncoherent`'s samples; 9 arguments, 72 bad cases, all failing before. Last,
+  `evm`'s two sequences, `am_am_pm`'s input and output and `kay_frequency`'s samples; 5
+  arguments, 40 bad cases, all failing before. The probe rerun on complex arrays flags no op.
 - Python only.

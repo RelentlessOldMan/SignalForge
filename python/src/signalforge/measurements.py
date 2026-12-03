@@ -9505,7 +9505,7 @@ def kay_frequency(samples: ArrayLike, sample_rate: float) -> float:
     x = np.asarray(samples)
     if x.ndim != 1 or x.shape[0] < 2:
         raise ValueError("samples must be a one-dimensional array of at least two samples")
-    x = x.astype(np.complex128)
+    x = sample_values(x, "samples").astype(np.complex128)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
     if np.any(x == 0):
@@ -10323,8 +10323,8 @@ class AmAmPm:
 def am_am_pm(input: ArrayLike, output: ArrayLike, edges_db: ArrayLike) -> AmAmPm:
     """Gain in dB and phase in degrees of the mean complex ratio ``y/x`` in each bin of input
     level ``20 log10|x|`` (conventions: AM/AM and AM/PM; ADR 0113)."""
-    x = np.asarray(input, dtype=np.complex128)
-    y = np.asarray(output, dtype=np.complex128)
+    x = sample_values(np.asarray(input), "input").astype(np.complex128)
+    y = sample_values(np.asarray(output), "output").astype(np.complex128)
     e = reals(edges_db, "edges_db")
     if x.ndim != 1 or y.ndim != 1 or e.ndim != 1:
         raise ValueError("input, output and edges_db must be one-dimensional")
