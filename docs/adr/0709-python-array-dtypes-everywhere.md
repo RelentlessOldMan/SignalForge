@@ -30,4 +30,9 @@ such case.
   `combs = [10**400]` is still accepted: it is a valid count, a delay past the signal's end.
 - `tests/test_numeric_arrays.py` covers 18 more arguments; their 155 bad cases all failed
   before.
+- `spectral` second: its `_vector` checks with `sample_values`, the cross-spectrum inputs
+  likewise, and 31 direct conversions of frequencies, PSDs, offsets, bands, notches, harmonic
+  heights and orders and windows use `reals`, moved to `_checks` so both modules share it.
+  The old cross-spectrum functions also refused object arrays of numbers. 14 more arguments,
+  123 bad cases, all failing before; the probe flags no `spectral` op.
 - Python only.

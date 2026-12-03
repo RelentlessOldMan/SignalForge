@@ -13,7 +13,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import _checks, units
-from ._checks import count, real, real_values
+from ._checks import count, real, real_values, reals, sample_values
 
 _COSINE_SUMS: dict[str, tuple[float, ...]] = {
     "rectangular": (1.0,),
@@ -34,6 +34,7 @@ def _vector(x: ArrayLike, what: str) -> NDArray[np.complex128] | NDArray[np.floa
     a = np.asarray(x)
     if a.ndim != 1:
         raise ValueError(f"{what} must be one-dimensional")
+    a = sample_values(a, what)  # bools, strings and times are not numbers (ADR 0709)
     if np.iscomplexobj(a):
         return np.asarray(a, dtype=np.complex128)
     return np.asarray(a, dtype=np.float64)
@@ -107,7 +108,7 @@ class WindowStats:
 
 def window_stats(w: ArrayLike) -> WindowStats:
     """Coherent gain and ENBW (in bins) of a window. The window must not sum to zero."""
-    a = np.asarray(w, dtype=np.float64)
+    a = reals(w, "window")
     if a.ndim != 1 or a.size == 0:
         raise ValueError("window must be a non-empty 1-D array")
     # Divided by 2^e, the exponent of its largest value, exactly, so no square leaves the
@@ -285,7 +286,7 @@ def _cross_segments(
     input or ``one_sided`` false (ADR 0192, ADR 0197). The sums are of ``x`` times ``2^-ex`` and
     ``y`` times ``2^-ey``, ``ex`` nonzero only past 2^+-200, so no product of four samples
     leaves the doubles (ADR 0655)."""
-    a, b = np.asarray(x), np.asarray(y)
+    a, b = sample_values(np.asarray(x), "x"), sample_values(np.asarray(y), "y")
     if a.shape != b.shape:
         raise ValueError("x and y must have the same shape")
     for v, what in ((a, "x"), (b, "y")):
@@ -1799,7 +1800,7 @@ def lomb_scargle_bootstrap(
     lomb_scargle(times, values, frequencies, center=center)  # checks everything else
     t = np.asarray(times, dtype=np.float64)
     y = np.asarray(values, dtype=np.float64)
-    f = np.asarray(frequencies, dtype=np.float64)
+    f = reals(frequencies, "frequencies")
     if f.size == 0:
         raise ValueError("frequencies must not be empty")
     k = count(draws, "draws")
@@ -1929,8 +1930,8 @@ def _bins(
     frequencies: ArrayLike, psd: ArrayLike, span: Span | ArrayLike | None
 ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """Validated bin powers ``psd*delta`` and bin edges ``left``, ``right``, clipped to span."""
-    f = np.asarray(frequencies, dtype=np.float64)
-    p = np.asarray(psd, dtype=np.float64)
+    f = reals(frequencies, "frequencies")
+    p = reals(psd, "psd")
     if f.ndim != 1 or p.shape != f.shape:
         raise ValueError("frequencies and psd must be 1-D arrays of the same length")
     if f.size < 2:
@@ -2031,7 +2032,7 @@ def acpr(
     ba = b if adjacent_bandwidth is None else real(adjacent_bandwidth, "adjacent_bandwidth")
     if not (b > 0 and ba > 0):
         raise ValueError("bandwidth and adjacent_bandwidth must be positive")
-    o = np.asarray(offsets, dtype=np.float64)
+    o = reals(offsets, "offsets")
     if o.ndim != 1 or o.size == 0 or not np.all(np.isfinite(o) & (o > 0)):
         raise ValueError("offsets must be a non-empty list of finite values > 0")
     power, left, right = _bins(frequencies, psd, span)
@@ -2077,8 +2078,8 @@ def noise_power_ratio(
 ) -> NoisePowerRatio:
     """Mean PSD of the loaded ``band`` outside the ``notch`` over the mean PSD in the notch, each
     by the channel power rule; ``band = (low, high)`` and ``notch = (low, high)`` in Hz."""
-    b = np.asarray(band, dtype=np.float64)
-    n = np.asarray(notch, dtype=np.float64)
+    b = reals(band, "band")
+    n = reals(notch, "notch")
     if b.shape != (2,) or n.shape != (2,):
         raise ValueError("band and notch must each be (low, high)")
     if not (np.all(np.isfinite(b)) and np.all(np.isfinite(n))):
@@ -2270,7 +2271,7 @@ def _band_edges(
     """The band's edges, checked as for ACPR's channels; the whole spectrum for None."""
     if band is None:
         return float(left[0]), float(right[-1])
-    b = np.asarray(band, dtype=np.float64)
+    b = reals(band, "band")
     if b.shape != (2,) or not np.all(np.isfinite(b)):
         raise ValueError("band must be (low, high) with finite edges")
     lo, hi = float(b[0]), float(b[1])
@@ -2501,8 +2502,8 @@ def peak_widths(
     if not 0 < r <= 1:
         raise ValueError("rel_height must be in (0, 1]")
     peaks = spectral_peaks(frequencies, psd, min_prominence=min_prominence)
-    f = np.asarray(frequencies, dtype=np.float64)
-    x = [float(v) for v in np.asarray(psd, dtype=np.float64)]
+    f = reals(frequencies, "frequencies")
+    x = [float(v) for v in reals(psd, "psd")]
     n = len(x)
     delta = float(f[-1] - f[0]) / (n - 1)
     out = []
@@ -2531,7 +2532,7 @@ def harmonic_series(
 ) -> HarmonicSeries:
     """The candidate ``t_i/m`` that matches the most tones within ``tolerance`` Hz (ties to the
     highest), refined by least squares over its matched tones."""
-    t = np.asarray(frequencies, dtype=np.float64)
+    t = reals(frequencies, "frequencies")
     if t.ndim != 1 or t.size < 1:
         raise ValueError("frequencies must be a 1-D array of at least one tone")
     if not (np.all(np.isfinite(t)) and np.all(t > 0)):
@@ -2569,9 +2570,9 @@ def inharmonicity(
 ) -> float:
     """``(2/f0)·Σ h|t - m·f0| / Σ h`` over the tones with order ``m >= 1``: 0 for exact
     harmonics, 1 for partials half a fundamental away."""
-    t = np.asarray(frequencies, dtype=np.float64)
-    h = np.asarray(heights, dtype=np.float64)
-    m = np.asarray(orders, dtype=np.float64)
+    t = reals(frequencies, "frequencies")
+    h = reals(heights, "heights")
+    m = reals(orders, "orders")
     if t.ndim != 1 or h.shape != t.shape or m.shape != t.shape:
         raise ValueError("frequencies, heights and orders must be 1-D arrays of the same length")
     if not (np.all(np.isfinite(t)) and np.all(t > 0)):
@@ -2594,8 +2595,8 @@ def inharmonicity(
 def odd_even_ratio(heights: ArrayLike, orders: ArrayLike) -> float:
     """The power in odd harmonic orders (the fundamental counts as odd) over the power in even
     ones; order 0 is left out, and no even power gives ``inf``."""
-    h = np.asarray(heights, dtype=np.float64)
-    m = np.asarray(orders, dtype=np.float64)
+    h = reals(heights, "heights")
+    m = reals(orders, "orders")
     if h.ndim != 1 or m.shape != h.shape:
         raise ValueError("heights and orders must be 1-D arrays of the same length")
     if not (np.all(np.isfinite(h)) and np.all(h >= 0)):
@@ -2614,8 +2615,8 @@ def odd_even_ratio(heights: ArrayLike, orders: ArrayLike) -> float:
 def tristimulus(heights: ArrayLike, orders: ArrayLike) -> Tristimulus:
     """The shares of harmonic amplitude ``sqrt(height)`` in order 1, orders 2-4 and orders 5 and
     up; order 0 is left out."""
-    h = np.asarray(heights, dtype=np.float64)
-    m = np.asarray(orders, dtype=np.float64)
+    h = reals(heights, "heights")
+    m = reals(orders, "orders")
     if h.ndim != 1 or m.shape != h.shape:
         raise ValueError("heights and orders must be 1-D arrays of the same length")
     if not (np.all(np.isfinite(h)) and np.all(h >= 0)):
@@ -2635,8 +2636,8 @@ def tristimulus(heights: ArrayLike, orders: ArrayLike) -> Tristimulus:
 def harmonic_deviation(heights: ArrayLike, orders: ArrayLike) -> float:
     """``Σ|a_m - e_m| / Σ a_m`` over orders ``1..H``, with amplitudes ``a_m = sqrt(Σ height)`` per
     order (0 when missing) and ``e_m`` the mean of ``a_m`` and its neighbours inside ``1..H``."""
-    h = np.asarray(heights, dtype=np.float64)
-    m = np.asarray(orders, dtype=np.float64)
+    h = reals(heights, "heights")
+    m = reals(orders, "orders")
     if h.ndim != 1 or m.shape != h.shape:
         raise ValueError("heights and orders must be 1-D arrays of the same length")
     if not (np.all(np.isfinite(h)) and np.all(h >= 0)):
@@ -2665,9 +2666,9 @@ def harmonic_centroid(
 ) -> HarmonicCentroid:
     """The ``sqrt(height)``-weighted mean of the tone frequencies with order ``>= 1``, and their
     weighted standard deviation about it."""
-    t = np.asarray(frequencies, dtype=np.float64)
-    h = np.asarray(heights, dtype=np.float64)
-    m = np.asarray(orders, dtype=np.float64)
+    t = reals(frequencies, "frequencies")
+    h = reals(heights, "heights")
+    m = reals(orders, "orders")
     if t.ndim != 1 or h.shape != t.shape or m.shape != t.shape:
         raise ValueError("frequencies, heights and orders must be 1-D arrays of the same length")
     if not (np.all(np.isfinite(t)) and np.all(t > 0)):
@@ -3308,8 +3309,8 @@ def find_tones(
         raise ValueError("count must be at least 1")
     peaks = spectral_peaks(frequencies, psd, min_prominence=min_prominence)
     ranked = sorted(peaks, key=lambda p: -p.prominence)[:wanted]
-    f = np.asarray(frequencies, dtype=np.float64)
-    x = np.asarray(psd, dtype=np.float64)
+    f = reals(frequencies, "frequencies")
+    x = reals(psd, "psd")
     out = []
     for p in ranked:
         v = _vertex(f, x, p.index, scale)
@@ -3361,7 +3362,7 @@ def harmonic_to_noise(
     if not 0 <= w < f0 / 2:
         raise ValueError("half_width must be >= 0 and below half the fundamental")
     power, _, _ = _bins(frequencies, psd, None)
-    f = np.asarray(frequencies, dtype=np.float64)
+    f = reals(frequencies, "frequencies")
     m = np.floor(f / f0 + 0.5)
     near = (m >= 1) & (np.abs(f - m * f0) <= w)
     harmonic = float(np.sum(power[near]))
@@ -3636,12 +3637,12 @@ def db_bandwidth(
     if not drop > 0:
         raise ValueError("drop_db must be positive")
     _bins(frequencies, psd, None)
-    f = np.asarray(frequencies, dtype=np.float64)
-    p = np.asarray(psd, dtype=np.float64)
+    f = reals(frequencies, "frequencies")
+    p = reals(psd, "psd")
     if band is None:
         idx = np.arange(f.size)
     else:
-        b = np.asarray(band, dtype=np.float64)
+        b = reals(band, "band")
         if b.shape != (2,) or not np.all(np.isfinite(b)):
             raise ValueError("band must be (low, high) with finite edges")
         if not b[0] < b[1]:
@@ -3691,11 +3692,11 @@ def acpr_rrc(
         raise ValueError("symbol_rate must be positive")
     if not 0 < a <= 1:
         raise ValueError("alpha must be in (0, 1]")
-    o = np.asarray(offsets, dtype=np.float64)
+    o = reals(offsets, "offsets")
     if o.ndim != 1 or o.size == 0 or not np.all(np.isfinite(o) & (o > 0)):
         raise ValueError("offsets must be a non-empty list of finite values > 0")
     power, left, right = _bins(frequencies, psd, span)
-    f = np.asarray(frequencies, dtype=np.float64)
+    f = reals(frequencies, "frequencies")
     slack = 1e-9 * float(np.max(right - left))  # rounding in center +- offset +- support
     flat, edge = (1 - a) * rs / 2, (1 + a) * rs / 2
 

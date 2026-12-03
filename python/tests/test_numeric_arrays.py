@@ -19,6 +19,8 @@ _P = [1.0, 2.0, 3.0, 4.0]
 _W = [[1.0, 0.5, 0.0, 0.0], [0.0, 0.5, 1.0, 0.5]]
 _F = [[1.0, 2.0, 3.0], [2.0, 1.0, 0.5], [0.0, 1.0, 4.0]]
 _T = [2.0, 1.8, 1.6, 1.5, 1.3, 1.1]
+_NF = list(np.arange(-8.0, 8.0))
+_NP = [0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 2.0, 0.001, 0.004, 2.0, 1.0, 1.0, 1.0, 1.0, 0.0]
 
 # (call, good value): the call takes the one array under test.
 REAL: dict[str, tuple[Callable[[Any], object], object]] = {
@@ -74,6 +76,35 @@ REAL: dict[str, tuple[Callable[[Any], object], object]] = {
         [0.7],
     ),
     "ca_cfar_2d": (lambda v: sf.ca_cfar_2d(v, (0, 0), (1, 1), 0.5), _F),
+    "spectral_flatness.frequencies": (lambda v: sf.spectral_flatness(v, _P), [0.0, 1.0, 2.0, 3.0]),
+    "spectral_flatness.psd": (lambda v: sf.spectral_flatness([0.0, 1.0, 2.0, 3.0], v), _P),
+    "spectral_flux.current": (
+        lambda v: sf.spectral_flux([0.0, 1.0, 2.0, 3.0], _P, v),
+        [2.0, 1.0, 3.0, 4.0],
+    ),
+    "noise_power_ratio.band": (
+        lambda v: sf.noise_power_ratio(_NF, _NP, v, [-0.5, 0.5]),
+        [-6.5, 6.5],
+    ),
+    "noise_power_ratio.notch": (
+        lambda v: sf.noise_power_ratio(_NF, _NP, [-6.5, 6.5], v),
+        [-0.5, 0.5],
+    ),
+    "acpr.offsets": (lambda v: sf.acpr(_NF, _NP, 0.0, 2.0, v), [4.0]),
+    "harmonic_centroid.frequencies": (
+        lambda v: sf.harmonic_centroid(v, [9.0, 4.0, 1.0], [1, 2, 3]),
+        [100.0, 200.0, 300.0],
+    ),
+    "harmonic_centroid.heights": (
+        lambda v: sf.harmonic_centroid([100.0, 200.0, 300.0], v, [1, 2, 3]),
+        [9.0, 4.0, 1.0],
+    ),
+    "harmonic_centroid.orders": (
+        lambda v: sf.harmonic_centroid([100.0, 200.0, 300.0], [9.0, 4.0, 1.0], v),
+        [1.0, 2.0, 3.0],
+    ),
+    "window_stats": (lambda v: sf.window_stats(v), _P),
+    "peak_widths.psd": (lambda v: sf.peak_widths([0.0, 1.0, 2.0, 3.0], v), [1.0, 3.0, 2.0, 1.0]),
 }
 # Arrays checked as samples, real or complex, then refused when complex ("must be real").
 SAMPLED: dict[str, tuple[Callable[[Any], object], object]] = {
@@ -92,6 +123,9 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
         _S,
     ),
     "Resampler.process": (lambda v: sf.Resampler(2, 1).process(v), _S),
+    "fft": (lambda v: sf.fft(v), _S),
+    "coherence.x": (lambda v: sf.coherence(v, _S, 8.0, nperseg=16), _S),
+    "coherence.y": (lambda v: sf.coherence(_S, v, 8.0, nperseg=16), _S),
 }
 
 

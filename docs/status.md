@@ -6,9 +6,9 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
-   - Python array dtypes (ADR 0709): `dsp` is done; still flagged by the probe (bools or digit
-     strings accepted, `10**400` raising `OverflowError`): 53 `spectral` ops (`fft`, `stft`,
-     the PSDs, the spectral features), 31 `measurements` ops (room acoustics, two-tone, CCDF),
+   - Python array dtypes (ADR 0709): `dsp` and `spectral` are done; still flagged by the probe
+     (bools or digit strings accepted, `10**400` raising `OverflowError`): 31 `measurements`
+     ops (room acoustics, two-tone, CCDF),
      4 `channel`, 5 `modulation` (bits: decide whether bools are bits), `bit_errors`, 4
      `waveforms` and `write_wav`. One module per change, rerunning the probe.
    - Cost: Python `go_cfar`/`so_cfar` grow as `train^2` (0.7 s at train 50, 7.6 s at 200);
@@ -5556,6 +5556,14 @@ Updated with every chunk of work. Dates are absolute.
   other modules are in Next.
   Python 14324 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
   2026.12.3.6.
+- 2026-12-03: Python array dtypes in `spectral` (ADR 0709): its `_vector` and cross-spectrum
+  inputs now check with `sample_values`, and 31 direct conversions (frequencies, PSDs, offsets,
+  bands, notches, harmonic heights and orders, windows) use `reals`, now shared in `_checks`.
+  The probe flagged 53 `spectral` ops and now flags none; the cross-spectrum functions also
+  accept object arrays of numbers, which they refused. 123 new bad cases, all failing before.
+  Python only.
+  Python 14461 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
+  2026.12.3.7.
 
 ## Not built
 

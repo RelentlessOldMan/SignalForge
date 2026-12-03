@@ -58,6 +58,15 @@ def real_values(a: NDArray[Any], what: str) -> NDArray[np.float64]:
     return out
 
 
+def reals(x: Any, what: str) -> NDArray[np.float64]:
+    """``x`` as a float64 array of real numbers: complex arrays are refused, then the array is
+    checked as ``real_values`` does (ADRs 0621, 0709)."""
+    a = np.asarray(x)
+    if np.iscomplexobj(a):
+        raise ValueError(f"{what} must be real")
+    return real_values(a, what)
+
+
 def sample_values(a: NDArray[Any], what: str) -> NDArray[Any]:
     """An array of samples, real or complex (ADR 0622): floating and complex dtypes pass as
     they are, integer and unsigned dtypes become float64, and object arrays of
