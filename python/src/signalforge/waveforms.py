@@ -11,7 +11,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count as _count
-from ._checks import real
+from ._checks import real, reals
 
 #: ITU-T O.150 PRBS polynomials ``x^m + x^k + 1`` as ``order -> k``.
 PRBS_TAPS: dict[int, int] = {7: 6, 9: 5, 11: 9, 15: 14, 20: 3, 23: 18, 31: 28}
@@ -45,9 +45,9 @@ def tone(
 
 def _finite_vector(v: ArrayLike, what: str) -> NDArray[np.float64]:
     a = np.asarray(v)
-    if a.ndim != 1 or np.iscomplexobj(a) or a.dtype == np.bool_:
+    if a.ndim != 1:
         raise ValueError(f"{what} must be a 1-D real array")
-    a = np.asarray(a, dtype=np.float64)
+    a = reals(a, what)
     if not np.all(np.isfinite(a)):
         raise ValueError(f"{what} must be finite")
     return a

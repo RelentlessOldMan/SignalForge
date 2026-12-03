@@ -122,6 +122,12 @@ REAL: dict[str, tuple[Callable[[Any], object], object]] = {
         [-20.0, -15.0, -10.0, -5.5, -1.0],
     ),
     "power_ccdf.levels_db": (lambda v: sf.power_ccdf(_S, v), [0.0, 3.0]),
+    "farrow_delay.delays": (lambda v: sf.farrow_delay(_S[:4], v), [0.0, 0.5, 1.0, 0.25]),
+    "color_noise": (lambda v: sf.color_noise(v, 1.0), _S),
+    "pwm": (lambda v: sf.pwm(v, 8.0, 1.0), [0.25, 0.5, 0.75]),
+    "polyblep_pwm": (lambda v: sf.polyblep_pwm(v, 8.0, 1.0), [0.25, 0.5, 0.75]),
+    "multitone": (lambda v: sf.multitone(8.0, 4, v), [1.0, 2.0]),
+    "wavetable": (lambda v: sf.wavetable(v, 8.0, 4, 1.0), [0.0, 1.0, 0.0, -1.0]),
 }
 # Arrays checked as samples, real or complex, then refused when complex ("must be real").
 SAMPLED: dict[str, tuple[Callable[[Any], object], object]] = {
@@ -148,6 +154,8 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "sound_strength.reference": (lambda v: sf.sound_strength(_S, v), _S),
     "power_ccdf.samples": (lambda v: sf.power_ccdf(v, [0.0, 3.0]), _S),
     "time_weighting": (lambda v: sf.time_weighting(v, 1000.0, 0.01), _S),
+    "farrow_delay.samples": (lambda v: sf.farrow_delay(v, [0.5] * 4), _S[:4]),
+    "farrow_resample": (lambda v: sf.farrow_resample(v, 1.5), _S),
 }
 
 

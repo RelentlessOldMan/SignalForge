@@ -11,7 +11,7 @@ import numbers
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import count, real, sample_values
+from ._checks import count, real, reals, sample_values
 
 
 def awgn(
@@ -154,9 +154,8 @@ def farrow_delay(
     d = np.asarray(delays)
     if d.ndim != 1 or d.size != x.size:
         raise ValueError("delays must be one-dimensional and as long as samples")
-    if np.iscomplexobj(d):
-        raise ValueError("delays must be real")
-    d = np.asarray(d, dtype=np.float64)
+    x = sample_values(x, "samples")
+    d = reals(d, "delays")
     if not np.all(np.isfinite(d)):
         raise ValueError("delays must be finite")
     n = count(order, "order")
@@ -174,6 +173,7 @@ def farrow_resample(samples: ArrayLike, ratio: float, *, order: int = 3) -> NDAr
     x = np.asarray(samples)
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
+    x = sample_values(x, "samples")
     r = real(ratio, "ratio")
     if not (1e-6 <= r <= 1e6):
         raise ValueError("ratio must be finite and within [1e-6, 1e6]")
@@ -534,10 +534,7 @@ def memory_polynomial(samples: ArrayLike, coefficients: ArrayLike) -> NDArray[np
 def color_noise(white: ArrayLike, exponent: float) -> NDArray[np.float64]:
     """Shape real white samples to a ``1/f**exponent`` power spectrum: DFT bin ``k`` scaled by
     ``min(k, N - k)**(-exponent/2)``, bin 0 by 0 (conventions: Colored noise; ADR 0318)."""
-    x = np.asarray(white)
-    if np.iscomplexobj(x) or x.dtype == np.bool_:
-        raise ValueError("white must be real")
-    x = np.asarray(x, dtype=np.float64)
+    x = reals(white, "white")
     if x.ndim != 1:
         raise ValueError("white must be one-dimensional")
     if not np.all(np.isfinite(x)):

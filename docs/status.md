@@ -6,10 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
-   - Python array dtypes (ADR 0709): `dsp`, `spectral` and `measurements` are done, and bits
-     take bools by decision, `bit_errors` included; still flagged by the probe (bools or digit
-     strings accepted, `10**400` raising `OverflowError`): 4 `channel` ops, 4 `waveforms` and
-     `write_wav`. One module per change, rerunning the probe.
    - Cost: Python `go_cfar`/`so_cfar` grow as `train^2` (0.7 s at train 50, 7.6 s at 200);
      Python `os_cfar_2d` holds a `cols x N_full` array per row (290 MB at a 3 x 2001 map, train
      (1, 1000)); C# holds `N_full`.
@@ -5576,6 +5572,13 @@ Updated with every chunk of work. Dates are absolute.
   and ADR 0709. Two new vectors, failing in both languages before.
   Python 14558 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
   2026.12.3.9.
+- 2026-12-03: Python array dtypes in `channel` and `waveforms` (ADR 0709): the Farrow samples
+  check with `sample_values`, and the Farrow delays, `color_noise`'s white samples and the
+  waveform vectors use `reals`; 70 new bad cases, all failing before. The probe's last flags are
+  bits taking bools, valid huge counts, and adapter artifacts (each refuses when called
+  directly), so the dtype lead is closed. Python only.
+  Python 14636 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
+  2026.12.3.10.
 
 ## Not built
 

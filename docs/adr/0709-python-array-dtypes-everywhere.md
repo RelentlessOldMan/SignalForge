@@ -44,4 +44,11 @@ such case.
   strings and huge ints are not. `bit_errors` did not check at all, in either language, so
   `[0, 2]` against `[0, 2]` counted no errors; both languages now refuse a value other than 0
   or 1 in either sequence, with two vectors that failed in both before.
+- `channel` and `waveforms` last: the Farrow samples check with `sample_values`, and the Farrow
+  delays, `color_noise`'s white samples and the waveform vectors (duty, frequencies, amplitudes,
+  phases, tables) use `reals`, which now refuses bools in `waveforms` as "must be numbers". 8
+  more arguments, 70 bad cases, all failing before. The probe's last flags are by design: bits
+  taking bools, counts of `10**400` (`multipath` delays, `schroeder_reverb` combs) that are
+  valid counts, and `write_wav` and the stream filters' chunks, where the flag comes from the
+  conformance adapter; called directly, each refuses all three.
 - Python only.
