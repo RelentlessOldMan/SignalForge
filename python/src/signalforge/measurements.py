@@ -477,10 +477,11 @@ class StateLevels:
     high: float
 
 
-def state_levels(samples: ArrayLike, *, bins: int = 100) -> StateLevels:
-    """IEEE 181's histogram mode state levels: the centres of the fullest bins of the lower and
-    upper halves of ``bins`` equal bins over the samples' range (conventions: State levels; ADR
-    0717)."""
+def state_levels(samples: ArrayLike, *, bins: int = 100, method: str = "mode") -> StateLevels:
+    """IEEE 181's histogram state levels over ``bins`` equal bins spanning the samples' range: by
+    the ``"mode"``, the centres of the fullest bins of the lower and upper halves, or by the
+    ``"mean"``, the mean bin centre of each half's samples (conventions: State levels; ADR 0717,
+    ADR 0719)."""
     x = reals(samples, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
@@ -489,6 +490,8 @@ def state_levels(samples: ArrayLike, *, bins: int = 100) -> StateLevels:
     m = count(bins, "bins")
     if m < 2:
         raise ValueError("bins must be at least 2")
+    if method not in ("mode", "mean"):
+        raise ValueError('method must be "mode" or "mean"')
     if x.shape[0] == 0 or not x.max() > x.min():
         raise ValueError("samples must not all be equal")
     a, b = float(x.min()), float(x.max())
@@ -497,15 +500,24 @@ def state_levels(samples: ArrayLike, *, bins: int = 100) -> StateLevels:
     t = (x / 2 - a / 2) / (b / 2 - a / 2) if halved else (x - a) / w
     k = np.minimum(np.floor(t * m), m - 1).astype(np.int64)
     counts: list[int] = np.bincount(k, minlength=m).tolist()
-    # bins with 2j + 1 below bins are the lower half, above it the upper; ties go outward
-    k_low = max(range(m // 2), key=lambda j: (counts[j], -j))
-    k_high = max(range((m + 1) // 2, m), key=lambda j: (counts[j], j))
+    # bins with 2j + 1 below bins are the lower half, above it the upper
+    lower, upper = range(m // 2), range((m + 1) // 2, m)
 
-    def centre(j: int) -> float:
-        c = (2 * j + 1) / (2 * m)
+    def level(c: float) -> float:
         return 2 * (a / 2 + c * (b / 2 - a / 2)) if halved else a + c * w
 
-    return StateLevels(low=centre(k_low), high=centre(k_high))
+    if method == "mean":
+        # the mean of 2j + 1 over the half's samples, in integers, then one rounded division
+
+        def mean(half: range) -> float:
+            n = sum(counts[j] for j in half)
+            return level(sum(counts[j] * (2 * j + 1) for j in half) / (2 * m * n))
+
+        return StateLevels(low=mean(lower), high=mean(upper))
+    # ties go outward
+    k_low = max(lower, key=lambda j: (counts[j], -j))
+    k_high = max(upper, key=lambda j: (counts[j], j))
+    return StateLevels(low=level((2 * k_low + 1) / (2 * m)), high=level((2 * k_high + 1) / (2 * m)))
 
 
 @dataclass(frozen=True)

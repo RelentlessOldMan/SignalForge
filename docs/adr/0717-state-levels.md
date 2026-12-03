@@ -44,7 +44,8 @@ from a histogram of the record: the mode of the lower half and the mode of the u
 ## Consequences
 
 - **Not built.**
-  - IEEE 181's mean method (the mean of each half's samples).
+  - IEEE 181's mean method (the mean of each half's samples). Built later, from bin centres
+    ([ADR 0719](0719-state-levels-mean.md)).
   - Explicit histogram bounds (MATLAB's `bounds`).
   - Choosing the levels inside `step_response` or `pulse_metrics` themselves. A caller passes
     them explicitly.

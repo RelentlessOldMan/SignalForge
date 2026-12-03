@@ -52,6 +52,36 @@ def test_a_span_that_overflows_is_halved() -> None:
     assert (r.low, r.high) == (-0.75 * big, 0.75 * big)
 
 
+def test_mean_hand_example() -> None:
+    # lower half: 3 samples in bin 0 and 1 in bin 4, mean of 2k + 1 is 12/4, so c = 3/20; upper:
+    # 4 samples in bin 9, c = 19/20
+    x = [0.0, 0.02, 0.03, 0.45, 1.0, 0.97, 0.98, 0.99]
+    r = sf.state_levels(x, bins=10, method="mean")
+    assert r == sf.StateLevels(low=0.15, high=0.95)
+
+
+def test_mean_leaves_out_the_middle_bin() -> None:
+    # bins 0.2 wide: 0 and 0.1 in bin 0, 0.3 in 1, 0.5 in the middle bin 2, 0.7 in 3, 0.95 and 1
+    # in 4: c = (2 + 3)/30 and (7 + 18)/30
+    r = sf.state_levels([0.0, 0.1, 0.3, 0.5, 0.7, 0.95, 1.0], bins=5, method="mean")
+    assert r.low == pytest.approx(1 / 6, rel=1e-15)
+    assert r.high == pytest.approx(5 / 6, rel=1e-15)
+
+
+def test_mean_of_one_bin_is_the_mode() -> None:
+    x = [0.0, 0.02, 0.03, 0.97, 1.0]
+    assert sf.state_levels(x, bins=10, method="mean") == sf.state_levels(x, bins=10)
+
+
+def test_mean_span_that_overflows() -> None:
+    big = 1.5 * 2.0**1023
+    # bins of width big/2: -big in bin 0 twice and -big/4 in 1, c = 5/24, so -7/12 big; big in
+    # bin 3
+    r = sf.state_levels([-big, -big, -0.25 * big, big], bins=4, method="mean")
+    assert r.low == pytest.approx(-7 / 12 * big, rel=1e-15)
+    assert r.high == 0.75 * big
+
+
 def test_two_samples() -> None:
     assert sf.state_levels([3.0, -1.0], bins=2) == sf.StateLevels(low=0.0, high=2.0)
 
@@ -68,6 +98,7 @@ def test_two_samples() -> None:
         {"samples": [0.0, 1j]},
         {"samples": [0.0, 1.0], "bins": 1},
         {"samples": [0.0, 1.0], "bins": 2.5},
+        {"samples": [0.0, 1.0], "method": "median"},
     ],
 )
 def test_rejects_bad_arguments(kwargs: dict[str, object]) -> None:

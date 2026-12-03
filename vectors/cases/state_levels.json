@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "suite": "state_levels",
-  "description": "State levels by the histogram mode (conventions: State levels; ADR 0717).",
+  "description": "State levels by the histogram mode and mean (conventions: State levels; ADR 0717, ADR 0719).",
   "cases": [
     {"id": "state_levels.hand", "op": "state_levels", "args": {"samples": [0.0, 0.02, 0.03, 0.45, 1.0, 0.97, 0.98, 0.99], "bins": 10}, "expected": {"low": 0.05, "high": 0.95}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "hand derivation above"},
     {"id": "state_levels.default_bins", "op": "state_levels", "args": {"samples": [0.0, 0.0091, 0.0039, 0.013, 0.0078, 0.0026, 0.011699999999999999, 0.0065, 0.0013, 0.0104, 0.0052, 0.0, 0.0091, 0.0039, 0.013, 0.0078, 0.0026, 0.011699999999999999, 0.0065, 0.0013, 1.0104, 1.0052, 1.0, 1.0091, 1.0039, 1.013, 1.0078, 1.0026, 1.0117, 1.0065, 1.0013, 1.0104, 1.0052, 1.0, 1.0091, 1.0039, 1.013, 1.0078, 1.0026, 1.0117]}, "expected": {"low": 0.005064999999999999, "high": 1.0079349999999998}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "100 bins over a record of two states 1 apart, each spread over 0.013: the modal bins' centres, exact"},
@@ -13,6 +13,12 @@
     {"id": "state_levels.many_bins", "op": "state_levels", "args": {"samples": [0.0, 0.0, 0.5003, 1.0, 1.0, 1.0], "bins": 1000}, "expected": {"low": 0.0005, "high": 0.9995}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "1000 bins: the extremes' bins, exact"},
     {"id": "state_levels.huge_span", "op": "state_levels", "args": {"samples": [-1.348269851146737e+308, -1.348269851146737e+308, 3.3706746278668423e+307, 1.348269851146737e+308], "bins": 4}, "expected": {"low": -1.0112023883600527e+308, "high": 1.0112023883600527e+308}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "from -1.5 2^1023 to 1.5 2^1023: the span overflows, so it is halved, exact"},
     {"id": "state_levels.tiny_scale", "op": "state_levels", "args": {"samples": [0.0, 2.7997908555096566e-301, 9.332636185032189e-302, 9.332636185032189e-301, 8.86600437578058e-301], "bins": 4}, "expected": {"low": 1.1665795231290236e-301, "high": 8.166056661903165e-301}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "samples near 2^-1000, exact"},
+    {"id": "state_levels.mean_hand", "op": "state_levels", "args": {"samples": [0.0, 0.02, 0.03, 0.45, 1.0, 0.97, 0.98, 0.99], "bins": 10, "method": "mean"}, "expected": {"low": 0.15, "high": 0.95}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "hand derivation above, by the mean"},
+    {"id": "state_levels.mean_default_bins", "op": "state_levels", "args": {"samples": [0.0, 0.0091, 0.0039, 0.013, 0.0078, 0.0026, 0.011699999999999999, 0.0065, 0.0013, 0.0104, 0.0052, 0.0, 0.0091, 0.0039, 0.013, 0.0078, 0.0026, 0.011699999999999999, 0.0065, 0.0013, 1.0104, 1.0052, 1.0, 1.0091, 1.0039, 1.013, 1.0078, 1.0026, 1.0117, 1.0065, 1.0013, 1.0104, 1.0052, 1.0, 1.0091, 1.0039, 1.013, 1.0078, 1.0026, 1.0117], "method": "mean"}, "expected": {"low": 0.007597499999999999, "high": 1.0054025}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "the two-state record by the mean of 100 bins, exact"},
+    {"id": "state_levels.mean_odd_bins", "op": "state_levels", "args": {"samples": [0.0, 0.1, 0.3, 0.5, 0.7, 0.95, 1.0], "bins": 5, "method": "mean"}, "expected": {"low": 0.16666666666666666, "high": 0.8333333333333334}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "5 bins by the mean: 0.5 is in the middle bin, in neither half; the levels 1/6 and 5/6, exact"},
+    {"id": "state_levels.mean_negative", "op": "state_levels", "args": {"samples": [-5.0, -4.9, -4.8, -3.2, -2.1, -2.0, -2.05], "bins": 6, "method": "mean"}, "expected": {"low": -4.75, "high": -2.5}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "every sample negative, by the mean, exact"},
+    {"id": "state_levels.mean_huge_span", "op": "state_levels", "args": {"samples": [-1.348269851146737e+308, -1.348269851146737e+308, -3.3706746278668423e+307, 1.348269851146737e+308], "bins": 4, "method": "mean"}, "expected": {"low": -7.864907465022632e+307, "high": 1.0112023883600527e+308}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "from -1.5 2^1023 to 1.5 2^1023 by the mean: the span overflows, so it is halved, exact"},
+    {"id": "state_levels.mode_named", "op": "state_levels", "args": {"samples": [0.0, 0.02, 0.03, 0.45, 1.0, 0.97, 0.98, 0.99], "bins": 10, "method": "mode"}, "expected": {"low": 0.05, "high": 0.95}, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "the hand case with the method named, as the default"},
     {"id": "state_levels.flat", "op": "state_levels", "args": {"samples": [1.0, 1.0, 1.0]}, "error": "invalid_argument", "source": "every sample equal"},
     {"id": "state_levels.one_sample", "op": "state_levels", "args": {"samples": [1.0]}, "error": "invalid_argument", "source": "one sample"},
     {"id": "state_levels.empty", "op": "state_levels", "args": {"samples": []}, "error": "invalid_argument", "source": "no samples"},
@@ -20,6 +26,7 @@
     {"id": "state_levels.inf_sample", "op": "state_levels", "args": {"samples": [0.0, "inf"]}, "error": "invalid_argument", "source": "an infinite sample"},
     {"id": "state_levels.one_bin", "op": "state_levels", "args": {"samples": [0.0, 1.0], "bins": 1}, "error": "invalid_argument", "source": "bins 1"},
     {"id": "state_levels.zero_bins", "op": "state_levels", "args": {"samples": [0.0, 1.0], "bins": 0}, "error": "invalid_argument", "source": "bins 0"},
-    {"id": "state_levels.negative_bins", "op": "state_levels", "args": {"samples": [0.0, 1.0], "bins": -4}, "error": "invalid_argument", "source": "bins -4"}
+    {"id": "state_levels.negative_bins", "op": "state_levels", "args": {"samples": [0.0, 1.0], "bins": -4}, "error": "invalid_argument", "source": "bins -4"},
+    {"id": "state_levels.bad_method", "op": "state_levels", "args": {"samples": [0.0, 1.0], "method": "median"}, "error": "invalid_argument", "source": "method median"}
   ]
 }

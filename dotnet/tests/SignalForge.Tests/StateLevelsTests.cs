@@ -61,6 +61,43 @@ public class StateLevelsTests
     }
 
     [Fact]
+    public void MeanHandExample()
+    {
+        // lower half: 3 samples in bin 0 and 1 in bin 4, mean of 2k + 1 is 12/4, so c = 3/20; upper:
+        // 4 samples in bin 9, c = 19/20
+        Assert.Equal(new StateLevels(0.15, 0.95), Measurements.StateLevels([0.0, 0.02, 0.03, 0.45, 1.0, 0.97, 0.98, 0.99],
+            bins: 10, method: StateLevelMethod.Mean));
+    }
+
+    [Fact]
+    public void MeanLeavesOutTheMiddleBin()
+    {
+        // bins 0.2 wide: 0 and 0.1 in bin 0, 0.3 in 1, 0.5 in the middle bin 2, 0.7 in 3, 0.95 and 1
+        // in 4: c = (2 + 3)/30 and (7 + 18)/30
+        StateLevels r = Measurements.StateLevels([0.0, 0.1, 0.3, 0.5, 0.7, 0.95, 1.0], 5, StateLevelMethod.Mean);
+        Assert.Equal(1.0 / 6, r.Low, 1e-15);
+        Assert.Equal(5.0 / 6, r.High, 1e-15);
+    }
+
+    [Fact]
+    public void MeanOfOneBinIsTheMode()
+    {
+        double[] x = [0.0, 0.02, 0.03, 0.97, 1.0];
+        Assert.Equal(Measurements.StateLevels(x, 10), Measurements.StateLevels(x, 10, StateLevelMethod.Mean));
+    }
+
+    [Fact]
+    public void MeanSpanThatOverflows()
+    {
+        double big = 1.5 * Math.Pow(2, 1023);
+        // bins of width big/2: -big in bin 0 twice and -big/4 in 1, c = 5/24, so -7/12 big; big in
+        // bin 3
+        StateLevels r = Measurements.StateLevels([-big, -big, -0.25 * big, big], 4, StateLevelMethod.Mean);
+        Assert.Equal(-7.0 / 12, r.Low / big, 1e-15);
+        Assert.Equal(0.75 * big, r.High);
+    }
+
+    [Fact]
     public void TwoSamples() => Assert.Equal(new StateLevels(0.0, 2.0), Measurements.StateLevels([3.0, -1.0], bins: 2));
 
     [Fact]
@@ -73,6 +110,7 @@ public class StateLevelsTests
         Assert.ThrowsAny<ArgumentException>(() => Measurements.StateLevels([0.0, double.PositiveInfinity]));
         Assert.ThrowsAny<ArgumentException>(() => Measurements.StateLevels([0.0, 1.0], bins: 1));
         Assert.ThrowsAny<ArgumentException>(() => Measurements.StateLevels([0.0, 1.0], bins: -4));
+        Assert.ThrowsAny<ArgumentException>(() => Measurements.StateLevels([0.0, 1.0], method: (StateLevelMethod)2));
     }
 
     private static double Gaussian(Random rng) =>

@@ -88,7 +88,7 @@ Updated with every chunk of work. Dates are absolute.
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
      metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. State levels
-     by the histogram mode are built (ADR 0717); the mean method is not. Pulse train metrics
+     by the histogram mode and mean are built (ADR 0717, ADR 0719). Pulse train metrics
      (edges with hysteresis, period, width, duty cycle) are built (ADR 0718); per-edge rise
      and fall times of a train are not.
 
@@ -5735,6 +5735,13 @@ Updated with every chunk of work. Dates are absolute.
   level within 4.5e-16 of the range.
   Python 15532 passed, 2 skipped; .NET 12488 passed; conformance 9132/9132 in both. Version
   2026.12.3.29.
+- 2026-12-03: State levels by the histogram mean (ADR 0719): `state_levels(..., method="mean")`
+  (C# `StateLevelMethod.Mean`), each level the mean bin centre of its half's samples, from
+  integer sums and one rounded division, so both languages agree; `"mode"` stays the default.
+  7 vectors added from exact rationals, one checked by hand (ADR 0717's hand case gives 0.15
+  and 0.95). Mutants: 5 of 5 killed in each language.
+  Python 15544 passed, 2 skipped; .NET 12499 passed; conformance 9139/9139 in both. Version
+  2026.12.3.30.
 
 ## Not built
 
