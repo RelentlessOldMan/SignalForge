@@ -6,11 +6,10 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
-   - Python array dtypes (ADR 0709): `dsp` and `spectral` are done; still flagged by the probe
-     (bools or digit strings accepted, `10**400` raising `OverflowError`): 31 `measurements`
-     ops (room acoustics, two-tone, CCDF),
-     4 `channel`, 5 `modulation` (bits: decide whether bools are bits), `bit_errors`, 4
-     `waveforms` and `write_wav`. One module per change, rerunning the probe.
+   - Python array dtypes (ADR 0709): `dsp`, `spectral` and `measurements` are done, and bits
+     take bools by decision; still flagged by the probe (bools or digit strings accepted,
+     `10**400` raising `OverflowError`): 4 `channel` ops, `bit_errors` (strings and huge ints),
+     4 `waveforms` and `write_wav`. One module per change, rerunning the probe.
    - Cost: Python `go_cfar`/`so_cfar` grow as `train^2` (0.7 s at train 50, 7.6 s at 200);
      Python `os_cfar_2d` holds a `cols x N_full` array per row (290 MB at a 3 x 2001 map, train
      (1, 1000)); C# holds `N_full`.
@@ -5564,6 +5563,13 @@ Updated with every chunk of work. Dates are absolute.
   Python only.
   Python 14461 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
   2026.12.3.7.
+- 2026-12-03: Python array dtypes in `measurements` (ADR 0709): 14 sample and impulse-response
+  conversions now check with `sample_values` first, and 11 direct conversions (dB levels and
+  edges, offsets, noise figures, gains, powers, percents, MTFs) use `reals`. The probe flagged
+  31 `measurements` ops; now only `lempel_ziv_complexity`'s bits take bools, which ADR 0709
+  allows for every bit argument. 85 new bad cases, all failing before. Python only.
+  Python 14556 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
+  2026.12.3.8.
 
 ## Not built
 

@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import dsp, spectral, units
-from ._checks import count, real, real_values
+from ._checks import count, real, real_values, reals, sample_values
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,7 @@ def power_stats(samples: ArrayLike) -> PowerStats:
     x = np.asarray(samples)
     if x.ndim != 1 or x.shape[0] == 0:
         raise ValueError("samples must be a non-empty one-dimensional array")
+    x = sample_values(x, "samples")
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -280,6 +281,7 @@ def _instantaneous_power(
     x = np.asarray(samples)
     if x.ndim != 1 or x.shape[0] == 0:
         raise ValueError("samples must be a non-empty one-dimensional array")
+    x = sample_values(x, "samples")
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -9381,6 +9383,7 @@ def temporal_centroid(samples: ArrayLike, sample_rate: float) -> TemporalCentroi
     x = np.asarray(samples)
     if x.ndim != 1 or x.shape[0] == 0:
         raise ValueError("samples must be a non-empty one-dimensional array")
+    x = sample_values(x, "samples")
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -9472,7 +9475,7 @@ def power_ccdf(samples: ArrayLike, levels_db: ArrayLike) -> PowerCcdf:
     """For each level ``L`` in dB, the fraction of samples with ``|x|^2 > mean * 10**(L/10)``
     (strict; conventions: Power CCDF; ADR 0119)."""
     p, mean = _instantaneous_power(samples)
-    levels = np.asarray(levels_db, dtype=np.float64)
+    levels = reals(levels_db, "levels_db")
     if levels.ndim != 1 or levels.size == 0 or not np.all(np.isfinite(levels)):
         raise ValueError("levels_db must be a non-empty list of finite values")
     with np.errstate(over="ignore"):  # a level past the doubles is infinite: nothing above it
@@ -9920,7 +9923,7 @@ def _carrier(
 def _spur_list(spur_offsets: ArrayLike | None) -> list[float]:
     if spur_offsets is None:
         return []
-    s = np.asarray(spur_offsets, dtype=np.float64)
+    s = reals(spur_offsets, "spur_offsets")
     if s.ndim != 1:
         raise ValueError("spur_offsets must be one-dimensional")
     if not np.all(np.isfinite(s) & (s > 0)):
@@ -9965,7 +9968,7 @@ def phase_noise_ssb(
     """``L(f)`` in dBc/Hz at each offset from the strongest bin (or the one at ``carrier``), from
     a Welch PSD, with any ``spur_offsets`` removed first (conventions: Phase noise measurement;
     ADR 0108, 0115)."""
-    off = np.asarray(offsets, dtype=np.float64)
+    off = reals(offsets, "offsets")
     if off.ndim != 1 or off.size == 0:
         raise ValueError("offsets must be a non-empty one-dimensional array")
     if not np.all(np.isfinite(off) & (off > 0)):
@@ -10218,8 +10221,8 @@ class CascadeNoiseFigure:
 def noise_figure_cascade(noise_figures_db: ArrayLike, gains_db: ArrayLike) -> CascadeNoiseFigure:
     """Friis' noise factor of matched stages in chain order (conventions: Noise figure, Cascade;
     ADR 0106): ``F = F1 + (F2 - 1)/G1 + (F3 - 1)/(G1*G2) + ...``."""
-    nf = np.asarray(noise_figures_db, dtype=np.float64)
-    g = np.asarray(gains_db, dtype=np.float64)
+    nf = reals(noise_figures_db, "noise_figures_db")
+    g = reals(gains_db, "gains_db")
     if nf.ndim != 1 or g.ndim != 1:
         raise ValueError("noise_figures_db and gains_db must be one-dimensional")
     if nf.size == 0 or nf.size != g.size:
@@ -10270,8 +10273,8 @@ def gain_compression(
     """Small-signal gain (the mean over the first ``linear_points`` steps) and the point where
     the gain has fallen by ``compression_db``, interpolated linearly in dB between sweep steps
     (conventions: Gain compression; ADR 0112)."""
-    x = np.asarray(input_db, dtype=np.float64)
-    y = np.asarray(output_db, dtype=np.float64)
+    x = reals(input_db, "input_db")
+    y = reals(output_db, "output_db")
     if x.ndim != 1 or y.ndim != 1:
         raise ValueError("input_db and output_db must be one-dimensional")
     if x.size < 2 or x.size != y.size:
@@ -10322,7 +10325,7 @@ def am_am_pm(input: ArrayLike, output: ArrayLike, edges_db: ArrayLike) -> AmAmPm
     level ``20 log10|x|`` (conventions: AM/AM and AM/PM; ADR 0113)."""
     x = np.asarray(input, dtype=np.complex128)
     y = np.asarray(output, dtype=np.complex128)
-    e = np.asarray(edges_db, dtype=np.float64)
+    e = reals(edges_db, "edges_db")
     if x.ndim != 1 or y.ndim != 1 or e.ndim != 1:
         raise ValueError("input, output and edges_db must be one-dimensional")
     if x.size == 0 or x.size != y.size:
@@ -10382,6 +10385,7 @@ def time_weighting(
     x = np.asarray(samples)
     if x.ndim != 1:
         raise ValueError("samples must be a one-dimensional array")
+    x = sample_values(x, "samples")
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -10416,6 +10420,7 @@ def octave_band_levels(
     x = np.asarray(samples)
     if x.ndim != 1 or x.shape[0] == 0:
         raise ValueError("samples must be a non-empty one-dimensional array")
+    x = sample_values(x, "samples")
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -10438,12 +10443,12 @@ def octave_band_levels(
 def exceedance_levels(powers: ArrayLike, percents: ArrayLike) -> NDArray[np.float64]:
     """The level exceeded ``N`` % of the time for each ``N`` in ``percents``: the ``1 - N/100``
     quantile of ``powers`` by linear interpolation (conventions: Exceedance levels; ADR 0169)."""
-    p = np.asarray(powers, dtype=np.float64)
+    p = reals(powers, "powers")
     if p.ndim != 1 or p.shape[0] == 0:
         raise ValueError("powers must be a non-empty one-dimensional array")
     if not np.all(np.isfinite(p)) or np.any(p < 0):
         raise ValueError("powers must be finite and non-negative")
-    pct = np.asarray(percents, dtype=np.float64)
+    pct = reals(percents, "percents")
     if pct.ndim != 1:
         raise ValueError("percents must be a one-dimensional array")
     if not np.all(np.isfinite(pct)) or np.any((pct < 0) | (pct > 100)):
@@ -10462,6 +10467,7 @@ def _level_powers(samples: ArrayLike, sample_rate: float) -> tuple[NDArray[np.fl
     x = np.asarray(samples)
     if x.ndim != 1:
         raise ValueError("samples must be a one-dimensional array")
+    x = sample_values(x, "samples")
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -10523,6 +10529,7 @@ def schroeder_decay(impulse_response: ArrayLike) -> NDArray[np.float64]:
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")
+    h = sample_values(h, "impulse_response")
     h = h.astype(np.complex128 if np.iscomplexobj(h) else np.float64, copy=False)
     if not np.all(np.isfinite(h)):
         raise ValueError("impulse_response must be finite")
@@ -10540,6 +10547,7 @@ def teager_energy(samples: ArrayLike) -> NDArray[np.float64]:
     x = np.asarray(samples)
     if x.ndim != 1 or x.shape[0] < 3:
         raise ValueError("samples must be one-dimensional with at least three values")
+    x = sample_values(x, "samples")
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -10654,6 +10662,7 @@ def noise_compensated_decay(
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")
+    h = sample_values(h, "impulse_response")
     h = h.astype(np.complex128 if np.iscomplexobj(h) else np.float64, copy=False)
     if not np.all(np.isfinite(h)):
         raise ValueError("impulse_response must be finite")
@@ -10750,6 +10759,7 @@ def _early_late(
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")
+    h = sample_values(h, "impulse_response")
     h = h.astype(np.complex128 if np.iscomplexobj(h) else np.float64, copy=False)
     if not np.all(np.isfinite(h)):
         raise ValueError("impulse_response must be finite")
@@ -10793,6 +10803,7 @@ def centre_time(impulse_response: ArrayLike, sample_rate: float) -> float:
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")
+    h = sample_values(h, "impulse_response")
     h = h.astype(np.complex128 if np.iscomplexobj(h) else np.float64, copy=False)
     if not np.all(np.isfinite(h)):
         raise ValueError("impulse_response must be finite")
@@ -10889,6 +10900,7 @@ def modulation_transfer(
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")
+    h = sample_values(h, "impulse_response")
     h = h.astype(np.complex128 if np.iscomplexobj(h) else np.float64, copy=False)
     if not np.all(np.isfinite(h)):
         raise ValueError("impulse_response must be finite")
@@ -10931,7 +10943,7 @@ def speech_transmission_index(mtf: ArrayLike) -> float:
     """The STI of a 7-band MTF matrix with the IEC 60268-16:2020 male weights, without level,
     masking or threshold corrections (conventions: Speech transmission index; ADR 0177)."""
     try:
-        m = np.asarray(mtf, dtype=np.float64)
+        m = reals(mtf, "mtf")
     except (TypeError, ValueError):
         raise ValueError("mtf must be a 7-row matrix of real values") from None
     if m.ndim != 2 or m.shape[0] != 7 or m.shape[1] == 0:
@@ -10948,6 +10960,7 @@ def _response_values(x: ArrayLike, name: str) -> NDArray[np.float64] | NDArray[n
     h = np.asarray(x)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError(f"{name} must be a non-empty one-dimensional array")
+    h = sample_values(h, name)
     h = h.astype(np.complex128 if np.iscomplexobj(h) else np.float64, copy=False)
     if not np.all(np.isfinite(h)):
         raise ValueError(f"{name} must be finite")
@@ -10976,6 +10989,7 @@ def stage_support(impulse_response: ArrayLike, sample_rate: float, *, late: bool
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")
+    h = sample_values(h, "impulse_response")
     h = h.astype(np.complex128 if np.iscomplexobj(h) else np.float64, copy=False)
     if not np.all(np.isfinite(h)):
         raise ValueError("impulse_response must be finite")

@@ -35,4 +35,11 @@ such case.
   heights and orders and windows use `reals`, moved to `_checks` so both modules share it.
   The old cross-spectrum functions also refused object arrays of numbers. 14 more arguments,
   123 bad cases, all failing before; the probe flags no `spectral` op.
+- `measurements` third: 14 sample and impulse-response conversions check with
+  `sample_values` before choosing complex or real, and 11 direct conversions (levels and
+  edges in dB, offsets, noise figures, gains, powers, percents, MTFs) use `reals`. 10 more
+  arguments, 85 bad cases, all failing before; the probe flags only `lempel_ziv_complexity`.
+- **Bits take bools.** A bit is a truth value, not a number: the modulation mappers and
+  `lempel_ziv_complexity` check that each value is 0 or 1, which `True` and `False` are and
+  strings and huge ints are not. `bit_errors` does not check yet (Next).
 - Python only.

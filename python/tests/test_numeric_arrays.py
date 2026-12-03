@@ -105,6 +105,23 @@ REAL: dict[str, tuple[Callable[[Any], object], object]] = {
     ),
     "window_stats": (lambda v: sf.window_stats(v), _P),
     "peak_widths.psd": (lambda v: sf.peak_widths([0.0, 1.0, 2.0, 3.0], v), [1.0, 3.0, 2.0, 1.0]),
+    "exceedance_levels.powers": (
+        lambda v: sf.exceedance_levels(v, [10.0, 50.0]),
+        [5.0, 1.0, 4.0, 2.0, 3.0],
+    ),
+    "exceedance_levels.percents": (
+        lambda v: sf.exceedance_levels([5.0, 1.0, 4.0, 2.0, 3.0], v),
+        [10.0, 50.0, 90.0],
+    ),
+    "noise_figure_cascade.gains_db": (
+        lambda v: sf.noise_figure_cascade([3.0, 5.0], v),
+        [10.0, 20.0],
+    ),
+    "gain_compression.output_db": (
+        lambda v: sf.gain_compression([-30.0, -25.0, -20.0, -15.0, -10.0], v),
+        [-20.0, -15.0, -10.0, -5.5, -1.0],
+    ),
+    "power_ccdf.levels_db": (lambda v: sf.power_ccdf(_S, v), [0.0, 3.0]),
 }
 # Arrays checked as samples, real or complex, then refused when complex ("must be real").
 SAMPLED: dict[str, tuple[Callable[[Any], object], object]] = {
@@ -126,6 +143,11 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "fft": (lambda v: sf.fft(v), _S),
     "coherence.x": (lambda v: sf.coherence(v, _S, 8.0, nperseg=16), _S),
     "coherence.y": (lambda v: sf.coherence(_S, v, 8.0, nperseg=16), _S),
+    "teager_energy": (lambda v: sf.teager_energy(v), _S),
+    "clarity": (lambda v: sf.clarity(v, 1000.0), _S),
+    "sound_strength.reference": (lambda v: sf.sound_strength(_S, v), _S),
+    "power_ccdf.samples": (lambda v: sf.power_ccdf(v, [0.0, 3.0]), _S),
+    "time_weighting": (lambda v: sf.time_weighting(v, 1000.0, 0.01), _S),
 }
 
 
