@@ -340,28 +340,9 @@ def step_response(
         raise ValueError("rise levels must satisfy 0 < rise_low < rise_high <= 1")
     if yf == y0:
         raise ValueError("final must differ from initial")
-    xs: list[float] = x.tolist()
-    step = yf - y0
-    d = [v - y0 for v in xs]
-    if not math.isfinite(step) or not all(map(math.isfinite, d)):
-        # a difference overflowed, so an operand is near the double range: halving costs only a
-        # subnormal's lowest bit, far below the rounding of a difference that large
-        step = yf / 2 - y0 / 2
-        d = [v / 2 - y0 / 2 for v in xs]
-    s = [v / step for v in d]
-    if not all(map(math.isfinite, s)):
-        raise ValueError("the samples are too far from the step for its fraction to be a double")
+    s = _step_fractions(x.tolist(), y0, yf)
     n = len(s)
-
-    def reached(level: float) -> float:
-        if s[0] >= level:
-            return 0.0
-        for k in range(1, n):
-            if s[k] >= level:
-                return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / fs
-        return math.nan
-
-    rise = reached(hi) - reached(lo)
+    rise = _first_reach(s, hi, fs) - _first_reach(s, lo, fs)
     last = -1
     for k in range(n - 1, -1, -1):
         if abs(s[k] - 1.0) > band:
@@ -382,6 +363,100 @@ def step_response(
         undershoot=max(0.0, -min(s)),
         peak=float(x[top]),
         peak_time=top / fs,
+    )
+
+
+def _step_fractions(xs: list[float], y0: float, yf: float) -> list[float]:
+    """Each sample's fraction of the step from ``y0`` to ``yf`` (conventions: Step response)."""
+    step = yf - y0
+    d = [v - y0 for v in xs]
+    if not math.isfinite(step) or not all(map(math.isfinite, d)):
+        # a difference overflowed, so an operand is near the double range: halving costs only a
+        # subnormal's lowest bit, far below the rounding of a difference that large
+        step = yf / 2 - y0 / 2
+        d = [v / 2 - y0 / 2 for v in xs]
+    s = [v / step for v in d]
+    if not all(map(math.isfinite, s)):
+        raise ValueError("the samples are too far from the step for its fraction to be a double")
+    return s
+
+
+def _first_reach(s: list[float], level: float, fs: float) -> float:
+    """Seconds until ``s`` first reaches ``level``, interpolated; 0 at ``s[0]``, NaN if never."""
+    if s[0] >= level:
+        return 0.0
+    for k in range(1, len(s)):
+        if s[k] >= level:
+            return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / fs
+    return math.nan
+
+
+@dataclass(frozen=True)
+class PulseMetrics:
+    """Rise time, fall time and width of a pulse (conventions: Pulse metrics; ADR 0716). Times
+    are in seconds, NaN for an edge that does not happen; ``leading_edge`` and ``trailing_edge``
+    are the mid-level crossings, from the first sample."""
+
+    rise_time: float
+    fall_time: float
+    width: float
+    leading_edge: float
+    trailing_edge: float
+
+
+def pulse_metrics(
+    samples: ArrayLike,
+    sample_rate: float,
+    *,
+    base_level: float | None = None,
+    top_level: float | None = None,
+    low: float = 0.1,
+    mid: float = 0.5,
+    high: float = 0.9,
+) -> PulseMetrics:
+    """Rise time, fall time and width of one pulse from ``base_level`` (default the first sample)
+    to ``top_level`` (default the sample farthest from it), crossings interpolated between samples
+    (conventions: Pulse metrics; ADR 0716)."""
+    x = reals(samples, "samples")
+    if x.ndim != 1 or x.shape[0] < 2:
+        raise ValueError("samples must be a one-dimensional array of at least two samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    fs = real(sample_rate, "sample_rate")
+    if fs <= 0:
+        raise ValueError("sample_rate must be positive")
+    xs: list[float] = x.tolist()
+    y0 = xs[0] if base_level is None else real(base_level, "base_level")
+    if top_level is None:
+        # the farther extreme, the maximum on a tie of the rounded distances
+        hi_x, lo_x = max(xs), min(xs)
+        y1 = hi_x if hi_x - y0 >= y0 - lo_x else lo_x
+    else:
+        y1 = real(top_level, "top_level")
+    lo, md, hi = real(low, "low"), real(mid, "mid"), real(high, "high")
+    if not 0 < lo < md < hi <= 1:
+        raise ValueError("the levels must satisfy 0 < low < mid < high <= 1")
+    if y1 == y0:
+        raise ValueError("top_level must differ from base_level")
+    s = _step_fractions(xs, y0, y1)
+    n = len(s)
+    lead_lo, lead_md, lead_hi = (_first_reach(s, v, fs) for v in (lo, md, hi))
+    # the trailing edge: after the first sample at the high level, the first fall below each level
+    k_top = next((k for k in range(n) if s[k] >= hi), n)
+
+    def fell(level: float) -> float:
+        for k in range(k_top + 1, n):
+            if s[k] < level:
+                return (k - 1 + (s[k - 1] - level) / (s[k - 1] - s[k])) / fs
+        return math.nan
+
+    trail_hi, trail_md, trail_lo = fell(hi), fell(md), fell(lo)
+    return PulseMetrics(
+        rise_time=lead_hi - lead_lo,
+        fall_time=trail_lo - trail_hi,
+        width=trail_md - lead_md,
+        leading_edge=lead_md,
+        trailing_edge=trail_md,
     )
 
 

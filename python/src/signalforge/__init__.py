@@ -504,6 +504,7 @@ from .measurements import (
     power_ccdf_level,
     power_stats,
     prevalence_threshold,
+    pulse_metrics,
     quintile_share_ratio,
     rarefied_richness,
     recurrence_quantification,
@@ -836,7 +837,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.25"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.26"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1437,6 +1438,7 @@ __all__ = [
     "psk8_map",
     "psk8_phase_offset",
     "psk8_ser_theory",
+    "pulse_metrics",
     "pulse_shape",
     "pulse_train",
     "pwm",

@@ -53,43 +53,9 @@ public static partial class Measurements
             throw new ArgumentOutOfRangeException(nameof(riseLow), "the rise levels must satisfy 0 < riseLow < riseHigh <= 1");
         if (yf == y0)
             throw new ArgumentException("final must differ from initial", nameof(final));
-        double step = yf - y0;
-        var s = new double[n];
-        bool overflow = !double.IsFinite(step);
-        for (int k = 0; k < n; k++)
-        {
-            s[k] = samples[k] - y0;
-            overflow |= !double.IsFinite(s[k]);
-        }
-        if (overflow)
-        {
-            // a difference overflowed, so an operand is near the double range: halving costs only a subnormal's
-            // lowest bit, far below the rounding of a difference that large
-            step = yf / 2 - y0 / 2;
-            for (int k = 0; k < n; k++)
-                s[k] = samples[k] / 2 - y0 / 2;
-        }
-        for (int k = 0; k < n; k++)
-        {
-            s[k] /= step;
-            if (!double.IsFinite(s[k]))
-                throw new ArgumentException("the samples are too far from the step for its fraction to be a double",
-                    nameof(samples));
-        }
+        double[] s = StepFractions(samples, y0, yf);
 
-        double Reached(double level)
-        {
-            if (s[0] >= level)
-                return 0;
-            for (int k = 1; k < n; k++)
-            {
-                if (s[k] >= level)
-                    return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / sampleRate;
-            }
-            return double.NaN;
-        }
-
-        double rise = Reached(riseHigh) - Reached(riseLow);
+        double rise = FirstReach(s, riseHigh, sampleRate) - FirstReach(s, riseLow, sampleRate);
         int last = n - 1;
         while (last >= 0 && Math.Abs(s[last] - 1.0) <= settlingBand)
             last--;
@@ -113,5 +79,50 @@ public static partial class Measurements
         }
         return new StepResponse(rise, settle, Math.Max(0, s[peak] - 1.0), Math.Max(0, -low), samples[peak],
             peak / sampleRate);
+    }
+
+    /// <summary>Each sample's fraction of the step from <paramref name="y0"/> to <paramref name="yf"/> (conventions:
+    /// Step response).</summary>
+    private static double[] StepFractions(ReadOnlySpan<double> samples, double y0, double yf)
+    {
+        int n = samples.Length;
+        double step = yf - y0;
+        var s = new double[n];
+        bool overflow = !double.IsFinite(step);
+        for (int k = 0; k < n; k++)
+        {
+            s[k] = samples[k] - y0;
+            overflow |= !double.IsFinite(s[k]);
+        }
+        if (overflow)
+        {
+            // a difference overflowed, so an operand is near the double range: halving costs only a subnormal's
+            // lowest bit, far below the rounding of a difference that large
+            step = yf / 2 - y0 / 2;
+            for (int k = 0; k < n; k++)
+                s[k] = samples[k] / 2 - y0 / 2;
+        }
+        for (int k = 0; k < n; k++)
+        {
+            s[k] /= step;
+            if (!double.IsFinite(s[k]))
+                throw new ArgumentException("the samples are too far from the step for its fraction to be a double",
+                    nameof(samples));
+        }
+        return s;
+    }
+
+    /// <summary>Seconds until <paramref name="s"/> first reaches <paramref name="level"/>, interpolated; 0 at
+    /// <c>s[0]</c>, NaN if never.</summary>
+    private static double FirstReach(double[] s, double level, double sampleRate)
+    {
+        if (s[0] >= level)
+            return 0;
+        for (int k = 1; k < s.Length; k++)
+        {
+            if (s[k] >= level)
+                return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / sampleRate;
+        }
+        return double.NaN;
     }
 }

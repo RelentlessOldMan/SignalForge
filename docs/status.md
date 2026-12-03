@@ -86,8 +86,9 @@ Updated with every chunk of work. Dates are absolute.
      weights. Weights (gaps) and a smoothing chosen by cross-validation are not.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
-   - Step-response metrics are built (ADR 0714), with given or end-sample reference levels.
-     Levels from a histogram of the two states, and pulse metrics (width, fall time), are not.
+   - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
+     metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. Levels from a
+     histogram of the two states, and pulse trains (period, duty cycle), are not.
 
 ## Built
 
@@ -5686,6 +5687,18 @@ Updated with every chunk of work. Dates are absolute.
   equivalent, since `n = d` leaves no difference rows.
   Python 15384 passed, 2 skipped; .NET 12376 passed; conformance 9057/9057 in both. Version
   2026.12.3.25.
+- 2026-12-03: Pulse metrics (ADR 0716): `pulse_metrics(samples, sample_rate, *, base_level=None,
+  top_level=None, low=0.1, mid=0.5, high=0.9)` in `measurements` (C# `Measurements.PulseMetrics`),
+  returning rise time, fall time, width and the mid-level leading and trailing edges of one
+  pulse, interpolated between samples; the top defaults to the sample farthest from the base, so
+  negative pulses work too, and a runt that never reaches `high` gets NaN. The step response's
+  fraction and first-reach code is now shared, with the same results. 25 vectors from an exact
+  rational evaluation in the samples' own units, one checked by hand. Mutants: 11 of 12 killed in
+  Python, 9 of 11 in C#; the survivors are equivalent (the trailing search starting at the top
+  sample, which is never below a level, and C# without the `top == base` check, where the zero
+  step throws the same exception).
+  Python 15435 passed, 2 skipped; .NET 12413 passed; conformance 9082/9082 in both. Version
+  2026.12.3.26.
 
 ## Not built
 

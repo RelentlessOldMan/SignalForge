@@ -211,6 +211,21 @@ rule for code not written yet.
   `sample_rate > 0`; `initial` and `final` finite when given; `A ≠ 0`; every `s[n]` finite
   (a sample `10^600` steps away is refused); finite `settling_band > 0`;
   `0 < rise_low < rise_high ≤ 1`. **(implemented)**
+- **Pulse metrics** ([ADR 0716](adr/0716-pulse-metrics.md); `pulse_metrics(samples,
+  sample_rate, *, base_level=None, top_level=None, low=0.1, mid=0.5, high=0.9)`, C#
+  `Measurements.PulseMetrics`, result `PulseMetrics(rise_time, fall_time, width, leading_edge,
+  trailing_edge)`): one pulse, timed as the step response is. `y₀ = base_level` (default the
+  first sample), `y₁ = top_level` (default the largest sample if `max − y₀ ≥ y₀ − min`, both
+  differences rounded, else the smallest), `s[n] = (x[n] − y₀)/(y₁ − y₀)` computed as the step
+  response's `s`. The leading edge reaches a level `L` as the step response does. With `m` the
+  first sample with `s[m] ≥ high`, the trailing edge falls below `L` at
+  `(n − 1 + (s[n−1] − L)/(s[n−1] − s[n]))/sample_rate` for the first `n > m` with `s[n] < L`;
+  NaN if there is no such `n` or no `m` (a runt). `rise_time` is the leading `high` time minus
+  the leading `low` time, `fall_time` the trailing `low` time minus the trailing `high` time,
+  `leading_edge` and `trailing_edge` the `mid` times, `width` the trailing minus the leading.
+  Rules: samples real, finite, at least 2; finite `sample_rate > 0`; `base_level` and
+  `top_level` finite when given; `y₁ ≠ y₀`; every `s[n]` finite; `0 < low < mid < high ≤ 1`.
+  **(implemented)**
 - **Zero-crossing rate** ([ADR 0146](adr/0146-zero-crossing-rate.md);
   `zero_crossing_rate(samples)`, C# `Measurements.ZeroCrossingRate`): a sample is positive when
   `x ≥ 0` (so 0 and −0.0 are positive), negative otherwise; `rate = #{n : sign x[n] ≠ sign
