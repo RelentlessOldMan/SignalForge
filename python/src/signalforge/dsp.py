@@ -2603,6 +2603,68 @@ def hampel_filter(samples: ArrayLike, length: int, threshold: float = 3.0) -> ND
     return np.asarray(y, dtype=np.float64)
 
 
+def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64]:
+    """Hodrick-Prescott trend: the ``t`` minimising ``sum (x - t)^2 + smoothing sum (D2 t)^2``,
+    ``D2`` the second difference (conventions: Hodrick-Prescott filter; ADR 0710)."""
+    lam = real(smoothing, "smoothing")
+    if lam < 0:
+        raise ValueError("smoothing must be at least 0")
+    x = _vector(samples, "samples")
+    if np.iscomplexobj(x):
+        raise ValueError("samples must be real")
+    if x.size == 0:
+        raise ValueError("samples must not be empty")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    peak = float(np.max(np.abs(x)))
+    if x.size < 3 or lam == 0 or peak == 0:
+        return np.array(x, dtype=np.float64)
+    # at a power-of-2 scale near 1, so the second differences cannot overflow
+    e = math.frexp(peak)[1]
+    y = np.ldexp(x, -e)
+    # the cycle is D2^T (I/lam + D2 D2^T)^-1 D2 y; for lam <= 1 the inverse is
+    # lam (I + lam D2 D2^T)^-1, so the matrix entries stay below 7 either way
+    a, b = (1.0, lam) if lam <= 1 else (1.0 / lam, 1.0)
+    m = x.size - 2
+    r = (y[:-2] - 2.0 * y[1:-1] + y[2:]).tolist()
+    d0, e1, e2 = a + 6.0 * b, -4.0 * b, b
+    # LDL^T of the pentadiagonal matrix: l1[i] = L[i, i-1], l2[i] = L[i, i-2]
+    dd = [0.0] * m
+    l1 = [0.0] * m
+    l2 = [0.0] * m
+    for i in range(m):
+        if i >= 2:
+            l2[i] = e2 / dd[i - 2]
+            l1[i] = (e1 - l2[i] * l1[i - 1] * dd[i - 2]) / dd[i - 1]
+            dd[i] = d0 - l1[i] * l1[i] * dd[i - 1] - l2[i] * l2[i] * dd[i - 2]
+        elif i == 1:
+            l1[i] = e1 / dd[0]
+            dd[i] = d0 - l1[i] * l1[i] * dd[0]
+        else:
+            dd[i] = d0
+    w = [0.0] * m
+    for i in range(m):
+        v = r[i]
+        if i >= 1:
+            v -= l1[i] * w[i - 1]
+        if i >= 2:
+            v -= l2[i] * w[i - 2]
+        w[i] = v
+    z = [0.0] * m
+    for i in range(m - 1, -1, -1):
+        v = w[i] / dd[i]
+        if i + 1 < m:
+            v -= l1[i + 1] * z[i + 1]
+        if i + 2 < m:
+            v -= l2[i + 2] * z[i + 2]
+        z[i] = v
+    zz = np.array([0.0, 0.0, *z, 0.0, 0.0])
+    if lam <= 1:
+        zz *= lam
+    cycle = zz[2:] - 2.0 * zz[1:-1] + zz[:-2]
+    return np.asarray(np.ldexp(y - cycle, e), dtype=np.float64)
+
+
 @dataclass(frozen=True, eq=False)
 class CfarDetection:
     """A CFAR detector's threshold for every cell, and the indices of the cells above theirs, in

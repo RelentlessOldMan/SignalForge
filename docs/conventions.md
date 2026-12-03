@@ -3784,6 +3784,14 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `|x[n] − m_n| > (threshold·κ)·MAD_n` (strict), else `x[n]`, with `κ = 1/Φ⁻¹(3/4) =
   1.482602218505602`. Odd `length ≥ 1`, finite `threshold ≥ 0`; samples real, finite, non-empty.
   **(implemented)**
+- **Hodrick–Prescott filter** (`hodrick_prescott(samples, smoothing)`, C# `Dsp.HodrickPrescott`,
+  [ADR 0710](adr/0710-hodrick-prescott.md)): the trend `t` minimising
+  `Σ (x[i] − t[i])² + λ Σ (t[i] − 2t[i+1] + t[i+2])²`, `λ = smoothing`, so
+  `(I + λD₂ᵀD₂)t = x`; returned alone (the cycle is `x − t`). `n < 3`, `λ = 0` or all-zero samples
+  return the samples. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`) as
+  `t = y − D₂ᵀz`, with `(I/λ + D₂D₂ᵀ)z = D₂y` for `λ > 1`, or `(I + λD₂D₂ᵀ)z = D₂y` and then `λz`
+  for `λ ≤ 1`, by banded `LDLᵀ`. Rules: finite `smoothing ≥ 0`; samples real, finite,
+  non-empty. **(implemented)**
 - **DC blocker** (`dc_blocker(samples, pole)`, C# `Dsp.DcBlocker`,
   [ADR 0236](adr/0236-dc-blocker.md)): `y[n] = (x[n] − x[n−1]) + p·y[n−1]`, `x[−1] = y[−1] = 0`
   (from rest; `H(z) = (1 − z⁻¹)/(1 − p z⁻¹)`). Finite `0 ≤ pole < 1`; samples finite, non-empty,

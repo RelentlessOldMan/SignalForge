@@ -115,6 +115,7 @@ from .dsp import (
     hampel_filter,
     hard_clip,
     high_shelf,
+    hodrick_prescott,
     interpolate,
     itakura_saito,
     kaiser_parameters,
@@ -828,7 +829,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.15"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.16"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1219,6 +1220,7 @@ __all__ = [
     "hill_ratio_evenness",
     "hjorth_parameters",
     "hodges_lehmann",
+    "hodrick_prescott",
     "hoeffding_d",
     "hoover_index",
     "hopkins_statistic",

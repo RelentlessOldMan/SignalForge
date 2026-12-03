@@ -80,6 +80,7 @@ Updated with every chunk of work. Dates are absolute.
      0699, 0700), and 2-D cell-averaging and ordered-statistic CFAR (ADRs 0704, 0705). 2-D
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
+   - The Hodrick–Prescott trend is built (ADR 0710).
 
 ## Built
 
@@ -5607,6 +5608,14 @@ Updated with every chunk of work. Dates are absolute.
   flags no op, so the Next item is closed. Python only.
   Python 15088 passed, 2 skipped; .NET 12196 passed; conformance 8932/8932 in both. Version
   2026.12.3.15.
+- 2026-12-03: Hodrick–Prescott trend (ADR 0710): `hodrick_prescott(samples, smoothing)` in
+  `dsp` (C# `Dsp.HodrickPrescott`), solved through the cycle form `D₂ᵀ(I/λ + D₂D₂ᵀ)⁻¹D₂y` by
+  banded `LDLᵀ` at a power-of-2 scale, so the matrix entries stay below 7 for any `λ`: about
+  `10⁻¹⁴` from the exact answer at `λ = 10¹²`, where a dense solve was off by `10⁻⁴`. 19
+  vectors from exact rational solves of `(I + λD₂ᵀD₂)t = x`, one checked by hand; mutants
+  caught in both languages.
+  Python 15139 passed, 2 skipped; .NET 12224 passed; conformance 8951/8951 in both. Version
+  2026.12.3.16.
 
 ## Not built
 

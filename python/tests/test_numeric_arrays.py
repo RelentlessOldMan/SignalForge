@@ -133,6 +133,7 @@ REAL: dict[str, tuple[Callable[[Any], object], object]] = {
 SAMPLED: dict[str, tuple[Callable[[Any], object], object]] = {
     "ca_cfar": (lambda v: sf.ca_cfar(v, 0, 1, 0.5), _P),
     "saturate": (lambda v: sf.saturate(v, 2.0), _S),
+    "hodrick_prescott": (lambda v: sf.hodrick_prescott(v, 1600.0), _S),
 }
 # Arrays that may also be complex.
 COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
