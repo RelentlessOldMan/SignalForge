@@ -586,6 +586,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "median_filter": dsp.median_filter,
     "hampel_filter": dsp.hampel_filter,
     "hodrick_prescott": dsp.hodrick_prescott,
+    "lowess": dsp.lowess,
     "ca_cfar": dsp.ca_cfar,
     "ca_cfar_2d": dsp.ca_cfar_2d,
     "os_cfar": dsp.os_cfar,

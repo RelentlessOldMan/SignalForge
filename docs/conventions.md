@@ -3827,6 +3827,21 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `t = y − D₂ᵀz`, with `(I/λ + D₂D₂ᵀ)z = D₂y` for `λ > 1`, or `(I + λD₂D₂ᵀ)z = D₂y` and then `λz`
   for `λ ≤ 1`, by banded `LDLᵀ`. Rules: finite `smoothing ≥ 0`; samples real, finite,
   non-empty. **(implemented)**
+- **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
+  [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
+  `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from
+  `l = min(max(i − ⌊k/2⌋, 0), N − k)`, so an even `k` reaches one further left; `h` is the larger
+  of `i − l` and `l + k − 1 − i`. Each `j` in it has weight `w_j = δ_j (1 − (|j − i|/h)³)³`, `δ_j`
+  the robustness weight, 1 on the first pass. With `W = Σ w_j`: if `W = 0` the value is `x[i]`;
+  otherwise, with `m = Σ w_j j / W` and `c = Σ w_j (j − m)²`, it is the weighted mean
+  `Σ w_j x[j] / W`, plus `(i − m) Σ w_j (j − m) x[j] / c` when `c > 0` (a weighted line, or the
+  weighted mean where only one index has weight). Then `iterations` robustness passes: with the
+  residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two for even
+  `N`), `δ_j = (1 − u²)²` for `u = r_j/(6s)`, `|u| < 1`, else 0, and the fit is redone. When
+  `6s ≤ 2^−36 max |x|` (the fit is exact up to rounding on half the samples) the passes stop
+  early. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`), so the result
+  scales exactly with the samples. Rules: samples real, finite, at least 2; integer
+  `2 ≤ span ≤ N`; integer `iterations ≥ 0`. **(implemented)**
 - **DC blocker** (`dc_blocker(samples, pole)`, C# `Dsp.DcBlocker`,
   [ADR 0236](adr/0236-dc-blocker.md)): `y[n] = (x[n] − x[n−1]) + p·y[n−1]`, `x[−1] = y[−1] = 0`
   (from rest; `H(z) = (1 − z⁻¹)/(1 − p z⁻¹)`). Finite `0 ≤ pole < 1`; samples finite, non-empty,

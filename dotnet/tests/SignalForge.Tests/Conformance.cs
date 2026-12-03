@@ -1179,6 +1179,7 @@ public static class Conformance
                 t => Dsp.HampelFilter(t.Item1, t.Item2, t.Item3)),
             "median_filter" => Bind((Reals(a.Get("samples")), a.I("length")), t => Dsp.MedianFilter(t.Item1, t.Item2)),
             "hodrick_prescott" => Bind((Reals(a.Get("samples")), a.D("smoothing")), t => Dsp.HodrickPrescott(t.Item1, t.Item2)),
+            "lowess" => Bind((Reals(a.Get("samples")), a.I("span"), a.OptInt("iterations") ?? 3), t => Dsp.Lowess(t.Item1, t.Item2, t.Item3)),
             "ca_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.CaCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "ca_cfar_2d" => Bind((Rows(a.Get("power")), Pair(a.Get("guard")), Pair(a.Get("train")), a.D("pfa")), t => CfarRecord2D(Dsp.CaCfar2D(t.Item1, t.Item2, t.Item3, t.Item4))),
             "os_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.I("rank"), a.D("pfa")), t => Dsp.OsCfar(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),

@@ -2665,6 +2665,60 @@ def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64
     return np.asarray(np.ldexp(y - cycle, e), dtype=np.float64)
 
 
+def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.float64]:
+    """Cleveland's robust locally weighted line over windows of ``span`` samples, with
+    ``iterations`` bisquare robustness passes (conventions: LOWESS; ADR 0713)."""
+    k = count(span, "span")
+    passes = count(iterations, "iterations")
+    x = _vector(samples, "samples")
+    if np.iscomplexobj(x):
+        raise ValueError("samples must be real")
+    n = x.size
+    if n < 2:
+        raise ValueError("there must be at least 2 samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    if not 2 <= k <= n:
+        raise ValueError("span must be from 2 to the number of samples")
+    if passes < 0:
+        raise ValueError("iterations must be at least 0")
+    # at a power-of-2 scale near 1, so no sum can overflow; the result scales back exactly
+    e = math.frexp(float(np.max(np.abs(x))))[1]
+    y = np.ldexp(np.asarray(x, dtype=np.float64), -e)
+    stop = math.ldexp(float(np.max(np.abs(y))), -36)
+    delta = np.ones(n)
+    fit = np.empty(n)
+    for step in range(passes + 1):
+        for i in range(n):
+            lo = min(max(i - k // 2, 0), n - k)
+            d = np.arange(lo - i, lo + k - i, dtype=np.float64)
+            h = max(i - lo, lo + k - 1 - i)
+            q = np.abs(d) / h
+            t = 1.0 - q * q * q
+            w = delta[lo : lo + k] * (t * t * t)
+            yw = y[lo : lo + k]
+            total = float(np.sum(w))
+            if total == 0:
+                fit[i] = y[i]
+                continue
+            mean = float(np.sum(w * d)) / total
+            dm = d - mean
+            c = float(np.sum(w * dm * dm))
+            v = float(np.sum(w * yw)) / total
+            if c > 0:
+                v -= mean * float(np.sum(w * dm * yw)) / c
+            fit[i] = v
+        if step == passes:
+            break
+        r = y - fit
+        s6 = 6.0 * float(np.median(np.abs(r)))
+        if s6 <= stop:
+            break
+        u = r / s6
+        delta = np.where(np.abs(u) < 1, (1.0 - u * u) ** 2, 0.0)
+    return np.asarray(np.ldexp(fit, e), dtype=np.float64)
+
+
 @dataclass(frozen=True, eq=False)
 class CfarDetection:
     """A CFAR detector's threshold for every cell, and the indices of the cells above theirs, in

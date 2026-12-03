@@ -82,6 +82,8 @@ Updated with every chunk of work. Dates are absolute.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
+   - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
+     quadratic local fit, or with an abscissa, is not.
 
 ## Built
 
@@ -5641,6 +5643,16 @@ Updated with every chunk of work. Dates are absolute.
   (the real-axis rule only after a C# test was added for it).
   Python 15215 passed, 2 skipped; .NET 12273 passed; conformance 8988/8988 in both. Version
   2026.12.3.19.
+- 2026-12-03: LOWESS (ADR 0713): `lowess(samples, span, *, iterations=3)` in `dsp` and
+  `Dsp.Lowess`, Cleveland's robust locally weighted line on uniform samples: windows of `span`
+  samples, tricube weights, bisquare robustness passes at six median absolute residuals, an early
+  stop when the fit is exact up to rounding on half the samples, at a power-of-2 scale. 21
+  vectors from an exact rational evaluation (robustness weights rounded to 2^-256, since exact
+  ones grow to 500 000-bit denominators), one checked by hand. Mutants caught: Python 6 of 7
+  (the tie rule for the window is equivalent on uniform samples, now said in the ADR), C# 6 of 6;
+  the early stop and the zero-weight fallback were caught only after a vector was added for each.
+  Python 15255 passed, 2 skipped; .NET 12302 passed; conformance 9009/9009 in both. Version
+  2026.12.3.20.
 
 ## Not built
 

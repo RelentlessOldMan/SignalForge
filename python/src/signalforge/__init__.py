@@ -129,6 +129,7 @@ from .dsp import (
     line_spectral_frequencies,
     linkwitz_riley,
     low_shelf,
+    lowess,
     lowpass_feedback_comb,
     lpc_cepstrum,
     lpc_to_autocorrelation,
@@ -832,7 +833,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.19"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.20"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1310,6 +1311,7 @@ __all__ = [
     "lomb_scargle_multiterm",
     "lorenz_curve",
     "low_shelf",
+    "lowess",
     "lowpass_feedback_comb",
     "lpc_cepstrum",
     "lpc_to_autocorrelation",
