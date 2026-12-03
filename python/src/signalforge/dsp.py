@@ -2804,8 +2804,15 @@ def _cfar_bisect(over: Callable[[float], bool]) -> float:
 
 def _os_multiplier(cells: int, k: int, target: float) -> float:
     """The ``alpha`` with ``sum(log1p(alpha / (cells - i)) for i < k) = target`` (conventions:
-    Ordered-statistic CFAR)."""
-    return _cfar_bisect(lambda a: math.fsum(math.log1p(a / (cells - i)) for i in range(k)) > target)
+    Ordered-statistic CFAR); the terms are added first to last."""
+
+    def over(a: float) -> bool:
+        total = 0.0
+        for i in range(k):
+            total += math.log1p(a / (cells - i))
+        return total > target
+
+    return _cfar_bisect(over)
 
 
 def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> CfarDetection:

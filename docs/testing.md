@@ -38,6 +38,10 @@ Default when a case gives none: `abs = 1e-12, rel = 1e-12`. Rules of thumb:
 - Closed-form double-precision arithmetic (unit conversions): 1e-12.
 - Trig of arguments up to ~1e4 rad: 1e-12 absolute on unit-amplitude samples.
 - Sums over N samples: allow ~N·1e-16 relative.
+- `exp`, `log`, `expm1`, `log1p` and the trig functions come from each platform's library (C#
+  has no `expm1` or `log1p` and uses Kahan's forms), so they can differ by an ulp or two between
+  the languages; results built on them, such as the CFAR thresholds, are compared within a
+  tolerance, not exactly, even where the conventions fix the order of every sum.
 - Anything involving an FFT, a filter, or an estimator: set per case from the algorithm's error
   analysis, and write down why in `source`.
 - Monte Carlo BER tests in the unit suites bracket the rate between theory and theory with the

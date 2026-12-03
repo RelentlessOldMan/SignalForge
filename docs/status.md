@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
-   - `expm1`/`log1p`: C# `Spectral.ExpM1`/`LogP1` (Kahan's forms) and Python's libm differ by 1-2
-     ulp, so `ca_cfar` thresholds differ in the last bits; OS sums its log terms with `fsum` in
-     Python, in order in C#. Check whether the conventions should say which.
    - Python accepts bool and string arrays in the 1-D and 2-D CFARs (`np.asarray(..., float64)`),
      against ADR 0621's real-values policy; `ca_cfar([10**400] * 3, 0, 1, .5)` raises
      `OverflowError`, not `ValueError`.
@@ -5540,6 +5537,14 @@ Updated with every chunk of work. Dates are absolute.
   in order.
   Python 14147 passed, 2 skipped; .NET 12190 passed; conformance 8930/8930 in both. Version
   2026.12.3.4.
+- 2026-12-03: Ordered-statistic CFAR multiplier summed in order: Python added the bisection's
+  `log1p` terms with `math.fsum`, C# first to last, so `alpha` differed in the last bit (129 of
+  246 probed cases); Python now adds first to last, written in the conventions. Exact tests in
+  both languages (Python's failing before; the C# one catches a reversed loop). Limitation, not
+  fixed: `expm1`/`log1p` (Kahan's forms in C#, libm in Python) still differ by an ulp or two, so
+  the thresholds are compared within tolerance; written in `docs/testing.md`.
+  Python 14151 passed, 2 skipped; .NET 12194 passed; conformance 8930/8930 in both. Version
+  2026.12.3.5.
 
 ## Not built
 

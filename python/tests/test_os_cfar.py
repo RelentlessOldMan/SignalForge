@@ -90,3 +90,22 @@ def test_bad_arguments_raise(
 ) -> None:
     with pytest.raises(ValueError):
         sf.os_cfar(power, guard, train, rank, pfa)
+
+
+@pytest.mark.parametrize(("k", "pfa"), [(5, 1e-2), (5, 1e-3), (6, 1e-6), (7, 1e-3)])
+def test_multiplier_sum_is_added_in_order(k: int, pfa: float) -> None:
+    # exactly: alpha bisected as the conventions say, its log1p terms added first to last, as C#
+    # does; math.fsum gave a different last bit at each of these
+    def over(a: float) -> bool:
+        total = 0.0
+        for i in range(k):
+            total += math.log1p(a / (16 - i))
+        return total > -math.log(pfa)
+
+    lo, hi = 0.0, 1.0
+    while not over(hi):
+        lo, hi = hi, 2 * hi
+    while lo < lo + (hi - lo) / 2 < hi:
+        mid = lo + (hi - lo) / 2
+        lo, hi = (lo, mid) if over(mid) else (mid, hi)
+    assert sf.os_cfar(np.ones(33), 0, 8, k, pfa).thresholds[16] == hi

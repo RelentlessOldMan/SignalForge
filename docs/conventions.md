@@ -4195,7 +4195,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   [ADR 0699](adr/0699-os-cfar.md)): the training cells of cell-averaging CFAR, `N` of them.
   The rank used is `k = ⌈rank·N/(2·train)⌉`, which is `rank` wherever both sides are full. The
   threshold is `T = α·x₍ₖ₎`, the `k`-th smallest training cell times `α`, where `α > 0` solves
-  `Σ_{i=0}^{k−1} log1p(α/(N − i)) = −ln(pfa)`: for independent exponential noise,
+  `Σ_{i=0}^{k−1} log1p(α/(N − i)) = −ln(pfa)`, the terms added first to last: for independent
+  exponential noise,
   `P(x[n] > T) = Π_{i=0}^{k−1} (N − i)/(N − i + α) = pfa` at every cell. `α` is found by
   bisection: `hi` doubles from 1 until the sum exceeds `−ln(pfa)`, its last step past `2^1023`
   to the largest double ([ADR 0707](adr/0707-cfar-multiplier-top.md)), then the midpoint replaces

@@ -119,4 +119,33 @@ public class OsCfarTests
         power[1] = second;
         Assert.ThrowsAny<ArgumentException>(() => Dsp.OsCfar(power, guard, train, rank, pfa));
     }
+
+    [Theory]
+    [InlineData(5, 1e-2)]
+    [InlineData(5, 1e-3)]
+    [InlineData(6, 1e-6)]
+    [InlineData(7, 1e-3)]
+    public void MultiplierSumIsAddedInOrder(int k, double pfa)
+    {
+        // exactly: alpha bisected as the conventions say, its log1p terms (Kahan's form, as the
+        // library's) added first to last
+        static double LogP1(double x)
+        {
+            double u = 1 + x;
+            return u == 1 ? x : Math.Log(u) * x / (u - 1);
+        }
+        bool Over(double a)
+        {
+            double total = 0;
+            for (int i = 0; i < k; i++)
+                total += LogP1(a / (16 - i));
+            return total > -Math.Log(pfa);
+        }
+        double lo = 0, hi = 1;
+        while (!Over(hi))
+            (lo, hi) = (hi, 2 * hi);
+        for (double mid = lo + ((hi - lo) / 2); lo < mid && mid < hi; mid = lo + ((hi - lo) / 2))
+            (lo, hi) = Over(mid) ? (lo, mid) : (mid, hi);
+        Assert.Equal(hi, Dsp.OsCfar(Enumerable.Repeat(1.0, 33).ToArray(), 0, 8, k, pfa).Thresholds[16]);
+    }
 }
