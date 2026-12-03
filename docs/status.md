@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
-   - `go_cfar`/`so_cfar` two-sided means: Python uses `np.sum` (pairwise past 8 cells), C# sums
-     in order; last-bit differences. The conventions don't fix the order of the means.
    - `expm1`/`log1p`: C# `Spectral.ExpM1`/`LogP1` (Kahan's forms) and Python's libm differ by 1-2
      ulp, so `ca_cfar` thresholds differ in the last bits; OS sums its log terms with `fsum` in
      Python, in order in C#. Check whether the conventions should say which.
@@ -5535,6 +5533,13 @@ Updated with every chunk of work. Dates are absolute.
   failing before.
   Python 14145 passed, 2 skipped; .NET 12188 passed; conformance 8930/8930 in both. Version
   2026.12.3.3.
+- 2026-12-03: Greatest-of and smallest-of CFAR means summed in order: Python's two-sided cells
+  took each side's mean with `np.sum`, pairwise past 8 cells, where C# adds first to last, so the
+  thresholds differed in the last bit; both now add first to last, written in the conventions.
+  Exact tests in both languages (Python's failing before); the vectors' generator already summed
+  in order.
+  Python 14147 passed, 2 skipped; .NET 12190 passed; conformance 8930/8930 in both. Version
+  2026.12.3.4.
 
 ## Not built
 

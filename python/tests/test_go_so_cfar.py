@@ -152,3 +152,22 @@ def test_one_sided_ends_are_cell_averaging(name: str) -> None:
     ca = sf.ca_cfar(power, 1, 20, 0.01)
     np.testing.assert_array_equal(r.thresholds[:2], ca.thresholds[:2])
     np.testing.assert_array_equal(r.thresholds[-2:], ca.thresholds[-2:])
+
+
+@pytest.mark.parametrize("greatest", [True, False])
+def test_two_sided_means_are_summed_in_order(greatest: bool) -> None:
+    # exactly: on all ones the middle threshold is alpha itself, so each middle threshold is alpha
+    # times the greater or smaller side's sum, added first to last, over its count (ADR 0700)
+    op = sf.go_cfar if greatest else sf.so_cfar
+    x = np.random.default_rng(700).exponential(40.0, 80)
+    alpha = op(np.ones(80), 0, 16, 1e-3).thresholds[40]
+    got = op(x, 0, 16, 1e-3).thresholds
+    for n in range(16, 64):
+        sides = [x[n - 16 : n], x[n + 1 : n + 17]]
+        means = []
+        for side in sides:
+            total = 0.0
+            for v in side:
+                total += float(v)
+            means.append(total / 16)
+        assert got[n] == alpha * (max(means) if greatest else min(means)), n

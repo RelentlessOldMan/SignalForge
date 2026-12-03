@@ -207,4 +207,29 @@ public class GoSoCfarTests
         Assert.Equal(ca.Thresholds[..2], r.Thresholds[..2]);
         Assert.Equal(ca.Thresholds[^2..], r.Thresholds[^2..]);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TwoSidedMeansAreSummedInOrder(bool greatest)
+    {
+        // exactly: on all ones the middle threshold is alpha itself, so each middle threshold is
+        // alpha times the greater or smaller side's sum, added first to last, over its count
+        var rng = new Random(700);
+        var x = new double[80];
+        for (int i = 0; i < x.Length; i++)
+            x[i] = -40.0 * Math.Log(1.0 - rng.NextDouble());
+        double alpha = Op(greatest)(Enumerable.Repeat(1.0, 80).ToArray(), 0, 16, 1e-3).Thresholds[40];
+        double[] got = Op(greatest)(x, 0, 16, 1e-3).Thresholds;
+        for (int n = 16; n < 64; n++)
+        {
+            double left = 0, right = 0;
+            for (int i = n - 16; i < n; i++)
+                left += x[i];
+            for (int i = n + 1; i < n + 17; i++)
+                right += x[i];
+            double mean = greatest ? Math.Max(left / 16, right / 16) : Math.Min(left / 16, right / 16);
+            Assert.Equal(alpha * mean, got[n]);
+        }
+    }
 }

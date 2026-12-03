@@ -2943,7 +2943,7 @@ def _go_so_cfar(
         if key[0] == 0:
             values[n] = _sum_in_order(left) + _sum_in_order(right)
         else:
-            means = (float(np.sum(left)) / left.size, float(np.sum(right)) / right.size)
+            means = (_sum_in_order(left) / left.size, _sum_in_order(right) / right.size)
             values[n] = max(means) if greatest else min(means)
     with np.errstate(over="ignore"):
         detections = np.flatnonzero(y > alphas * values).astype(np.int64)

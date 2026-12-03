@@ -4221,7 +4221,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
 - **Greatest-of and smallest-of CFAR** (`go_cfar(power, guard, train, pfa)` and
   `so_cfar(power, guard, train, pfa)`, C# `Dsp.GoCfar` and `Dsp.SoCfar`,
   [ADR 0700](adr/0700-go-so-cfar.md)): the training cells of cell-averaging CFAR, `p` on one
-  side with mean `m₁` and `q` on the other with mean `m₂`. The threshold is
+  side with mean `m₁` and `q` on the other with mean `m₂`, each side summed first to last and
+  divided by its count. The threshold is
   `T = α·max(m₁, m₂)` (greatest-of) or `T = α·min(m₁, m₂)` (smallest-of). Where one side is
   empty, `T` is the cell-averaging threshold of the other side alone. Otherwise `α > 0` makes
   `P(x[n] > T) = pfa` for independent exponential noise. With
