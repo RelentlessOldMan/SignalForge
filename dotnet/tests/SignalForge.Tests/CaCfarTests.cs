@@ -125,4 +125,30 @@ public class CaCfarTests
         power[1] = second;
         Assert.ThrowsAny<ArgumentException>(() => Dsp.CaCfar(power, guard, train, pfa));
     }
+
+    [Theory]
+    [InlineData("ca")]
+    [InlineData("os")]
+    [InlineData("go")]
+    [InlineData("so")]
+    [InlineData("ca2d")]
+    [InlineData("os2d")]
+    public void SubnormalTrainingSumScalesBackExactly(string op)
+    {
+        // cell 0's one training cell is 3 x 2^-1074, so its threshold is (1/pfa - 1) 3 x 2^-1074,
+        // near 1.5e-293: the multiplier's mantissa times the sum would be subnormal and round there
+        double s = Math.ScaleB(3.0, -1074), pfa = 1e-30;
+        double[] x = [0, s, 0, 0, 1];
+        double got = op switch
+        {
+            "ca" => Dsp.CaCfar(x, 0, 1, pfa).Thresholds[0],
+            "os" => Dsp.OsCfar(x, 0, 1, 1, pfa).Thresholds[0],
+            "go" => Dsp.GoCfar(x, 0, 1, pfa).Thresholds[0],
+            "so" => Dsp.SoCfar(x, 0, 1, pfa).Thresholds[0],
+            "ca2d" => Dsp.CaCfar2D([x], (0, 0), (0, 1), pfa).Thresholds[0][0],
+            _ => Dsp.OsCfar2D([x], (0, 0), (0, 1), 1, pfa).Thresholds[0][0],
+        };
+        double want = ((1 / pfa) - 1) * s;
+        Assert.Equal(want, got, want * 1e-13);
+    }
 }

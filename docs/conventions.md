@@ -4161,11 +4161,14 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `≥ 0`, with at least `2·(guard + train) + 1` cells, so every cell has `N ≥ train`. When the
   largest power has an exponent `e` with `|e| > 200`, the sums and thresholds are taken with the
   power times `2^−e`, and the comparisons made there. The thresholds are then scaled back by
-  `2^e`, exactly, and `+∞` past the doubles: with `k = m·2^j`, `m` in `[1/2, 1)`, a threshold
-  is `m·S` times `2^(j+e)`, so one that fits is finite even where `k·S` at that scale is not, and
-  it is `k·S` times `2^e` wherever `k·S` is a normal double
-  ([ADR 0706](adr/0706-cfar-scale-back.md)). A `pfa` so small that `expm1(−ln(pfa)/N)` passes
-  the doubles at some cell is `invalid_argument`. **(implemented)**
+  `2^e`, and `+∞` past the doubles: with `k = m·2^j` and `S = m_S·2^(j_S)`, the mantissas in the
+  same binade (`[1/2, 1)` or `[1, 2)`, the result is the same), a threshold is `m·m_S` times
+  `2^(j+j_S+e)`, so one that fits is finite even where `k·S` at that scale is not, a subnormal `S`
+  is not rounded there, and it is `k·S` times `2^e` wherever `k·S` is a normal double; it rounds
+  twice only where the threshold itself is subnormal
+  ([ADRs 0706](adr/0706-cfar-scale-back.md), [0708](adr/0708-cfar-subnormal-sum.md)). A `pfa`
+  so small that `expm1(−ln(pfa)/N)` passes the doubles at some cell is `invalid_argument`.
+  **(implemented)**
 - **Two-dimensional cell-averaging CFAR** (`ca_cfar_2d(power, guard, train, pfa)`, C#
   `Dsp.CaCfar2D`, [ADR 0704](adr/0704-ca-cfar-2d.md)): `power` is a map of a square-law
   detector's output, rows by columns (say Doppler by range), one cell per element. `guard` and

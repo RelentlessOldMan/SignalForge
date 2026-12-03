@@ -138,6 +138,13 @@ r = add("huge_multiplier", [1.875] * 3, 0, 1, 2e-308,
         "2^1023, in the middle; 1/pfa - 1 at the ends (ADR 0707)", shift=-1000, ops=("so",))
 assert abs(r["so"][0][1] / (2 / Fr(2e-308) - 2) / Fr(15, 8) - 1) < 1e-15, r
 
+SUB3 = math.ldexp(3.0, -1074)
+o = add("subnormal_sum", [0.0, SUB3, 0.0, 0.0, 1.0], 0, 1, 1e-30,
+    "cell 0's one training cell is 3 x 2^-1074: its threshold is (1/pfa - 1) 3 x 2^-1074, "
+    "about 1.5e-293, a normal double; the sum is subnormal (ADR 0708)")
+assert abs(o['go'][0][0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, o['go'][0][0]
+assert abs(o['so'][0][0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, o['so'][0][0]
+
 
 def err(cid, why, **args):
     base = {"power": [1.0] * 5, "guard": 0, "train": 2, "pfa": 0.1}

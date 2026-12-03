@@ -18,6 +18,8 @@ doubles, `k·S` passed `2^1024` at that scale although `k·S·2^e` is small:
   below `2N`, so it never overflows, and the one scaling gives `+∞` only past the doubles.
 - Where `k·S` is a normal double, `m·S·2^j` is `k·S` exactly, so the thresholds are bit for bit
   as before. A probe of 99,709 random products with `e` across `±1100` found no difference.
+  (Wrong where `S` is subnormal at the scale: `m·S` is then subnormal and rounds there, though
+  `k·S` is normal; the probe drew no such `S`. ADR 0708 splits `S` the same way.)
 - The comparisons are still made with `k·S` at the scale, where an infinite product is above
   every cell, as the threshold it stands for is.
 - Greatest-of and smallest-of CFAR multiply the same way, but cannot reach this yet: a one-cell

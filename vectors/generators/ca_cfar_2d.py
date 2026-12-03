@@ -123,6 +123,12 @@ cases.append({"id": "ca_cfar_2d.huge_threshold_of_tiny_power", "op": "ca_cfar_2d
                         "1.9 x 2^-1000, about 1.8e7, in rationals, though at the scale the power is "
                         "taken the product passes 2^1024 (ADR 0706)"})
 
+SUB3 = math.ldexp(3.0, -1074)
+t, d = add("subnormal_sum", [[0.0, SUB3, 0.0, 0.0, 1.0]], (0, 0), (0, 1), 1e-30,
+    "cell 0's one training cell is 3 x 2^-1074: its threshold is (1/pfa - 1) 3 x 2^-1074, "
+    "about 1.5e-293, a normal double; the sum is subnormal (ADR 0708)")
+assert abs(t[0][0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, t[0][0]
+
 
 def err(cid, why, **args):
     base = {"power": grid(3, 3), "guard": [0, 0], "train": [1, 1], "pfa": 0.1}

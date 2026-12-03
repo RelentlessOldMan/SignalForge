@@ -6,11 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
    each with a probe, test first):
-   - Scale-back of a subnormal product, both languages, all six detectors: when `m S` is
-     subnormal it rounds there before `2^(j+e)`, so a threshold can be far from `k S 2^e`
-     (`ca_cfar([0, 1.5e-323, 0, 0, 1], 0, 1, 1e-30)` cell 0: exact 1.482e-293, Python 1.253e-293,
-     C# 1.566e-293). Python takes `m` in [1/2, 1), C# in [1, 2), so they also differ. Detections
-     are unaffected. Breaks the conventions' "k S times 2^e wherever k S is normal".
    - `go_cfar`/`so_cfar` two-sided means: Python uses `np.sum` (pairwise past 8 cells), C# sums
      in order; last-bit differences. The conventions don't fix the order of the means.
    - `expm1`/`log1p`: C# `Spectral.ExpM1`/`LogP1` (Kahan's forms) and Python's libm differ by 1-2
@@ -5531,6 +5526,15 @@ Updated with every chunk of work. Dates are absolute.
   2-D `N_full` could still pass `int`; such a record is over 11 GB and is not tested.
   Python 14133 passed, 2 skipped; .NET 12176 passed; conformance 8924/8924 in both. Version
   2026.12.3.1.
+- 2026-12-03: CFAR thresholds from a subnormal training sum (ADR 0708): the scale-back of ADR
+  0706 formed `m S` with `k = m 2^j`, which rounds in the subnormals when `S` is subnormal at the
+  scale, though `k S` is normal; `ca_cfar([0, 3 x 2^-1074, 0, 0, 1], 0, 1, 1e-30)` gave
+  1.253e-293 in Python and 1.566e-293 in C# for 1.482e-293. `S` is now split as `k` is, so the
+  threshold is `m m_S 2^(j+j_S+e)`, the same in both languages and `k S 2^e` wherever `k S` is
+  normal. ADR 0706 corrected. Tests in both languages for all six detectors and 6 vectors, all
+  failing before.
+  Python 14145 passed, 2 skipped; .NET 12188 passed; conformance 8930/8930 in both. Version
+  2026.12.3.3.
 
 ## Not built
 

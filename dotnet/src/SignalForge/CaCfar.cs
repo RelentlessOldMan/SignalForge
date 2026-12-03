@@ -301,12 +301,15 @@ public static partial class Dsp
     /// <summary>The power-of-2 exponent a CFAR detector's power is taken at, from its largest
     /// value (conventions: Cell-averaging CFAR).</summary>
     /// <summary>The threshold <c>k·s·2^e</c> from a multiplier and a training sum taken at the
-    /// scale <c>2^−e</c>: <c>k</c>'s exponent joins <c>e</c>, so a product past the doubles at that
-    /// scale is finite where the threshold is (ADR 0706).</summary>
+    /// scale <c>2^−e</c>: both exponents join <c>e</c>, so a product past the doubles at that scale
+    /// is finite where the threshold is, and a subnormal sum is not rounded there (ADRs 0706,
+    /// 0708).</summary>
     private static double CfarScaleBack(double multiplier, double sum, int exponent)
     {
-        int j = Math.ILogB(multiplier);
-        return Math.ScaleB(Math.ScaleB(multiplier, -j) * sum, j + exponent);
+        if (multiplier == 0 || sum == 0)
+            return 0;
+        int j = Math.ILogB(multiplier), js = Math.ILogB(sum);
+        return Math.ScaleB(Math.ScaleB(multiplier, -j) * Math.ScaleB(sum, -js), j + js + exponent);
     }
 
     private static int CfarExponent(double top)

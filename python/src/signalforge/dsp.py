@@ -2646,10 +2646,11 @@ def _cfar_scale(x: NDArray[np.float64]) -> tuple[NDArray[np.float64], int]:
 
 def _cfar_scale_back(k: NDArray[np.float64], s: NDArray[np.float64], e: int) -> NDArray[np.float64]:
     """Thresholds ``k s 2^e`` from multipliers ``k`` and training sums ``s`` taken at the scale
-    ``2^-e``: ``k``'s exponent joins ``e``, so a product past the doubles at that scale is
-    finite where the threshold is (ADR 0706)."""
+    ``2^-e``: both exponents join ``e``, so a product past the doubles at that scale is finite
+    where the threshold is, and a subnormal sum is not rounded there (ADRs 0706, 0708)."""
     m, j = np.frexp(k)
-    return np.asarray(np.ldexp(m * s, j + e), dtype=np.float64)
+    ms, js = np.frexp(s)
+    return np.asarray(np.ldexp(m * ms, j + js + e), dtype=np.float64)
 
 
 def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:

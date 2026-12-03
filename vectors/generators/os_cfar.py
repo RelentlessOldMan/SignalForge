@@ -175,6 +175,12 @@ t, d = add(
 )
 assert abs(t[0] / (1 / Fr(1e-308) - 1) / Fr(15, 8) - 1) < 1e-15, t
 
+SUB3 = math.ldexp(3.0, -1074)
+t, d = add("subnormal_sum", [0.0, SUB3, 0.0, 0.0, 1.0], 0, 1, 1, 1e-30,
+    "cell 0's one training cell is 3 x 2^-1074: its threshold is (1/pfa - 1) 3 x 2^-1074, "
+    "about 1.5e-293, a normal double; the sum is subnormal (ADR 0708)")
+assert abs(t[0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, t[0]
+
 
 def err(cid, why, **args):
     base = {"power": [1.0] * 5, "guard": 0, "train": 2, "rank": 2, "pfa": 0.1}

@@ -107,3 +107,24 @@ def test_huge_threshold_of_a_scaled_down_record_is_finite() -> None:
 def test_bad_arguments_raise(power: list[float], guard: int, train: int, pfa: float) -> None:
     with pytest.raises(ValueError):
         sf.ca_cfar(power, guard, train, pfa)
+
+
+@pytest.mark.parametrize("op", ["ca", "os", "go", "so", "ca_2d", "os_2d"])
+def test_subnormal_training_sum_scales_back_exactly(op: str) -> None:
+    # cell 0's one training cell is 3 x 2^-1074, so its threshold is (1/pfa - 1) 3 x 2^-1074,
+    # near 1.5e-293: the multiplier's mantissa times the sum would be subnormal and round there
+    s, pfa = math.ldexp(3.0, -1074), 1e-30
+    x = [0.0, s, 0.0, 0.0, 1.0]
+    if op == "ca":
+        got = sf.ca_cfar(x, 0, 1, pfa).thresholds[0]
+    elif op == "os":
+        got = sf.os_cfar(x, 0, 1, 1, pfa).thresholds[0]
+    elif op == "go":
+        got = sf.go_cfar(x, 0, 1, pfa).thresholds[0]
+    elif op == "so":
+        got = sf.so_cfar(x, 0, 1, pfa).thresholds[0]
+    elif op == "ca_2d":
+        got = sf.ca_cfar_2d([x], (0, 0), (0, 1), pfa).thresholds[0, 0]
+    else:
+        got = sf.os_cfar_2d([x], (0, 0), (0, 1), 1, pfa).thresholds[0, 0]
+    assert float(got) == pytest.approx((1 / pfa - 1) * s, rel=1e-13, abs=0)
