@@ -84,6 +84,8 @@ Updated with every chunk of work. Dates are absolute.
      model of damped exponentials (ADR 0712), its noise-robust form.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
+   - Step-response metrics are built (ADR 0714), with given or end-sample reference levels.
+     Levels from a histogram of the two states, and pulse metrics (width, fall time), are not.
 
 ## Built
 
@@ -5653,6 +5655,16 @@ Updated with every chunk of work. Dates are absolute.
   the early stop and the zero-weight fallback were caught only after a vector was added for each.
   Python 15255 passed, 2 skipped; .NET 12302 passed; conformance 9009/9009 in both. Version
   2026.12.3.20.
+- 2026-12-03: Step response (ADR 0714): `step_response(samples, sample_rate, *, initial=None,
+  final=None, settling_band=0.02, rise_low=0.1, rise_high=0.9)` in `measurements` and
+  `Measurements.StepResponse`, returning rise time, settling time, overshoot, undershoot, peak and
+  peak time; times interpolated on the straight line between samples, the first reach of each
+  level for the rise, the last entry into the band for settling, NaN for an event that does not
+  happen, at a power-of-2 scale. 24 vectors from an exact rational evaluation in the samples'
+  own units, one checked by hand. Mutants caught: Python 15 of 15 (a start exactly on the low
+  level only after a vector was added for it), C# 16 of 16.
+  Python 15305 passed, 2 skipped; .NET 12332 passed; conformance 9033/9033 in both. Version
+  2026.12.3.21.
 
 ## Not built
 

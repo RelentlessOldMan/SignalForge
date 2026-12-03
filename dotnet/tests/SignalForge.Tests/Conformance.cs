@@ -619,6 +619,9 @@ public static class Conformance
                 ? Bind(a.D("probability"), q => Measurements.PowerCcdfLevel(cl, q))
                 : Bind((Reals(a.Get("samples")), a.D("probability")), t => Measurements.PowerCcdfLevel(t.Item1, t.Item2)),
             "tone_metrics" => ToneMetricsOp(a),
+            "step_response" => Bind((Reals(a.Get("samples")), a.D("sample_rate"), a.OptD("initial"), a.OptD("final"),
+                a.OptD("settling_band") ?? 0.02, a.OptD("rise_low") ?? 0.1, a.OptD("rise_high") ?? 0.9),
+                t => Measurements.StepResponse(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7)),
             "sfdr" => SfdrOp(a),
             "two_tone_imd" => TwoToneImdOp(a),
             "two_tone_ip2" => TwoToneIp2Op(a),

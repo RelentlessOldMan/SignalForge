@@ -249,6 +249,7 @@ from .measurements import (
     RunsTest,
     Sfdr,
     Snht,
+    StepResponse,
     TemporalCentroid,
     ToneMetrics,
     TurningPoints,
@@ -556,6 +557,7 @@ from .measurements import (
     spearman_correlation,
     speech_transmission_index,
     stage_support,
+    step_response,
     stiles_coefficient,
     strauss_selection,
     strong_dominance,
@@ -833,7 +835,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.20"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.21"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -912,6 +914,7 @@ __all__ = [
     "SpectralShape",
     "SpectralSlope",
     "Spectrogram",
+    "StepResponse",
     "Stft",
     "TaperSet",
     "TemporalCentroid",
@@ -1571,6 +1574,7 @@ __all__ = [
     "speech_transmission_index",
     "square",
     "stage_support",
+    "step_response",
     "stereo_width",
     "stft",
     "stiles_coefficient",

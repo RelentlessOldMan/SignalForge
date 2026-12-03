@@ -1,0 +1,101 @@
+namespace SignalForge;
+
+/// <summary>Rise time, settling time, overshoot and undershoot of a step (conventions: Step response; ADR 0714).</summary>
+/// <param name="RiseTime">Seconds from the first reach of the low level to the first reach of the high level; NaN if the
+/// high level is never reached.</param>
+/// <param name="SettlingTime">Seconds until the response enters the band about the final value for good; NaN if the
+/// last sample is outside it.</param>
+/// <param name="Overshoot">How far the response goes past the final value, as a fraction of the step.</param>
+/// <param name="Undershoot">How far the response goes past the initial value away from the final one, as a fraction of
+/// the step.</param>
+/// <param name="Peak">The sample furthest along the step (the first if tied), in the samples' units.</param>
+/// <param name="PeakTime">The time of <paramref name="Peak"/> in seconds.</param>
+public sealed record StepResponse(double RiseTime, double SettlingTime, double Overshoot, double Undershoot, double Peak,
+    double PeakTime);
+
+public static partial class Measurements
+{
+    /// <summary>Rise time, settling time, overshoot and undershoot of a step from <paramref name="initial"/> to
+    /// <paramref name="final"/>, times interpolated between samples (conventions: Step response; ADR 0714).</summary>
+    /// <param name="samples">Finite real samples, at least 2.</param>
+    /// <param name="sampleRate">Samples per second, finite and positive.</param>
+    /// <param name="initial">The value before the step; null for the first sample.</param>
+    /// <param name="final">The value after the step; null for the last sample. It must differ from the initial
+    /// value.</param>
+    /// <param name="settlingBand">The half-width of the settling band as a fraction of the step, finite and
+    /// positive.</param>
+    /// <param name="riseLow">The low rise level as a fraction of the step, above 0.</param>
+    /// <param name="riseHigh">The high rise level, above <paramref name="riseLow"/> and at most 1.</param>
+    /// <returns>The metrics; times in seconds, NaN for an event that does not happen.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static StepResponse StepResponse(ReadOnlySpan<double> samples, double sampleRate, double? initial = null,
+        double? final = null, double settlingBand = 0.02, double riseLow = 0.1, double riseHigh = 0.9)
+    {
+        int n = samples.Length;
+        if (n < 2)
+            throw new ArgumentException("there must be at least two samples", nameof(samples));
+        double top = 0;
+        foreach (double v in samples)
+        {
+            if (!double.IsFinite(v))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+            top = Math.Max(top, Math.Abs(v));
+        }
+        if (!double.IsFinite(sampleRate) || sampleRate <= 0)
+            throw new ArgumentOutOfRangeException(nameof(sampleRate), "sampleRate must be finite and positive");
+        double y0 = initial ?? samples[0], yf = final ?? samples[n - 1];
+        if (!double.IsFinite(y0))
+            throw new ArgumentException("initial must be finite", nameof(initial));
+        if (!double.IsFinite(yf))
+            throw new ArgumentException("final must be finite", nameof(final));
+        if (!double.IsFinite(settlingBand) || settlingBand <= 0)
+            throw new ArgumentOutOfRangeException(nameof(settlingBand), "settlingBand must be finite and positive");
+        if (!(riseLow > 0 && riseLow < riseHigh && riseHigh <= 1))
+            throw new ArgumentOutOfRangeException(nameof(riseLow), "the rise levels must satisfy 0 < riseLow < riseHigh <= 1");
+        if (yf == y0)
+            throw new ArgumentException("final must differ from initial", nameof(final));
+        // at a power-of-2 scale near 1, so x − initial cannot overflow
+        int e = Math.ILogB(Math.Max(top, Math.Max(Math.Abs(y0), Math.Abs(yf)))) + 1;
+        double b0 = Math.ScaleB(y0, -e), step = Math.ScaleB(yf, -e) - b0;
+        var s = new double[n];
+        for (int k = 0; k < n; k++)
+            s[k] = (Math.ScaleB(samples[k], -e) - b0) / step;
+
+        double Reached(double level)
+        {
+            if (s[0] >= level)
+                return 0;
+            for (int k = 1; k < n; k++)
+            {
+                if (s[k] >= level)
+                    return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / sampleRate;
+            }
+            return double.NaN;
+        }
+
+        double rise = Reached(riseHigh) - Reached(riseLow);
+        int last = n - 1;
+        while (last >= 0 && Math.Abs(s[last] - 1.0) <= settlingBand)
+            last--;
+        double settle;
+        if (last < 0)
+            settle = 0;
+        else if (last == n - 1)
+            settle = double.NaN;
+        else
+        {
+            double edge = s[last] > 1.0 ? 1.0 + settlingBand : 1.0 - settlingBand;
+            settle = (last + (edge - s[last]) / (s[last + 1] - s[last])) / sampleRate;
+        }
+        int peak = 0;
+        double low = s[0];
+        for (int k = 1; k < n; k++)
+        {
+            if (s[k] > s[peak])
+                peak = k;
+            low = Math.Min(low, s[k]);
+        }
+        return new StepResponse(rise, settle, Math.Max(0, s[peak] - 1.0), Math.Max(0, -low), samples[peak],
+            peak / sampleRate);
+    }
+}

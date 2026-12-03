@@ -295,6 +295,90 @@ def _instantaneous_power(
     return np.asarray(p, dtype=np.float64), mean
 
 
+@dataclass(frozen=True)
+class StepResponse:
+    """Rise time, settling time, overshoot and undershoot of a step (conventions: Step response;
+    ADR 0714). Times are in seconds, NaN for an event that does not happen; overshoot and
+    undershoot are fractions of the step; ``peak`` is in the samples' units."""
+
+    rise_time: float
+    settling_time: float
+    overshoot: float
+    undershoot: float
+    peak: float
+    peak_time: float
+
+
+def step_response(
+    samples: ArrayLike,
+    sample_rate: float,
+    *,
+    initial: float | None = None,
+    final: float | None = None,
+    settling_band: float = 0.02,
+    rise_low: float = 0.1,
+    rise_high: float = 0.9,
+) -> StepResponse:
+    """Rise time, settling time, overshoot and undershoot of a step from ``initial`` (default the
+    first sample) to ``final`` (default the last), times interpolated between samples
+    (conventions: Step response; ADR 0714)."""
+    x = reals(samples, "samples")
+    if x.ndim != 1 or x.shape[0] < 2:
+        raise ValueError("samples must be a one-dimensional array of at least two samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    fs = real(sample_rate, "sample_rate")
+    if fs <= 0:
+        raise ValueError("sample_rate must be positive")
+    y0 = float(x[0]) if initial is None else real(initial, "initial")
+    yf = float(x[-1]) if final is None else real(final, "final")
+    band = real(settling_band, "settling_band")
+    if band <= 0:
+        raise ValueError("settling_band must be positive")
+    lo, hi = real(rise_low, "rise_low"), real(rise_high, "rise_high")
+    if not 0 < lo < hi <= 1:
+        raise ValueError("rise levels must satisfy 0 < rise_low < rise_high <= 1")
+    if yf == y0:
+        raise ValueError("final must differ from initial")
+    # at a power-of-2 scale near 1, so x - initial cannot overflow
+    e = math.frexp(max(float(np.max(np.abs(x))), abs(y0), abs(yf)))[1]
+    b0 = math.ldexp(y0, -e)
+    step = math.ldexp(yf, -e) - b0
+    s = [(math.ldexp(v, -e) - b0) / step for v in x.tolist()]
+    n = len(s)
+
+    def reached(level: float) -> float:
+        if s[0] >= level:
+            return 0.0
+        for k in range(1, n):
+            if s[k] >= level:
+                return (k - 1 + (level - s[k - 1]) / (s[k] - s[k - 1])) / fs
+        return math.nan
+
+    rise = reached(hi) - reached(lo)
+    last = -1
+    for k in range(n - 1, -1, -1):
+        if abs(s[k] - 1.0) > band:
+            last = k
+            break
+    if last < 0:
+        settle = 0.0
+    elif last == n - 1:
+        settle = math.nan
+    else:
+        edge = 1.0 + band if s[last] > 1.0 else 1.0 - band
+        settle = (last + (edge - s[last]) / (s[last + 1] - s[last])) / fs
+    top = max(range(n), key=lambda k: (s[k], -k))
+    return StepResponse(
+        rise_time=rise,
+        settling_time=settle,
+        overshoot=max(0.0, s[top] - 1.0),
+        undershoot=max(0.0, -min(s)),
+        peak=float(x[top]),
+        peak_time=top / fs,
+    )
+
+
 def zero_crossing_rate(samples: ArrayLike) -> float:
     """The fraction of adjacent sample pairs whose signs differ, a sample being positive when
     ``x >= 0`` (conventions: Zero-crossing rate; ADR 0146)."""

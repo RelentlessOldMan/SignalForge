@@ -417,6 +417,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "kay_frequency": measurements.kay_frequency,
     "power_ccdf_level": measurements.power_ccdf_level,
     "tone_metrics": measurements.tone_metrics,
+    "step_response": measurements.step_response,
     "sfdr": measurements.sfdr,
     "two_tone_imd": measurements.two_tone_imd,
     "two_tone_ip2": measurements.two_tone_ip2,

@@ -192,6 +192,24 @@ rule for code not written yet.
   is first multiplied by the power of 2 that brings its larger real or imaginary magnitude into
   [1, 2), which leaves every `Δ_n` as it was and keeps `z_n` in range
   ([ADR 0633](adr/0633-phase-steps-at-a-power-of-2-scale.md)). **(implemented)**
+- **Step response** ([ADR 0714](adr/0714-step-response.md); `step_response(samples, sample_rate,
+  *, initial=None, final=None, settling_band=0.02, rise_low=0.1, rise_high=0.9)`, C#
+  `Measurements.StepResponse`, result `StepResponse(rise_time, settling_time, overshoot,
+  undershoot, peak, peak_time)`): sample `n` is at `n/sample_rate` s and the response is the
+  straight line between samples. `y₀ = initial` (default the first sample), `y_f = final`
+  (default the last), `A = y_f − y₀ ≠ 0`, and `s[n] = (x[n] − y₀)/A`, the fraction of the step.
+  The time a level `L` is reached is `0` if `s[0] ≥ L`, else `(n − 1 + (L − s[n−1])/(s[n] −
+  s[n−1]))/sample_rate` for the first `n` with `s[n] ≥ L`, NaN if there is none. `rise_time` is
+  the time `rise_high` is reached minus the time `rise_low` is (NaN if `rise_high` is never
+  reached). `settling_time`: with `n` the last sample with `|s[n] − 1| > settling_band`, the time
+  on the segment from `n` to `n + 1` where `s` reaches `1 + settling_band` (if `s[n]` is above)
+  or `1 − settling_band` (if below); 0 if no sample is outside the band; NaN if the last one is.
+  `overshoot = max(0, max s − 1)` and `undershoot = max(0, −min s)`, fractions of the step;
+  `peak` is the sample of largest `s` (the first if tied) in the samples' units and `peak_time`
+  its time. Computed at a `2^−e` scale (`e` the `frexp` exponent of the largest of `|x|`, `|y₀|`
+  and `|y_f|`), so `x − y₀` cannot overflow. Rules: samples real, finite, at least 2; finite
+  `sample_rate > 0`; `initial` and `final` finite when given; `A ≠ 0`; finite
+  `settling_band > 0`; `0 < rise_low < rise_high ≤ 1`. **(implemented)**
 - **Zero-crossing rate** ([ADR 0146](adr/0146-zero-crossing-rate.md);
   `zero_crossing_rate(samples)`, C# `Measurements.ZeroCrossingRate`): a sample is positive when
   `x ≥ 0` (so 0 and −0.0 are positive), negative otherwise; `rate = #{n : sign x[n] ≠ sign
