@@ -4150,9 +4150,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   [ADR 0697](adr/0697-ca-cfar.md)): `power` is a square-law detector's output, one cell per
   sample. Cell `n`'s training cells are `x[n−guard−train … n−guard−1]` and
   `x[n+guard+1 … n+guard+train]`, those inside the record, so near the ends one side is short or
-  empty. With `N` their count and `S` their sum, the threshold is `T = expm1(−ln(pfa)/N)·S`,
-  which is `α·S/N` with `α = N·(pfa^(−1/N) − 1)`. For independent exponential noise of any
-  level, `P(x[n] > T) = pfa` at every cell. Cell `n` is detected when `x[n] > T` (strict).
+  empty. With `N` their count and `S` their sum (each side summed first to last, then the two
+  sides added), the threshold is `T = expm1(−ln(pfa)/N)·S`, which is `α·S/N` with
+  `α = N·(pfa^(−1/N) − 1)`. For independent exponential noise of any level, `P(x[n] > T) = pfa`
+  at every cell. Cell `n` is detected when `x[n] > T` (strict).
   Gives `CfarDetection(thresholds, detections)`: a threshold per cell, and the detected cells'
   indices in order.
 
@@ -4173,7 +4174,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `|i − r| ≤ guard_r` and `|j − c| ≤ guard_c`: a rectangle with the guard rectangle, which holds
   the cell, cut out, clipped at the edges of the map. They are summed as four rectangles: the
   rows above the guard rows and those below, across the whole window's columns, then the guard
-  rows to the left of the guard columns and to the right. With `N` of them summing to `S`, the
+  rows to the left of the guard columns and to the right, each in row-major order and then added
+  in that order. With `N` of them summing to `S`, the
   threshold is `T = expm1(−ln(pfa)/N)·S`, as in one dimension, so `P(x > T) = pfa` at every
   cell for independent exponential noise. Detection is strict, `x[r, c] > T`. Gives
   `CfarDetection2D(thresholds, detections)`: a threshold per cell, rows by columns, and the
@@ -4184,8 +4186,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `0 < pfa < 1`; power two-dimensional, real, finite and `≥ 0`, with at least
   `2·(guard_r + train_r) + 1` rows and `2·(guard_c + train_c) + 1` columns, so every cell has
   `N ≥ 1`. A map of one row with `guard = (0, g)` and `train = (0, t)` gives `ca_cfar` with `g`
-  and `t`. The power-of-2 scale past `2^±200`, the thresholds' scaling back and the `pfa` too
-  small for the doubles are as for cell-averaging CFAR. **(implemented)**
+  and `t`, bit for bit. The power-of-2 scale past `2^±200`, the thresholds' scaling back and the
+  `pfa` too small for the doubles are as for cell-averaging CFAR. **(implemented)**
 - **Ordered-statistic CFAR** (`os_cfar(power, guard, train, rank, pfa)`, C# `Dsp.OsCfar`,
   [ADR 0699](adr/0699-os-cfar.md)): the training cells of cell-averaging CFAR, `N` of them.
   The rank used is `k = ⌈rank·N/(2·train)⌉`, which is `rank` wherever both sides are full. The

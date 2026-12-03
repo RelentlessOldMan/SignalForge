@@ -2669,10 +2669,16 @@ def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetecti
             raise ValueError(
                 "pfa is too small: the threshold multiplier passes the doubles"
             ) from None
-        sums[n] = float(np.sum(left)) + float(np.sum(right))
+        # each side in order, as ca_cfar_2d sums its rectangles (ADR 0704)
+        sums[n] = _sum_in_order(left) + _sum_in_order(right)
     with np.errstate(over="ignore"):
         detections = np.flatnonzero(y > k * sums).astype(np.int64)
     return CfarDetection(_cfar_scale_back(k, sums, e), detections)
+
+
+def _sum_in_order(v: NDArray[np.float64]) -> float:
+    """The sum of ``v`` taken first to last."""
+    return float(np.cumsum(v)[-1]) if v.size else 0.0
 
 
 @dataclass(frozen=True, eq=False)
@@ -2750,10 +2756,12 @@ def ca_cfar_2d(
         padded = np.pad(z, ((pr, pr), (pc, pc)))
         total = np.zeros((rows, cols))
         for r0, h, c0, w in parts:
-            if h == 0 or w == 0:
-                continue
-            view = np.lib.stride_tricks.sliding_window_view(padded, (h, w))
-            total += view[r0 + pr : r0 + pr + rows, c0 + pc : c0 + pc + cols].sum(axis=(2, 3))
+            # each rectangle in row-major order, so one row sums as ca_cfar does
+            part = np.zeros((rows, cols))
+            for a in range(r0 + pr, r0 + pr + h):
+                for b in range(c0 + pc, c0 + pc + w):
+                    part += padded[a : a + rows, b : b + cols]
+            total += part
         return total
 
     sums = boxes(y)
@@ -2932,7 +2940,7 @@ def _go_so_cfar(
                 multipliers[key] = _go_so_multiplier(key[0], key[1], log_pfa, greatest)
         alphas[n] = multipliers[key]
         if key[0] == 0:
-            values[n] = float(np.sum(left)) + float(np.sum(right))
+            values[n] = _sum_in_order(left) + _sum_in_order(right)
         else:
             means = (float(np.sum(left)) / left.size, float(np.sum(right)) / right.size)
             values[n] = max(means) if greatest else min(means)

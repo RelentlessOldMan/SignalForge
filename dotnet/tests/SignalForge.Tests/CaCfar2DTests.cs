@@ -104,14 +104,15 @@ public class CaCfar2DTests
     [InlineData(1, 2)]
     [InlineData(0, 3)]
     [InlineData(2, 1)]
+    [InlineData(1, 20)]
     public void OneRowIsOneDimensionalCfar(int guard, int train)
     {
-        double[] power = Exponential(new Random(7), 1, 20, 1.0)[0];
+        // exactly: both sum each side in order (ADR 0704)
+        double[] power = Exponential(new Random(7), 1, 60, 1.0)[0];
         power[9] = 30.0;
         CfarDetection2D two = Dsp.CaCfar2D([power], (0, guard), (0, train), 0.02);
         CfarDetection one = Dsp.CaCfar(power, guard, train, 0.02);
-        for (int i = 0; i < power.Length; i++)
-            Assert.Equal(one.Thresholds[i], two.Thresholds[0][i], one.Thresholds[i] * 1e-15);
+        Assert.Equal(one.Thresholds, two.Thresholds[0]);
         Assert.Equal(one.Detections, two.Detections.Select(d => d.Column));
         Assert.All(two.Detections, d => Assert.Equal(0, d.Row));
     }

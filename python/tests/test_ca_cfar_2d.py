@@ -75,13 +75,14 @@ def test_matches_the_cell_by_cell_definition(
     np.testing.assert_array_equal(r.detections, np.argwhere(power > want))
 
 
-@pytest.mark.parametrize(("guard", "train"), [(1, 2), (0, 3), (2, 1)])
+@pytest.mark.parametrize(("guard", "train"), [(1, 2), (0, 3), (2, 1), (1, 20)])
 def test_one_row_is_one_dimensional_cfar(guard: int, train: int) -> None:
-    power = np.random.default_rng(7).exponential(1.0, 20)
+    # exactly: both sum each side in order (ADR 0704); train 20 is past NumPy's pairwise blocks
+    power = np.random.default_rng(7).exponential(1.0, 60)
     power[9] = 30.0
     two = sf.ca_cfar_2d(power[None, :], (0, guard), (0, train), 0.02)
     one = sf.ca_cfar(power, guard, train, 0.02)
-    np.testing.assert_allclose(two.thresholds[0], one.thresholds, rtol=1e-15, atol=0)
+    np.testing.assert_array_equal(two.thresholds[0], one.thresholds)
     np.testing.assert_array_equal(two.detections[:, 1], one.detections)
     np.testing.assert_array_equal(two.detections[:, 0], 0)
 

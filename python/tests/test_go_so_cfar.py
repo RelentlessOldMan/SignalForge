@@ -142,3 +142,13 @@ def test_bad_arguments_raise(
 ) -> None:
     with pytest.raises(ValueError):
         op(power, guard, train, pfa)
+
+
+@pytest.mark.parametrize("name", ["go_cfar", "so_cfar"])
+def test_one_sided_ends_are_cell_averaging(name: str) -> None:
+    # exactly: the end cells, with no training cells on one side, take ca_cfar's sum (ADR 0700)
+    power = np.random.default_rng(700).exponential(1.0, 60)
+    r = getattr(sf, name)(power, 1, 20, 0.01)
+    ca = sf.ca_cfar(power, 1, 20, 0.01)
+    np.testing.assert_array_equal(r.thresholds[:2], ca.thresholds[:2])
+    np.testing.assert_array_equal(r.thresholds[-2:], ca.thresholds[-2:])

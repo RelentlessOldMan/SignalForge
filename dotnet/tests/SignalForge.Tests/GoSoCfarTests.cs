@@ -191,4 +191,20 @@ public class GoSoCfarTests
         power[1] = second;
         Assert.ThrowsAny<ArgumentException>(() => Op(greatest)(power, guard, train, 0.1));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OneSidedEndsAreCellAveraging(bool greatest)
+    {
+        // exactly: the end cells, with no training cells on one side, take CaCfar's sum (ADR 0700)
+        var rng = new Random(700);
+        var power = new double[60];
+        for (int i = 0; i < power.Length; i++)
+            power[i] = -Math.Log(1.0 - rng.NextDouble());
+        CfarDetection r = Op(greatest)(power, 1, 20, 0.01);
+        CfarDetection ca = Dsp.CaCfar(power, 1, 20, 0.01);
+        Assert.Equal(ca.Thresholds[..2], r.Thresholds[..2]);
+        Assert.Equal(ca.Thresholds[^2..], r.Thresholds[^2..]);
+    }
 }

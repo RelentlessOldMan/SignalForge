@@ -22,7 +22,9 @@ but it would use far fewer cells and ignore the neighbouring rows.
 - The training region is summed as four rectangles: the `train` rows above and below the guard
   rows, across the whole window, and the guard rows left and right of the guard, `train`
   columns each. Python sums them with sliding windows over a zero-padded map; C# loops, clipping
-  each rectangle to the map.
+  each rectangle to the map. (Amended 2026-12-02: Python's sliding-window sums and its 1-D
+  `np.sum` were taken in different orders, so one row differed from `ca_cfar` in the last bit.
+  Both now sum each rectangle, and each side in 1-D, in order over a zero-padded map, as C# does.)
 - `train` may be 0 along one axis, not both. So a single row with `guard = (0, g)` and
   `train = (0, t)` is `ca_cfar` with `g` and `t` exactly.
 - A cell is detected when it is strictly above its threshold. The power-of-2 scaling past

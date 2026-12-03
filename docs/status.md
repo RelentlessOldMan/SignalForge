@@ -4,10 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Re-review leads, ADRs 0697–0705** (2026-12-02; confirm with a probe, test first):
-   - `ca_cfar_2d` sums with `sliding_window_view(...).sum`, so one row differs from `ca_cfar`
-     at the ulp level (3 of 20 cells at `train` 20), though ADR 0704 says "exactly".
-2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -41,7 +38,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -74,7 +71,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5499,6 +5496,14 @@ Updated with every chunk of work. Dates are absolute.
   `α` 0.5 to 7e-15); no suite test or vector, since the input takes about 13 minutes in C#.
   Python 14122 passed, 2 skipped; .NET 12165 passed; conformance 8916/8916 in both. Version
   2026.12.2.30.
+- 2026-12-02: CA-CFAR sums in order: Python's `ca_cfar_2d` summed its rectangles with
+  sliding-window sums and `ca_cfar` with `np.sum`, in different orders, so one row differed from
+  `ca_cfar` in the last bit at `train` 20, though ADR 0704 said "exactly" (amended there), and a
+  one-sided `go_cfar` or `so_cfar` end now differed from `ca_cfar` the same way. Each side, and
+  each rectangle in row-major order, is now summed first to last, as C# does, and written in the
+  conventions. Exact one-row and end-cell tests in both languages; mutants caught.
+  Python 14125 passed, 2 skipped; .NET 12168 passed; conformance 8916/8916 in both. Version
+  2026.12.2.31.
 
 ## Not built
 
