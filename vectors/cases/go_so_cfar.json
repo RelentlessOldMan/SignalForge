@@ -36,6 +36,8 @@
     {"id": "go_cfar.negative", "op": "go_cfar", "args": {"power": [1.0, -1.0, 1.0, 1.0, 1.0], "guard": 0, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "power must be non-negative"},
     {"id": "so_cfar.negative", "op": "so_cfar", "args": {"power": [1.0, -1.0, 1.0, 1.0, 1.0], "guard": 0, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "power must be non-negative"},
     {"id": "go_cfar.pfa_tiny", "op": "go_cfar", "args": {"power": [1.0, 1.0, 1.0], "guard": 0, "train": 1, "pfa": 1e-320}, "error": "invalid_argument", "source": "one cell at the ends: 1/pfa - 1 passes the doubles"},
-    {"id": "so_cfar.pfa_tiny", "op": "so_cfar", "args": {"power": [1.0, 1.0, 1.0], "guard": 0, "train": 1, "pfa": 1e-320}, "error": "invalid_argument", "source": "one cell at the ends: 1/pfa - 1 passes the doubles"}
+    {"id": "so_cfar.pfa_tiny", "op": "so_cfar", "args": {"power": [1.0, 1.0, 1.0], "guard": 0, "train": 1, "pfa": 1e-320}, "error": "invalid_argument", "source": "one cell at the ends: 1/pfa - 1 passes the doubles"},
+    {"id": "go_cfar.guard_int_max", "op": "go_cfar", "args": {"power": [1.0, 1.0, 1.0, 1.0, 1.0], "guard": 2147483647, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "2 (guard + train) + 1 cells needed, far more than 5; guard + train passes a 32-bit int"},
+    {"id": "so_cfar.guard_int_max", "op": "so_cfar", "args": {"power": [1.0, 1.0, 1.0, 1.0, 1.0], "guard": 2147483647, "train": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "2 (guard + train) + 1 cells needed, far more than 5; guard + train passes a 32-bit int"}
   ]
 }

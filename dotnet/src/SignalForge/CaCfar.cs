@@ -280,7 +280,7 @@ public static partial class Dsp
         if (!(pfa > 0 && pfa < 1))
             throw new ArgumentOutOfRangeException(nameof(pfa), "pfa must be in (0, 1)");
         int size = power.Length;
-        if (size < (2 * (guard + train)) + 1)
+        if (size < (2 * ((long)guard + train)) + 1) // guard + train may pass int
             throw new ArgumentException("power must have at least 2 (guard + train) + 1 cells", nameof(power));
         double top = 0;
         foreach (double v in power)
@@ -347,7 +347,7 @@ public static partial class Dsp
                 top = Math.Max(top, v);
             }
         }
-        if (rows < (2 * (gr + tr)) + 1 || cols < (2 * (gc + tc)) + 1)
+        if (rows < (2 * ((long)gr + tr)) + 1 || cols < (2 * ((long)gc + tc)) + 1) // as may the windows
             throw new ArgumentException("power must have at least 2 (guard + train) + 1 rows and as many columns, each way", nameof(power));
         exponent = CfarExponent(top);
         var y = new double[rows][];

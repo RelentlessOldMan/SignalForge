@@ -153,6 +153,8 @@ err("too_short", "2 (guard + train) + 1 = 7 cells needed", guard=1)
 err("negative", "power must be non-negative", power=[1.0, -1.0, 1.0, 1.0, 1.0])
 err("pfa_tiny", "one cell at the ends: 1/pfa - 1 passes the doubles",
     power=[1.0] * 3, train=1, pfa=1e-320)
+err("guard_int_max", "2 (guard + train) + 1 cells needed, far more than 5; guard + train "
+    "passes a 32-bit int", guard=2**31 - 1)
 
 doc = {
     "schema": 1,

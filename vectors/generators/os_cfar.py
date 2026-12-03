@@ -204,6 +204,8 @@ err(
     rank=1,
     pfa=1e-320,
 )
+err("train_huge", "2 (guard + train) + 1 cells needed, far more than 5; 2 train passes a 32-bit "
+    "int", train=2**30, rank=1)
 
 doc = {
     "schema": 1,

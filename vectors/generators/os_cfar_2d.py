@@ -153,6 +153,8 @@ err("negative", "power must be non-negative", power=[[1.0, 1.0, 1.0], [1.0, -1.0
                                                      [1.0, 1.0, 1.0]])
 err("pfa_tiny", "one training cell at the corners: alpha = 1/pfa - 1 passes the doubles",
     train=[0, 1], rank=2, pfa=1e-320)
+err("guard_rows_huge", "2 (guard_r + train_r) + 1 rows needed, far more than 3; 2 (guard_r + "
+    "train_r) passes a 32-bit int", guard=[2**30 - 1, 0])
 
 doc = {
     "schema": 1,

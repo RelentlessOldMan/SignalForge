@@ -18,6 +18,7 @@
     {"id": "os_cfar.pfa_one", "op": "os_cfar", "args": {"power": [1.0, 1.0, 1.0, 1.0, 1.0], "guard": 0, "train": 2, "rank": 2, "pfa": 1.0}, "error": "invalid_argument", "source": "pfa must be in (0, 1)"},
     {"id": "os_cfar.too_short", "op": "os_cfar", "args": {"power": [1.0, 1.0, 1.0, 1.0, 1.0], "guard": 1, "train": 2, "rank": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "2 (guard + train) + 1 = 7 cells needed"},
     {"id": "os_cfar.negative", "op": "os_cfar", "args": {"power": [1.0, -1.0, 1.0, 1.0, 1.0], "guard": 0, "train": 2, "rank": 2, "pfa": 0.1}, "error": "invalid_argument", "source": "power must be non-negative"},
-    {"id": "os_cfar.pfa_tiny", "op": "os_cfar", "args": {"power": [1.0, 1.0, 1.0], "guard": 0, "train": 1, "rank": 1, "pfa": 1e-320}, "error": "invalid_argument", "source": "N = 1, k = 1 at the ends: a = 1/pfa - 1 passes the doubles"}
+    {"id": "os_cfar.pfa_tiny", "op": "os_cfar", "args": {"power": [1.0, 1.0, 1.0], "guard": 0, "train": 1, "rank": 1, "pfa": 1e-320}, "error": "invalid_argument", "source": "N = 1, k = 1 at the ends: a = 1/pfa - 1 passes the doubles"},
+    {"id": "os_cfar.train_huge", "op": "os_cfar", "args": {"power": [1.0, 1.0, 1.0, 1.0, 1.0], "guard": 0, "train": 1073741824, "rank": 1, "pfa": 0.1}, "error": "invalid_argument", "source": "2 (guard + train) + 1 cells needed, far more than 5; 2 train passes a 32-bit int"}
   ]
 }

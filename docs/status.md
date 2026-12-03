@@ -4,7 +4,25 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+1. **CFAR re-review leads** (review of 2026-12-03, two fresh reviewers; worst first; confirm
+   each with a probe, test first):
+   - Scale-back of a subnormal product, both languages, all six detectors: when `m S` is
+     subnormal it rounds there before `2^(j+e)`, so a threshold can be far from `k S 2^e`
+     (`ca_cfar([0, 1.5e-323, 0, 0, 1], 0, 1, 1e-30)` cell 0: exact 1.482e-293, Python 1.253e-293,
+     C# 1.566e-293). Python takes `m` in [1/2, 1), C# in [1, 2), so they also differ. Detections
+     are unaffected. Breaks the conventions' "k S times 2^e wherever k S is normal".
+   - `go_cfar`/`so_cfar` two-sided means: Python uses `np.sum` (pairwise past 8 cells), C# sums
+     in order; last-bit differences. The conventions don't fix the order of the means.
+   - `expm1`/`log1p`: C# `Spectral.ExpM1`/`LogP1` (Kahan's forms) and Python's libm differ by 1-2
+     ulp, so `ca_cfar` thresholds differ in the last bits; OS sums its log terms with `fsum` in
+     Python, in order in C#. Check whether the conventions should say which.
+   - Python accepts bool and string arrays in the 1-D and 2-D CFARs (`np.asarray(..., float64)`),
+     against ADR 0621's real-values policy; `ca_cfar([10**400] * 3, 0, 1, .5)` raises
+     `OverflowError`, not `ValueError`.
+   - Cost: Python `go_cfar`/`so_cfar` grow as `train^2` (0.7 s at train 50, 7.6 s at 200);
+     Python `os_cfar_2d` holds a `cols x N_full` array per row (290 MB at a 3 x 2001 map, train
+     (1, 1000)); C# holds `N_full`.
+2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -38,7 +56,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -71,7 +89,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5504,6 +5522,15 @@ Updated with every chunk of work. Dates are absolute.
   conventions. Exact one-row and end-cell tests in both languages; mutants caught.
   Python 14125 passed, 2 skipped; .NET 12168 passed; conformance 8916/8916 in both. Version
   2026.12.2.31.
+- 2026-12-03: C# CFAR size checks in `long`: `2 (guard + train) + 1` was formed in `int`, so a
+  guard or train near `2^30` wrapped it negative and the check passed; `CaCfar` with train
+  `int.MaxValue` gave negative thresholds, `GoCfar` hung, others threw `IndexOutOfRange` or the
+  wrong message, where Python raises. `CfarPower` and `CfarMap` now check in `long`. 8 vectors
+  (guard or train past a 32-bit int, each CFAR), failing in C# before; the column-check mutant
+  caught. Not fixed: past about 1.4e9 cells the 1-D window ends `n + guard + train + 1` and the
+  2-D `N_full` could still pass `int`; such a record is over 11 GB and is not tested.
+  Python 14133 passed, 2 skipped; .NET 12176 passed; conformance 8924/8924 in both. Version
+  2026.12.3.1.
 
 ## Not built
 
