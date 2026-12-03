@@ -7,8 +7,6 @@ Updated with every chunk of work. Dates are absolute.
 1. **Re-review leads, ADRs 0697–0705** (2026-12-02; confirm with a probe, test first):
    - `ca_cfar_2d` sums with `sliding_window_view(...).sum`, so one row differs from `ca_cfar`
      at the ulp level (3 of 20 cells at `train` 20), though ADR 0704 says "exactly".
-   - Two spectral flatness vectors (`subnormal_geometric_mean`, `geometric_mean_past_exp`) use
-     `abs` 1e-300 against values near 1e-312, so they cannot fail.
    - C# `OsCfar` and `OsCfar2D` compute `rank·count` in `int`, which overflows once
      `N_full` passes 46340 (unconfirmed).
 2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
@@ -5489,6 +5487,13 @@ Updated with every chunk of work. Dates are absolute.
   vectors from closed forms; the generators scale thresholds past `2^1000` before rounding.
   Python 14122 passed, 2 skipped; .NET 12165 passed; conformance 8916/8916 in both. Version
   2026.12.2.28.
+- 2026-12-02: Spectral flatness vectors that could not fail: `subnormal_geometric_mean` and
+  `geometric_mean_past_exp` carried `abs` 1e-300 against a geometric mean near `1e−312` and a
+  flatness near `5e−316`, so any value there passed. Their `abs` is now 1e-323, two subnormal
+  steps; a geometric mean off by `2^−20`, as before ADR 0703, now fails where it passed. Both
+  languages match the closed forms exactly. No code change.
+  Python 14122 passed, 2 skipped; .NET 12165 passed; conformance 8916/8916 in both. Version
+  2026.12.2.29.
 
 ## Not built
 

@@ -63,16 +63,17 @@ case("subnormal_geometric_mean", {"frequencies": [0.0, 1.0], "psd": [5e-324, mat
      math.sqrt(3) * math.ldexp(1, -1037), (5e-324 + math.ldexp(3, -1000)) / 2,
      "by hand: G = (2^-1074 x 3 x 2^-1000)^(1/2) = 3^0.5 2^-1037, a subnormal with 37 bits; "
      "A = 3 x 2^-1001 to 1 part in 2^75, so flatness = 2^-36 / 3^0.5 and "
-     "dB = -360 log10 2 - 5 log10 3, from the closed form, not from the rounded G (ADR 0703)",
+     "dB = -360 log10 2 - 5 log10 3, from the closed form, not from the rounded G (ADR 0703); "
+     "abs is two subnormal steps",
      flat=math.ldexp(1, -36) / math.sqrt(3), db=-360 * math.log10(2) - 5 * math.log10(3),
-     tol={"abs": 1e-300, "rel": 1e-14})
+     tol={"abs": 1e-323, "rel": 1e-14})
 case("geometric_mean_past_exp", {"frequencies": [0.0, 1.0], "psd": [5e-324, math.ldexp(1, 1023)]},
      math.sqrt(2) * math.ldexp(1, -26), math.ldexp(1, 1022),
      "by hand: G = (2^-1074 x 2^1023)^(1/2) = 2^-25.5, A = 2^1022 to 1 part in 2^2096; "
      "ln(G/A) = -1047.5 ln 2, about -726, past exp's range; flatness 2^-1047.5 is subnormal, "
      "dB = -10475 log10 2 (ADR 0703)",
      flat=math.ldexp(math.sqrt(2), -1048), db=-10475 * math.log10(2),
-     tol={"abs": 1e-300, "rel": 1e-12})
+     tol={"abs": 1e-323, "rel": 1e-12})
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")
