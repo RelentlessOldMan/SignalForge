@@ -2644,25 +2644,35 @@ def _cfar_scale(x: NDArray[np.float64]) -> tuple[NDArray[np.float64], int]:
     return np.ldexp(x, -e), e
 
 
+def _cfar_scale_back(k: NDArray[np.float64], s: NDArray[np.float64], e: int) -> NDArray[np.float64]:
+    """Thresholds ``k s 2^e`` from multipliers ``k`` and training sums ``s`` taken at the scale
+    ``2^-e``: ``k``'s exponent joins ``e``, so a product past the doubles at that scale is
+    finite where the threshold is (ADR 0706)."""
+    m, j = np.frexp(k)
+    return np.asarray(np.ldexp(m * s, j + e), dtype=np.float64)
+
+
 def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
     """Cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)`` times the sum of its
     ``N`` training cells, up to ``train`` on each side beyond ``guard`` guard cells, those inside
     the record (conventions: Cell-averaging CFAR; ADR 0697)."""
     y, g, t, p, e = _cfar_power(power, guard, train, pfa)
     size = y.size
-    thresholds = np.empty(size)
+    k = np.empty(size)
+    sums = np.empty(size)
     for n in range(size):
         left = y[max(n - g - t, 0) : max(n - g, 0)]
         right = y[n + g + 1 : n + g + t + 1]
         try:
-            k = math.expm1(-math.log(p) / (left.size + right.size))
+            k[n] = math.expm1(-math.log(p) / (left.size + right.size))
         except OverflowError:
             raise ValueError(
                 "pfa is too small: the threshold multiplier passes the doubles"
             ) from None
-        thresholds[n] = k * (float(np.sum(left)) + float(np.sum(right)))
-    detections = np.flatnonzero(y > thresholds).astype(np.int64)
-    return CfarDetection(np.ldexp(thresholds, e), detections)
+        sums[n] = float(np.sum(left)) + float(np.sum(right))
+    with np.errstate(over="ignore"):
+        detections = np.flatnonzero(y > k * sums).astype(np.int64)
+    return CfarDetection(_cfar_scale_back(k, sums, e), detections)
 
 
 @dataclass(frozen=True, eq=False)
@@ -2756,9 +2766,9 @@ def ca_cfar_2d(
             raise ValueError(
                 "pfa is too small: the threshold multiplier passes the doubles"
             ) from None
-    thresholds = k * sums
-    detections = np.argwhere(y > thresholds).astype(np.int64).reshape(-1, 2)
-    return CfarDetection2D(np.ldexp(thresholds, e), detections)
+    with np.errstate(over="ignore"):
+        detections = np.argwhere(y > k * sums).astype(np.int64).reshape(-1, 2)
+    return CfarDetection2D(_cfar_scale_back(k, sums, e), detections)
 
 
 def _cfar_bisect(over: Callable[[float], bool]) -> float:

@@ -77,6 +77,20 @@ add("pfa_near_top", [1.0, 1.0, 1.0], 0, 1, pfa,
 cases[-1]["expected"]["thresholds"] = [1 / pfa - 1, 2 * (1 / math.sqrt(pfa) - 1), 1 / pfa - 1]
 cases[-1]["tol"] = {"abs": 0.0, "rel": 1e-12}  # exp(704) magnifies an ulp of ln(pfa) 704 times
 
+pfa = 1e-308
+v = math.ldexp(1.9, -1000)
+ends = float(Fr(math.expm1(-math.log(pfa))) * Fr(v))
+middle = float(Fr(math.expm1(-math.log(pfa) / 2)) * 2 * Fr(v))
+assert 1.7e7 < ends < 1.8e7 and math.expm1(-math.log(pfa)) * 1.9 == math.inf
+cases.append({"id": "ca_cfar.huge_threshold_of_tiny_power", "op": "ca_cfar",
+              "args": {"power": [v] * 3, "guard": 0, "train": 1, "pfa": pfa},
+              "expected": {"thresholds": [ends, middle, ends], "detections": []},
+              "tol": {"abs": 0.0, "rel": 1e-13},
+              "source": "1.9 x 2^-1000 everywhere, one training cell at the ends: expm1(-ln pfa) "
+                        "1.9 x 2^-1000, about 1.8e7, in rationals, though at the scale the power is "
+                        "taken the product passes 2^1024 (ADR 0706)"})
+
+
 def err(cid, why, **args):
     base = {"power": [1.0] * 5, "guard": 0, "train": 2, "pfa": 0.1}
     base.update(args)

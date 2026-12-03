@@ -75,6 +75,18 @@ def test_tiny_pfa_gives_huge_thresholds_while_they_fit() -> None:
     np.testing.assert_allclose(r.thresholds, [1e300, 2e150, 1e300], rtol=1e-13)
 
 
+def test_huge_threshold_of_a_scaled_down_record_is_finite() -> None:
+    # one training cell at the ends: (1/pfa - 1) 1.9 2^-1000 is about 1.8e7, though at the scale
+    # the record is taken (its 1.9) the product passes 2^1024; unscaled, 1.9e308 is past the doubles
+    pfa = 1e-308
+    r = sf.ca_cfar([1.9 * 2.0**-1000] * 3, 0, 1, pfa)
+    end = (1 / pfa - 1) * (1.9 * 2.0**-1000)
+    middle = 2 * (1 / math.sqrt(pfa) - 1) * (1.9 * 2.0**-1000)
+    np.testing.assert_allclose(r.thresholds, [end, middle, end], rtol=1e-13)
+    with np.errstate(over="ignore"):
+        assert sf.ca_cfar([1.9] * 3, 0, 1, pfa).thresholds[0] == math.inf
+
+
 @pytest.mark.parametrize(
     ("power", "guard", "train", "pfa"),
     [

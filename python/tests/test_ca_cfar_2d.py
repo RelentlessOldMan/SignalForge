@@ -107,6 +107,19 @@ def test_scaled_power_scales_the_thresholds(shift: int) -> None:
     np.testing.assert_array_equal(scaled.detections, plain.detections)
 
 
+def test_huge_threshold_of_a_scaled_down_map_is_finite() -> None:
+    # one training cell at the ends of each row: (1/pfa - 1) 1.9 2^-1000 is about 1.8e7, though
+    # at the scale the map is taken (its 1.9) the product passes 2^1024; unscaled, it is past the
+    # doubles
+    pfa = 1e-308
+    r = sf.ca_cfar_2d([[1.9 * 2.0**-1000] * 3] * 2, (0, 0), (0, 1), pfa)
+    end = (1 / pfa - 1) * (1.9 * 2.0**-1000)
+    middle = 2 * (1 / math.sqrt(pfa) - 1) * (1.9 * 2.0**-1000)
+    np.testing.assert_allclose(r.thresholds, [[end, middle, end]] * 2, rtol=1e-13)
+    with np.errstate(over="ignore"):
+        assert sf.ca_cfar_2d([[1.9] * 3], (0, 0), (0, 1), pfa).thresholds[0, 0] == math.inf
+
+
 def test_all_zero_power_detects_nothing() -> None:
     r = sf.ca_cfar_2d(np.zeros((3, 3)), (0, 0), (1, 1), 0.1)
     np.testing.assert_array_equal(r.thresholds, np.zeros((3, 3)))

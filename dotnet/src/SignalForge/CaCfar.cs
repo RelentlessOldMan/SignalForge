@@ -48,10 +48,9 @@ public static partial class Dsp
             double multiplier = Spectral.ExpM1(-Math.Log(pfa) / count);
             if (double.IsInfinity(multiplier))
                 throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
-            double threshold = multiplier * (left + right);
-            if (y[n] > threshold)
+            if (y[n] > multiplier * (left + right))
                 detections.Add(n);
-            thresholds[n] = Math.ScaleB(threshold, exponent);
+            thresholds[n] = CfarScaleBack(multiplier, left + right, exponent);
         }
         return new CfarDetection(thresholds, [.. detections]);
     }
@@ -302,6 +301,15 @@ public static partial class Dsp
 
     /// <summary>The power-of-2 exponent a CFAR detector's power is taken at, from its largest
     /// value (conventions: Cell-averaging CFAR).</summary>
+    /// <summary>The threshold <c>k·s·2^e</c> from a multiplier and a training sum taken at the
+    /// scale <c>2^−e</c>: <c>k</c>'s exponent joins <c>e</c>, so a product past the doubles at that
+    /// scale is finite where the threshold is (ADR 0706).</summary>
+    private static double CfarScaleBack(double multiplier, double sum, int exponent)
+    {
+        int j = Math.ILogB(multiplier);
+        return Math.ScaleB(Math.ScaleB(multiplier, -j) * sum, j + exponent);
+    }
+
     private static int CfarExponent(double top)
     {
         // past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
@@ -416,10 +424,9 @@ public static partial class Dsp
                         throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
                     multipliers[count] = multiplier;
                 }
-                double threshold = multiplier * sum;
-                if (y[r][c] > threshold)
+                if (y[r][c] > multiplier * sum)
                     detections.Add((r, c));
-                thresholds[r][c] = Math.ScaleB(threshold, exponent);
+                thresholds[r][c] = CfarScaleBack(multiplier, sum, exponent);
             }
         }
         return new CfarDetection2D(thresholds, [.. detections]);

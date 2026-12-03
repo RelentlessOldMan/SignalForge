@@ -4160,7 +4160,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `≥ 0`, with at least `2·(guard + train) + 1` cells, so every cell has `N ≥ train`. When the
   largest power has an exponent `e` with `|e| > 200`, the sums and thresholds are taken with the
   power times `2^−e`, and the comparisons made there. The thresholds are then scaled back by
-  `2^e`, exactly, and `+∞` past the doubles. A `pfa` so small that `expm1(−ln(pfa)/N)` passes
+  `2^e`, exactly, and `+∞` past the doubles: with `k = m·2^j`, `m` in `[1/2, 1)`, a threshold
+  is `m·S` times `2^(j+e)`, so one that fits is finite even where `k·S` at that scale is not, and
+  it is `k·S` times `2^e` wherever `k·S` is a normal double
+  ([ADR 0706](adr/0706-cfar-scale-back.md)). A `pfa` so small that `expm1(−ln(pfa)/N)` passes
   the doubles at some cell is `invalid_argument`. **(implemented)**
 - **Two-dimensional cell-averaging CFAR** (`ca_cfar_2d(power, guard, train, pfa)`, C#
   `Dsp.CaCfar2D`, [ADR 0704](adr/0704-ca-cfar-2d.md)): `power` is a map of a square-law
@@ -4181,8 +4184,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `0 < pfa < 1`; power two-dimensional, real, finite and `≥ 0`, with at least
   `2·(guard_r + train_r) + 1` rows and `2·(guard_c + train_c) + 1` columns, so every cell has
   `N ≥ 1`. A map of one row with `guard = (0, g)` and `train = (0, t)` gives `ca_cfar` with `g`
-  and `t`. The power-of-2 scale past `2^±200` and the `pfa` too small for the doubles are as
-  for cell-averaging CFAR. **(implemented)**
+  and `t`. The power-of-2 scale past `2^±200`, the thresholds' scaling back and the `pfa` too
+  small for the doubles are as for cell-averaging CFAR. **(implemented)**
 - **Ordered-statistic CFAR** (`os_cfar(power, guard, train, rank, pfa)`, C# `Dsp.OsCfar`,
   [ADR 0699](adr/0699-os-cfar.md)): the training cells of cell-averaging CFAR, `N` of them.
   The rank used is `k = ⌈rank·N/(2·train)⌉`, which is `rank` wherever both sides are full. The

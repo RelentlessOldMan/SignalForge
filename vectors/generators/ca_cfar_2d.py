@@ -110,6 +110,20 @@ assert min(sum(v for i, row in enumerate(x) for j, v in enumerate(row)
 add("tiny", x, (0, 0), (1, 1), 0.5, "the same powers times 2^-1000 (ADR 0704)", shift=-1000)
 
 
+pfa = 1e-308
+v = math.ldexp(1.9, -1000)
+ends = float(Fr(math.expm1(-math.log(pfa))) * Fr(v))
+middle = float(Fr(math.expm1(-math.log(pfa) / 2)) * 2 * Fr(v))
+assert 1.7e7 < ends < 1.8e7 and math.expm1(-math.log(pfa)) * 1.9 == math.inf
+cases.append({"id": "ca_cfar_2d.huge_threshold_of_tiny_power", "op": "ca_cfar_2d",
+              "args": {"power": [[v] * 3, [v] * 3], "guard": [0, 0], "train": [0, 1], "pfa": pfa},
+              "expected": {"thresholds": [[ends, middle, ends]] * 2, "detections": []},
+              "tol": {"abs": 0.0, "rel": 1e-13},
+              "source": "1.9 x 2^-1000 everywhere, one training cell at the ends: expm1(-ln pfa) "
+                        "1.9 x 2^-1000, about 1.8e7, in rationals, though at the scale the power is "
+                        "taken the product passes 2^1024 (ADR 0706)"})
+
+
 def err(cid, why, **args):
     base = {"power": grid(3, 3), "guard": [0, 0], "train": [1, 1], "pfa": 0.1}
     base.update(args)

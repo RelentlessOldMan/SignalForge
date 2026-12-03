@@ -149,6 +149,24 @@ public class CaCfar2DTests
     }
 
     [Fact]
+    public void HugeThresholdOfAScaledDownMapIsFinite()
+    {
+        // one training cell at the ends of each row: (1/pfa - 1) 1.9 2^-1000 is about 1.8e7, though at
+        // the scale the map is taken (its 1.9) the product passes 2^1024; unscaled, it is past the doubles
+        const double pfa = 1e-308;
+        double v = Math.ScaleB(1.9, -1000);
+        CfarDetection2D r = Dsp.CaCfar2D([[v, v, v], [v, v, v]], (0, 0), (0, 1), pfa);
+        double end = ((1 / pfa) - 1) * v, middle = 2 * ((1 / Math.Sqrt(pfa)) - 1) * v;
+        double[] expected = [end, middle, end];
+        for (int i = 0; i < 2; i++)
+        {
+            for (int j = 0; j < 3; j++)
+                Assert.Equal(expected[j], r.Thresholds[i][j], expected[j] * 1e-13);
+        }
+        Assert.Equal(double.PositiveInfinity, Dsp.CaCfar2D([[1.9, 1.9, 1.9]], (0, 0), (0, 1), pfa).Thresholds[0][0]);
+    }
+
+    [Fact]
     public void AllZeroPowerDetectsNothing()
     {
         CfarDetection2D r = Dsp.CaCfar2D(Fill(3, 3, 0.0), (0, 0), (1, 1), 0.1);

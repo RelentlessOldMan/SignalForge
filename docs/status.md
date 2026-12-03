@@ -4,7 +4,16 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+1. **Re-review leads, ADRs 0697–0705** (2026-12-02; confirm with a probe, test first):
+   - OS, GO and SO CFAR reject an `α` above `2^1023` that fits the doubles (`CfarBisect`'s
+     `hi` doubles to `+∞`): `os_cfar_2d([[1.9·2^−1000] × 3], (0, 0), (0, 1), 1, 1e−308)` raises.
+   - `ca_cfar_2d` sums with `sliding_window_view(...).sum`, so one row differs from `ca_cfar`
+     at the ulp level (3 of 20 cells at `train` 20), though ADR 0704 says "exactly".
+   - Two spectral flatness vectors (`subnormal_geometric_mean`, `geometric_mean_past_exp`) use
+     `abs` 1e-300 against values near 1e-312, so they cannot fail.
+   - C# `OsCfar` and `OsCfar2D` compute `rank·count` in `int`, which overflows once
+     `N_full` passes 46340 (unconfirmed).
+2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -38,7 +47,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -71,7 +80,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5465,6 +5474,13 @@ Updated with every chunk of work. Dates are absolute.
   checks and scaling are now shared. Tests and mutants in both languages, 16 vectors.
   Python 14113 passed, 2 skipped; .NET 12156 passed; conformance 8911/8911 in both. Version
   2026.12.2.26.
+- 2026-12-02: CFAR thresholds scaled back from the multiplier's mantissa (ADR 0706): with a
+  record past `2^−200` and a multiplier near the top of the doubles, `ca_cfar` and `ca_cfar_2d`
+  gave `+∞` for thresholds near `1.8e7`, in both languages; `k·S` at the scale is now reported
+  as `m·S·2^(j+e)`, bit for bit as before wherever `k·S` is normal. Tests and mutants in both
+  languages, 2 vectors. Found by the re-review of ADRs 0697–0705, as were the next two leads.
+  Python 14117 passed, 2 skipped; .NET 12160 passed; conformance 8913/8913 in both. Version
+  2026.12.2.27.
 
 ## Not built
 

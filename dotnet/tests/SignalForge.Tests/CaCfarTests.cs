@@ -78,6 +78,21 @@ public class CaCfarTests
     }
 
     [Fact]
+    public void HugeThresholdOfAScaledDownRecordIsFinite()
+    {
+        // one training cell at the ends: (1/pfa - 1) 1.9 2^-1000 is about 1.8e7, though at the scale
+        // the record is taken (its 1.9) the product passes 2^1024; unscaled, 1.9e308 is past the doubles
+        const double pfa = 1e-308;
+        double v = Math.ScaleB(1.9, -1000);
+        CfarDetection r = Dsp.CaCfar([v, v, v], 0, 1, pfa);
+        double end = ((1 / pfa) - 1) * v, middle = 2 * ((1 / Math.Sqrt(pfa)) - 1) * v;
+        double[] expected = [end, middle, end];
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(expected[i], r.Thresholds[i], expected[i] * 1e-13);
+        Assert.Equal(double.PositiveInfinity, Dsp.CaCfar([1.9, 1.9, 1.9], 0, 1, pfa).Thresholds[0]);
+    }
+
+    [Fact]
     public void TinyPfaGivesHugeThresholdsWhileTheyFit()
     {
         // one training cell at the ends: 1/pfa - 1 = 1e300; two in the middle: 2 (1e150 - 1)
