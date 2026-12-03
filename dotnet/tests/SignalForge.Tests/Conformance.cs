@@ -1190,6 +1190,9 @@ public static class Conformance
                 t => Dsp.HampelFilter(t.Item1, t.Item2, t.Item3)),
             "median_filter" => Bind((Reals(a.Get("samples")), a.I("length")), t => Dsp.MedianFilter(t.Item1, t.Item2)),
             "hodrick_prescott" => Bind((Reals(a.Get("samples")), a.D("smoothing")), t => Dsp.HodrickPrescott(t.Item1, t.Item2)),
+            "whittaker_eilers" when a.Has("weights") => Bind(
+                (Reals(a.Get("samples")), a.D("smoothing"), Reals(a.Get("weights")), a.OptInt("order") ?? 2),
+                t => Dsp.WhittakerEilers(t.Item1, t.Item2, t.Item3, t.Item4)),
             "whittaker_eilers" => Bind((Reals(a.Get("samples")), a.D("smoothing"), a.OptInt("order") ?? 2),
                 t => Dsp.WhittakerEilers(t.Item1, t.Item2, t.Item3)),
             "lowess" => Bind((Reals(a.Get("samples")), a.I("span"), a.OptInt("iterations") ?? 3), t => Dsp.Lowess(t.Item1, t.Item2, t.Item3)),

@@ -89,4 +89,70 @@ public class WhittakerEilersTests
         Assert.Throws<ArgumentException>(() => Dsp.WhittakerEilers([], 1.0, 1));
         Assert.Throws<ArgumentException>(() => Dsp.WhittakerEilers([1.0, double.NaN, 3.0], 1.0, 1));
     }
+
+    [Fact]
+    public void WeightedHandExample()
+    {
+        // d = 1, λ = 1, the middle sample a gap: tridiag(−1, 2, −1)t = (0, 0, 1), t = (1, 2, 3)/4
+        double[] t = Dsp.WhittakerEilers([0.0, 5.0, 1.0], 1.0, [1.0, 0.0, 1.0], 1);
+        Assert.Equal([0.25, 0.5, 0.75], t, (p, q) => Math.Abs(p - q) <= 1e-15);
+    }
+
+    [Fact]
+    public void UnitWeightsMatchTheUnweightedSmoother()
+    {
+        var rng = new Random(3);
+        double[] x = [.. Enumerable.Range(0, 30).Select(_ => rng.NextDouble() - 0.5)];
+        double[] ones = [.. Enumerable.Repeat(1.0, 30)];
+        Assert.Equal(Dsp.WhittakerEilers(x, 100.0, 3), Dsp.WhittakerEilers(x, 100.0, ones, 3),
+            (p, q) => Math.Abs(p - q) <= 1e-12);
+    }
+
+    [Fact]
+    public void AGapSampleIsIgnored()
+    {
+        double[] x = [1.0, 3.0, -2.0, 0.5, 2.5, -1.0, 0.25];
+        double[] w = [1.0, 1.0, 0.0, 2.0, 1.0, 0.5, 1.0];
+        double[] t = Dsp.WhittakerEilers(x, 10.0, w, 2);
+        x[2] = 1.75;
+        Assert.Equal(t, Dsp.WhittakerEilers(x, 10.0, w, 2));
+    }
+
+    [Fact]
+    public void ALineFillsTheGaps()
+    {
+        // to rounding: the direct solve does not cancel D₂ exactly as the cycle form does
+        double[] w = [1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1];
+        double[] x = [.. Enumerable.Range(0, 12).Select(k => w[k] == 0 ? 99.0 : 2.0 + 3.0 * k)];
+        double[] t = Dsp.WhittakerEilers(x, 100.0, w);
+        for (int k = 0; k < 12; k++)
+            Assert.Equal(2.0 + 3.0 * k, t[k], 1e-13 * 35);
+    }
+
+    [Fact]
+    public void WeightedScalesWithTheSamples()
+    {
+        double[] x = [2.0, 3.5, 2.5, 4.0, 3.75, 5.0, 4.5];
+        double[] w = [1.0, 0.5, 0.0, 2.0, 1.0, 0.0, 1.0];
+        double[] t = Dsp.WhittakerEilers(x, 3.0, w, 2);
+        foreach (int k in new[] { 1000, -1000 })
+        {
+            double[] big = Dsp.WhittakerEilers([.. x.Select(v => Math.ScaleB(v, k))], 3.0, w, 2);
+            Assert.Equal([.. t.Select(v => Math.ScaleB(v, k))], big);
+        }
+    }
+
+    [Fact]
+    public void WeightedWithoutSmoothingReturnsTheSamples() =>
+        Assert.Equal([1.0, 2.0, 4.0], Dsp.WhittakerEilers([1.0, 2.0, 4.0], 0.0, [0.0, 0.0, 0.0]));
+
+    [Theory]
+    [InlineData(new[] { 1.0, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, 1.0, 1.0, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, -1.0, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, double.NaN, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, double.PositiveInfinity, 1.0, 1.0 })]
+    [InlineData(new[] { 0.0, 0.0, 0.0, 3.0 })]
+    public void RejectsBadWeights(double[] weights) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilers([1.0, 2.0, 0.0, 3.0], 1.0, weights, 2));
 }

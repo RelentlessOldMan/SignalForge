@@ -2610,11 +2610,50 @@ def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64
     return whittaker_eilers(samples, smoothing, order=2)
 
 
+def _band_ldl_solve(rows: list[list[float]], rhs: list[float]) -> list[float]:
+    """Solves ``A z = rhs`` for a symmetric banded ``A`` given as ``rows[i][q] = A[i, i - q]``,
+    by banded ``LDL^T`` with sums from the nearest term outwards (ADRs 0710, 0715, 0720)."""
+    m = len(rows)
+    d = len(rows[0]) - 1 if m else 0
+    dd = [0.0] * m
+    low = [[0.0] * (d + 1) for _ in range(m)]
+    for i in range(m):
+        for q in range(min(i, d), 0, -1):
+            j = i - q
+            v = rows[i][q]
+            for k in range(j - 1, max(i - d, 0) - 1, -1):
+                v -= low[i][i - k] * low[j][j - k] * dd[k]
+            low[i][q] = v / dd[j]
+        v = rows[i][0]
+        for k in range(i - 1, max(i - d, 0) - 1, -1):
+            v -= low[i][i - k] * low[i][i - k] * dd[k]
+        dd[i] = v
+    w = [0.0] * m
+    for i in range(m):
+        v = rhs[i]
+        for k in range(i - 1, max(i - d, 0) - 1, -1):
+            v -= low[i][i - k] * w[k]
+        w[i] = v
+    z = [0.0] * m
+    for i in range(m - 1, -1, -1):
+        v = w[i] / dd[i]
+        for k in range(i + 1, min(i + d, m - 1) + 1):
+            v -= low[k][k - i] * z[k]
+        z[i] = v
+    return z
+
+
 def whittaker_eilers(
-    samples: ArrayLike, smoothing: float, *, order: int = 2
+    samples: ArrayLike,
+    smoothing: float,
+    *,
+    order: int = 2,
+    weights: ArrayLike | None = None,
 ) -> NDArray[np.float64]:
-    """Whittaker-Eilers smoother: the ``t`` minimising ``sum (x - t)^2 + smoothing sum (Dd t)^2``,
-    ``Dd`` the difference of order ``order`` (conventions: Whittaker-Eilers smoother; ADR 0715)."""
+    """Whittaker-Eilers smoother: the ``t`` minimising
+    ``sum w (x - t)^2 + smoothing sum (Dd t)^2``, ``Dd`` the difference of order ``order`` and
+    ``w`` the ``weights``, 1 if omitted and 0 for a gap (conventions: Whittaker-Eilers smoother;
+    ADRs 0715, 0720)."""
     d = count(order, "order")
     if not 1 <= d <= 6:
         raise ValueError("order must be from 1 to 6")
@@ -2628,13 +2667,29 @@ def whittaker_eilers(
         raise ValueError("samples must not be empty")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
+    wt: list[float] | None = None
+    if weights is not None:
+        wv = _vector(weights, "weights")
+        if np.iscomplexobj(wv):
+            raise ValueError("weights must be real")
+        if wv.size != x.size:
+            raise ValueError("weights must be as long as samples")
+        if not np.all(np.isfinite(wv)) or np.any(wv < 0):
+            raise ValueError("weights must be finite and at least 0")
+        wt = [float(v) for v in wv]
     peak = float(np.max(np.abs(x)))
     n = x.size
-    if n <= d or lam == 0 or peak == 0:
+    if n <= d or lam == 0:
+        return np.array(x, dtype=np.float64)
+    if wt is not None and sum(v > 0 for v in wt) < d:
+        raise ValueError("at least order weights must be above 0")
+    if peak == 0:
         return np.array(x, dtype=np.float64)
     # at a power-of-2 scale near 1, so the differences cannot overflow
     e = math.frexp(peak)[1]
     y = np.ldexp(x, -e).tolist()
+    if wt is not None:
+        return np.asarray(np.ldexp(np.array(_weighted_trend(y, wt, lam, d)), e), dtype=np.float64)
     # the difference coefficients, and the band of Dd Dd^T: (-1)^k C(2d, d + k)
     diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
     band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
@@ -2644,34 +2699,13 @@ def whittaker_eilers(
     m = n - d
     m0 = a + band[0] * b
     off = [band[q] * b for q in range(d + 1)]
-    # banded LDL^T: low[i][q] = L[i, i - q]; sums run from the nearest term outwards
-    dd = [0.0] * m
-    low = [[0.0] * (d + 1) for _ in range(m)]
-    for i in range(m):
-        for q in range(min(i, d), 0, -1):
-            j = i - q
-            v = off[q]
-            for k in range(j - 1, max(i - d, 0) - 1, -1):
-                v -= low[i][i - k] * low[j][j - k] * dd[k]
-            low[i][q] = v / dd[j]
-        v = m0
-        for k in range(i - 1, max(i - d, 0) - 1, -1):
-            v -= low[i][i - k] * low[i][i - k] * dd[k]
-        dd[i] = v
-    w = [0.0] * m
+    rhs = [0.0] * m
     for i in range(m):
         v = diff[0] * y[i]
         for j in range(1, d + 1):
             v += diff[j] * y[i + j]
-        for k in range(i - 1, max(i - d, 0) - 1, -1):
-            v -= low[i][i - k] * w[k]
-        w[i] = v
-    z = [0.0] * m
-    for i in range(m - 1, -1, -1):
-        v = w[i] / dd[i]
-        for k in range(i + 1, min(i + d, m - 1) + 1):
-            v -= low[k][k - i] * z[k]
-        z[i] = v
+        rhs[i] = v
+    z = _band_ldl_solve([[m0, *off[1:]] for _ in range(m)], rhs)
     if lam <= 1:
         z = [v * lam for v in z]
     zz = [0.0] * d + z + [0.0] * d
@@ -2682,6 +2716,33 @@ def whittaker_eilers(
             c += diff[j] * zz[i + d - j]
         t[i] = y[i] - c
     return np.asarray(np.ldexp(np.array(t), e), dtype=np.float64)
+
+
+def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:
+    """Solves ``(W + lam Dd^T Dd) t = W y`` directly (ADR 0720): for ``lam > 1`` as
+    ``(W/lam + Dd^T Dd) t = (W/lam) y``, so the band entries stay below ``C(2d, d)``."""
+    n = len(y)
+    diff = [(-1) ** (d - j) * math.comb(d, j) for j in range(d + 1)]
+    # Dd^T Dd [i, i - q]: the rows k of Dd covering both columns, an exact integer sum
+    rows = []
+    for i in range(n):
+        row = []
+        for q in range(d + 1):
+            s = 0
+            for k in range(max(0, i - d), min(n - d - 1, i - q) + 1):
+                s += diff[i - k] * diff[i - q - k]
+            row.append(float(s))
+        rows.append(row)
+    if lam <= 1:
+        c = wt
+        for i in range(n):
+            for q in range(d + 1):
+                rows[i][q] *= lam
+    else:
+        c = [v / lam for v in wt]
+    for i in range(n):
+        rows[i][0] += c[i]
+    return _band_ldl_solve(rows, [c[i] * y[i] for i in range(n)])
 
 
 def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.float64]:

@@ -3,10 +3,13 @@
 Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; ADR 0715). The trend t
 minimises sum (x - t)^2 + lam sum (D t)^2 with D the (n - d) x n difference of order d, so it
 solves (I + lam D^T D) t = x. Here that system is built directly from the binomial rows of D and
-solved in exact rational arithmetic, independently of the library's cycle form.
+solved in exact rational arithmetic, independently of the library's cycle form. With weights w
+(ADR 0720) it minimises sum w (x - t)^2 + lam sum (D t)^2, so (W + lam D^T D) t = W x.
 
 Hand check: x = (0, 1), d = 1, lam = 1. D = [-1, 1], D^T D = [[1, -1], [-1, 1]], so
-2 t0 - t1 = 0 and -t0 + 2 t1 = 1, and t = (1/3, 2/3).
+2 t0 - t1 = 0 and -t0 + 2 t1 = 1, and t = (1/3, 2/3). Weighted: x = (0, 5, 1), w = (1, 0, 1), d = 1,
+lam = 1. W + D^T D is tridiagonal (-1, 2, -1), its inverse (1/4)[[3, 2, 1], [2, 4, 2], [1, 2, 3]], so
+t = (1, 2, 3)/4 times W x = (0, 0, 1), and the gap's 5 has no effect.
 
 Run from the repo root: python vectors/generators/whittaker_eilers.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -21,16 +24,20 @@ from fractions import Fraction as Fr
 TOL = {"abs": 1e-12, "rel": 1e-10}
 
 
-def trend(x, lam, d):
+def trend(x, lam, d, w=None):
     n = len(x)
     lam = Fr(lam)
-    m = [[Fr(int(i == j)) for j in range(n)] for i in range(n)]
+    if w is not None and (lam == 0 or n <= d):
+        # no difference to smooth: the samples are a minimiser, and the one the convention returns
+        return [Fr(v) for v in x]
+    w = [Fr(1)] * n if w is None else [Fr(v) for v in w]
+    m = [[w[i] if i == j else Fr(0) for j in range(n)] for i in range(n)]
     row = {j: (-1) ** (d - j) * math.comb(d, j) for j in range(d + 1)}
     for k in range(n - d):
         for i, a in row.items():
             for j, b in row.items():
                 m[k + i][k + j] += lam * a * b
-    b = [Fr(v) for v in x]
+    b = [w[i] * Fr(x[i]) for i in range(n)]
     for col in range(n):
         for r in range(col + 1, n):
             f = m[r][col] / m[col][col]
@@ -44,6 +51,7 @@ def trend(x, lam, d):
 
 
 assert trend([0, 1], 1, 1) == [Fr(1, 3), Fr(2, 3)]
+assert trend([0, 5, 1], 1, 1, [1, 0, 1]) == [Fr(1, 4), Fr(1, 2), Fr(3, 4)]
 
 cases = []
 
@@ -53,6 +61,15 @@ def add(cid, x, lam, d, why, tol=TOL):
     args = {"samples": [float(v) for v in x], "smoothing": float(lam)}
     if d is not None:
         args["order"] = d
+    cases.append({"id": f"whittaker_eilers.{cid}", "op": "whittaker_eilers", "args": args,
+                  "expected": [float(v) for v in t], "tol": tol, "source": why})
+    return t
+
+
+def add_weighted(cid, x, w, lam, d, why, tol=TOL):
+    t = trend(x, lam, d, w)
+    args = {"samples": [float(v) for v in x], "smoothing": float(lam), "order": d,
+            "weights": [float(v) for v in w]}
     cases.append({"id": f"whittaker_eilers.{cid}", "op": "whittaker_eilers", "args": args,
                   "expected": [float(v) for v in t], "tol": tol, "source": why})
     return t
@@ -90,6 +107,22 @@ add("huge_scale", [v * 2.0**1000 for v in pos], 3.0, 3, "x near 2^1001: t scales
 add("tiny_scale", [v * 2.0**-1000 for v in pos], 3.0, 3, "x near 2^-999: t scales with x, exact",
     tol={"abs": 0.0, "rel": 1e-12})
 
+add_weighted("weighted_hand", [0.0, 5.0, 1.0], [1.0, 0.0, 1.0], 1.0, 1,
+             "hand derivation above: (1, 2, 3)/4, the gap's sample ignored")
+gappy = [1.0, 1.0, 0.0, 0.0, 2.0, 0.5, 1.0, 1.0, 0.0, 1.0, 1.5, 1.0]
+add_weighted("weighted_gaps", mixed, gappy, 1600.0, 2, "order 2 with gaps and unequal weights, "
+             "exact solve of (W + lam D^T D) t = W x")
+add_weighted("weighted_small_lam", mixed, gappy, 0.375, 3, "order 3, lam below 1, exact solve")
+add_weighted("weighted_ones", mixed[:8], [1.0] * 8, 10.0, 1, "unit weights: the unweighted "
+             "trend, exact solve")
+add_weighted("weighted_two_points", [0.0, 7.0, 7.0, 1.0], [1.0, 0.0, 0.0, 1.0], 1e3, 1,
+             "order 1, two weights, the gaps interpolated, exact solve")
+add_weighted("weighted_lam_zero", [1.0, 2.0, 4.0], [0.0, 0.0, 0.0], 0.0, 2, "lam = 0: t = x, "
+             "whatever the weights")
+add_weighted("weighted_huge_scale", [v * 2.0**1000 for v in pos], [1.0, 0.5, 0.0, 2.0, 1.0, 0.0,
+             1.0], 3.0, 2, "x near 2^1001 with gaps: t scales with x, exact",
+             tol={"abs": 0.0, "rel": 1e-12})
+
 
 def err(cid, why, **args):
     cases.append({"id": f"whittaker_eilers.{cid}", "op": "whittaker_eilers", "args": args,
@@ -103,11 +136,19 @@ err("negative_smoothing", "smoothing below 0", samples=ok, smoothing=-1.0, order
 err("inf_smoothing", "smoothing not finite", samples=ok, smoothing="inf", order=1)
 err("empty", "no samples", samples=[], smoothing=1.0, order=1)
 err("nan_sample", "a NaN sample", samples=[1.0, "nan", 0.0], smoothing=1.0, order=1)
+err("weights_short", "fewer weights than samples", samples=ok, smoothing=1.0, order=1,
+    weights=[1.0, 1.0, 1.0])
+err("weights_negative", "a weight below 0", samples=ok, smoothing=1.0, order=1,
+    weights=[1.0, -1.0, 1.0, 1.0])
+err("weights_nan", "a NaN weight", samples=ok, smoothing=1.0, order=1,
+    weights=[1.0, "nan", 1.0, 1.0])
+err("too_few_weights", "fewer weights above 0 than the order: the trend is not unique",
+    samples=ok, smoothing=1.0, order=2, weights=[0.0, 0.0, 3.0, 0.0])
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers",
        "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; "
-                      "ADR 0715).",
+                      "ADRs 0715, 0720).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "whittaker_eilers.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

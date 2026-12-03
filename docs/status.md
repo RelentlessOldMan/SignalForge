@@ -82,8 +82,8 @@ Updated with every chunk of work. Dates are absolute.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
-   - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, no
-     weights. Weights (gaps) and a smoothing chosen by cross-validation are not.
+   - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
+     weights and gaps (ADR 0720). A smoothing chosen by cross-validation is not.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -5742,6 +5742,14 @@ Updated with every chunk of work. Dates are absolute.
   and 0.95). Mutants: 5 of 5 killed in each language.
   Python 15544 passed, 2 skipped; .NET 12499 passed; conformance 9139/9139 in both. Version
   2026.12.3.30.
+- 2026-12-03: Whittaker–Eilers weights (ADR 0720): `whittaker_eilers(..., weights=...)` and a
+  C# overload, the trend minimising `Σ w(x − t)² + λ Σ (D_d t)²`, a weight of 0 a gap filled from
+  its neighbours, solved directly as `(W + λD_dᵀD_d)t = Wx` (divided by `λ` above 1) by the
+  banded `LDLᵀ`, now one helper shared with the unweighted form, which did not change (400
+  random cases the same to the bit). 11 vectors added from exact rational solves, one checked by
+  hand. Mutants: 8 of 8 killed in Python, 9 of 9 in C#; one equivalent (the `λ` switch point).
+  Python 15589 passed, 2 skipped; .NET 12522 passed; conformance 9150/9150 in both. Version
+  2026.12.3.31.
 
 ## Not built
 
