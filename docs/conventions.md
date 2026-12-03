@@ -206,10 +206,11 @@ rule for code not written yet.
   or `1 − settling_band` (if below); 0 if no sample is outside the band; NaN if the last one is.
   `overshoot = max(0, max s − 1)` and `undershoot = max(0, −min s)`, fractions of the step;
   `peak` is the sample of largest `s` (the first if tied) in the samples' units and `peak_time`
-  its time. Computed at a `2^−e` scale (`e` the `frexp` exponent of the largest of `|x|`, `|y₀|`
-  and `|y_f|`), so `x − y₀` cannot overflow. Rules: samples real, finite, at least 2; finite
-  `sample_rate > 0`; `initial` and `final` finite when given; `A ≠ 0`; finite
-  `settling_band > 0`; `0 < rise_low < rise_high ≤ 1`. **(implemented)**
+  its time. `x − y₀` and `A` are plain differences, or if one overflows, `x/2 − y₀/2` and
+  `y_f/2 − y₀/2`. Rules: samples real, finite, at least 2; finite
+  `sample_rate > 0`; `initial` and `final` finite when given; `A ≠ 0`; every `s[n]` finite
+  (a sample `10^600` steps away is refused); finite `settling_band > 0`;
+  `0 < rise_low < rise_high ≤ 1`. **(implemented)**
 - **Zero-crossing rate** ([ADR 0146](adr/0146-zero-crossing-rate.md);
   `zero_crossing_rate(samples)`, C# `Measurements.ZeroCrossingRate`): a sample is positive when
   `x ≥ 0` (so 0 and −0.0 are positive), negative otherwise; `rate = #{n : sign x[n] ≠ sign

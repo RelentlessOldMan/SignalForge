@@ -87,3 +87,16 @@ def test_bad_arguments_raise(samples: list[Any], kwargs: dict[str, Any]) -> None
 def test_bad_sample_rate_raises(rate: float) -> None:
     with pytest.raises(ValueError):
         sf.step_response([0.0, 1.0], rate)
+
+
+def test_excursion_beyond_the_double_range_raises() -> None:
+    # 1e300 is 1e620 steps from 1e-320: the fraction is not a double
+    with pytest.raises(ValueError):
+        sf.step_response([1e-320, 1e300, 2e-320], 1.0)
+
+
+def test_differences_that_overflow_are_halved() -> None:
+    big = 1.5 * 2.0**1023
+    r = sf.step_response([-big, -big, 0.0, big, 1.25 * big, big], 1.0)
+    assert (r.overshoot, r.peak, r.peak_time) == (0.125, 1.25 * big, 4.0)
+    assert r.rise_time == pytest.approx(1.6, rel=1e-15)

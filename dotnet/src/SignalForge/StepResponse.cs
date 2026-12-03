@@ -27,19 +27,18 @@ public static partial class Measurements
     /// <param name="riseLow">The low rise level as a fraction of the step, above 0.</param>
     /// <param name="riseHigh">The high rise level, above <paramref name="riseLow"/> and at most 1.</param>
     /// <returns>The metrics; times in seconds, NaN for an event that does not happen.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    /// <exception cref="ArgumentException">An argument is out of range, or a sample is so far from the step that its
+    /// fraction of it is not a double.</exception>
     public static StepResponse StepResponse(ReadOnlySpan<double> samples, double sampleRate, double? initial = null,
         double? final = null, double settlingBand = 0.02, double riseLow = 0.1, double riseHigh = 0.9)
     {
         int n = samples.Length;
         if (n < 2)
             throw new ArgumentException("there must be at least two samples", nameof(samples));
-        double top = 0;
         foreach (double v in samples)
         {
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
-            top = Math.Max(top, Math.Abs(v));
         }
         if (!double.IsFinite(sampleRate) || sampleRate <= 0)
             throw new ArgumentOutOfRangeException(nameof(sampleRate), "sampleRate must be finite and positive");
@@ -54,12 +53,29 @@ public static partial class Measurements
             throw new ArgumentOutOfRangeException(nameof(riseLow), "the rise levels must satisfy 0 < riseLow < riseHigh <= 1");
         if (yf == y0)
             throw new ArgumentException("final must differ from initial", nameof(final));
-        // at a power-of-2 scale near 1, so x − initial cannot overflow
-        int e = Math.ILogB(Math.Max(top, Math.Max(Math.Abs(y0), Math.Abs(yf)))) + 1;
-        double b0 = Math.ScaleB(y0, -e), step = Math.ScaleB(yf, -e) - b0;
+        double step = yf - y0;
         var s = new double[n];
+        bool overflow = !double.IsFinite(step);
         for (int k = 0; k < n; k++)
-            s[k] = (Math.ScaleB(samples[k], -e) - b0) / step;
+        {
+            s[k] = samples[k] - y0;
+            overflow |= !double.IsFinite(s[k]);
+        }
+        if (overflow)
+        {
+            // a difference overflowed, so an operand is near the double range: halving costs only a subnormal's
+            // lowest bit, far below the rounding of a difference that large
+            step = yf / 2 - y0 / 2;
+            for (int k = 0; k < n; k++)
+                s[k] = samples[k] / 2 - y0 / 2;
+        }
+        for (int k = 0; k < n; k++)
+        {
+            s[k] /= step;
+            if (!double.IsFinite(s[k]))
+                throw new ArgumentException("the samples are too far from the step for its fraction to be a double",
+                    nameof(samples));
+        }
 
         double Reached(double level)
         {

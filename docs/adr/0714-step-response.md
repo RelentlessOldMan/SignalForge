@@ -39,5 +39,10 @@ decided. SignalForge had no such measurement.
   `settling_time` is NaN only when `final` is given.
 - Comparisons with the band are on computed `s`, so a sample within rounding of the band's edge
   can fall on either side; the vectors keep away from the edges.
+- **No scaling to a power of 2.** Scaling every value by the largest flushed a tiny step to 0
+  beside a huge sample (`[1e-320, 1e300, 2e-320]` divided by zero), and plain differences are
+  never less accurate. Only when a difference overflows are the values halved first. Fractions
+  of the step that are not doubles (beyond `1.8e308`) are refused, since the interpolations
+  would turn them into NaN: found in review, the day it was built.
 - **Vectors** are exact: every value is a rational function of the samples.
 - **Cost** `O(N)`.

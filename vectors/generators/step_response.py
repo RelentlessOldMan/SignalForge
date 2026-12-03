@@ -109,7 +109,10 @@ add("given_final", [0.0, 0.5, 1.0, 1.25, 1.125], 1, "final 1 given, the record e
 add("two_samples", [0.0, 1.0], 1000, "two samples at 1 kHz: rise 0.8 ms, settled at the end")
 big = 1.75 * 2.0**1023
 add("huge_scale", [-big, -big, 0.0, big, big], 1, "from -1.75 2^1023 to 1.75 2^1023: x - y0 "
-    "would overflow unscaled, exact", tol={"abs": 1e-12, "rel": 1e-12})
+    "overflows, so it is halved, exact", tol={"abs": 1e-12, "rel": 1e-12})
+add("sample_overflows", [-1.5 * 2.0**1023, 1.5 * 2.0**1023, 0.0, 0.0], 1, "the step from "
+    "-1.5 2^1023 to 0 is a double, but the overshoot to 1.5 2^1023 overflows: halved, overshoot "
+    "1, exact")
 add("tiny_scale", [v * 2.0**-1000 for v in ring], 8, "the ringing case at 2^-1000: times and "
     "fractions as at 1, exact", tol={"abs": 1e-300, "rel": 1e-12})
 
@@ -132,6 +135,8 @@ err("low_zero", "rise_low 0", samples=ok, sample_rate=1.0, rise_low=0.0)
 err("low_above_high", "rise_low above rise_high", samples=ok, sample_rate=1.0, rise_low=0.9,
     rise_high=0.1)
 err("high_above_one", "rise_high above 1", samples=ok, sample_rate=1.0, rise_high=1.5)
+err("too_far", "1e300 is 1e620 steps from 1e-320: the fraction is not a double",
+    samples=[1e-320, 1e300, 2e-320], sample_rate=1.0)
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "step_response",

@@ -340,11 +340,17 @@ def step_response(
         raise ValueError("rise levels must satisfy 0 < rise_low < rise_high <= 1")
     if yf == y0:
         raise ValueError("final must differ from initial")
-    # at a power-of-2 scale near 1, so x - initial cannot overflow
-    e = math.frexp(max(float(np.max(np.abs(x))), abs(y0), abs(yf)))[1]
-    b0 = math.ldexp(y0, -e)
-    step = math.ldexp(yf, -e) - b0
-    s = [(math.ldexp(v, -e) - b0) / step for v in x.tolist()]
+    xs: list[float] = x.tolist()
+    step = yf - y0
+    d = [v - y0 for v in xs]
+    if not math.isfinite(step) or not all(map(math.isfinite, d)):
+        # a difference overflowed, so an operand is near the double range: halving costs only a
+        # subnormal's lowest bit, far below the rounding of a difference that large
+        step = yf / 2 - y0 / 2
+        d = [v / 2 - y0 / 2 for v in xs]
+    s = [v / step for v in d]
+    if not all(map(math.isfinite, s)):
+        raise ValueError("the samples are too far from the step for its fraction to be a double")
     n = len(s)
 
     def reached(level: float) -> float:

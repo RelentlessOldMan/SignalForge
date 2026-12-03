@@ -52,6 +52,22 @@ public class StepResponseTests
     }
 
     [Fact]
+    public void ExcursionBeyondTheDoubleRangeThrows()
+    {
+        // 1e300 is 1e620 steps from 1e−320: the fraction is not a double
+        Assert.ThrowsAny<ArgumentException>(() => Measurements.StepResponse([1e-320, 1e300, 2e-320], 1));
+    }
+
+    [Fact]
+    public void DifferencesThatOverflowAreHalved()
+    {
+        double big = Math.ScaleB(1.5, 1023);
+        StepResponse r = Measurements.StepResponse([-big, -big, 0.0, big, 1.25 * big, big], 1);
+        Assert.Equal((0.125, 1.25 * big, 4.0), (r.Overshoot, r.Peak, r.PeakTime));
+        Assert.Equal(1.6, r.RiseTime, 1e-15);
+    }
+
+    [Fact]
     public void RejectsBadArguments()
     {
         double[] x = [0.0, 1.0];

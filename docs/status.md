@@ -5665,6 +5665,15 @@ Updated with every chunk of work. Dates are absolute.
   level only after a vector was added for it), C# 16 of 16.
   Python 15305 passed, 2 skipped; .NET 12332 passed; conformance 9033/9033 in both. Version
   2026.12.3.21.
+- 2026-12-03: Step response without the power-of-2 scale (ADR 0714, re-review): scaling every
+  value by the largest flushed a tiny step to 0 beside a huge sample, so `[1e-320, 1e300,
+  2e-320]` divided by zero (`ZeroDivisionError` in Python). Now plain differences, halved only
+  when one overflows, and a sample whose fraction of the step is not a double is refused with
+  `invalid_argument`. Tests first in both languages, failing before the fix; 2 vectors added.
+  Mutants caught: Python 4 of 4, C# 4 of 4 (a sample overflowing with the step finite only
+  after a vector was added for it).
+  Python 15309 passed, 2 skipped; .NET 12336 passed; conformance 9035/9035 in both. Version
+  2026.12.3.24.
 
 ## Not built
 
