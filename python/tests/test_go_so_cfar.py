@@ -96,6 +96,21 @@ def test_scaled_power_scales_the_thresholds(
     np.testing.assert_array_equal(scaled.detections, plain.detections)
 
 
+def test_huge_multipliers_in_a_scaled_down_record() -> None:
+    # one cell a side: greatest-of's a solves 2/((1 + a)(2 + a)) = pfa, smallest-of's 2/(2 + a) =
+    # pfa, above 2^1023 at pfa 2e-308; the ends, one-sided, take 1/pfa - 1 as cell-averaging
+    # CFAR, which times 1.9 passes 2^1024 at the record's scale; the thresholds fit the doubles
+    v = 1.9 * 2.0**-1000
+    pfa = 1e-308
+    r = sf.go_cfar([v] * 3, 0, 1, pfa)
+    end, middle = (1 / pfa - 1) * v, (math.sqrt(2) / math.sqrt(pfa) - 1.5) * v
+    np.testing.assert_allclose(r.thresholds, [end, middle, end], rtol=1e-13)
+    pfa = 2e-308
+    r = sf.so_cfar([v] * 3, 0, 1, pfa)
+    end, middle = (1 / pfa - 1) * v, (2 / pfa - 2) * v
+    np.testing.assert_allclose(r.thresholds, [end, middle, end], rtol=1e-13)
+
+
 def test_subnormal_power_is_compared_at_scale() -> None:
     # greatest-of at pfa 1/2: a = (sqrt 17 - 3)/2 = 0.56; smallest-of at pfa 32/41: a = 9/16; so
     # cell 2's threshold in units of 2^-1074 is 3.93 or 3.94, which would round to 4, its power

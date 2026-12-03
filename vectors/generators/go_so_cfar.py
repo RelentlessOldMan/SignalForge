@@ -69,20 +69,27 @@ def cfar(x, guard, train, pfa, greatest):
         else:
             means = (sum(left) / len(left), sum(right) / len(right))
             t = alphas[p, q] * (max(means) if greatest else min(means))
-        thresholds.append(float(t))
+        # past 2^1000 kept exact, to be scaled before it is rounded (ADR 0707)
+        thresholds.append(float(t) if t < 2**1000 else t)
         if y[n] > t:
             detections.append(n)
     return thresholds, detections
 
 
-def add(cid, x, guard, train, pfa, why, shift=0):
+def scaled(v, shift):
+    return math.ldexp(v, shift) if isinstance(v, float) else float(v * Fr(2) ** shift)
+
+
+def add(cid, x, guard, train, pfa, why, shift=0, ops=("go", "so")):
     out = {}
     for name, greatest in (("go", True), ("so", False)):
+        if name not in ops:
+            continue
         thresholds, detections = cfar(x, guard, train, pfa, greatest)
         cases.append({"id": f"{name}_cfar.{cid}", "op": f"{name}_cfar",
                       "args": {"power": [math.ldexp(v, shift) for v in x], "guard": guard,
                                "train": train, "pfa": pfa},
-                      "expected": {"thresholds": [math.ldexp(v, shift) for v in thresholds],
+                      "expected": {"thresholds": [scaled(v, shift) for v in thresholds],
                                    "detections": detections},
                       "tol": TOL, "source": why})
         out[name] = thresholds, detections
@@ -121,6 +128,15 @@ r = add("subnormal", [7.0, 7.0, 4.0, 7.0, 7.0], 0, 1, 0.5,
         "multiples of 2^-1074: greatest-of puts cell 2's threshold at (sqrt 17 - 3)/2 7 = 3.93, "
         "below its 4; unscaled it would round to 4 (ADR 0700)", shift=-1074)
 assert r["go"][1] == [1, 2, 3], r
+r = add("huge_multiplier", [1.875] * 3, 0, 1, 1e-308,
+        "1.875 x 2^-1000, one cell a side: greatest-of 2/((1 + a)(2 + a)) = pfa in the middle; "
+        "one side at the ends: 1/pfa - 1 = 1e308, past 2^1023, its threshold about 3.5e7 times "
+        "2^-1000 (ADR 0707)", shift=-1000, ops=("go",))
+assert abs(r["go"][0][0] / (Fr(10**308) - 1) / Fr(15, 8) - 1) < 1e-15, r
+r = add("huge_multiplier", [1.875] * 3, 0, 1, 2e-308,
+        "1.875 x 2^-1000, one cell a side: smallest-of 2/(2 + a) = pfa, a = 1e308 - 2, past "
+        "2^1023, in the middle; 1/pfa - 1 at the ends (ADR 0707)", shift=-1000, ops=("so",))
+assert abs(r["so"][0][1] / (2 / Fr(2e-308) - 2) / Fr(15, 8) - 1) < 1e-15, r
 
 
 def err(cid, why, **args):

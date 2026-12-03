@@ -2771,14 +2771,18 @@ def ca_cfar_2d(
     return CfarDetection2D(_cfar_scale_back(k, sums, e), detections)
 
 
+_DOUBLE_MAX = float(np.finfo(np.float64).max)
+
+
 def _cfar_bisect(over: Callable[[float], bool]) -> float:
     """The CFAR multiplier where ``over`` turns true, by bisection (conventions:
     Ordered-statistic CFAR)."""
     lo, hi = 0.0, 1.0
     while not over(hi):
-        lo, hi = hi, 2 * hi
-        if math.isinf(hi):
+        if hi == _DOUBLE_MAX:
             raise ValueError("pfa is too small: the threshold multiplier passes the doubles")
+        # past 2^1023 the last step is to the largest double (ADR 0707)
+        lo, hi = hi, min(2 * hi, _DOUBLE_MAX)
     while True:
         mid = lo + (hi - lo) / 2
         if mid <= lo or mid >= hi:
@@ -2807,17 +2811,19 @@ def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> 
     size = y.size
     target = -math.log(p)
     multipliers: dict[int, tuple[int, float]] = {}
-    thresholds = np.empty(size)
+    alphas = np.empty(size)
+    ordered = np.empty(size)
     for n in range(size):
         cells = np.concatenate((y[max(n - g - t, 0) : max(n - g, 0)], y[n + g + 1 : n + g + t + 1]))
         big_n = cells.size
         if big_n not in multipliers:
             k = -(-r * big_n // (2 * t))
             multipliers[big_n] = (k, _os_multiplier(big_n, k, target))
-        k, alpha = multipliers[big_n]
-        thresholds[n] = alpha * float(np.partition(cells, k - 1)[k - 1])
-    detections = np.flatnonzero(y > thresholds).astype(np.int64)
-    return CfarDetection(np.ldexp(thresholds, e), detections)
+        k, alphas[n] = multipliers[big_n]
+        ordered[n] = float(np.partition(cells, k - 1)[k - 1])
+    with np.errstate(over="ignore"):
+        detections = np.flatnonzero(y > alphas * ordered).astype(np.int64)
+    return CfarDetection(_cfar_scale_back(alphas, ordered, e), detections)
 
 
 def os_cfar_2d(
@@ -2841,7 +2847,8 @@ def os_cfar_2d(
     windows = np.lib.stride_tricks.sliding_window_view(padded, mask.shape)
     target = -math.log(p)
     multipliers: dict[int, tuple[int, float]] = {}
-    thresholds = np.empty((rows, cols))
+    alpha_map = np.empty((rows, cols))
+    kth = np.empty((rows, cols))
     for i in range(rows):
         cells = windows[i][:, mask]
         ordered = np.sort(cells, axis=1)
@@ -2854,9 +2861,11 @@ def os_cfar_2d(
                 k = -(-r * n // full)
                 multipliers[n] = (k, _os_multiplier(n, k, target))
             ks[counts == big_n], alphas[counts == big_n] = multipliers[n]
-        thresholds[i] = alphas * ordered[np.arange(cols), ks - 1]
-    detections = np.argwhere(y > thresholds).astype(np.int64).reshape(-1, 2)
-    return CfarDetection2D(np.ldexp(thresholds, e), detections)
+        alpha_map[i] = alphas
+        kth[i] = ordered[np.arange(cols), ks - 1]
+    with np.errstate(over="ignore"):
+        detections = np.argwhere(y > alpha_map * kth).astype(np.int64).reshape(-1, 2)
+    return CfarDetection2D(_cfar_scale_back(alpha_map, kth, e), detections)
 
 
 def _go_so_log_pfa(p: int, q: int, a: float, greatest: bool) -> float:
@@ -2905,7 +2914,8 @@ def _go_so_cfar(
     size = y.size
     log_pfa = math.log(p)
     multipliers: dict[tuple[int, int], float] = {}
-    thresholds = np.empty(size)
+    alphas = np.empty(size)
+    values = np.empty(size)
     for n in range(size):
         left = y[max(n - g - t, 0) : max(n - g, 0)]
         right = y[n + g + 1 : n + g + t + 1]
@@ -2920,13 +2930,15 @@ def _go_so_cfar(
                     ) from None
             else:
                 multipliers[key] = _go_so_multiplier(key[0], key[1], log_pfa, greatest)
+        alphas[n] = multipliers[key]
         if key[0] == 0:
-            thresholds[n] = multipliers[key] * (float(np.sum(left)) + float(np.sum(right)))
+            values[n] = float(np.sum(left)) + float(np.sum(right))
         else:
             means = (float(np.sum(left)) / left.size, float(np.sum(right)) / right.size)
-            thresholds[n] = multipliers[key] * (max(means) if greatest else min(means))
-    detections = np.flatnonzero(y > thresholds).astype(np.int64)
-    return CfarDetection(np.ldexp(thresholds, e), detections)
+            values[n] = max(means) if greatest else min(means)
+    with np.errstate(over="ignore"):
+        detections = np.flatnonzero(y > alphas * values).astype(np.int64)
+    return CfarDetection(_cfar_scale_back(alphas, values, e), detections)
 
 
 def go_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:

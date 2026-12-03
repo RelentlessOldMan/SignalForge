@@ -52,6 +52,19 @@ def test_scaled_power_scales_the_thresholds(shift: int) -> None:
     np.testing.assert_array_equal(scaled.detections, plain.detections)
 
 
+def test_multiplier_above_two_to_1023_in_a_scaled_down_record() -> None:
+    # one training cell at the ends: k = 1 and a = 1/pfa - 1 = 1e308, above 2^1023; two in the
+    # middle, k = 2: (a + 1)(a + 2) = 2/pfa; the thresholds a 1.9 * 2.0**-1000 fit the doubles
+    pfa = 1e-308
+    v = 1.9 * 2.0**-1000
+    r = sf.os_cfar([v] * 3, 0, 1, 2, pfa)
+    end = (1 / pfa - 1) * v
+    middle = (math.sqrt(2) / math.sqrt(pfa) - 1.5) * v  # the root, to 1e-154 relative
+    np.testing.assert_allclose(r.thresholds, [end, middle, end], rtol=1e-13)
+    r2 = sf.os_cfar_2d([[v] * 3], (0, 0), (0, 1), 2, pfa)
+    np.testing.assert_array_equal(r2.thresholds[0], r.thresholds)
+
+
 def test_subnormal_power_is_compared_at_scale() -> None:
     # pfa 1/2, N = 2, k = 2: a = (sqrt 17 - 3)/2 = 0.56, so cell 2's threshold in units of
     # 2^-1074 is 3.93, which would round to 4, its own power

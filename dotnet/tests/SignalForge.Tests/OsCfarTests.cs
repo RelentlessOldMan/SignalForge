@@ -73,6 +73,21 @@ public class OsCfarTests
     }
 
     [Fact]
+    public void MultiplierAboveTwoTo1023InAScaledDownRecord()
+    {
+        // one training cell at the ends: k = 1 and a = 1/pfa - 1 = 1e308, above 2^1023; two in the
+        // middle, k = 2: (a + 1)(a + 2) = 2/pfa; the thresholds a 1.9 2^-1000 fit the doubles
+        const double pfa = 1e-308;
+        double v = Math.ScaleB(1.9, -1000);
+        CfarDetection r = Dsp.OsCfar([v, v, v], 0, 1, 2, pfa);
+        double end = ((1 / pfa) - 1) * v, middle = ((Math.Sqrt(2) / Math.Sqrt(pfa)) - 1.5) * v; // the root, to 1e-154
+        double[] expected = [end, middle, end];
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(expected[i], r.Thresholds[i], expected[i] * 1e-13);
+        Assert.Equal(r.Thresholds, Dsp.OsCfar2D([[v, v, v]], (0, 0), (0, 1), 2, pfa).Thresholds[0]);
+    }
+
+    [Fact]
     public void SubnormalPowerIsComparedAtScale()
     {
         // pfa 1/2, N = 2, k = 2: a = (sqrt 17 - 3)/2 = 0.56, so cell 2's threshold in units of

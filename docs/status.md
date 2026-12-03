@@ -5,8 +5,6 @@ Updated with every chunk of work. Dates are absolute.
 ## Next
 
 1. **Re-review leads, ADRs 0697–0705** (2026-12-02; confirm with a probe, test first):
-   - OS, GO and SO CFAR reject an `α` above `2^1023` that fits the doubles (`CfarBisect`'s
-     `hi` doubles to `+∞`): `os_cfar_2d([[1.9·2^−1000] × 3], (0, 0), (0, 1), 1, 1e−308)` raises.
    - `ca_cfar_2d` sums with `sliding_window_view(...).sum`, so one row differs from `ca_cfar`
      at the ulp level (3 of 20 cells at `train` 20), though ADR 0704 says "exactly".
    - Two spectral flatness vectors (`subnormal_geometric_mean`, `geometric_mean_past_exp`) use
@@ -5481,6 +5479,16 @@ Updated with every chunk of work. Dates are absolute.
   languages, 2 vectors. Found by the re-review of ADRs 0697–0705, as were the next two leads.
   Python 14117 passed, 2 skipped; .NET 12160 passed; conformance 8913/8913 in both. Version
   2026.12.2.27.
+- 2026-12-02: CFAR multipliers up to the largest double (ADR 0707): the multiplier bisection
+  of `os_cfar`, `os_cfar_2d`, `go_cfar` and `so_cfar` doubled `hi` from
+  `2^1023` to `+∞` and called that "passes the doubles", so `os_cfar([v] × 3, 0, 1, 2, 1e−308)`
+  raised though its `α = 1e308` fits; its last step is now to the largest double. Those four now
+  scale their thresholds back as `ca_cfar` does (ADR 0706): `go_cfar` at `1e−308` on a record
+  near `2^−1000` gave `+∞` at its ends, which ADR 0706 wrongly said could not happen (corrected
+  there). Bit for bit as before wherever `α·x` is normal. Tests and mutants in both languages, 3
+  vectors from closed forms; the generators scale thresholds past `2^1000` before rounding.
+  Python 14122 passed, 2 skipped; .NET 12165 passed; conformance 8916/8916 in both. Version
+  2026.12.2.28.
 
 ## Not built
 

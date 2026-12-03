@@ -23,6 +23,8 @@ doubles, `k·S` passed `2^1024` at that scale although `k·S·2^e` is small:
 - Greatest-of and smallest-of CFAR multiply the same way, but cannot reach this yet: a one-cell
   side needs `pfa < 2^−1023`, where the two-sided middle cells' multiplier passes `2^1023` and is
   rejected first. Ordered-statistic CFAR's `α` is at most `2^1023` and its cell below 2.
+  (Wrong for greatest-of, whose middle `α` there is only about `1.4e154`: its ends reached this
+  and gave `+∞`. ADR 0707 applies the same scaling back to all of them.)
 
 ## Consequences
 

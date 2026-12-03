@@ -132,6 +132,25 @@ public class GoSoCfarTests
     }
 
     [Fact]
+    public void HugeMultipliersInAScaledDownRecord()
+    {
+        // one cell a side: greatest-of's a solves 2/((1 + a)(2 + a)) = pfa, smallest-of's 2/(2 + a) =
+        // pfa, above 2^1023 at pfa 2e-308; the ends, one-sided, take 1/pfa - 1 as cell-averaging
+        // CFAR, which times 1.9 passes 2^1024 at the record's scale; the thresholds fit the doubles
+        double v = Math.ScaleB(1.9, -1000);
+        double pfa = 1e-308;
+        CfarDetection r = Dsp.GoCfar([v, v, v], 0, 1, pfa);
+        double[] expected = [((1 / pfa) - 1) * v, ((Math.Sqrt(2) / Math.Sqrt(pfa)) - 1.5) * v, ((1 / pfa) - 1) * v];
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(expected[i], r.Thresholds[i], expected[i] * 1e-13);
+        pfa = 2e-308;
+        r = Dsp.SoCfar([v, v, v], 0, 1, pfa);
+        expected = [((1 / pfa) - 1) * v, ((2 / pfa) - 2) * v, ((1 / pfa) - 1) * v];
+        for (int i = 0; i < 3; i++)
+            Assert.Equal(expected[i], r.Thresholds[i], expected[i] * 1e-13);
+    }
+
+    [Fact]
     public void SubnormalPowerIsComparedAtScale()
     {
         // greatest-of at pfa 1/2: a = (sqrt 17 - 3)/2 = 0.56; smallest-of at pfa 32/41: a = 9/16; so

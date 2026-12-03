@@ -55,10 +55,15 @@ def cfar(x, guard, train, rank, pfa):
         if big_n not in alphas:
             alphas[big_n] = multiplier(big_n, k, pfa)
         t = alphas[big_n] * sorted(cells)[k - 1]
-        thresholds.append(float(t))
+        # past 2^1000 kept exact, to be scaled before it is rounded (ADR 0707)
+        thresholds.append(float(t) if t < 2**1000 else t)
         if q[n] > t:
             detections.append(n)
     return thresholds, detections
+
+
+def scaled(v, shift):
+    return math.ldexp(v, shift) if isinstance(v, float) else float(v * Fr(2) ** shift)
 
 
 def add(cid, x, guard, train, rank, pfa, why, shift=0):
@@ -75,7 +80,7 @@ def add(cid, x, guard, train, rank, pfa, why, shift=0):
                 "pfa": pfa,
             },
             "expected": {
-                "thresholds": [math.ldexp(v, shift) for v in thresholds],
+                "thresholds": [scaled(v, shift) for v in thresholds],
                 "detections": detections,
             },
             "tol": TOL,
@@ -157,6 +162,18 @@ t, d = add(
     shift=-1074,
 )
 assert d == [1, 2, 3], d
+t, d = add(
+    "huge_multiplier",
+    [1.875] * 3,
+    0,
+    1,
+    2,
+    1e-308,
+    "1.875 x 2^-1000; N = 1, k = 1 at the ends: a = 1/pfa - 1 = 1e308, past 2^1023; N = 2, "
+    "k = 2 in the middle: (1 + a)(2 + a) = 2/pfa (ADR 0707)",
+    shift=-1000,
+)
+assert abs(t[0] / (1 / Fr(1e-308) - 1) / Fr(15, 8) - 1) < 1e-15, t
 
 
 def err(cid, why, **args):

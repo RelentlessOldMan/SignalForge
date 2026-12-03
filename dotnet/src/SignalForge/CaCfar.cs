@@ -99,10 +99,9 @@ public static partial class Dsp
                 multipliers[count] = m;
             }
             cells.Sort();
-            double threshold = m.Alpha * cells[m.K - 1];
-            if (y[n] > threshold)
+            if (y[n] > m.Alpha * cells[m.K - 1])
                 detections.Add(n);
-            thresholds[n] = Math.ScaleB(threshold, exponent);
+            thresholds[n] = CfarScaleBack(m.Alpha, cells[m.K - 1], exponent);
         }
         return new CfarDetection(thresholds, [.. detections]);
     }
@@ -114,10 +113,10 @@ public static partial class Dsp
         double lo = 0, hi = 1;
         while (!over(hi))
         {
+            if (hi == double.MaxValue)
+                return double.PositiveInfinity;
             lo = hi;
-            hi *= 2;
-            if (double.IsInfinity(hi))
-                return hi;
+            hi = Math.Min(2 * hi, double.MaxValue); // past 2^1023 the last step is to the largest double (ADR 0707)
         }
         while (true)
         {
@@ -204,19 +203,19 @@ public static partial class Dsp
                     throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
                 multipliers[key] = alpha;
             }
-            double threshold;
+            double value;
             if (key.Item1 == 0)
             {
-                threshold = alpha * (left + right);
+                value = left + right;
             }
             else
             {
                 double leftMean = left / p, rightMean = right / q;
-                threshold = alpha * (greatest ? Math.Max(leftMean, rightMean) : Math.Min(leftMean, rightMean));
+                value = greatest ? Math.Max(leftMean, rightMean) : Math.Min(leftMean, rightMean);
             }
-            if (y[n] > threshold)
+            if (y[n] > alpha * value)
                 detections.Add(n);
-            thresholds[n] = Math.ScaleB(threshold, exponent);
+            thresholds[n] = CfarScaleBack(alpha, value, exponent);
         }
         return new CfarDetection(thresholds, [.. detections]);
     }
@@ -491,10 +490,9 @@ public static partial class Dsp
                     multipliers[count] = m;
                 }
                 cells.Sort();
-                double threshold = m.Alpha * cells[m.K - 1];
-                if (y[r][c] > threshold)
+                if (y[r][c] > m.Alpha * cells[m.K - 1])
                     detections.Add((r, c));
-                thresholds[r][c] = Math.ScaleB(threshold, exponent);
+                thresholds[r][c] = CfarScaleBack(m.Alpha, cells[m.K - 1], exponent);
             }
         }
         return new CfarDetection2D(thresholds, [.. detections]);
