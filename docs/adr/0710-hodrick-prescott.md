@@ -43,6 +43,12 @@ That matrix's entries grow with `λ`, and its condition number with `λ·n⁴`. 
 - **Accuracy.** Against exact rational solves of the textbook system, at `n = 30`, the error
   stays near `10⁻¹⁴` from `λ = 10⁻³` up to `10¹²`. At `λ = 10⁸` and `n = 30`, a dense solve of the
   textbook system was off by `1.5·10⁻⁸`.
+- **Limitation: the error grows with `n` at large `λ`.** The solved matrix `I/λ + D₂D₂ᵀ` has a
+  condition number near `min(16λ, n⁴)`, so the absolute error grows like that times the rounding
+  unit and the samples' size. Against exact solves (samples of size about 1): `5.5·10⁻¹⁴` at
+  `n = 200`, `λ = 1600`; `2.2·10⁻¹⁰` at `n = 200`, `λ = 10⁸`; `2.1·10⁻⁹` at `n = 400`,
+  `λ = 10¹²`. The textbook system's condition number is near `16λ` at every `n`, so it is never
+  better. A backward-stable least-squares solve of `[I; √λD₂]` was not tried.
 - **Linearity.** The trend sums like the samples, and a straight line passes through unchanged,
   because `D₂` removes both. Scaling the samples by a power of 2 scales the trend exactly, except
   where the result is subnormal.

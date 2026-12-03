@@ -5616,9 +5616,18 @@ Updated with every chunk of work. Dates are absolute.
   caught in both languages.
   Python 15139 passed, 2 skipped; .NET 12224 passed; conformance 8951/8951 in both. Version
   2026.12.3.16.
+- 2026-12-03: Hodrick–Prescott accuracy recorded (ADR 0710, re-review): against exact solves the
+  error grows with `n` at large `λ`, about `2·10⁻¹⁰` at `n = 200`, `λ = 10⁸` and `2·10⁻⁹` at
+  `n = 400`, `λ = 10¹²`, since the solved matrix's condition is near `min(16λ, n⁴)`. Recorded as
+  a limitation; the ADR had quoted only `n = 30`. Docs only.
+  Python 15139 passed, 2 skipped; .NET 12224 passed; conformance 8951/8951 in both. Version
+  2026.12.3.17.
 
 ## Not built
 
+- Hodrick–Prescott accuracy at long lengths and large `λ` (ADR 0710): the error grows like the
+  rounding unit times `min(16λ, n⁴)`, about `2·10⁻⁹` at `n = 400`, `λ = 10¹²`. A backward-stable
+  least-squares solve of `[I; √λD₂]` was not tried.
 - Python CFAR multiplier cost: each distinct pair of side lengths (`go_cfar`, `so_cfar`) or
   training count (`os_cfar`, `os_cfar_2d`) costs a bisection of about 57 steps over `O(train)`
   terms added in order, so Python takes 4 s for `go_cfar` and `so_cfar` at train 200 on 2000
