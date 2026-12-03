@@ -2605,7 +2605,19 @@ def hampel_filter(samples: ArrayLike, length: int, threshold: float = 3.0) -> ND
 
 def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64]:
     """Hodrick-Prescott trend: the ``t`` minimising ``sum (x - t)^2 + smoothing sum (D2 t)^2``,
-    ``D2`` the second difference (conventions: Hodrick-Prescott filter; ADR 0710)."""
+    ``D2`` the second difference (conventions: Hodrick-Prescott filter; ADR 0710). The
+    Whittaker-Eilers smoother of order 2 (ADR 0715)."""
+    return whittaker_eilers(samples, smoothing, order=2)
+
+
+def whittaker_eilers(
+    samples: ArrayLike, smoothing: float, *, order: int = 2
+) -> NDArray[np.float64]:
+    """Whittaker-Eilers smoother: the ``t`` minimising ``sum (x - t)^2 + smoothing sum (Dd t)^2``,
+    ``Dd`` the difference of order ``order`` (conventions: Whittaker-Eilers smoother; ADR 0715)."""
+    d = count(order, "order")
+    if not 1 <= d <= 6:
+        raise ValueError("order must be from 1 to 6")
     lam = real(smoothing, "smoothing")
     if lam < 0:
         raise ValueError("smoothing must be at least 0")
@@ -2617,52 +2629,59 @@ def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
     peak = float(np.max(np.abs(x)))
-    if x.size < 3 or lam == 0 or peak == 0:
+    n = x.size
+    if n <= d or lam == 0 or peak == 0:
         return np.array(x, dtype=np.float64)
-    # at a power-of-2 scale near 1, so the second differences cannot overflow
+    # at a power-of-2 scale near 1, so the differences cannot overflow
     e = math.frexp(peak)[1]
-    y = np.ldexp(x, -e)
-    # the cycle is D2^T (I/lam + D2 D2^T)^-1 D2 y; for lam <= 1 the inverse is
-    # lam (I + lam D2 D2^T)^-1, so the matrix entries stay below 7 either way
+    y = np.ldexp(x, -e).tolist()
+    # the difference coefficients, and the band of Dd Dd^T: (-1)^k C(2d, d + k)
+    diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
+    band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
+    # the cycle is Dd^T (I/lam + Dd Dd^T)^-1 Dd y; for lam <= 1 the inverse is
+    # lam (I + lam Dd Dd^T)^-1, so no lam multiplies the samples
     a, b = (1.0, lam) if lam <= 1 else (1.0 / lam, 1.0)
-    m = x.size - 2
-    r = (y[:-2] - 2.0 * y[1:-1] + y[2:]).tolist()
-    d0, e1, e2 = a + 6.0 * b, -4.0 * b, b
-    # LDL^T of the pentadiagonal matrix: l1[i] = L[i, i-1], l2[i] = L[i, i-2]
+    m = n - d
+    m0 = a + band[0] * b
+    off = [band[q] * b for q in range(d + 1)]
+    # banded LDL^T: low[i][q] = L[i, i - q]; sums run from the nearest term outwards
     dd = [0.0] * m
-    l1 = [0.0] * m
-    l2 = [0.0] * m
+    low = [[0.0] * (d + 1) for _ in range(m)]
     for i in range(m):
-        if i >= 2:
-            l2[i] = e2 / dd[i - 2]
-            l1[i] = (e1 - l2[i] * l1[i - 1] * dd[i - 2]) / dd[i - 1]
-            dd[i] = d0 - l1[i] * l1[i] * dd[i - 1] - l2[i] * l2[i] * dd[i - 2]
-        elif i == 1:
-            l1[i] = e1 / dd[0]
-            dd[i] = d0 - l1[i] * l1[i] * dd[0]
-        else:
-            dd[i] = d0
+        for q in range(min(i, d), 0, -1):
+            j = i - q
+            v = off[q]
+            for k in range(j - 1, max(i - d, 0) - 1, -1):
+                v -= low[i][i - k] * low[j][j - k] * dd[k]
+            low[i][q] = v / dd[j]
+        v = m0
+        for k in range(i - 1, max(i - d, 0) - 1, -1):
+            v -= low[i][i - k] * low[i][i - k] * dd[k]
+        dd[i] = v
     w = [0.0] * m
     for i in range(m):
-        v = r[i]
-        if i >= 1:
-            v -= l1[i] * w[i - 1]
-        if i >= 2:
-            v -= l2[i] * w[i - 2]
+        v = diff[0] * y[i]
+        for j in range(1, d + 1):
+            v += diff[j] * y[i + j]
+        for k in range(i - 1, max(i - d, 0) - 1, -1):
+            v -= low[i][i - k] * w[k]
         w[i] = v
     z = [0.0] * m
     for i in range(m - 1, -1, -1):
         v = w[i] / dd[i]
-        if i + 1 < m:
-            v -= l1[i + 1] * z[i + 1]
-        if i + 2 < m:
-            v -= l2[i + 2] * z[i + 2]
+        for k in range(i + 1, min(i + d, m - 1) + 1):
+            v -= low[k][k - i] * z[k]
         z[i] = v
-    zz = np.array([0.0, 0.0, *z, 0.0, 0.0])
     if lam <= 1:
-        zz *= lam
-    cycle = zz[2:] - 2.0 * zz[1:-1] + zz[:-2]
-    return np.asarray(np.ldexp(y - cycle, e), dtype=np.float64)
+        z = [v * lam for v in z]
+    zz = [0.0] * d + z + [0.0] * d
+    t = [0.0] * n
+    for i in range(n):
+        c = diff[0] * zz[i + d]
+        for j in range(1, d + 1):
+            c += diff[j] * zz[i + d - j]
+        t[i] = y[i] - c
+    return np.asarray(np.ldexp(np.array(t), e), dtype=np.float64)
 
 
 def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.float64]:

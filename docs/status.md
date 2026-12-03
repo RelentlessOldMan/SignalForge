@@ -82,6 +82,8 @@ Updated with every chunk of work. Dates are absolute.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
+   - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, no
+     weights. Weights (gaps) and a smoothing chosen by cross-validation are not.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels.
@@ -5674,9 +5676,21 @@ Updated with every chunk of work. Dates are absolute.
   after a vector was added for it).
   Python 15309 passed, 2 skipped; .NET 12336 passed; conformance 9035/9035 in both. Version
   2026.12.3.24.
+- 2026-12-03: Whittaker–Eilers smoother (ADR 0715): `whittaker_eilers(samples, smoothing, *,
+  order=2)` in `dsp` (C# `Dsp.WhittakerEilers`), the trend minimising
+  `Σ (x − t)² + λ Σ (D_d t)²` for difference orders 1 to 6, by ADR 0710's cycle form with a banded
+  `LDLᵀ` of `d` subdiagonals. `hodrick_prescott` now calls it at order 2; 300 random cases were
+  the same to the bit before and after. Orders above 6 are refused: at order 8 and `λ = 10⁸` the
+  error was `4·10⁻⁶`. 22 vectors from exact rational solves of `(I + λD_dᵀD_d)t = x`, one checked
+  by hand. Mutants: 10 of 11 killed in each language; the survivor (`n < d` for `n ≤ d`) is
+  equivalent, since `n = d` leaves no difference rows.
+  Python 15384 passed, 2 skipped; .NET 12376 passed; conformance 9057/9057 in both. Version
+  2026.12.3.25.
 
 ## Not built
 
+- Whittaker–Eilers orders above 6 (ADR 0715): the band of `D_dD_dᵀ` grows like `4^d`, and at
+  order 8 and `λ = 10⁸` the trend was off by `4·10⁻⁶`, so orders above 6 are refused.
 - Hodrick–Prescott accuracy at long lengths and large `λ` (ADR 0710): the error grows like the
   rounding unit times `min(16λ, n⁴)`, about `2·10⁻⁹` at `n = 400`, `λ = 10¹²`. A backward-stable
   least-squares solve of `[I; √λD₂]` was not tried.

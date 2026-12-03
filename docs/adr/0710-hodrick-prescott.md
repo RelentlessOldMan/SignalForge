@@ -56,3 +56,6 @@ That matrix's entries grow with `λ`, and its condition number with `λ·n⁴`. 
   arithmetic, independently of the library's cycle form. One case is checked by hand:
   `x = (0, 1, 0)` and `λ = 1` give `t = (2, 3, 2)/7`.
 - **Cost.** The factorisation is `O(n)`, as a Python loop in Python.
+- **Shared code (ADR 0715).** Since the Whittaker–Eilers smoother, `hodrick_prescott` is that
+  smoother at order 2. The general code adds the same terms in the same order, so the trend did
+  not change: 300 random cases before and after were the same to the bit.

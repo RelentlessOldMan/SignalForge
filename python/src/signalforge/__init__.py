@@ -197,6 +197,7 @@ from .dsp import (
     vibrato,
     vocoder,
     wavefold,
+    whittaker_eilers,
     zero_phase_filter,
 )
 from .files import (
@@ -835,7 +836,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.24"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.25"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1633,6 +1634,7 @@ __all__ = [
     "welch_dof",
     "welch_psd",
     "whittaker_beta",
+    "whittaker_eilers",
     "williams_beta",
     "wilson_shmida_beta",
     "window",

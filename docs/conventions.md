@@ -3845,7 +3845,15 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   return the samples. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`) as
   `t = y − D₂ᵀz`, with `(I/λ + D₂D₂ᵀ)z = D₂y` for `λ > 1`, or `(I + λD₂D₂ᵀ)z = D₂y` and then `λz`
   for `λ ≤ 1`, by banded `LDLᵀ`. Rules: finite `smoothing ≥ 0`; samples real, finite,
-  non-empty. **(implemented)**
+  non-empty. Computed as the Whittaker–Eilers smoother of order 2. **(implemented)**
+- **Whittaker–Eilers smoother** (`whittaker_eilers(samples, smoothing, *, order=2)`, C#
+  `Dsp.WhittakerEilers`, [ADR 0715](adr/0715-whittaker-eilers.md)): the trend `t` minimising
+  `Σ (x[i] − t[i])² + λ Σ ((D_d t)[i])²`, `λ = smoothing`, `D_d` the `(n − d) × n` difference of
+  order `d = order` with rows `(−1)^(d−j) C(d, j)`, `j = 0, …, d`; so `(I + λD_dᵀD_d)t = x`.
+  `n ≤ d`, `λ = 0` or all-zero samples return the samples. Computed as the Hodrick–Prescott
+  filter is, with `D_d` for `D₂`: `D_dD_dᵀ` is banded Toeplitz with entries `(−1)^k C(2d, d + k)`,
+  factored by banded `LDLᵀ` with `d` subdiagonals. Rules: integer `1 ≤ order ≤ 6`; finite
+  `smoothing ≥ 0`; samples real, finite, non-empty. **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
   [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
   `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from
