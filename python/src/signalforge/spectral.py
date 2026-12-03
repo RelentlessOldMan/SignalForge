@@ -3266,6 +3266,60 @@ def exponential_amplitudes(
         return np.asarray(np.ldexp(a.real, e) + 1j * np.ldexp(a.imag, e), dtype=np.complex128)
 
 
+@dataclass(frozen=True)
+class PronyModel:
+    """A sum of complex exponentials ``x[n] = sum_k amplitudes[k] * poles[k] ** n``."""
+
+    poles: NDArray[np.complex128]
+    amplitudes: NDArray[np.complex128]
+
+
+def _qr_least_squares(a: NDArray[np.complex128], b: NDArray[np.complex128]) -> NDArray[Any]:
+    """The least-squares solution of ``a @ x = b`` by Householder QR (ADR 0711)."""
+    q, r = np.linalg.qr(a)
+    if np.any(np.diag(r) == 0):
+        raise ValueError("the samples do not determine the model (ADR 0711)")
+    return np.asarray(np.linalg.solve(r, q.conj().T @ b))
+
+
+def prony(samples: ArrayLike, order: int) -> PronyModel:
+    """The ``order`` poles and complex amplitudes of the sum of exponentials that fits the
+    samples, by least-squares linear prediction (conventions: Prony's method; ADR 0711)."""
+    x = _vector(samples, "samples")
+    p = count(order, "order")
+    if p < 1:
+        raise ValueError("order must be at least 1")
+    if x.size < 2 * p:
+        raise ValueError("there must be at least 2 * order samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    z = np.asarray(x, dtype=np.complex128)
+    top = float(max(np.max(np.abs(z.real)), np.max(np.abs(z.imag))))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    z = np.ldexp(z.real, -e) + 1j * np.ldexp(z.imag, -e)
+    n = z.size
+    # row n - p holds x[n - 1], ..., x[n - p]; the prediction is x[n] + sum a_k x[n - k] = 0
+    lagged = np.stack([z[p - k : n - k] for k in range(1, p + 1)], axis=1)
+    a = _qr_least_squares(lagged, -z[p:])
+    comp = np.zeros((p, p), dtype=np.complex128)
+    comp[0, :] = -a
+    comp[np.arange(1, p), np.arange(p - 1)] = 1.0
+    poles = np.linalg.eigvals(comp).astype(np.complex128)
+    if not np.iscomplexobj(x):
+        # Real samples: within rounding of the real axis is real, as for ESPRIT (ADR 0670).
+        poles = np.where(np.abs(poles.imag) <= 2.0**-30 * np.abs(poles), poles.real + 0j, poles)
+    angle = np.arctan2(poles.imag, poles.real)
+    angle[angle == -math.pi] = math.pi
+    poles = poles[np.lexsort((np.abs(poles), angle))]
+    powers = np.ones((n, p), dtype=np.complex128)
+    for i in range(1, n):
+        powers[i] = powers[i - 1] * poles
+    h = _qr_least_squares(powers, z)
+    with np.errstate(over="ignore"):
+        amps = np.ldexp(h.real, e) + 1j * np.ldexp(h.imag, e)
+    return PronyModel(poles, np.asarray(amps, dtype=np.complex128))
+
+
 def sliding_dft(samples: ArrayLike, length: int, k: int) -> NDArray[np.complex128]:
     """DFT bin ``k`` of the ``length`` samples ending at each sample, zeros before the start, by
     the sliding-DFT recursion (conventions: Sliding DFT; ADR 0231)."""

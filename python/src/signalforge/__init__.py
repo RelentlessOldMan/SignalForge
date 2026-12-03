@@ -648,6 +648,7 @@ from .spectral import (
     OccupiedBandwidth,
     PeakEstimate,
     PeakWidth,
+    PronyModel,
     SignalCountSelection,
     SpectralContrast,
     SpectralCrest,
@@ -725,6 +726,7 @@ from .spectral import (
     occupied_bandwidth,
     odd_even_ratio,
     peak_widths,
+    prony,
     psd_confidence_interval,
     real_cepstrum,
     root_music_frequencies,
@@ -829,7 +831,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.17"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.18"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -886,6 +888,7 @@ __all__ = [
     "PhaseNoiseSpurs",
     "PowerCcdf",
     "PowerStats",
+    "PronyModel",
     "QpskLinkConfig",
     "QpskLinkReport",
     "RecurrenceQuantification",
@@ -1416,6 +1419,7 @@ __all__ = [
     "power_stats",
     "prbs",
     "prevalence_threshold",
+    "prony",
     "psd_confidence_interval",
     "psk8_ber_theory",
     "psk8_block_phases",

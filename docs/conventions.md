@@ -2190,6 +2190,27 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   rounding of an alias of each other, or otherwise so close that the fit is ill-conditioned
   (closer than about `fs/N`, the results then disagree in proportion to the condition number),
   and amplitudes that overflow when multiplied back. **(implemented)**
+- **Prony's method** ([ADR 0711](adr/0711-prony.md); `prony(samples, order)`, C# `Spectral.Prony`,
+  result `PronyModel(poles, amplitudes)`): the model `x[n] ≈ Σ_k h_k z_k^n`, `n = 0 … N−1`, with
+  `p = order` poles `z_k` and complex amplitudes `h_k`. The samples, real or complex, are first
+  divided by `2^e`, `e` the exponent of the largest real or imaginary part (as for exponential
+  amplitudes). The prediction coefficients `a_1 … a_p` minimize
+  `Σ_{n=p}^{N−1} |x[n] + Σ_{k=1}^{p} a_k x[n−k]|²` (forward covariance method, no windowing).
+  The poles are the eigenvalues of the companion matrix with first row `−a_1 … −a_p` and ones on
+  the subdiagonal, the roots of `z^p + a_1 z^(p−1) + … + a_p`. Real samples: a pole within
+  `2^−30·|z|` of the real axis is real. Order: ascending angle `atan2(Im z, Re z)` in `(−π, π]`
+  (`−π` reported as `π`), ties by ascending `|z|`. The amplitudes minimize
+  `Σ_{n=0}^{N−1} |x[n] − Σ_k h_k z_k^n|²`, `z^n` by repeated multiplication from `z^0 = 1`, and
+  are multiplied back by `2^e`; complex for real samples too (a real damped cosine is two
+  conjugate poles with conjugate amplitudes). Both least-squares problems are solved by
+  Householder QR; an exactly 0 diagonal entry of `R` (all-zero samples, for one) is
+  `invalid_argument`. Finite samples, at least `2p`; `order` an integer `≥ 1`. For noise-free
+  `x[n] = Σ_{k=1}^{p} h_k z_k^n` with distinct nonzero `z_k` and nonzero `h_k`, the poles and
+  amplitudes are recovered up to rounding. Not specified: samples with fewer than `p` modes or
+  with noise (the prediction is then rank-deficient or ill-conditioned, and the extra poles
+  arbitrary), repeated or nearly equal poles, which side of `π` a complex sample's pole within
+  rounding of the negative real axis falls, the order of poles whose angles tie within rounding,
+  and powers `z^n` or amplitudes that overflow. **(implemented)**
 - **Capon spectrum** ([ADR 0678](adr/0678-capon-spectrum.md); `capon_spectrum(samples,
   sample_rate, frequencies, order, *, forward_backward=False)`, C# `Spectral.CaponSpectrum`):
   the minimum-variance (Capon) power estimate `1 / (e(f)ᴴ R̂⁻¹ e(f))`, `R̂` the mean snapshot

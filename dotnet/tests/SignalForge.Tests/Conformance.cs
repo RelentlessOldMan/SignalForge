@@ -695,6 +695,9 @@ public static class Conformance
                 ? Bind((exa, a.D("sample_rate"), Reals(a.Get("frequencies"))), t => Spectral.ExponentialAmplitudes(t.Item1, t.Item2, t.Item3))
                 : Bind((Reals(a.Get("samples")), a.D("sample_rate"), Reals(a.Get("frequencies"))),
                     t => Spectral.ExponentialAmplitudes(t.Item1, t.Item2, t.Item3)),
+            "prony" => a.Get("samples") is Complex[] pry
+                ? Bind((pry, a.I("order")), t => Spectral.Prony(t.Item1, t.Item2))
+                : Bind((Reals(a.Get("samples")), a.I("order")), t => Spectral.Prony(t.Item1, t.Item2)),
             "capon_spectrum" => a.Get("samples") is Complex[] cap
                 ? Bind((cap, a.D("sample_rate"), Reals(a.Get("frequencies")), a.I("order"), a.Flag("forward_backward", false)),
                     t => Spectral.CaponSpectrum(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5))

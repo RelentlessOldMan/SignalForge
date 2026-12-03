@@ -80,7 +80,8 @@ Updated with every chunk of work. Dates are absolute.
      0699, 0700), and 2-D cell-averaging and ordered-statistic CFAR (ADRs 0704, 0705). 2-D
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
-   - The Hodrick–Prescott trend is built (ADR 0710).
+   - The Hodrick–Prescott trend is built (ADR 0710), and Prony's method (ADR 0711). A
+     total-least-squares or matrix-pencil Prony, for noisy data, is not.
 
 ## Built
 
@@ -5622,6 +5623,15 @@ Updated with every chunk of work. Dates are absolute.
   a limitation; the ADR had quoted only `n = 30`. Docs only.
   Python 15139 passed, 2 skipped; .NET 12224 passed; conformance 8951/8951 in both. Version
   2026.12.3.17.
+- 2026-12-03: Prony's method (ADR 0711): `prony(samples, order)` in `spectral` and
+  `Spectral.Prony`, returning `PronyModel(poles, amplitudes)`; forward least-squares linear
+  prediction, poles from the companion matrix, amplitudes by a Vandermonde least-squares fit,
+  both by Householder QR, ordered by angle then magnitude; 18 vectors from exact rational sums of
+  chosen modes, one checked by hand. Mutants caught: Python 4 of 6, C# 4 of 4. Survivors: the
+  `−π` rule (no multi-pole case found that lands on `−π`) and Python's zero-pivot check (NumPy
+  raises its `ValueError` subclass anyway). Not built: a noise-robust variant.
+  Python 15181 passed, 2 skipped; .NET 12248 passed; conformance 8969/8969 in both. Version
+  2026.12.3.18.
 
 ## Not built
 
