@@ -153,13 +153,16 @@ err("weights_nan", "a NaN weight", samples=ok, smoothing=1.0, order=1,
     weights=[1.0, "nan", 1.0, 1.0])
 err("too_few_weights", "fewer weights above 0 than the order: the trend is not unique",
     samples=ok, smoothing=1.0, order=2, weights=[0.0, 0.0, 3.0, 0.0])
-err("weights_too_large", "w/lam about 2^2097: sqrt(w/lam) above 2^1000 (ADR 0721)",
+err("weights_too_large", "w/lam about 2^2097: sqrt(w/lam) above 2^1001 (ADR 0721)",
     samples=ok, smoothing=5e-324, order=1, weights=[1e308] * 4)
+err("trend_too_large", "the line through (0, 0) and (1, 1e308), to which lam/w = 1e300 holds "
+    "the trend, is 2e308 at k = 2, past the largest double (ADR 0723)",
+    samples=[0.0, 1e308, 5.0, 5.0], smoothing=1e300, order=2, weights=[1.0, 1.0, 0.0, 0.0])
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers",
        "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; "
-                      "ADRs 0715, 0720, 0721).",
+                      "ADRs 0715, 0720, 0721, 0723).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "whittaker_eilers.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

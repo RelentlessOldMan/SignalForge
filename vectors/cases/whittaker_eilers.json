@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "suite": "whittaker_eilers",
-  "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; ADRs 0715, 0720, 0721).",
+  "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; ADRs 0715, 0720, 0721, 0723).",
   "cases": [
     {"id": "whittaker_eilers.hand_two", "op": "whittaker_eilers", "args": {"samples": [0.0, 1.0], "smoothing": 1.0, "order": 1}, "expected": [0.3333333333333333, 0.6666666666666666], "tol": {"abs": 1e-12, "rel": 1e-10}, "source": "hand derivation above: (1/3, 2/3)"},
     {"id": "whittaker_eilers.default_order", "op": "whittaker_eilers", "args": {"samples": [0.5, 1.25, -0.75, 2.0, 1.5, 0.25, -1.0, 0.75, 1.75, -0.5, 0.0, 1.0], "smoothing": 1600.0}, "expected": [0.7308835869649132, 0.7005705115368057, 0.6701131338668451, 0.6397105451434678, 0.6086742658464436, 0.5771659973648273, 0.54590451967152, 0.5154041339910695, 0.48521295122322916, 0.4550257046840077, 0.42532761959489956, 0.39600703011197136], "tol": {"abs": 1e-12, "rel": 1e-10}, "source": "order omitted: 2, the Hodrick-Prescott trend, exact"},
@@ -39,6 +39,7 @@
     {"id": "whittaker_eilers.weights_negative", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 1, "weights": [1.0, -1.0, 1.0, 1.0]}, "error": "invalid_argument", "source": "a weight below 0"},
     {"id": "whittaker_eilers.weights_nan", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 1, "weights": [1.0, "nan", 1.0, 1.0]}, "error": "invalid_argument", "source": "a NaN weight"},
     {"id": "whittaker_eilers.too_few_weights", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 2, "weights": [0.0, 0.0, 3.0, 0.0]}, "error": "invalid_argument", "source": "fewer weights above 0 than the order: the trend is not unique"},
-    {"id": "whittaker_eilers.weights_too_large", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 5e-324, "order": 1, "weights": [1e+308, 1e+308, 1e+308, 1e+308]}, "error": "invalid_argument", "source": "w/lam about 2^2097: sqrt(w/lam) above 2^1000 (ADR 0721)"}
+    {"id": "whittaker_eilers.weights_too_large", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 5e-324, "order": 1, "weights": [1e+308, 1e+308, 1e+308, 1e+308]}, "error": "invalid_argument", "source": "w/lam about 2^2097: sqrt(w/lam) above 2^1001 (ADR 0721)"},
+    {"id": "whittaker_eilers.trend_too_large", "op": "whittaker_eilers", "args": {"samples": [0.0, 1e+308, 5.0, 5.0], "smoothing": 1e+300, "order": 2, "weights": [1.0, 1.0, 0.0, 0.0]}, "error": "invalid_argument", "source": "the line through (0, 0) and (1, 1e308), to which lam/w = 1e300 holds the trend, is 2e308 at k = 2, past the largest double (ADR 0723)"}
   ]
 }

@@ -179,12 +179,43 @@ public class WhittakerEilersTests
     }
 
     [Fact]
+    public void WeightedCostIsLinearInTheLength()
+    {
+        // each row is rotated through at most d + 1 columns of R, so 200000 samples take well under a second; a
+        // solve whose rows run on to the last column takes minutes (ADR 0723)
+        var rng = new Random(723);
+        var x = new double[200000];
+        var w = new double[x.Length];
+        for (int i = 0; i < x.Length; i++)
+        {
+            x[i] = rng.NextDouble() - 0.5;
+            w[i] = 1.0;
+        }
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        double[] t = Dsp.WhittakerEilers(x, 100.0, w);
+        Assert.True(watch.Elapsed.TotalSeconds < 10, $"{watch.Elapsed.TotalSeconds} s");
+        double[] plain = Dsp.WhittakerEilers(x, 100.0);
+        for (int i = 0; i < x.Length; i++)
+            Assert.Equal(plain[i], t[i], 1e-12);
+    }
+
+    [Fact]
+    public void ATrendBeyondTheDoublesThrows()
+    {
+        // the line through (0, 0) and (1, 1e308) is 2e308 at k = 2, past the largest double
+        var ex = Assert.ThrowsAny<ArgumentException>(() =>
+            Dsp.WhittakerEilers([0.0, 1e308, 5.0, 5.0], 1e300, [1.0, 1.0, 0, 0]));
+        Assert.Contains("exceeds", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WeightsTooLargeForTheSmoothingThrow()
     {
         // w/λ about 2²⁰⁹⁷: √(w/λ) above 2¹⁰⁰⁰, where the rotations could overflow
         var ex = Assert.ThrowsAny<ArgumentException>(() =>
             Dsp.WhittakerEilers([1.0, 2.0, 0.5], 5e-324, [1e308, 1e308, 1e308], 1));
         Assert.Contains("too large", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("weights", ex.ParamName);
     }
 
     [Theory]

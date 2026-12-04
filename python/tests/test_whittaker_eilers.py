@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from fractions import Fraction
 
 import numpy as np
@@ -214,6 +215,22 @@ def test_order_four_at_huge_smoothing_matches_the_exact_solve() -> None:
     w[[3, 4, 11]] = 0.0
     t = sf.whittaker_eilers(x, 1e12, order=4, weights=w)
     np.testing.assert_allclose(t, exact_weighted(x, w.tolist(), 1e12, 4), rtol=0, atol=1e-11)
+
+
+def test_weighted_cost_is_linear_in_the_length() -> None:
+    # each row is rotated through at most d + 1 columns of R, so 40000 samples take well under a
+    # second; a solve whose rows run on to the last column takes minutes (ADR 0723)
+    x = np.random.default_rng(723).normal(size=40000)
+    start = time.perf_counter()
+    t = sf.whittaker_eilers(x, 100.0, weights=np.ones(40000))
+    assert time.perf_counter() - start < 30.0
+    np.testing.assert_allclose(t, sf.whittaker_eilers(x, 100.0), rtol=0, atol=1e-12)
+
+
+def test_a_trend_beyond_the_doubles_raises() -> None:
+    # the line through (0, 0) and (1, 1e308) is 2e308 at k = 2, past the largest double
+    with pytest.raises(ValueError, match="exceeds"):
+        sf.whittaker_eilers([0.0, 1e308, 5.0, 5.0], 1e300, weights=[1.0, 1.0, 0.0, 0.0])
 
 
 def test_weights_too_large_for_the_smoothing_raise() -> None:

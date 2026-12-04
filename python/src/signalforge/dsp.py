@@ -2689,7 +2689,11 @@ def whittaker_eilers(
     e = math.frexp(peak)[1]
     y = np.ldexp(x, -e).tolist()
     if wt is not None:
-        return np.asarray(np.ldexp(np.array(_weighted_trend(y, wt, lam, d)), e), dtype=np.float64)
+        with np.errstate(over="ignore"):
+            trend = np.ldexp(np.array(_weighted_trend(y, wt, lam, d)), e)
+        if not np.all(np.isfinite(trend)):
+            raise ValueError("the trend exceeds the largest double")
+        return np.asarray(trend, dtype=np.float64)
     # the difference coefficients, and the band of Dd Dd^T: (-1)^k C(2d, d + k)
     diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
     band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
@@ -2766,6 +2770,9 @@ def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list
                 u = nu
             u = [*u[1:], 0.0]
             c += 1
+            # the rest of the row is zero past column j + d, so it has nothing left to rotate
+            if not any(u):
+                return
 
     for j in range(n):
         if j < n - d:

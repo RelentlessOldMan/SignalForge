@@ -77,7 +77,11 @@ public static partial class Dsp
         {
             double[] trend = WeightedTrend(y, weights, smoothing, d);
             for (int i = 0; i < n; i++)
+            {
                 trend[i] = Math.ScaleB(trend[i], e);
+                if (!double.IsFinite(trend[i]))
+                    throw new ArgumentException("the trend exceeds the largest double", nameof(samples));
+            }
             return trend;
         }
         // the difference coefficients, and the band of D_d D_dᵀ: (−1)ᵏ C(2d, d + k)
@@ -126,7 +130,7 @@ public static partial class Dsp
     }
 
     // √(w/λ) without forming w/λ, which can underflow: from the mantissas' quotient and half the exponents'
-    // difference; above 2¹⁰⁰⁰ it throws, so the rotations' sums stay finite (ADR 0721)
+    // difference; above 2¹⁰⁰⁰ it is +∞, which the caller rejects, so the rotations' sums stay finite (ADR 0721)
     private static double SqrtRatio(double w, double smoothing)
     {
         if (w == 0)
@@ -140,7 +144,7 @@ public static partial class Dsp
             e--;
         }
         if (e / 2 > 1000)
-            throw new ArgumentException("the weights are too large against the smoothing for doubles", nameof(w));
+            return double.PositiveInfinity;
         return Math.ScaleB(Math.Sqrt(q), e / 2);
     }
 
@@ -190,9 +194,16 @@ public static partial class Dsp
                     rr[c] = cs * rc + sn * b;
                     b = cs * b - sn * rc;
                 }
+                bool rest = false;
                 for (int q = 0; q < d; q++)
+                {
                     u[q] = u[q + 1];
+                    rest |= u[q] != 0;
+                }
                 u[d] = 0;
+                // the rest of the row is zero past column j + d, so it has nothing left to rotate
+                if (!rest)
+                    return;
             }
         }
 
@@ -204,6 +215,8 @@ public static partial class Dsp
                 Rotate(0.0, j);
             }
             double s = SqrtRatio(weights[j], smoothing);
+            if (double.IsPositiveInfinity(s))
+                throw new ArgumentException("the weights are too large against the smoothing for doubles", nameof(weights));
             if (s > 0)
             {
                 Array.Clear(u);

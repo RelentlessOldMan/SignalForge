@@ -83,8 +83,8 @@ Updated with every chunk of work. Dates are absolute.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
-     weights and gaps (ADR 0720), solved by least-squares QR (ADR 0721). A smoothing chosen by
-     cross-validation is not.
+     weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723). A smoothing
+     chosen by cross-validation is not, and `√(w/λ)` below `2^−1022` loses digits (ADR 0723).
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -5774,8 +5774,19 @@ Updated with every chunk of work. Dates are absolute.
   already under way. Tests first in both languages; every vector case gains the two fields,
   6 cases added, from exact rationals, one checked by hand. Mutants: 12 of 14 killed in Python,
   8 of 8 in C#; two equivalent (a crossing on the level moved to the adjacent segment, the same
-  instant). Python 15615 passed, 2 skipped; .NET 12544 passed; conformance 9160/9160 in both. Version
-  2026.12.3.35.
+  instant). Python 15615 passed, 2 skipped; .NET 12544 passed; conformance 9160/9160 in both.
+  Version 2026.12.3.35.
+- 2026-12-03: Whittaker–Eilers weights re-review (ADR 0723). A row now stops rotating once the
+  rest of it is zero, so the weighted solve is `O(n·d²)` as ADR 0721 said, not `O(n²·d)`
+  (40000 samples in Python from about 3 minutes to under a second). A weighted trend beyond the
+  largest double now raises, where Python warned and C# returned infinity. C# reports the
+  too-large error against `weights`, not an internal `w`. ADR 0721's bound and accuracy claims
+  corrected. Limitation, not fixed: `√(w/λ)` below `2^−1022` keeps only part of its bits, so the
+  trend can lose digits (`2·10⁻⁸` at order 1 with weights near `5·10⁻³²⁴` against `λ` near the
+  largest double). Tests first (Python ones failed), 1 vector added. Mutants: 3 of 4 killed in
+  Python, 5 of 5 in C#; one survives (an exact zero inside a row would need to be built).
+  Python 15618 passed, 2 skipped; .NET 12547 passed; conformance 9161/9161 in both. Version
+  2026.12.3.36.
 
 ## Not built
 

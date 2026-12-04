@@ -3899,7 +3899,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
 - **Whittaker–Eilers smoother** (`whittaker_eilers(samples, smoothing, *, order=2,
   weights=None)`, C# `Dsp.WhittakerEilers`, [ADR 0715](adr/0715-whittaker-eilers.md),
   [ADR 0720](adr/0720-whittaker-eilers-weights.md),
-  [ADR 0721](adr/0721-whittaker-eilers-weights-qr.md)): the trend `t` minimising
+  [ADR 0721](adr/0721-whittaker-eilers-weights-qr.md),
+  [ADR 0723](adr/0723-whittaker-eilers-weights-review.md)): the trend `t` minimising
   `Σ (x[i] − t[i])² + λ Σ ((D_d t)[i])²`, `λ = smoothing`, `D_d` the `(n − d) × n` difference of
   order `d = order` with rows `(−1)^(d−j) C(d, j)`, `j = 0, …, d`; so `(I + λD_dᵀD_d)t = x`.
   `n ≤ d`, `λ = 0` or all-zero samples return the samples. Computed as the Hodrick–Prescott
@@ -3911,7 +3912,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `j` then `S` row `j`; a weight of 0 is a gap, its sample ignored. Rules: integer
   `1 ≤ order ≤ 6`; finite `smoothing ≥ 0`; samples real, finite, non-empty; weights real,
   finite, `≥ 0`, one per sample, at least `d` above 0 unless `n ≤ d`, `λ = 0` or all samples
-  are 0, which return the samples; `√(w/λ)` above `2¹⁰⁰⁰` is `invalid_argument`. **(implemented)**
+  are 0, which return the samples; `√(w/λ)` is `invalid_argument` when half the exponents'
+  difference is above 1000 (from `2^1000.5` it may be, from `2^1001` it always is); a weighted
+  trend beyond the largest double is `invalid_argument`. **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
   [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
   `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from

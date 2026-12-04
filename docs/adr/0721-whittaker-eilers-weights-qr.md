@@ -1,6 +1,8 @@
 # ADR 0721: Whittaker–Eilers weights by least-squares QR
 
-Status: accepted, 2026-12-03. Replaces the computation and the pivot rule of ADR 0720.
+Status: accepted, 2026-12-03. Replaces the computation and the pivot rule of ADR 0720. Its
+re-review's corrections (the cost, the bound's wording, the accuracy at orders 5 and 6, a
+limitation for subnormal `√(w/λ)`) are in [ADR 0723](0723-whittaker-eilers-weights-review.md).
 
 ## Context
 
@@ -57,7 +59,8 @@ with a banded QR least-squares solve as the lead.
 - **Polynomials.** A line through order 2 comes back to `3·10⁻¹⁵` relative at `λ = 10⁴`
   (ADR 0720: `7·10⁻¹²`), still not to the bit.
 - **Unit weights** give the unweighted trend to rounding (`2·10⁻¹⁵` at `λ = 50`).
-- **Cost.** `O(n·d²)`, about twice ADR 0720's operations, with a square root per rotation.
+- **Cost.** Stated here as `O(n·d²)`, but as built each row ran on to the last column, so the
+  cost was `O(n²·d)`; fixed by ADR 0723.
 - **Vectors.** Three cases added from exact rational solves (`λ/w = 10³⁰⁰` with two weights,
   weights of `10⁻²⁰⁰`, order 4 at `λ = 10¹²`), one error case (`weights_too_large`), one removed
   (`weights_lost`).
