@@ -179,6 +179,17 @@ public class WhittakerEilersTests
     }
 
     [Fact]
+    public void SubnormalSquareRootRatiosKeepTheirDigits()
+    {
+        // √(w/λ) near 2⁻¹⁰⁴⁹, below the normal doubles: the trend is the weighted mean 37/21 to far below
+        // rounding, where the unscaled solve lost 8 digits (ADR 0724)
+        double[] w = [5e-324, 1e-323, 1.5e-323, 2e-323, 2.5e-323, 3e-323];
+        double[] t = Dsp.WhittakerEilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], double.MaxValue, w, 1);
+        foreach (double v in t)
+            Assert.Equal(37.0 / 21, v, 1e-15 * 37 / 21);
+    }
+
+    [Fact]
     public void WeightedCostIsLinearInTheLength()
     {
         // each row is rotated through at most d + 1 columns of R, so 200000 samples take well under a second; a
@@ -206,6 +217,18 @@ public class WhittakerEilersTests
         var ex = Assert.ThrowsAny<ArgumentException>(() =>
             Dsp.WhittakerEilers([0.0, 1e308, 5.0, 5.0], 1e300, [1.0, 1.0, 0, 0]));
         Assert.Contains("exceeds", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheLargestSquareRootRatioAllowed()
+    {
+        // w = 2¹⁰²³ against λ = 2⁻⁹⁷⁸: √(w/λ) = √2·2¹⁰⁰⁰, half the exponents' difference 1000, allowed, and the
+        // trend is the samples to within λ/w; λ = 2⁻⁹⁷⁹ makes it 1001, which throws (ADRs 0723, 0724)
+        double big = Math.ScaleB(1.0, 1023);
+        double[] t = Dsp.WhittakerEilers([1.0, 2.0, 0.5], Math.ScaleB(1.0, -978), [big, big, big], 1);
+        Assert.Equal([1.0, 2.0, 0.5], t);
+        Assert.ThrowsAny<ArgumentException>(() =>
+            Dsp.WhittakerEilers([1.0, 2.0, 0.5], Math.ScaleB(1.0, -979), [big, big, big], 1));
     }
 
     [Fact]

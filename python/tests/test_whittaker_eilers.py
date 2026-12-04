@@ -217,6 +217,26 @@ def test_order_four_at_huge_smoothing_matches_the_exact_solve() -> None:
     np.testing.assert_allclose(t, exact_weighted(x, w.tolist(), 1e12, 4), rtol=0, atol=1e-11)
 
 
+def test_subnormal_square_root_ratios_keep_their_digits() -> None:
+    # sqrt(w/lam) near 2^-1049, below the normal doubles: the trend is the weighted mean 37/21 to
+    # far below rounding, where the unscaled solve lost 8 digits (ADR 0724)
+    x = [1.0, 2.0, 0.5, 3.0, 2.5, 1.0]
+    w = [5e-324 * k for k in range(1, 7)]
+    t = sf.whittaker_eilers(x, 1.7976931348623157e308, order=1, weights=w)
+    np.testing.assert_allclose(t, [37 / 21] * 6, rtol=1e-15)
+
+
+@pytest.mark.parametrize("order", [2, 3])
+def test_extrapolating_from_subnormal_square_root_ratios(order: int) -> None:
+    # only the last d weights above 0, 5e-324 against lam near 2^1024: the trend is the polynomial
+    # through those samples, extrapolated back over 40 (ADR 0724)
+    x = np.random.default_rng(724).normal(size=40).tolist()
+    w = [0.0] * (40 - order) + [5e-324] * order
+    exact = exact_weighted(x, w, 1.7976931348623157e308, order)
+    t = sf.whittaker_eilers(x, 1.7976931348623157e308, order=order, weights=w)
+    np.testing.assert_allclose(t, exact, rtol=0, atol=1e-13 * max(map(abs, exact)))
+
+
 def test_weighted_cost_is_linear_in_the_length() -> None:
     # each row is rotated through at most d + 1 columns of R, so 40000 samples take well under a
     # second; a solve whose rows run on to the last column takes minutes (ADR 0723)
@@ -231,6 +251,16 @@ def test_a_trend_beyond_the_doubles_raises() -> None:
     # the line through (0, 0) and (1, 1e308) is 2e308 at k = 2, past the largest double
     with pytest.raises(ValueError, match="exceeds"):
         sf.whittaker_eilers([0.0, 1e308, 5.0, 5.0], 1e300, weights=[1.0, 1.0, 0.0, 0.0])
+
+
+def test_the_largest_square_root_ratio_allowed() -> None:
+    # w = 2^1023 against lam = 2^-978: sqrt(w/lam) = sqrt(2) 2^1000, half the exponents' difference
+    # 1000, allowed; lam = 2^-979 makes it 1001, which raises (ADRs 0723, 0724)
+    x = [1.0, 2.0, 0.5]
+    t = sf.whittaker_eilers(x, 2.0**-978, order=1, weights=[2.0**1023] * 3)
+    np.testing.assert_allclose(t, exact_weighted(x, [2.0**1023] * 3, 2.0**-978, 1), rtol=1e-15)
+    with pytest.raises(ValueError, match="too large"):
+        sf.whittaker_eilers(x, 2.0**-979, order=1, weights=[2.0**1023] * 3)
 
 
 def test_weights_too_large_for_the_smoothing_raise() -> None:

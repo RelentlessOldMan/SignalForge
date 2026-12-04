@@ -83,8 +83,8 @@ Updated with every chunk of work. Dates are absolute.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
-     weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723). A smoothing
-     chosen by cross-validation is not, and `√(w/λ)` below `2^−1022` loses digits (ADR 0723).
+     weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723, 0724). A
+     smoothing chosen by cross-validation is not.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -5787,6 +5787,15 @@ Updated with every chunk of work. Dates are absolute.
   Python, 5 of 5 in C#; one survives (an exact zero inside a row would need to be built).
   Python 15618 passed, 2 skipped; .NET 12547 passed; conformance 9161/9161 in both. Version
   2026.12.3.36.
+- 2026-12-03: Whittaker–Eilers subnormal square-root ratios (ADR 0724), ADR 0723's limitation
+  fixed. Both blocks of the least-squares system are scaled by `2^k`, which leaves the trend
+  alone, so every `√(w/λ)` is normal, and the rotations never form a cosine or sine: each product
+  divides its larger factor by `ρ`. The weighted mean case is now `37/21` to `10⁻¹⁶`, from
+  `2·10⁻⁸`; normal-range cases unchanged to rounding. Tests first (all failed before), 4 vectors
+  added from exact solves or by hand. Mutants: 8 of 8 killed in Python after a boundary test was
+  added, 6 of 6 in C#.
+  Python 15626 passed, 2 skipped; .NET 12553 passed; conformance 9165/9165 in both. Version
+  2026.12.3.37.
 
 ## Not built
 

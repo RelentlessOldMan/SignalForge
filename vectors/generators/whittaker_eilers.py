@@ -131,6 +131,19 @@ add_weighted("weighted_tiny_weights", [1.0, 2.0, 0.0, 3.0], [1e-200] * 4, 1.0, 1
              "form is not; exact solve, within 1e-190 of the mean (ADR 0721)")
 add_weighted("weighted_order_four_large_lam", mixed, gappy, 1e12, 4, "order 4 at lam = 1e12 "
              "with gaps, exact solve (ADR 0721)", tol={"abs": 1e-11, "rel": 1e-10})
+tiny = [5e-324 * k for k in range(1, 7)]
+assert tiny == [k * 2.0**-1074 for k in range(1, 7)]
+add_weighted("weighted_subnormal_ratios", [1.0, 2.0, 0.5, 3.0, 2.5, 1.0], tiny,
+             1.7976931348623157e308, 1, "sqrt(w/lam) near 2^-1049, below the normal doubles: exact "
+             "solve, within 1e-600 of the weighted mean 37/21 (ADR 0724)", tol={"abs": 0.0,
+             "rel": 1e-14})
+add_weighted("weighted_subnormal_extrapolated", mixed, [0.0] * 10 + [5e-324] * 2,
+             1.7976931348623157e308, 2, "only the last two weights above 0, sqrt(w/lam) near "
+             "2^-1049: the line through those samples extrapolated back, exact solve (ADR 0724)",
+             tol={"abs": 1e-13, "rel": 1e-13})
+add_weighted("weighted_largest_ratio", [1.0, 2.0, 0.5], [2.0**1023] * 3, 2.0**-978, 1,
+             "sqrt(w/lam) = sqrt(2) 2^1000, the largest exponent allowed: exact solve, within "
+             "2^-2000 of the samples (ADRs 0723, 0724)")
 
 
 def err(cid, why, **args):
@@ -155,6 +168,9 @@ err("too_few_weights", "fewer weights above 0 than the order: the trend is not u
     samples=ok, smoothing=1.0, order=2, weights=[0.0, 0.0, 3.0, 0.0])
 err("weights_too_large", "w/lam about 2^2097: sqrt(w/lam) above 2^1001 (ADR 0721)",
     samples=ok, smoothing=5e-324, order=1, weights=[1e308] * 4)
+err("weights_just_too_large", "w = 2^1023 against lam = 2^-979: half the exponents' "
+    "difference of sqrt(w/lam) is 1001, above 1000 (ADRs 0723, 0724)", samples=[1.0, 2.0, 0.5],
+    smoothing=2.0**-979, order=1, weights=[2.0**1023] * 3)
 err("trend_too_large", "the line through (0, 0) and (1, 1e308), to which lam/w = 1e300 holds "
     "the trend, is 2e308 at k = 2, past the largest double (ADR 0723)",
     samples=[0.0, 1e308, 5.0, 5.0], smoothing=1e300, order=2, weights=[1.0, 1.0, 0.0, 0.0])
@@ -162,7 +178,7 @@ err("trend_too_large", "the line through (0, 0) and (1, 1e308), to which lam/w =
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers",
        "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; "
-                      "ADRs 0715, 0720, 0721, 0723).",
+                      "ADRs 0715, 0720, 0721, 0723, 0724).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "whittaker_eilers.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

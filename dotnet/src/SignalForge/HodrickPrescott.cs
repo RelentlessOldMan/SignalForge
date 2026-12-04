@@ -129,12 +129,10 @@ public static partial class Dsp
         return t;
     }
 
-    // √(w/λ) without forming w/λ, which can underflow: from the mantissas' quotient and half the exponents'
-    // difference; above 2¹⁰⁰⁰ it is +∞, which the caller rejects, so the rotations' sums stay finite (ADR 0721)
-    private static double SqrtRatio(double w, double smoothing)
+    // √(w/λ) as m·2^e, m from 1/√2 to 2, without forming w/λ, which can underflow: from the mantissas' quotient
+    // and half the exponents' difference (ADR 0721)
+    private static (double Root, int Exponent) SqrtRatio(double w, double smoothing)
     {
-        if (w == 0)
-            return 0.0;
         int ew = Math.ILogB(w) + 1, el = Math.ILogB(smoothing) + 1;
         double q = Math.ScaleB(w, -ew) / Math.ScaleB(smoothing, -el);
         int e = ew - el;
@@ -143,19 +141,38 @@ public static partial class Dsp
             q *= 2;
             e--;
         }
-        if (e / 2 > 1000)
-            return double.PositiveInfinity;
-        return Math.ScaleB(Math.Sqrt(q), e / 2);
+        return (Math.Sqrt(q), e / 2);
     }
+
+    // p·x/ρ with the larger factor divided first, so the quotient is normal unless the product is negligible
+    // (ADR 0724)
+    private static double Over(double p, double x, double rho) =>
+        Math.Abs(x) >= Math.Abs(p) ? p * (x / rho) : p / rho * x;
 
     // the least-squares solution of [S; D_d]t = [Sy; 0], S = √(W/λ), which is (W + λD_dᵀD_d)t = Wy, by Givens
     // rotations into a banded R (ADR 0721)
     private static double[] WeightedTrend(double[] y, double[] weights, double smoothing, int d)
     {
         int n = y.Length;
+        var roots = new (double Root, int Exponent)[n];
+        int top = int.MinValue;
+        for (int j = 0; j < n; j++)
+        {
+            if (weights[j] > 0)
+            {
+                roots[j] = SqrtRatio(weights[j], smoothing);
+                top = Math.Max(top, roots[j].Exponent);
+            }
+        }
+        // so the rotations' sums stay finite
+        if (top > 1000)
+            throw new ArgumentException("the weights are too large against the smoothing for doubles", nameof(weights));
+        // [S; D_d] times 2^k, which leaves t alone, so its largest entry is near 2⁹⁰⁰: every √(w/λ) is then normal,
+        // and so is each S row's right-hand side (ADR 0724)
+        int k = Math.Max(0, 900 - Math.Max(top, 5));
         var diff = new double[d + 1];
         for (int j = 0; j <= d; j++)
-            diff[j] = ((d - j) % 2 == 0 ? 1 : -1) * Binomial(d, j);
+            diff[j] = Math.ScaleB(((d - j) % 2 == 0 ? 1 : -1) * Binomial(d, j), k);
         // r[c, q] = R[c, c + q]; a row of R is set by the first row to reach its column
         var r = new double[n, d + 1];
         var rr = new double[n];
@@ -182,17 +199,18 @@ public static partial class Dsp
                     double m = Math.Max(a, Math.Abs(g));
                     double ps = a / m, qs = g / m;
                     double rho = m * Math.Sqrt(ps * ps + qs * qs);
-                    double cs = a / rho, sn = g / rho;
+                    // the cosine a/ρ or the sine g/ρ can be below the normal doubles, so neither is formed: each
+                    // product p·x/ρ divides its larger factor by ρ
                     for (int q = 1; q <= d; q++)
                     {
                         double rq = r[c, q];
-                        r[c, q] = cs * rq + sn * u[q];
-                        u[q] = cs * u[q] - sn * rq;
+                        r[c, q] = Over(a, rq, rho) + Over(g, u[q], rho);
+                        u[q] = Over(a, u[q], rho) - Over(g, rq, rho);
                     }
                     r[c, 0] = rho;
                     double rc = rr[c];
-                    rr[c] = cs * rc + sn * b;
-                    b = cs * b - sn * rc;
+                    rr[c] = Over(a, rc, rho) + Over(g, b, rho);
+                    b = Over(a, b, rho) - Over(g, rc, rho);
                 }
                 bool rest = false;
                 for (int q = 0; q < d; q++)
@@ -214,11 +232,9 @@ public static partial class Dsp
                 diff.CopyTo(u, 0);
                 Rotate(0.0, j);
             }
-            double s = SqrtRatio(weights[j], smoothing);
-            if (double.IsPositiveInfinity(s))
-                throw new ArgumentException("the weights are too large against the smoothing for doubles", nameof(weights));
-            if (s > 0)
+            if (weights[j] > 0)
             {
+                double s = Math.ScaleB(roots[j].Root, roots[j].Exponent + k);
                 Array.Clear(u);
                 u[0] = s;
                 Rotate(s * y[j], j);

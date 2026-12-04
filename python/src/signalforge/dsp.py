@@ -2722,28 +2722,38 @@ def whittaker_eilers(
     return np.asarray(np.ldexp(np.array(t), e), dtype=np.float64)
 
 
-def _sqrt_ratio(w: float, lam: float) -> float:
-    """``sqrt(w/lam)`` without forming ``w/lam``, which can underflow: from the mantissas'
-    quotient and half the exponents' difference. Above ``2^1000`` it raises, so the rotations'
-    sums stay finite (ADR 0721)."""
-    if w == 0:
-        return 0.0
+def _sqrt_ratio(w: float, lam: float) -> tuple[float, int]:
+    """``sqrt(w/lam)`` as ``(m, e)``, ``m 2^e`` with ``m`` from 1/sqrt(2) to 2, without forming
+    ``w/lam``, which can underflow: from the mantissas' quotient and half the exponents'
+    difference (ADR 0721)."""
     mw, ew = math.frexp(w)
     ml, el = math.frexp(lam)
     q, e = mw / ml, ew - el
     if e % 2:
         q, e = 2 * q, e - 1
-    if e // 2 > 1000:
-        raise ValueError("the weights are too large against the smoothing for doubles")
-    return math.ldexp(math.sqrt(q), e // 2)
+    return math.sqrt(q), e // 2
+
+
+def _over(p: float, x: float, rho: float) -> float:
+    """``p x / rho`` with the larger factor divided first, so the quotient is normal unless the
+    product is negligible (ADR 0724)."""
+    return p * (x / rho) if abs(x) >= abs(p) else (p / rho) * x
 
 
 def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:
     """The least-squares solution of ``[S; Dd] t = [S y; 0]``, ``S = sqrt(W/lam)``, which is
     ``(W + lam Dd^T Dd) t = W y``, by Givens rotations into a banded ``R`` (ADR 0721)."""
     n = len(y)
-    diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
-    s = [_sqrt_ratio(v, lam) for v in wt]
+    roots = [_sqrt_ratio(v, lam) if v > 0 else (0.0, 0) for v in wt]
+    top = max(e for v, (_, e) in zip(wt, roots, strict=True) if v > 0)
+    if top > 1000:
+        # so the rotations' sums stay finite
+        raise ValueError("the weights are too large against the smoothing for doubles")
+    # [S; Dd] times 2^k, which leaves t alone, so its largest entry is near 2^900: every
+    # sqrt(w/lam) is then normal, and so is each S row's right-hand side (ADR 0724)
+    k = max(0, 900 - max(top, 5))
+    diff = [math.ldexp((-1) ** (d - j) * math.comb(d, j), k) for j in range(d + 1)]
+    s = [math.ldexp(m, e + k) for m, e in roots]
     # r[c][q] = R[c, c + q]; a row of R is set by the first row to reach its column
     r = [[0.0] * (d + 1) for _ in range(n)]
     rr = [0.0] * n
@@ -2763,10 +2773,16 @@ def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list
                 m = max(a, abs(g))
                 ps, qs = a / m, g / m
                 rho = m * math.sqrt(ps * ps + qs * qs)
-                cs, sn = a / rho, g / rho
-                nu = [cs * u[q] - sn * row[q] for q in range(d + 1)]
-                r[c] = [rho] + [cs * row[q] + sn * u[q] for q in range(1, d + 1)]
-                rr[c], b = cs * rr[c] + sn * b, cs * b - sn * rr[c]
+                # the cosine a/rho or the sine g/rho can be below the normal doubles, so neither
+                # is formed: each product p x/rho divides its larger factor by rho
+                nu = [_over(a, u[q], rho) - _over(g, row[q], rho) for q in range(d + 1)]
+                r[c] = [rho] + [
+                    _over(a, row[q], rho) + _over(g, u[q], rho) for q in range(1, d + 1)
+                ]
+                rr[c], b = (
+                    _over(a, rr[c], rho) + _over(g, b, rho),
+                    _over(a, b, rho) - _over(g, rr[c], rho),
+                )
                 u = nu
             u = [*u[1:], 0.0]
             c += 1

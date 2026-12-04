@@ -1,6 +1,7 @@
 # ADR 0723: Whittaker–Eilers weights, re-review of the QR solve
 
-Status: accepted, 2026-12-03. Amends [ADR 0721](0721-whittaker-eilers-weights-qr.md).
+Status: accepted, 2026-12-03. Amends [ADR 0721](0721-whittaker-eilers-weights-qr.md). Its
+limitation is fixed by [ADR 0724](0724-whittaker-eilers-subnormal-ratios.md).
 
 ## Context
 
@@ -50,10 +51,8 @@ from the weighted mean `37/21`; the same problem with weights and `λ` scaled by
 correct to `2·10⁻¹⁶`. The re-review measured larger losses where the trend extrapolates (`n = 40`,
 the last `d` weights `5·10⁻³²⁴`: `3·10⁻⁷` at order 2, `0.13` at order 6).
 
-Scaling the weights and `λ` together does not help, as their ratio is what is subnormal. Not
-fixed. Leads: when every `w/λ` is below about `2^−1000` the trend is the `λ → ∞` limit, the
-weighted least-squares polynomial of degree below `d`, to far below rounding, which can be solved
-with the weights scaled near 1; weights spanning more than the doubles' range need more.
+Scaling the weights and `λ` together does not help, as their ratio is what is subnormal. Fixed
+by ADR 0724, which scales the whole system instead.
 
 ## Consequences
 
