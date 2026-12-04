@@ -2610,9 +2610,12 @@ def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64
     return whittaker_eilers(samples, smoothing, order=2)
 
 
-def _band_ldl_solve(rows: list[list[float]], rhs: list[float]) -> list[float]:
+def _band_ldl_solve(
+    rows: list[list[float]], rhs: list[float], *, strict: bool = False
+) -> list[float]:
     """Solves ``A z = rhs`` for a symmetric banded ``A`` given as ``rows[i][q] = A[i, i - q]``,
-    by banded ``LDL^T`` with sums from the nearest term outwards (ADRs 0710, 0715, 0720)."""
+    by banded ``LDL^T`` with sums from the nearest term outwards (ADRs 0710, 0715, 0720). With
+    ``strict``, a pivot not above 0 raises: ``A`` is singular or indefinite in doubles."""
     m = len(rows)
     d = len(rows[0]) - 1 if m else 0
     dd = [0.0] * m
@@ -2627,6 +2630,10 @@ def _band_ldl_solve(rows: list[list[float]], rhs: list[float]) -> list[float]:
         v = rows[i][0]
         for k in range(i - 1, max(i - d, 0) - 1, -1):
             v -= low[i][i - k] * low[i][i - k] * dd[k]
+        if strict and not v > 0:
+            raise ValueError(
+                "the weighted system is singular in doubles: smoothing too large for the weights"
+            )
         dd[i] = v
     w = [0.0] * m
     for i in range(m):
@@ -2742,7 +2749,7 @@ def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list
         c = [v / lam for v in wt]
     for i in range(n):
         rows[i][0] += c[i]
-    return _band_ldl_solve(rows, [c[i] * y[i] for i in range(n)])
+    return _band_ldl_solve(rows, [c[i] * y[i] for i in range(n)], strict=True)
 
 
 def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.float64]:

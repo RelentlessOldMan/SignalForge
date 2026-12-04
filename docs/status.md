@@ -83,7 +83,9 @@ Updated with every chunk of work. Dates are absolute.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
-     weights and gaps (ADR 0720). A smoothing chosen by cross-validation is not.
+     weights and gaps (ADR 0720). A smoothing chosen by cross-validation is not. Lead: the
+     weighted form's error grows like `λ/w` (`2·10⁻⁵` at order 2, `λ = 10¹²`; ADR 0720); a
+     banded QR least-squares solve of `[√W; √λ D_d]` would square the conditioning less.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -5750,6 +5752,13 @@ Updated with every chunk of work. Dates are absolute.
   hand. Mutants: 8 of 8 killed in Python, 9 of 9 in C#; one equivalent (the `λ` switch point).
   Python 15589 passed, 2 skipped; .NET 12522 passed; conformance 9150/9150 in both. Version
   2026.12.3.31.
+- 2026-12-03: Re-review of ADR 0720: weights lost against `λD_dᵀD_d` in doubles (`10⁻²⁰⁰` at
+  `λ = 1`, or 1 at `λ = 10³⁰⁰`) left a zero pivot, so Python raised `ZeroDivisionError` and C#
+  returned NaN. A pivot not above 0 now raises `ValueError` / `ArgumentException` in the weighted
+  solve only; the unweighted form is unchanged. Tests first in both languages, 1 vector added; mutants 2 of 2 killed in each.
+  The accuracy at large `λ/w` is a limitation, measured in ADR 0720, not fixed.
+  Python 15593 passed, 2 skipped; .NET 12526 passed; conformance 9151/9151 in both. Version
+  2026.12.3.32.
 
 ## Not built
 

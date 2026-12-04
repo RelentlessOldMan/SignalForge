@@ -35,6 +35,11 @@ gap does not have.
   - With `n ≤ d`, `λ = 0` or all samples 0, the samples are returned whatever the weights: a
     minimiser, though not the only one where a weight is 0.
   - A gap's sample must still be finite.
+  - A pivot of the factorisation not above 0 raises `ValueError` (C#: `ArgumentException`):
+    the weights are lost against `λD_dᵀD_d` in doubles, as with weights of `10⁻²⁰⁰` at `λ = 1`
+    or weights of 1 at `λ = 10³⁰⁰`. Found by the re-review, where Python raised
+    `ZeroDivisionError` and C# returned NaN. The unweighted form keeps no such check, as its
+    matrix `I/λ + D_dD_dᵀ` always has the `I/λ` and was not changed.
 
 ## Consequences
 
@@ -42,6 +47,18 @@ gap does not have.
   `λ = 10⁻³` to `10⁴`, about 30% of the weights 0 and the rest uniform on `[0, 2)`: within
   `6.5·10⁻¹¹` of the samples' size. Long gaps worsen the conditioning: the trend across a gap is
   an extrapolated polynomial.
+- **Limitation: large smoothing against the weights.** The direct system's condition number
+  grows with `λ/w`, unlike the cycle form, which keeps `λ` out of the matrix's scale. With
+  weights of 1, 3 of 20 samples gaps, the error against exact solves:
+
+  | order | `λ = 10⁴` | `λ = 10⁸` | `λ = 10¹²` | `λ = 10¹⁵` |
+  |---|---|---|---|---|
+  | 1 | `4·10⁻¹⁵` | `2·10⁻¹¹` | `2·10⁻⁷` | `2·10⁻⁴` |
+  | 2 | `3·10⁻¹³` | `3·10⁻⁹` | `2·10⁻⁵` | `7·10⁻³` |
+  | 3 | `2·10⁻¹²` | `8·10⁻⁹` | `7·10⁻⁴` | `15` |
+
+  From `λ = 10¹⁶` it raises. Not fixed: a backward-stable least-squares solve of
+  `[√W; √λ D_d]` (by banded QR) would avoid squaring the condition number, and is a lead.
 - **Not exact for polynomials.** The direct solve does not cancel `D_d` exactly as the cycle
   form does, so a line through order 2 comes back to rounding (`7·10⁻¹²` relative at
   `λ = 10⁴`), not to the bit.

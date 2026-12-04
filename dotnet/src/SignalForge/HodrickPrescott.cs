@@ -150,12 +150,13 @@ public static partial class Dsp
         var rhs = new double[n];
         for (int i = 0; i < n; i++)
             rhs[i] = c[i] * y[i];
-        return BandLdlSolve(rows, rhs);
+        return BandLdlSolve(rows, rhs, true);
     }
 
     // solves Az = rhs for a symmetric banded A given as rows[i, q] = A[i, i − q], by banded LDLᵀ with sums from the
-    // nearest term outwards (ADRs 0710, 0715, 0720)
-    private static double[] BandLdlSolve(double[,] rows, double[] rhs)
+    // nearest term outwards (ADRs 0710, 0715, 0720); with strict, a pivot not above 0 throws: A is singular or
+    // indefinite in doubles
+    private static double[] BandLdlSolve(double[,] rows, double[] rhs, bool strict = false)
     {
         int m = rows.GetLength(0), d = rows.GetLength(1) - 1;
         var dd = new double[m];
@@ -173,6 +174,9 @@ public static partial class Dsp
             double s = rows[i, 0];
             for (int k = i - 1; k >= Math.Max(i - d, 0); k--)
                 s -= low[i, i - k] * low[i, i - k] * dd[k];
+            if (strict && !(s > 0))
+                throw new ArgumentException(
+                    "the weighted system is singular in doubles: smoothing too large for the weights");
             dd[i] = s;
         }
         var w = new double[m];

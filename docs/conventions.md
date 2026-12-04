@@ -3904,7 +3904,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   built from exact integer sums; a weight of 0 is a gap, its sample ignored. Rules: integer
   `1 ≤ order ≤ 6`; finite `smoothing ≥ 0`; samples real, finite, non-empty; weights real,
   finite, `≥ 0`, one per sample, at least `d` above 0 unless `n ≤ d`, `λ = 0` or all samples
-  are 0, which return the samples. **(implemented)**
+  are 0, which return the samples; a weighted pivot not above 0 (weights lost against `λ` in
+  doubles) is `invalid_argument`. **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
   [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
   `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from

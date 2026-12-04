@@ -35,6 +35,7 @@
     {"id": "whittaker_eilers.weights_short", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 1, "weights": [1.0, 1.0, 1.0]}, "error": "invalid_argument", "source": "fewer weights than samples"},
     {"id": "whittaker_eilers.weights_negative", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 1, "weights": [1.0, -1.0, 1.0, 1.0]}, "error": "invalid_argument", "source": "a weight below 0"},
     {"id": "whittaker_eilers.weights_nan", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 1, "weights": [1.0, "nan", 1.0, 1.0]}, "error": "invalid_argument", "source": "a NaN weight"},
-    {"id": "whittaker_eilers.too_few_weights", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 2, "weights": [0.0, 0.0, 3.0, 0.0]}, "error": "invalid_argument", "source": "fewer weights above 0 than the order: the trend is not unique"}
+    {"id": "whittaker_eilers.too_few_weights", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 2, "weights": [0.0, 0.0, 3.0, 0.0]}, "error": "invalid_argument", "source": "fewer weights above 0 than the order: the trend is not unique"},
+    {"id": "whittaker_eilers.weights_lost", "op": "whittaker_eilers", "args": {"samples": [1.0, 2.0, 0.0, 3.0], "smoothing": 1.0, "order": 1, "weights": [1e-200, 1e-200, 1e-200, 1e-200]}, "error": "invalid_argument", "source": "weights 1e-200 against lam 1: absorbed into lam D^T D in doubles, so the solved matrix is singular (ADR 0720)"}
   ]
 }

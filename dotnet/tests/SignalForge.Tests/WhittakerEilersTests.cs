@@ -147,6 +147,19 @@ public class WhittakerEilersTests
         Assert.Equal([1.0, 2.0, 4.0], Dsp.WhittakerEilers([1.0, 2.0, 4.0], 0.0, [0.0, 0.0, 0.0]));
 
     [Theory]
+    [InlineData(5e-324, 5e-324, 1e10)]
+    [InlineData(1e-200, 1e-200, 1.0)]
+    [InlineData(1.0, 0.0, 1e300)]
+    public void WeightsLostAgainstTheSmoothingThrow(double first, double rest, double smoothing)
+    {
+        // w is absorbed into λD_dᵀD_d in doubles, so the solved matrix is singular (ADR 0720)
+        double[] w = [first, first, rest, rest, rest, rest];
+        var ex = Assert.ThrowsAny<ArgumentException>(() =>
+            Dsp.WhittakerEilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], smoothing, w));
+        Assert.Contains("singular", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(new[] { 1.0, 1.0, 1.0 })]
     [InlineData(new[] { 1.0, 1.0, 1.0, 1.0, 1.0 })]
     [InlineData(new[] { 1.0, -1.0, 1.0, 1.0 })]

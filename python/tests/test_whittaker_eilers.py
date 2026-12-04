@@ -184,6 +184,15 @@ def test_weighted_without_smoothing_returns_the_samples() -> None:
 
 
 @pytest.mark.parametrize(
+    ("weights", "lam"), [([5e-324] * 6, 1e10), ([1e-200] * 6, 1.0), ([1.0, 1.0, 0, 0, 0, 0], 1e300)]
+)
+def test_weights_lost_against_the_smoothing_raise(weights: list[float], lam: float) -> None:
+    # w is absorbed into lam D^T D in doubles, so the solved matrix is singular (ADR 0720)
+    with pytest.raises(ValueError, match="singular"):
+        sf.whittaker_eilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], lam, weights=weights)
+
+
+@pytest.mark.parametrize(
     "weights",
     [
         [1.0, 1.0, 1.0],

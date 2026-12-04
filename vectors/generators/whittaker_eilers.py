@@ -144,6 +144,9 @@ err("weights_nan", "a NaN weight", samples=ok, smoothing=1.0, order=1,
     weights=[1.0, "nan", 1.0, 1.0])
 err("too_few_weights", "fewer weights above 0 than the order: the trend is not unique",
     samples=ok, smoothing=1.0, order=2, weights=[0.0, 0.0, 3.0, 0.0])
+err("weights_lost", "weights 1e-200 against lam 1: absorbed into lam D^T D in doubles, so the "
+    "solved matrix is singular (ADR 0720)", samples=ok, smoothing=1.0, order=1,
+    weights=[1e-200] * 4)
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers",
