@@ -22,7 +22,8 @@ defects and several claims in ADR 0721 that were wrong or too broad.
   back by `2^e`. Where it extrapolates past the largest double (a line through samples near
   `10³⁰⁸` continued across a gap), Python returned infinity with a NumPy warning and C# returned
   infinity silently. The weighted form now raises `ValueError` (C#: `ArgumentException`) when
-  any trend value is not finite. The unweighted form is not checked here.
+  any trend value is not finite. The unweighted form was not checked here;
+  [ADR 0725](0725-whittaker-eilers-unweighted-overflow.md) adds it.
 - **The C# parameter name.** The too-large error named an internal parameter `w`; it now names
   `weights`.
 

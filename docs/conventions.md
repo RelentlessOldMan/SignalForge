@@ -3895,7 +3895,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   return the samples. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`) as
   `t = y − D₂ᵀz`, with `(I/λ + D₂D₂ᵀ)z = D₂y` for `λ > 1`, or `(I + λD₂D₂ᵀ)z = D₂y` and then `λz`
   for `λ ≤ 1`, by banded `LDLᵀ`. Rules: finite `smoothing ≥ 0`; samples real, finite,
-  non-empty. Computed as the Whittaker–Eilers smoother of order 2. **(implemented)**
+  non-empty; a trend beyond the largest double is `invalid_argument`
+  ([ADR 0725](adr/0725-whittaker-eilers-unweighted-overflow.md)). Computed as the
+  Whittaker–Eilers smoother of order 2. **(implemented)**
 - **Whittaker–Eilers smoother** (`whittaker_eilers(samples, smoothing, *, order=2,
   weights=None)`, C# `Dsp.WhittakerEilers`, [ADR 0715](adr/0715-whittaker-eilers.md),
   [ADR 0720](adr/0720-whittaker-eilers-weights.md),
@@ -3915,8 +3917,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `1 ≤ order ≤ 6`; finite `smoothing ≥ 0`; samples real, finite, non-empty; weights real,
   finite, `≥ 0`, one per sample, at least `d` above 0 unless `n ≤ d`, `λ = 0` or all samples
   are 0, which return the samples; `√(w/λ)` is `invalid_argument` when half the exponents'
-  difference is above 1000 (from `2^1000.5` it may be, from `2^1001` it always is); a weighted
-  trend beyond the largest double is `invalid_argument`. **(implemented)**
+  difference is above 1000 (from `2^1000.5` it may be, from `2^1001` it always is); a trend,
+  weighted or not, beyond the largest double is `invalid_argument` (ADR 0725).
+  **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
   [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
   `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from

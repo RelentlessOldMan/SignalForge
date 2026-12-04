@@ -125,6 +125,9 @@ public static partial class Dsp
             for (int j = 1; j <= d; j++)
                 c += diff[j] * zz[i + d - j];
             t[i] = Math.ScaleB(y[i] - c, e);
+            // where the trend extrapolates past the largest double (ADR 0725)
+            if (!double.IsFinite(t[i]))
+                throw new ArgumentException("the trend exceeds the largest double", nameof(samples));
         }
         return t;
     }

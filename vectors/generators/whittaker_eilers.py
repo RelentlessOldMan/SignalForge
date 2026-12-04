@@ -171,6 +171,9 @@ err("weights_too_large", "w/lam about 2^2097: sqrt(w/lam) above 2^1001 (ADR 0721
 err("weights_just_too_large", "w = 2^1023 against lam = 2^-979: half the exponents' "
     "difference of sqrt(w/lam) is 1001, above 1000 (ADRs 0723, 0724)", samples=[1.0, 2.0, 0.5],
     smoothing=2.0**-979, order=1, weights=[2.0**1023] * 3)
+err("unweighted_trend_too_large", "at lam = 1e300 the order-2 trend of (0, 0, a, a) is its "
+    "least-squares line, 1.1a = 1.87e308 at k = 3 for a = 1.7e308, past the largest double "
+    "(ADR 0725)", samples=[0.0, 0.0, 1.7e308, 1.7e308], smoothing=1e300, order=2)
 err("trend_too_large", "the line through (0, 0) and (1, 1e308), to which lam/w = 1e300 holds "
     "the trend, is 2e308 at k = 2, past the largest double (ADR 0723)",
     samples=[0.0, 1e308, 5.0, 5.0], smoothing=1e300, order=2, weights=[1.0, 1.0, 0.0, 0.0])
@@ -178,7 +181,7 @@ err("trend_too_large", "the line through (0, 0) and (1, 1e308), to which lam/w =
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers",
        "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; "
-                      "ADRs 0715, 0720, 0721, 0723, 0724).",
+                      "ADRs 0715, 0720, 0721, 0723, 0724, 0725).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "whittaker_eilers.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

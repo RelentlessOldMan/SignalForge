@@ -2719,7 +2719,12 @@ def whittaker_eilers(
         for j in range(1, d + 1):
             c += diff[j] * zz[i + d - j]
         t[i] = y[i] - c
-    return np.asarray(np.ldexp(np.array(t), e), dtype=np.float64)
+    with np.errstate(over="ignore"):
+        trend = np.ldexp(np.array(t), e)
+    # where the trend extrapolates past the largest double (ADRs 0723, 0725)
+    if not np.all(np.isfinite(trend)):
+        raise ValueError("the trend exceeds the largest double")
+    return np.asarray(trend, dtype=np.float64)
 
 
 def _sqrt_ratio(w: float, lam: float) -> tuple[float, int]:

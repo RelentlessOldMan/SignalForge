@@ -211,6 +211,22 @@ public class WhittakerEilersTests
     }
 
     [Fact]
+    public void AnUnweightedTrendBeyondTheDoublesThrows()
+    {
+        // at λ = 1e300 the order-3 trend of (0, 0, 0, a, a) is its least-squares quadratic, (a/35)(−2, 1, 9, 22, 40)
+        // to far below rounding, which ends at 8a/7: 5% past the largest double it throws, 5% below it does not
+        // (ADR 0725)
+        double[] lead = [-2.0 / 35, 1.0 / 35, 9.0 / 35, 22.0 / 35, 40.0 / 35];
+        double a = double.MaxValue / (40.0 / 35);
+        var ex = Assert.ThrowsAny<ArgumentException>(() =>
+            Dsp.WhittakerEilers([0.0, 0.0, 0.0, a * 1.05, a * 1.05], 1e300, 3));
+        Assert.Contains("exceeds", ex.Message, StringComparison.Ordinal);
+        double[] t = Dsp.WhittakerEilers([0.0, 0.0, 0.0, a * 0.95, a * 0.95], 1e300, 3);
+        for (int i = 0; i < 5; i++)
+            Assert.Equal(lead[i] * (a * 0.95), t[i], double.MaxValue * 1e-13);
+    }
+
+    [Fact]
     public void ATrendBeyondTheDoublesThrows()
     {
         // the line through (0, 0) and (1, 1e308) is 2e308 at k = 2, past the largest double

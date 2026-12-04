@@ -21,6 +21,7 @@
     {"id": "hodrick_prescott.inf_smoothing", "op": "hodrick_prescott", "args": {"samples": [1.0, 2.0, 0.0], "smoothing": "inf"}, "error": "invalid_argument", "source": "smoothing must be finite"},
     {"id": "hodrick_prescott.empty", "op": "hodrick_prescott", "args": {"samples": [], "smoothing": 1.0}, "error": "invalid_argument", "source": "samples must not be empty"},
     {"id": "hodrick_prescott.nan_sample", "op": "hodrick_prescott", "args": {"samples": [1.0, "nan", 0.0], "smoothing": 1.0}, "error": "invalid_argument", "source": "samples must be finite"},
-    {"id": "hodrick_prescott.inf_sample", "op": "hodrick_prescott", "args": {"samples": [1.0, "inf", 0.0], "smoothing": 1.0}, "error": "invalid_argument", "source": "samples must be finite"}
+    {"id": "hodrick_prescott.inf_sample", "op": "hodrick_prescott", "args": {"samples": [1.0, "inf", 0.0], "smoothing": 1.0}, "error": "invalid_argument", "source": "samples must be finite"},
+    {"id": "hodrick_prescott.trend_too_large", "op": "hodrick_prescott", "args": {"samples": [0.0, 0.0, 1.7e+308, 1.7e+308], "smoothing": 1e+300}, "error": "invalid_argument", "source": "at lam = 1e300 the trend of (0, 0, a, a) is its least-squares line -a/10 + 2ak/5 to far below rounding, 1.1a = 1.87e308 at k = 3 for a = 1.7e308, past the largest double (ADR 0725)"}
   ]
 }

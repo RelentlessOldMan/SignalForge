@@ -5796,6 +5796,13 @@ Updated with every chunk of work. Dates are absolute.
   added, 6 of 6 in C#.
   Python 15626 passed, 2 skipped; .NET 12553 passed; conformance 9165/9165 in both. Version
   2026.12.3.37.
+- 2026-12-03: Whittaker–Eilers and Hodrick–Prescott trends beyond the doubles (ADR 0725). The
+  unweighted form now raises, as the weighted one does since ADR 0723, when the trend
+  extrapolates past the largest double; Python returned infinity with an overflow warning and C#
+  returned infinity. Tests first (all failed), 2 vectors added from the least-squares line by
+  hand. Mutants: 2 of 2 killed in Python, 1 of 1 in C#.
+  Python 15630 passed, 2 skipped; .NET 12557 passed; conformance 9167/9167 in both. Version
+  2026.12.3.38.
 
 ## Not built
 

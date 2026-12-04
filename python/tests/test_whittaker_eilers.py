@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sys
 import time
 from fractions import Fraction
 
@@ -245,6 +246,19 @@ def test_weighted_cost_is_linear_in_the_length() -> None:
     t = sf.whittaker_eilers(x, 100.0, weights=np.ones(40000))
     assert time.perf_counter() - start < 30.0
     np.testing.assert_allclose(t, sf.whittaker_eilers(x, 100.0), rtol=0, atol=1e-12)
+
+
+def test_an_unweighted_trend_beyond_the_doubles_raises() -> None:
+    # at lam = 1e300 the order-3 trend of (0, 0, 0, a, a) is its least-squares quadratic,
+    # (a/35)(-2, 1, 9, 22, 40) to far below rounding, which ends at 8a/7: scaled so that end is
+    # 5% past the largest double it raises, 5% below it does not (ADR 0725)
+    x = [0.0, 0.0, 0.0, 1.0, 1.0]
+    lead = exact(x, 1e300, 3)
+    a = sys.float_info.max / max(map(abs, lead))
+    with pytest.raises(ValueError, match="exceeds"):
+        sf.whittaker_eilers([v * a * 1.05 for v in x], 1e300, order=3)
+    t = sf.whittaker_eilers([v * a * 0.95 for v in x], 1e300, order=3)
+    np.testing.assert_allclose(t, [v * (a * 0.95) for v in lead], rtol=1e-13)
 
 
 def test_a_trend_beyond_the_doubles_raises() -> None:

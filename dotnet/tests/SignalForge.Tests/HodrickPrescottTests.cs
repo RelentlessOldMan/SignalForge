@@ -49,6 +49,21 @@ public class HodrickPrescottTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Dsp.HodrickPrescott([1.0, 2.0, 3.0], smoothing));
 
     [Fact]
+    public void ATrendBeyondTheDoublesThrows()
+    {
+        // at λ = 1e300 the trend of (0, 0, a, a) is its least-squares line to far below rounding, −a/10 + 2ak/5,
+        // which is 1.1a at k = 3: past the largest double for a = 1.7e308, not for a = 1.6e308 (ADR 0725)
+        double a = 1.6e308;
+        double[] t = Dsp.HodrickPrescott([0.0, 0.0, a, a], 1e300);
+        double[] line = [-0.1 * a, 0.3 * a, 0.7 * a, 1.1 * a];
+        for (int i = 0; i < 4; i++)
+            Assert.Equal(line[i], t[i], Math.Abs(line[i]) * 1e-15);
+        var ex = Assert.Throws<ArgumentException>(() => Dsp.HodrickPrescott([0.0, 0.0, 1.7e308, 1.7e308], 1e300));
+        Assert.Contains("exceeds", ex.Message, StringComparison.Ordinal);
+        Assert.Equal("samples", ex.ParamName);
+    }
+
+    [Fact]
     public void RejectsBadSamples()
     {
         Assert.Throws<ArgumentException>(() => Dsp.HodrickPrescott([], 1.0));

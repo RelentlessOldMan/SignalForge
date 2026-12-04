@@ -85,6 +85,9 @@ err("inf_smoothing", "smoothing must be finite", samples=[1.0, 2.0, 0.0], smooth
 err("empty", "samples must not be empty", samples=[], smoothing=1.0)
 err("nan_sample", "samples must be finite", samples=[1.0, "nan", 0.0], smoothing=1.0)
 err("inf_sample", "samples must be finite", samples=[1.0, "inf", 0.0], smoothing=1.0)
+err("trend_too_large", "at lam = 1e300 the trend of (0, 0, a, a) is its least-squares line "
+    "-a/10 + 2ak/5 to far below rounding, 1.1a = 1.87e308 at k = 3 for a = 1.7e308, past the "
+    "largest double (ADR 0725)", samples=[0.0, 0.0, 1.7e308, 1.7e308], smoothing=1e300)
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "hodrick_prescott",

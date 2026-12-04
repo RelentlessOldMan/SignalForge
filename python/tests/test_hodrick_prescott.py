@@ -93,3 +93,14 @@ def test_zeros_and_short_inputs_come_back() -> None:
 def test_bad_arguments_raise(samples: list[complex], lam: float) -> None:
     with pytest.raises(ValueError):
         sf.hodrick_prescott(samples, lam)
+
+
+def test_a_trend_beyond_the_doubles_raises() -> None:
+    # at lam = 1e300 the trend of (0, 0, a, a) is its least-squares line to far below rounding,
+    # -a/10 + 2a k/5, which is 1.1a at k = 3: past the largest double for a = 1.7e308, not for
+    # a = 1.6e308 (ADR 0725)
+    a = 1.6e308
+    t = sf.hodrick_prescott([0.0, 0.0, a, a], 1e300)
+    np.testing.assert_allclose(t, [-0.1 * a, 0.3 * a, 0.7 * a, 1.1 * a], rtol=1e-15)
+    with pytest.raises(ValueError, match="exceeds"):
+        sf.hodrick_prescott([0.0, 0.0, 1.7e308, 1.7e308], 1e300)
