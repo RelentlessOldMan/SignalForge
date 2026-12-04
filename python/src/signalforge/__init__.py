@@ -198,6 +198,7 @@ from .dsp import (
     vocoder,
     wavefold,
     whittaker_eilers,
+    whittaker_eilers_cv,
     zero_phase_filter,
 )
 from .files import (
@@ -842,7 +843,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.3.38"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.3.39"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1647,6 +1648,7 @@ __all__ = [
     "welch_psd",
     "whittaker_beta",
     "whittaker_eilers",
+    "whittaker_eilers_cv",
     "williams_beta",
     "wilson_shmida_beta",
     "window",

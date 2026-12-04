@@ -3920,6 +3920,15 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   difference is above 1000 (from `2^1000.5` it may be, from `2^1001` it always is); a trend,
   weighted or not, beyond the largest double is `invalid_argument` (ADR 0725).
   **(implemented)**
+- **Whittaker–Eilers cross-validation** (`whittaker_eilers_cv(samples, smoothing, *, order=2)`, C#
+  `Dsp.WhittakerEilersCv`, [ADR 0726](adr/0726-whittaker-eilers-cross-validation.md)): the
+  leave-one-out score `√(mean(e²))`, `e[i] = (x[i] − t[i])/(1 − h_ii)`, `t` the unweighted
+  Whittaker–Eilers trend and `h_ii` the diagonal of `(I + λD_dᵀD_d)⁻¹`; `e[i]` is `x[i]` minus the
+  trend at `i` fitted without sample `i`. Computed as `(D_dᵀz)_i / (D_dᵀZD_d)_ii` with `z = A⁻¹D_dy`
+  and `Z = A⁻¹` within the band (Takahashi's recurrence), `A` the smoother's banded matrix, so
+  neither term carries `λ`; the mean square is taken of `e/max|e|`. Rules: integer `1 ≤ order ≤ 6`;
+  finite `smoothing > 0`; samples real, finite, more than `order`; all samples 0 give 0; a score
+  beyond the largest double is `invalid_argument`. **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
   [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
   `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from

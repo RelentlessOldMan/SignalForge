@@ -2613,6 +2613,12 @@ def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64
 def _band_ldl_solve(rows: list[list[float]], rhs: list[float]) -> list[float]:
     """Solves ``A z = rhs`` for a symmetric banded ``A`` given as ``rows[i][q] = A[i, i - q]``,
     by banded ``LDL^T`` with sums from the nearest term outwards (ADRs 0710, 0715)."""
+    dd, low = _band_ldl_factor(rows)
+    return _band_ldl_apply(dd, low, rhs)
+
+
+def _band_ldl_factor(rows: list[list[float]]) -> tuple[list[float], list[list[float]]]:
+    """``A = L D L^T`` for a symmetric banded ``A``: ``D`` and ``low[i][q] = L[i, i - q]``."""
     m = len(rows)
     d = len(rows[0]) - 1 if m else 0
     dd = [0.0] * m
@@ -2628,6 +2634,13 @@ def _band_ldl_solve(rows: list[list[float]], rhs: list[float]) -> list[float]:
         for k in range(i - 1, max(i - d, 0) - 1, -1):
             v -= low[i][i - k] * low[i][i - k] * dd[k]
         dd[i] = v
+    return dd, low
+
+
+def _band_ldl_apply(dd: list[float], low: list[list[float]], rhs: list[float]) -> list[float]:
+    """Solves ``L D L^T z = rhs`` from ``_band_ldl_factor``'s factors."""
+    m = len(dd)
+    d = len(low[0]) - 1 if m else 0
     w = [0.0] * m
     for i in range(m):
         v = rhs[i]
@@ -2725,6 +2738,88 @@ def whittaker_eilers(
     if not np.all(np.isfinite(trend)):
         raise ValueError("the trend exceeds the largest double")
     return np.asarray(trend, dtype=np.float64)
+
+
+def whittaker_eilers_cv(samples: ArrayLike, smoothing: float, *, order: int = 2) -> float:
+    """Leave-one-out cross-validation score of the Whittaker-Eilers smoother:
+    ``sqrt(mean(((x - t) / (1 - h))^2))``, ``h`` the diagonal of ``(I + smoothing Dd^T Dd)^-1``,
+    the root mean square of each sample's error when predicted by the smoother of the others;
+    the smoothing that minimises it is the cross-validated choice (conventions:
+    Whittaker-Eilers cross-validation; ADR 0726)."""
+    d = count(order, "order")
+    if not 1 <= d <= 6:
+        raise ValueError("order must be from 1 to 6")
+    lam = real(smoothing, "smoothing")
+    if lam <= 0:
+        raise ValueError("smoothing must be above 0")
+    x = _vector(samples, "samples")
+    if np.iscomplexobj(x):
+        raise ValueError("samples must be real")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    n = x.size
+    if n <= d:
+        raise ValueError("samples must be longer than order")
+    peak = float(np.max(np.abs(x)))
+    if peak == 0:
+        return 0.0
+    e = math.frexp(peak)[1]
+    y = np.ldexp(x, -e).tolist()
+    diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
+    band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
+    # as whittaker_eilers: A = I/lam + Dd Dd^T for lam > 1, I + lam Dd Dd^T for lam <= 1, the
+    # cycle x - t = c Dd^T A^-1 Dd y and 1 - h_ii = c (Dd^T A^-1 Dd)_ii with c = 1 or lam, so c
+    # cancels from each leave-one-out error (Dd^T z)_i / (Dd^T Z Dd)_ii, Z = A^-1
+    a, b = (1.0, lam) if lam <= 1 else (1.0 / lam, 1.0)
+    m = n - d
+    dd, low = _band_ldl_factor([[a + band[0] * b, *(band[q] * b for q in range(1, d + 1))]] * m)
+    rhs = [0.0] * m
+    for i in range(m):
+        v = diff[0] * y[i]
+        for j in range(1, d + 1):
+            v += diff[j] * y[i + j]
+        rhs[i] = v
+    z = _band_ldl_apply(dd, low, rhs)
+    # Z within the band, zb[i][q] = Z[i, i + q], from the factors (Takahashi's recurrence,
+    # Z = D^-1 L^-1 + (I - L^T) Z), from the last row up
+    zb = [[0.0] * (d + 1) for _ in range(m)]
+
+    def zat(i: int, j: int) -> float:
+        return zb[i][j - i] if i <= j else zb[j][i - j]
+
+    for i in range(m - 1, -1, -1):
+        top = min(i + d, m - 1)
+        for j in range(top, i, -1):
+            v = 0.0
+            for k in range(i + 1, top + 1):
+                v -= low[k][k - i] * zat(k, j)
+            zb[i][j - i] = v
+        v = 1.0 / dd[i]
+        for k in range(i + 1, top + 1):
+            v -= low[k][k - i] * zb[i][k - i]
+        zb[i][0] = v
+    loo = [0.0] * n
+    for i in range(n):
+        # the rows p of Dd with column i: Dd[p, i] = diff[i - p]
+        lo, hi = max(i - d, 0), min(i, m - 1)
+        c = 0.0
+        q = 0.0
+        for p in range(lo, hi + 1):
+            c += diff[i - p] * z[p]
+            for r in range(lo, hi + 1):
+                q += diff[i - p] * diff[i - r] * zat(p, r)
+        loo[i] = c / q
+    big = max(abs(v) for v in loo)
+    if big == 0:
+        return 0.0
+    s = 0.0
+    for v in loo:
+        s += (v / big) ** 2
+    with np.errstate(over="ignore"):
+        score = float(np.ldexp(big * math.sqrt(s / n), e))
+    if not math.isfinite(score):
+        raise ValueError("the score exceeds the largest double")
+    return score
 
 
 def _sqrt_ratio(w: float, lam: float) -> tuple[float, int]:

@@ -83,8 +83,8 @@ Updated with every chunk of work. Dates are absolute.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
-     weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723, 0724). A
-     smoothing chosen by cross-validation is not.
+     weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723, 0724), and its
+     leave-one-out cross-validation score (ADR 0726). Cross-validation with weights is not.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -5803,6 +5803,15 @@ Updated with every chunk of work. Dates are absolute.
   hand. Mutants: 2 of 2 killed in Python, 1 of 1 in C#.
   Python 15630 passed, 2 skipped; .NET 12557 passed; conformance 9167/9167 in both. Version
   2026.12.3.38.
+- 2026-12-03: Whittaker–Eilers leave-one-out cross-validation (ADR 0726). `whittaker_eilers_cv`
+  and C# `Dsp.WhittakerEilersCv` give Eilers's score `√(mean(((x − t)/(1 − h))²))` for one
+  smoothing, the caller scanning for the smallest. `1 − h_ii` comes straight from the cycle
+  form's band of `A⁻¹` by Takahashi's recurrence, so it keeps its digits at small `λ`, in
+  `O(n·d²)`. The banded `LDLᵀ` is split into factor and solve, unchanged to the bit. Tests first
+  in both languages; 42 vectors from exact leave-one-out refits, two by hand. Mutants: 11 of 11
+  killed in Python, 10 of 10 in C# after a message check was added.
+  Python 15714 passed, 2 skipped; .NET 12609 passed; conformance 9209/9209 in both. Version
+  2026.12.3.39.
 
 ## Not built
 
