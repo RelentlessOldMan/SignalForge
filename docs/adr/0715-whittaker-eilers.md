@@ -56,4 +56,5 @@ was written for order 2 only.
   `x = (0, 1)`, `d = 1`, `λ = 1` give `t = (1/3, 2/3)`. The order-6 case is held to `10⁻¹⁰`.
 - **Cost.** `O(n·d²)`, as a Python loop in Python.
 - **Weights (ADR 0720).** Weights and gaps are built later, by a direct solve of
-  `(W + λD_dᵀD_d)t = Wx`; the unweighted trend did not change.
+  `(W + λD_dᵀD_d)t = Wx`, since ADR 0721 by least-squares QR; the unweighted trend did not
+  change.

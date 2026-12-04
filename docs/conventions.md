@@ -3893,19 +3893,20 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   non-empty. Computed as the Whittaker–Eilers smoother of order 2. **(implemented)**
 - **Whittaker–Eilers smoother** (`whittaker_eilers(samples, smoothing, *, order=2,
   weights=None)`, C# `Dsp.WhittakerEilers`, [ADR 0715](adr/0715-whittaker-eilers.md),
-  [ADR 0720](adr/0720-whittaker-eilers-weights.md)): the trend `t` minimising
+  [ADR 0720](adr/0720-whittaker-eilers-weights.md),
+  [ADR 0721](adr/0721-whittaker-eilers-weights-qr.md)): the trend `t` minimising
   `Σ (x[i] − t[i])² + λ Σ ((D_d t)[i])²`, `λ = smoothing`, `D_d` the `(n − d) × n` difference of
   order `d = order` with rows `(−1)^(d−j) C(d, j)`, `j = 0, …, d`; so `(I + λD_dᵀD_d)t = x`.
   `n ≤ d`, `λ = 0` or all-zero samples return the samples. Computed as the Hodrick–Prescott
   filter is, with `D_d` for `D₂`: `D_dD_dᵀ` is banded Toeplitz with entries `(−1)^k C(2d, d + k)`,
   factored by banded `LDLᵀ` with `d` subdiagonals. With weights `w` it minimises
-  `Σ w[i](x[i] − t[i])² + λ Σ ((D_d t)[i])²`, so `(W + λD_dᵀD_d)t = Wx`, solved directly by the
-  same `LDLᵀ`: for `λ ≤ 1` as written, for `λ > 1` as `(W/λ + D_dᵀD_d)t = (W/λ)y`, `D_dᵀD_d`
-  built from exact integer sums; a weight of 0 is a gap, its sample ignored. Rules: integer
+  `Σ w[i](x[i] − t[i])² + λ Σ ((D_d t)[i])²`, so `(W + λD_dᵀD_d)t = Wx`, computed as the
+  least-squares solution of `[S; D_d]t = [Sy; 0]`, `S = diag(√(w/λ))` (`√(w/λ)` from the
+  mantissas and exponents), by Givens rotations into a banded `R`, rows in the order `D_d` row
+  `j` then `S` row `j`; a weight of 0 is a gap, its sample ignored. Rules: integer
   `1 ≤ order ≤ 6`; finite `smoothing ≥ 0`; samples real, finite, non-empty; weights real,
   finite, `≥ 0`, one per sample, at least `d` above 0 unless `n ≤ d`, `λ = 0` or all samples
-  are 0, which return the samples; a weighted pivot not above 0 (weights lost against `λ` in
-  doubles) is `invalid_argument`. **(implemented)**
+  are 0, which return the samples; `√(w/λ)` above `2¹⁰⁰⁰` is `invalid_argument`. **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
   [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
   `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from

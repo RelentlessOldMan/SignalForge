@@ -125,38 +125,108 @@ public static partial class Dsp
         return t;
     }
 
-    // (W + λD_dᵀD_d)t = Wy solved directly (ADR 0720); for λ > 1 as (W/λ + D_dᵀD_d)t = (W/λ)y
+    // √(w/λ) without forming w/λ, which can underflow: from the mantissas' quotient and half the exponents'
+    // difference; above 2¹⁰⁰⁰ it throws, so the rotations' sums stay finite (ADR 0721)
+    private static double SqrtRatio(double w, double smoothing)
+    {
+        if (w == 0)
+            return 0.0;
+        int ew = Math.ILogB(w) + 1, el = Math.ILogB(smoothing) + 1;
+        double q = Math.ScaleB(w, -ew) / Math.ScaleB(smoothing, -el);
+        int e = ew - el;
+        if ((e & 1) != 0)
+        {
+            q *= 2;
+            e--;
+        }
+        if (e / 2 > 1000)
+            throw new ArgumentException("the weights are too large against the smoothing for doubles", nameof(w));
+        return Math.ScaleB(Math.Sqrt(q), e / 2);
+    }
+
+    // the least-squares solution of [S; D_d]t = [Sy; 0], S = √(W/λ), which is (W + λD_dᵀD_d)t = Wy, by Givens
+    // rotations into a banded R (ADR 0721)
     private static double[] WeightedTrend(double[] y, double[] weights, double smoothing, int d)
     {
         int n = y.Length;
-        var diff = new int[d + 1];
+        var diff = new double[d + 1];
         for (int j = 0; j <= d; j++)
-            diff[j] = ((d - j) % 2 == 0 ? 1 : -1) * (int)Binomial(d, j);
-        var rows = new double[n, d + 1];
-        var c = new double[n];
-        for (int i = 0; i < n; i++)
+            diff[j] = ((d - j) % 2 == 0 ? 1 : -1) * Binomial(d, j);
+        // r[c, q] = R[c, c + q]; a row of R is set by the first row to reach its column
+        var r = new double[n, d + 1];
+        var rr = new double[n];
+        var filled = new bool[n];
+        var u = new double[d + 1];
+
+        void Rotate(double b, int c)
         {
-            c[i] = smoothing <= 1 ? weights[i] : weights[i] / smoothing;
-            for (int q = 0; q <= d; q++)
+            // u holds the row's entries at columns c, ..., c + d, b its right-hand side
+            for (; c < n; c++)
             {
-                // D_dᵀD_d[i, i − q]: the rows k of D_d covering both columns, an exact integer sum
-                long s = 0;
-                for (int k = Math.Max(0, i - d); k <= Math.Min(n - d - 1, i - q); k++)
-                    s += diff[i - k] * diff[i - q - k];
-                rows[i, q] = smoothing <= 1 ? s * smoothing : s;
+                if (u[0] != 0)
+                {
+                    if (!filled[c])
+                    {
+                        double sign = u[0] < 0 ? -1 : 1;
+                        for (int q = 0; q <= d; q++)
+                            r[c, q] = sign * u[q];
+                        rr[c] = sign * b;
+                        filled[c] = true;
+                        return;
+                    }
+                    double a = r[c, 0], g = u[0];
+                    double m = Math.Max(a, Math.Abs(g));
+                    double ps = a / m, qs = g / m;
+                    double rho = m * Math.Sqrt(ps * ps + qs * qs);
+                    double cs = a / rho, sn = g / rho;
+                    for (int q = 1; q <= d; q++)
+                    {
+                        double rq = r[c, q];
+                        r[c, q] = cs * rq + sn * u[q];
+                        u[q] = cs * u[q] - sn * rq;
+                    }
+                    r[c, 0] = rho;
+                    double rc = rr[c];
+                    rr[c] = cs * rc + sn * b;
+                    b = cs * b - sn * rc;
+                }
+                for (int q = 0; q < d; q++)
+                    u[q] = u[q + 1];
+                u[d] = 0;
             }
-            rows[i, 0] += c[i];
         }
-        var rhs = new double[n];
-        for (int i = 0; i < n; i++)
-            rhs[i] = c[i] * y[i];
-        return BandLdlSolve(rows, rhs, true);
+
+        for (int j = 0; j < n; j++)
+        {
+            if (j < n - d)
+            {
+                diff.CopyTo(u, 0);
+                Rotate(0.0, j);
+            }
+            double s = SqrtRatio(weights[j], smoothing);
+            if (s > 0)
+            {
+                Array.Clear(u);
+                u[0] = s;
+                Rotate(s * y[j], j);
+            }
+        }
+        var t = new double[n];
+        for (int i = n - 1; i >= 0; i--)
+        {
+            if (!filled[i])
+                throw new ArgumentException("the weighted system is singular in doubles", nameof(weights));
+            double v = rr[i];
+            for (int q = 1; q <= Math.Min(d, n - 1 - i); q++)
+                v -= r[i, q] * t[i + q];
+            t[i] = v / r[i, 0];
+        }
+        return t;
     }
 
     // solves Az = rhs for a symmetric banded A given as rows[i, q] = A[i, i − q], by banded LDLᵀ with sums from the
-    // nearest term outwards (ADRs 0710, 0715, 0720); with strict, a pivot not above 0 throws: A is singular or
-    // indefinite in doubles
-    private static double[] BandLdlSolve(double[,] rows, double[] rhs, bool strict = false)
+    // nearest term outwards (ADRs 0710, 0715)
+    private static double[] BandLdlSolve(double[,] rows, double[] rhs)
     {
         int m = rows.GetLength(0), d = rows.GetLength(1) - 1;
         var dd = new double[m];
@@ -174,9 +244,6 @@ public static partial class Dsp
             double s = rows[i, 0];
             for (int k = i - 1; k >= Math.Max(i - d, 0); k--)
                 s -= low[i, i - k] * low[i, i - k] * dd[k];
-            if (strict && !(s > 0))
-                throw new ArgumentException(
-                    "the weighted system is singular in doubles: smoothing too large for the weights");
             dd[i] = s;
         }
         var w = new double[m];

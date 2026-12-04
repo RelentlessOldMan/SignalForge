@@ -2610,12 +2610,9 @@ def hodrick_prescott(samples: ArrayLike, smoothing: float) -> NDArray[np.float64
     return whittaker_eilers(samples, smoothing, order=2)
 
 
-def _band_ldl_solve(
-    rows: list[list[float]], rhs: list[float], *, strict: bool = False
-) -> list[float]:
+def _band_ldl_solve(rows: list[list[float]], rhs: list[float]) -> list[float]:
     """Solves ``A z = rhs`` for a symmetric banded ``A`` given as ``rows[i][q] = A[i, i - q]``,
-    by banded ``LDL^T`` with sums from the nearest term outwards (ADRs 0710, 0715, 0720). With
-    ``strict``, a pivot not above 0 raises: ``A`` is singular or indefinite in doubles."""
+    by banded ``LDL^T`` with sums from the nearest term outwards (ADRs 0710, 0715)."""
     m = len(rows)
     d = len(rows[0]) - 1 if m else 0
     dd = [0.0] * m
@@ -2630,10 +2627,6 @@ def _band_ldl_solve(
         v = rows[i][0]
         for k in range(i - 1, max(i - d, 0) - 1, -1):
             v -= low[i][i - k] * low[i][i - k] * dd[k]
-        if strict and not v > 0:
-            raise ValueError(
-                "the weighted system is singular in doubles: smoothing too large for the weights"
-            )
         dd[i] = v
     w = [0.0] * m
     for i in range(m):
@@ -2725,31 +2718,69 @@ def whittaker_eilers(
     return np.asarray(np.ldexp(np.array(t), e), dtype=np.float64)
 
 
+def _sqrt_ratio(w: float, lam: float) -> float:
+    """``sqrt(w/lam)`` without forming ``w/lam``, which can underflow: from the mantissas'
+    quotient and half the exponents' difference. Above ``2^1000`` it raises, so the rotations'
+    sums stay finite (ADR 0721)."""
+    if w == 0:
+        return 0.0
+    mw, ew = math.frexp(w)
+    ml, el = math.frexp(lam)
+    q, e = mw / ml, ew - el
+    if e % 2:
+        q, e = 2 * q, e - 1
+    if e // 2 > 1000:
+        raise ValueError("the weights are too large against the smoothing for doubles")
+    return math.ldexp(math.sqrt(q), e // 2)
+
+
 def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:
-    """Solves ``(W + lam Dd^T Dd) t = W y`` directly (ADR 0720): for ``lam > 1`` as
-    ``(W/lam + Dd^T Dd) t = (W/lam) y``, so the band entries stay below ``C(2d, d)``."""
+    """The least-squares solution of ``[S; Dd] t = [S y; 0]``, ``S = sqrt(W/lam)``, which is
+    ``(W + lam Dd^T Dd) t = W y``, by Givens rotations into a banded ``R`` (ADR 0721)."""
     n = len(y)
-    diff = [(-1) ** (d - j) * math.comb(d, j) for j in range(d + 1)]
-    # Dd^T Dd [i, i - q]: the rows k of Dd covering both columns, an exact integer sum
-    rows = []
-    for i in range(n):
-        row = []
-        for q in range(d + 1):
-            s = 0
-            for k in range(max(0, i - d), min(n - d - 1, i - q) + 1):
-                s += diff[i - k] * diff[i - q - k]
-            row.append(float(s))
-        rows.append(row)
-    if lam <= 1:
-        c = wt
-        for i in range(n):
-            for q in range(d + 1):
-                rows[i][q] *= lam
-    else:
-        c = [v / lam for v in wt]
-    for i in range(n):
-        rows[i][0] += c[i]
-    return _band_ldl_solve(rows, [c[i] * y[i] for i in range(n)], strict=True)
+    diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
+    s = [_sqrt_ratio(v, lam) for v in wt]
+    # r[c][q] = R[c, c + q]; a row of R is set by the first row to reach its column
+    r = [[0.0] * (d + 1) for _ in range(n)]
+    rr = [0.0] * n
+    filled = [False] * n
+
+    def rotate(u: list[float], b: float, c: int) -> None:
+        # u holds the row's entries at columns c, ..., c + d, b its right-hand side
+        while c < n:
+            if u[0] != 0:
+                if not filled[c]:
+                    if u[0] < 0:
+                        u, b = [-v for v in u], -b
+                    r[c], rr[c], filled[c] = u, b, True
+                    return
+                row = r[c]
+                a, g = row[0], u[0]
+                m = max(a, abs(g))
+                ps, qs = a / m, g / m
+                rho = m * math.sqrt(ps * ps + qs * qs)
+                cs, sn = a / rho, g / rho
+                nu = [cs * u[q] - sn * row[q] for q in range(d + 1)]
+                r[c] = [rho] + [cs * row[q] + sn * u[q] for q in range(1, d + 1)]
+                rr[c], b = cs * rr[c] + sn * b, cs * b - sn * rr[c]
+                u = nu
+            u = [*u[1:], 0.0]
+            c += 1
+
+    for j in range(n):
+        if j < n - d:
+            rotate(list(diff), 0.0, j)
+        if s[j] > 0:
+            rotate([s[j]] + [0.0] * d, s[j] * y[j], j)
+    t = [0.0] * n
+    for i in range(n - 1, -1, -1):
+        if not filled[i]:
+            raise ValueError("the weighted system is singular in doubles")
+        v = rr[i]
+        for q in range(1, min(d, n - 1 - i) + 1):
+            v -= r[i][q] * t[i + q]
+        t[i] = v / r[i][0]
+    return t
 
 
 def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.float64]:

@@ -8,8 +8,8 @@ solved in exact rational arithmetic, independently of the library's cycle form. 
 
 Hand check: x = (0, 1), d = 1, lam = 1. D = [-1, 1], D^T D = [[1, -1], [-1, 1]], so
 2 t0 - t1 = 0 and -t0 + 2 t1 = 1, and t = (1/3, 2/3). Weighted: x = (0, 5, 1), w = (1, 0, 1), d = 1,
-lam = 1. W + D^T D is tridiagonal (-1, 2, -1), its inverse (1/4)[[3, 2, 1], [2, 4, 2], [1, 2, 3]], so
-t = (1, 2, 3)/4 times W x = (0, 0, 1), and the gap's 5 has no effect.
+lam = 1. W + D^T D is tridiagonal (-1, 2, -1), its inverse (1/4)[[3, 2, 1], [2, 4, 2], [1, 2, 3]],
+so t = (1, 2, 3)/4 times W x = (0, 0, 1), and the gap's 5 has no effect.
 
 Run from the repo root: python vectors/generators/whittaker_eilers.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -123,6 +123,15 @@ add_weighted("weighted_huge_scale", [v * 2.0**1000 for v in pos], [1.0, 0.5, 0.0
              1.0], 3.0, 2, "x near 2^1001 with gaps: t scales with x, exact",
              tol={"abs": 0.0, "rel": 1e-12})
 
+add_weighted("weighted_huge_lam", [1.0, 2.0, 0.5, 3.0, 2.5, 1.0], [1.0, 1.0] + [0.0] * 4, 1e300,
+             2, "lam/w = 1e300: within 1e-290 of the line 1 + k through the two weighted "
+             "samples, exact solve (ADR 0721)")
+add_weighted("weighted_tiny_weights", [1.0, 2.0, 0.0, 3.0], [1e-200] * 4, 1.0, 1,
+             "w = 1e-200 against lam = 1: W + lam D^T D is singular in doubles, the least-squares "
+             "form is not; exact solve, within 1e-190 of the mean (ADR 0721)")
+add_weighted("weighted_order_four_large_lam", mixed, gappy, 1e12, 4, "order 4 at lam = 1e12 "
+             "with gaps, exact solve (ADR 0721)", tol={"abs": 1e-11, "rel": 1e-10})
+
 
 def err(cid, why, **args):
     cases.append({"id": f"whittaker_eilers.{cid}", "op": "whittaker_eilers", "args": args,
@@ -144,14 +153,13 @@ err("weights_nan", "a NaN weight", samples=ok, smoothing=1.0, order=1,
     weights=[1.0, "nan", 1.0, 1.0])
 err("too_few_weights", "fewer weights above 0 than the order: the trend is not unique",
     samples=ok, smoothing=1.0, order=2, weights=[0.0, 0.0, 3.0, 0.0])
-err("weights_lost", "weights 1e-200 against lam 1: absorbed into lam D^T D in doubles, so the "
-    "solved matrix is singular (ADR 0720)", samples=ok, smoothing=1.0, order=1,
-    weights=[1e-200] * 4)
+err("weights_too_large", "w/lam about 2^2097: sqrt(w/lam) above 2^1000 (ADR 0721)",
+    samples=ok, smoothing=5e-324, order=1, weights=[1e308] * 4)
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers",
        "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; "
-                      "ADRs 0715, 0720).",
+                      "ADRs 0715, 0720, 0721).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "whittaker_eilers.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

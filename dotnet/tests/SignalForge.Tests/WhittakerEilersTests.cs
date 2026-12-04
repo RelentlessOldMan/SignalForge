@@ -146,17 +146,45 @@ public class WhittakerEilersTests
     public void WeightedWithoutSmoothingReturnsTheSamples() =>
         Assert.Equal([1.0, 2.0, 4.0], Dsp.WhittakerEilers([1.0, 2.0, 4.0], 0.0, [0.0, 0.0, 0.0]));
 
-    [Theory]
-    [InlineData(5e-324, 5e-324, 1e10)]
-    [InlineData(1e-200, 1e-200, 1.0)]
-    [InlineData(1.0, 0.0, 1e300)]
-    public void WeightsLostAgainstTheSmoothingThrow(double first, double rest, double smoothing)
+    [Fact]
+    public void HugeSmoothingAgainstTwoWeightsGivesTheirLine()
     {
-        // w is absorbed into λD_dᵀD_d in doubles, so the solved matrix is singular (ADR 0720)
-        double[] w = [first, first, rest, rest, rest, rest];
+        // λ/w = 1e300: the trend is the line through the two weighted samples, 1 + k (ADR 0721)
+        double[] t = Dsp.WhittakerEilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], 1e300, [1.0, 1.0, 0, 0, 0, 0]);
+        for (int k = 0; k < 6; k++)
+            Assert.Equal(1.0 + k, t[k], 1e-14 * (1.0 + k));
+    }
+
+    [Theory]
+    [InlineData(5e-324, 1e10)]
+    [InlineData(1e-200, 1.0)]
+    [InlineData(1.0, 1e200)]
+    public void HugeSmoothingAgainstTheWeightsGivesTheLeastSquaresLine(double w, double smoothing)
+    {
+        // λ/w at least 1e200, where W + λD_dᵀD_d is singular in doubles but the least-squares form is not: the
+        // trend is the least-squares line 5/3 + (2/17.5)(k − 2.5), to far below rounding (ADR 0721)
+        double[] t = Dsp.WhittakerEilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], smoothing, [w, w, w, w, w, w]);
+        for (int k = 0; k < 6; k++)
+            Assert.Equal(5.0 / 3 + 2 / 17.5 * (k - 2.5), t[k], 1e-14);
+    }
+
+    [Fact]
+    public void OrderOneAtHugeSmoothingGivesTheMean()
+    {
+        // order 1 starts R's rows with −1; against √(w/λ) near 1e-167 the trend is the mean
+        double[] w = [5e-324, 5e-324, 5e-324, 5e-324, 5e-324, 5e-324];
+        double[] t = Dsp.WhittakerEilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], 1e10, w, 1);
+        foreach (double v in t)
+            Assert.Equal(5.0 / 3, v, 1e-14);
+    }
+
+    [Fact]
+    public void WeightsTooLargeForTheSmoothingThrow()
+    {
+        // w/λ about 2²⁰⁹⁷: √(w/λ) above 2¹⁰⁰⁰, where the rotations could overflow
         var ex = Assert.ThrowsAny<ArgumentException>(() =>
-            Dsp.WhittakerEilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], smoothing, w));
-        Assert.Contains("singular", ex.Message, StringComparison.Ordinal);
+            Dsp.WhittakerEilers([1.0, 2.0, 0.5], 5e-324, [1e308, 1e308, 1e308], 1));
+        Assert.Contains("too large", ex.Message, StringComparison.Ordinal);
     }
 
     [Theory]

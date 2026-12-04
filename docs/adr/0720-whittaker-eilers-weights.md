@@ -1,6 +1,7 @@
 # ADR 0720: Whittaker–Eilers weights
 
-Status: accepted, 2026-12-03.
+Status: accepted, 2026-12-03. The computation, the pivot rule and the accuracy limitation are
+replaced by [ADR 0721](0721-whittaker-eilers-weights-qr.md), a least-squares QR solve.
 
 ## Context
 

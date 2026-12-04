@@ -83,9 +83,8 @@ Updated with every chunk of work. Dates are absolute.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
-     weights and gaps (ADR 0720). A smoothing chosen by cross-validation is not. Lead: the
-     weighted form's error grows like `λ/w` (`2·10⁻⁵` at order 2, `λ = 10¹²`; ADR 0720); a
-     banded QR least-squares solve of `[√W; √λ D_d]` would square the conditioning less.
+     weights and gaps (ADR 0720), solved by least-squares QR (ADR 0721). A smoothing chosen by
+     cross-validation is not.
    - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
      quadratic local fit, or with an abscissa, is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -5755,10 +5754,20 @@ Updated with every chunk of work. Dates are absolute.
 - 2026-12-03: Re-review of ADR 0720: weights lost against `λD_dᵀD_d` in doubles (`10⁻²⁰⁰` at
   `λ = 1`, or 1 at `λ = 10³⁰⁰`) left a zero pivot, so Python raised `ZeroDivisionError` and C#
   returned NaN. A pivot not above 0 now raises `ValueError` / `ArgumentException` in the weighted
-  solve only; the unweighted form is unchanged. Tests first in both languages, 1 vector added; mutants 2 of 2 killed in each.
-  The accuracy at large `λ/w` is a limitation, measured in ADR 0720, not fixed.
+  solve only; the unweighted form is unchanged. Tests first in both languages, 1 vector added;
+  mutants 2 of 2 killed in each. The accuracy at large `λ/w` is a limitation, measured in
+  ADR 0720, not fixed (fixed later by ADR 0721).
   Python 15593 passed, 2 skipped; .NET 12526 passed; conformance 9151/9151 in both. Version
   2026.12.3.32.
+- 2026-12-03: Whittaker–Eilers weights by least-squares QR (ADR 0721): the weighted trend is now
+  the least-squares solution of `[√(W/λ); D_d]t = [√(W/λ)y; 0]` by banded Givens rotations, not
+  ADR 0720's normal equations, so its error no longer grows with `λ/w`: order 3 at `λ = 10¹⁵` from
+  15 to `5·10⁻¹⁴`, order 4 at most `3·10⁻¹³` up to `λ = 10³⁰⁰`, which used to raise. ADR 0720's
+  limitation is fixed and its singular raise gone; `√(w/λ)` above `2¹⁰⁰⁰` raises. Tests first (6
+  failed on the old solve), 3 vectors added, 1 error vector added, 1 removed. Mutants: 9 of 11
+  killed in Python, 9 of 9 in C#; two equivalent (skipping a zero row, an unreachable guard).
+  Python 15600 passed, 2 skipped; .NET 12532 passed; conformance 9154/9154 in both. Version
+  2026.12.3.34.
 
 ## Not built
 

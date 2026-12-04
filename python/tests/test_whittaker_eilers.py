@@ -183,13 +183,43 @@ def test_weighted_without_smoothing_returns_the_samples() -> None:
     assert sf.whittaker_eilers(x, 0.0, weights=[0.0, 0.0, 0.0]).tolist() == x
 
 
-@pytest.mark.parametrize(
-    ("weights", "lam"), [([5e-324] * 6, 1e10), ([1e-200] * 6, 1.0), ([1.0, 1.0, 0, 0, 0, 0], 1e300)]
-)
-def test_weights_lost_against_the_smoothing_raise(weights: list[float], lam: float) -> None:
-    # w is absorbed into lam D^T D in doubles, so the solved matrix is singular (ADR 0720)
-    with pytest.raises(ValueError, match="singular"):
-        sf.whittaker_eilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], lam, weights=weights)
+def test_huge_smoothing_against_two_weights_gives_their_line() -> None:
+    # lam/w = 1e300: the trend is the line through the two weighted samples, 1 + k (ADR 0721)
+    t = sf.whittaker_eilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], 1e300, weights=[1, 1, 0, 0, 0, 0])
+    np.testing.assert_allclose(t, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], rtol=1e-14)
+
+
+@pytest.mark.parametrize(("w", "lam"), [(5e-324, 1e10), (1e-200, 1.0), (1.0, 1e200)])
+def test_huge_smoothing_against_the_weights_gives_the_least_squares_line(
+    w: float, lam: float
+) -> None:
+    # lam/w at least 1e200, where W + lam D^T D is singular in doubles but the least-squares
+    # form is not: the trend is the least-squares line, to far below rounding (ADR 0721)
+    x = [1.0, 2.0, 0.5, 3.0, 2.5, 1.0]
+    line = np.polyval(np.polyfit(np.arange(6.0), x, 1), np.arange(6.0))
+    t = sf.whittaker_eilers(x, lam, weights=[w] * 6)
+    np.testing.assert_allclose(t, line, rtol=0, atol=1e-14)
+
+
+def test_order_one_at_huge_smoothing_gives_the_mean() -> None:
+    # order 1 starts R's rows with -1; against sqrt(w/lam) near 1e-167 the trend is the mean
+    t = sf.whittaker_eilers([1.0, 2.0, 0.5, 3.0, 2.5, 1.0], 1e10, order=1, weights=[5e-324] * 6)
+    np.testing.assert_allclose(t, [5 / 3] * 6, rtol=1e-14)
+
+
+def test_order_four_at_huge_smoothing_matches_the_exact_solve() -> None:
+    rng = np.random.default_rng(721)
+    x = rng.normal(size=20).tolist()
+    w = np.ones(20)
+    w[[3, 4, 11]] = 0.0
+    t = sf.whittaker_eilers(x, 1e12, order=4, weights=w)
+    np.testing.assert_allclose(t, exact_weighted(x, w.tolist(), 1e12, 4), rtol=0, atol=1e-11)
+
+
+def test_weights_too_large_for_the_smoothing_raise() -> None:
+    # w/lam about 2^2097: sqrt(w/lam) above 2^1000, where the rotations could overflow
+    with pytest.raises(ValueError, match="too large"):
+        sf.whittaker_eilers([1.0, 2.0, 0.5], 5e-324, order=1, weights=[1e308] * 3)
 
 
 @pytest.mark.parametrize(
