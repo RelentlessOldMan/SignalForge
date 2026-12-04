@@ -522,15 +522,19 @@ def state_levels(samples: ArrayLike, *, bins: int = 100, method: str = "mode") -
 
 @dataclass(frozen=True)
 class PulseTrainMetrics:
-    """The edges of a train of pulses (conventions: Pulse train metrics; ADR 0718). Times are in
-    seconds from the first sample; ``period``, ``width`` and ``duty_cycle`` are NaN when there are
-    too few edges to measure them."""
+    """The edges of a train of pulses (conventions: Pulse train metrics; ADRs 0718, 0722). Times
+    are in seconds from the first sample; ``period``, ``width`` and ``duty_cycle`` are NaN when
+    there are too few edges to measure them. ``rise_times[i]`` is the duration of rising edge
+    ``i`` from ``low`` to ``high``, ``fall_times[i]`` that of falling edge ``i`` from ``high`` to
+    ``low``, NaN for an edge already past its start level at the first sample."""
 
     rising_edges: NDArray[np.float64]
     falling_edges: NDArray[np.float64]
     period: float
     width: float
     duty_cycle: float
+    rise_times: NDArray[np.float64]
+    fall_times: NDArray[np.float64]
 
 
 def pulse_train_metrics(
@@ -545,7 +549,8 @@ def pulse_train_metrics(
 ) -> PulseTrainMetrics:
     """The mid-level edges of a train of pulses from ``base_level`` to ``top_level`` (default the
     state levels), with hysteresis between ``low`` and ``high``, and the train's period, mean
-    width and duty cycle (conventions: Pulse train metrics; ADR 0718)."""
+    width and duty cycle, and each edge's rise or fall time (conventions: Pulse train metrics;
+    ADRs 0718, 0722)."""
     x = reals(samples, "samples")
     if x.ndim != 1 or x.shape[0] < 2:
         raise ValueError("samples must be a one-dimensional array of at least two samples")
@@ -568,21 +573,31 @@ def pulse_train_metrics(
     s = _step_fractions(x.tolist(), y0, y1)
     rising: list[float] = []
     falling: list[float] = []
+    rises: list[float] = []
+    falls: list[float] = []
     up = start_high = s[0] >= md
     cross = math.nan
+    # in samples, the edge's last crossing of the level it leaves: low for a rise, high for a fall
+    start = math.nan
     for k in range(1, len(s)):
         a, b = s[k - 1], s[k]
         if not up:
+            if a < lo <= b:
+                start = k - 1 + _crossing(a, b, lo)
             if a < md <= b:
                 cross = (k - 1 + _crossing(a, b, md)) / fs
             if b >= hi:
                 rising.append(cross)
+                rises.append((k - 1 + _crossing(a, b, hi) - start) / fs)
                 up = True
         else:
+            if a >= hi > b:
+                start = k - 1 + _crossing(a, b, hi)
             if a >= md > b:
                 cross = (k - 1 + _crossing(a, b, md)) / fs
             if b < lo:
                 falling.append(cross)
+                falls.append((k - 1 + _crossing(a, b, lo) - start) / fs)
                 up = False
     period = (rising[-1] - rising[0]) / (len(rising) - 1) if len(rising) > 1 else math.nan
     # a record that starts high has its first falling edge before its first rising edge
@@ -597,6 +612,8 @@ def pulse_train_metrics(
         period=period,
         width=width,
         duty_cycle=width / period,
+        rise_times=np.array(rises, dtype=np.float64),
+        fall_times=np.array(falls, dtype=np.float64),
     )
 
 

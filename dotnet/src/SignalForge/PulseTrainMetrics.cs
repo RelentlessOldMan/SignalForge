@@ -1,21 +1,26 @@
 namespace SignalForge;
 
-/// <summary>The edges of a train of pulses, and its period, width and duty cycle (conventions: Pulse train metrics;
-/// ADR 0718).</summary>
+/// <summary>The edges of a train of pulses, its period, width and duty cycle, and each edge's transition time
+/// (conventions: Pulse train metrics; ADRs 0718, 0722).</summary>
 /// <param name="RisingEdges">Seconds from the first sample to each rising edge's mid-level crossing.</param>
 /// <param name="FallingEdges">Seconds from the first sample to each falling edge's mid-level crossing.</param>
 /// <param name="Period">The mean seconds between rising edges; NaN with fewer than 2.</param>
 /// <param name="Width">The mean seconds from a rising edge to the next falling edge; NaN if there is no such
 /// pair.</param>
 /// <param name="DutyCycle"><paramref name="Width"/> over <paramref name="Period"/>.</param>
+/// <param name="RiseTimes">Seconds each rising edge takes from the low to the high level, one per rising edge; NaN
+/// for an edge already above the low level at the first sample.</param>
+/// <param name="FallTimes">Seconds each falling edge takes from the high to the low level, one per falling edge; NaN
+/// for an edge already below the high level at the first sample.</param>
 public sealed record PulseTrainMetrics(double[] RisingEdges, double[] FallingEdges, double Period, double Width,
-    double DutyCycle);
+    double DutyCycle, double[] RiseTimes, double[] FallTimes);
 
 public static partial class Measurements
 {
     /// <summary>The mid-level edges of a train of pulses from <paramref name="baseLevel"/> to
     /// <paramref name="topLevel"/>, with hysteresis between <paramref name="low"/> and <paramref name="high"/>, and
-    /// the train's period, mean width and duty cycle (conventions: Pulse train metrics; ADR 0718).</summary>
+    /// the train's period, mean width and duty cycle, and each edge's rise or fall time (conventions: Pulse train
+    /// metrics; ADRs 0718, 0722).</summary>
     /// <param name="samples">Finite real samples, at least 2.</param>
     /// <param name="sampleRate">Samples per second, finite and positive.</param>
     /// <param name="baseLevel">The level between pulses; null for the low state level.</param>
@@ -60,28 +65,38 @@ public static partial class Measurements
         double[] s = StepFractions(samples, y0, y1);
         var rising = new List<double>();
         var falling = new List<double>();
+        var rises = new List<double>();
+        var falls = new List<double>();
         bool startHigh = s[0] >= mid, up = startHigh;
         double cross = double.NaN;
+        // in samples, the edge's last crossing of the level it leaves: low for a rise, high for a fall
+        double start = double.NaN;
         for (int k = 1; k < s.Length; k++)
         {
             double a = s[k - 1], b = s[k];
             if (!up)
             {
+                if (a < low && low <= b)
+                    start = k - 1 + Crossing(a, b, low);
                 if (a < mid && mid <= b)
                     cross = (k - 1 + Crossing(a, b, mid)) / sampleRate;
                 if (b >= high)
                 {
                     rising.Add(cross);
+                    rises.Add((k - 1 + Crossing(a, b, high) - start) / sampleRate);
                     up = true;
                 }
             }
             else
             {
+                if (a >= high && high > b)
+                    start = k - 1 + Crossing(a, b, high);
                 if (a >= mid && mid > b)
                     cross = (k - 1 + Crossing(a, b, mid)) / sampleRate;
                 if (b < low)
                 {
                     falling.Add(cross);
+                    falls.Add((k - 1 + Crossing(a, b, low) - start) / sampleRate);
                     up = false;
                 }
             }
@@ -94,6 +109,6 @@ public static partial class Measurements
         for (int i = 0; i < pairs; i++)
             total += falling[i + skip] - rising[i];
         double width = pairs > 0 ? total / pairs : double.NaN;
-        return new PulseTrainMetrics([.. rising], [.. falling], period, width, width / period);
+        return new PulseTrainMetrics([.. rising], [.. falling], period, width, width / period, [.. rises], [.. falls]);
     }
 }

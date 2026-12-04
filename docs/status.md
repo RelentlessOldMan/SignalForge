@@ -90,8 +90,8 @@ Updated with every chunk of work. Dates are absolute.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
      metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. State levels
      by the histogram mode and mean are built (ADR 0717, ADR 0719). Pulse train metrics
-     (edges with hysteresis, period, width, duty cycle) are built (ADR 0718); per-edge rise
-     and fall times of a train are not.
+     (edges with hysteresis, period, width, duty cycle) are built (ADR 0718), with each edge's
+     rise and fall times (ADR 0722).
 
 ## Built
 
@@ -5768,6 +5768,14 @@ Updated with every chunk of work. Dates are absolute.
   killed in Python, 9 of 9 in C#; two equivalent (skipping a zero row, an unreachable guard).
   Python 15600 passed, 2 skipped; .NET 12532 passed; conformance 9154/9154 in both. Version
   2026.12.3.34.
+- 2026-12-03: Pulse train transition times (ADR 0722): `PulseTrainMetrics` gains `rise_times`
+  and `fall_times`, one per edge, from the last crossing of the level the edge leaves to its
+  crossing of the far level, with ADR 0718's hysteresis and level rules; NaN for a first edge
+  already under way. Tests first in both languages; every vector case gains the two fields,
+  6 cases added, from exact rationals, one checked by hand. Mutants: 12 of 14 killed in Python,
+  8 of 8 in C#; two equivalent (a crossing on the level moved to the adjacent segment, the same
+  instant). Python 15615 passed, 2 skipped; .NET 12544 passed; conformance 9160/9160 in both. Version
+  2026.12.3.35.
 
 ## Not built
 

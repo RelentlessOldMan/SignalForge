@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>Pulse train metrics: edges, period, width and duty cycle (ADR 0718).</summary>
+/// <summary>Pulse train metrics: edges, period, width, duty cycle and transition times (ADRs 0718, 0722).</summary>
 public class PulseTrainMetricsTests
 {
     [Fact]
@@ -132,9 +132,94 @@ public class PulseTrainMetricsTests
         Assert.Equal((4.0, 2.0), (r.Period, r.Width));
     }
 
+    private static void Close(double[] expected, double[] actual, double rel)
+    {
+        Assert.Equal(expected.Length, actual.Length);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            if (double.IsNaN(expected[i]))
+                Assert.True(double.IsNaN(actual[i]), $"element {i}: {actual[i]} is not NaN");
+            else
+                Assert.Equal(expected[i], actual[i], rel * Math.Abs(expected[i]));
+        }
+    }
+
     [Fact]
-    public void FlatRecordWithLevelsGiven() =>
-        Assert.Empty(Measurements.PulseTrainMetrics([0.0, 0.0, 0.0], 1.0, 0.0, 1.0).RisingEdges);
+    public void RiseAndFallTimesOfTheHandSquareWave()
+    {
+        // each edge crosses 1/10 one tenth of a sample after it starts and 9/10 nine tenths
+        PulseTrainMetrics r = Measurements.PulseTrainMetrics([0, 0, 1, 1, 0, 0, 1, 1, 0, 0], 1.0, 0.0, 1.0);
+        Close([0.8, 0.8], r.RiseTimes, 1e-15);
+        Close([0.8, 0.8], r.FallTimes, 1e-15);
+    }
+
+    [Fact]
+    public void RiseAndFallTimesOfUnequalRamps()
+    {
+        // rises from 0 + 2/5 to 2 + 3/5 and from 6 + 4/5 to 9 + 1/5 samples; falls from 4 + 4/15 to 5 + 21/25 and
+        // from 10 + 2/15 to 11 + 3/5
+        double[] x = [0.0, 0.25, 0.75, 1.0, 1.0, 0.625, 0.0, 0.125, 0.5, 0.875, 1.0, 0.25, 0.0];
+        PulseTrainMetrics r = Measurements.PulseTrainMetrics(x, 3.0, 0.0, 1.0);
+        Close([2.2 / 3, 2.4 / 3], r.RiseTimes, 1e-14);
+        Close([118.0 / 75 / 3, 22.0 / 15 / 3], r.FallTimes, 1e-14);
+    }
+
+    [Fact]
+    public void TransitionStartsAtTheLastCrossingOfTheNearLevel()
+    {
+        // the dip to 0.05 goes back below 1/10, so the rise starts at its crossing, 2 + 1/5, and ends at 3 + 6/7; the
+        // fall's rebound to 0.6 stays below 9/10, so it starts at 5 + 1/6 and ends at 7 + 5/6
+        PulseTrainMetrics r = Measurements.PulseTrainMetrics([0.0, 0.3, 0.05, 0.3, 1.0, 1.0, 0.4, 0.6, 0.0], 1.0,
+            0.0, 1.0);
+        Close([58.0 / 35], r.RiseTimes, 1e-14);
+        Close([8.0 / 3], r.FallTimes, 1e-14);
+    }
+
+    [Fact]
+    public void AnEdgeAlreadyUnderWayAtTheStartHasNoTransitionTime()
+    {
+        PulseTrainMetrics r = Measurements.PulseTrainMetrics([0.6, 0.0, 1.0, 0.0], 1.0, 0.0, 1.0);
+        Close([0.8], r.RiseTimes, 1e-15);
+        Close([double.NaN, 0.8], r.FallTimes, 1e-15);
+        r = Measurements.PulseTrainMetrics([0.3, 1.0, 0.0], 1.0, 0.0, 1.0);
+        Close([double.NaN], r.RiseTimes, 1e-15);
+        Close([0.8], r.FallTimes, 1e-15);
+    }
+
+    [Fact]
+    public void SamplesOnTheTransitionLevels()
+    {
+        // on 1/10 is not below it: the rise left the low region at or before the first sample
+        PulseTrainMetrics r = Measurements.PulseTrainMetrics([0.1, 1.0, 0.0], 1.0, 0.0, 1.0);
+        Close([double.NaN], r.RiseTimes, 1e-15);
+        Close([0.8], r.FallTimes, 1e-15);
+        // on 9/10 has reached it: the fall leaves it during the next sample, 8/9 of a sample
+        r = Measurements.PulseTrainMetrics([0.9, 0.0], 1.0, 0.0, 1.0);
+        Assert.Empty(r.RiseTimes);
+        Close([8.0 / 9], r.FallTimes, 1e-15);
+        // a sample on 1/10 partway up: the rise starts there, at 1, and reaches 9/10 at 1 + 8/9
+        r = Measurements.PulseTrainMetrics([0.0, 0.1, 1.0, 0.0], 1.0, 0.0, 1.0);
+        Close([8.0 / 9], r.RiseTimes, 1e-15);
+        Close([0.8], r.FallTimes, 1e-15);
+    }
+
+    [Fact]
+    public void TransitionTimesOfAFallingPulse()
+    {
+        // pulses from 3 down to −1 at 4 Hz, each edge one sample long
+        PulseTrainMetrics r = Measurements.PulseTrainMetrics([3.0, 3.0, -1.0, -1.0, 3.0, 3.0], 4.0, 3.0, -1.0);
+        Close([0.2], r.RiseTimes, 1e-15);
+        Close([0.2], r.FallTimes, 1e-15);
+    }
+
+    [Fact]
+    public void FlatRecordWithLevelsGiven()
+    {
+        PulseTrainMetrics r = Measurements.PulseTrainMetrics([0.0, 0.0, 0.0], 1.0, 0.0, 1.0);
+        Assert.Empty(r.RisingEdges);
+        Assert.Empty(r.RiseTimes);
+        Assert.Empty(r.FallTimes);
+    }
 
     [Fact]
     public void BadArguments()

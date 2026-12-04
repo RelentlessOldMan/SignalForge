@@ -115,9 +115,80 @@ def test_span_overflow() -> None:
     assert (r.period, r.width) == (4.0, 2.0)
 
 
+def test_rise_and_fall_times_of_the_hand_square_wave() -> None:
+    # each edge crosses 1/10 one tenth of a sample after it starts and 9/10 nine tenths
+    r = sf.pulse_train_metrics(
+        [0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0], 1.0, base_level=0.0, top_level=1.0
+    )
+    np.testing.assert_allclose(r.rise_times, [0.8, 0.8], rtol=1e-15)
+    np.testing.assert_allclose(r.fall_times, [0.8, 0.8], rtol=1e-15)
+
+
+def test_rise_and_fall_times_of_unequal_ramps() -> None:
+    # rises from 0 + 2/5 to 2 + 3/5 and from 6 + 4/5 to 9 + 1/5 samples; falls from 4 + 4/15 to
+    # 5 + 21/25 and from 10 + 2/15 to 11 + 3/5
+    x = [0.0, 0.25, 0.75, 1.0, 1.0, 0.625, 0.0, 0.125, 0.5, 0.875, 1.0, 0.25, 0.0]
+    r = sf.pulse_train_metrics(x, 3.0, base_level=0.0, top_level=1.0)
+    np.testing.assert_allclose(r.rise_times, [2.2 / 3, 2.4 / 3], rtol=1e-14)
+    np.testing.assert_allclose(r.fall_times, [118 / 75 / 3, 22 / 15 / 3], rtol=1e-14)
+
+
+def test_transition_starts_at_the_last_crossing_of_the_near_level() -> None:
+    # the dip to 0.05 goes back below 1/10, so the rise starts at its crossing, 2 + 1/5, and ends
+    # at 3 + 6/7; the fall's rebound to 0.6 stays below 9/10, so it starts at 5 + 1/6 and ends at
+    # 7 + 5/6
+    r = sf.pulse_train_metrics(
+        [0.0, 0.3, 0.05, 0.3, 1.0, 1.0, 0.4, 0.6, 0.0], 1.0, base_level=0.0, top_level=1.0
+    )
+    np.testing.assert_allclose(r.rise_times, [58 / 35], rtol=1e-14)
+    np.testing.assert_allclose(r.fall_times, [8 / 3], rtol=1e-14)
+
+
+@pytest.mark.parametrize(
+    ("x", "rises", "falls"),
+    [([0.6, 0.0, 1.0, 0.0], [0.8], [math.nan, 0.8]), ([0.3, 1.0, 0.0], [math.nan], [0.8])],
+)
+def test_an_edge_already_under_way_at_the_start_has_no_transition_time(
+    x: list[float], rises: list[float], falls: list[float]
+) -> None:
+    r = sf.pulse_train_metrics(x, 1.0, base_level=0.0, top_level=1.0)
+    np.testing.assert_allclose(r.rise_times, rises, rtol=1e-15)
+    np.testing.assert_allclose(r.fall_times, falls, rtol=1e-15)
+
+
+@pytest.mark.parametrize(
+    ("x", "rises", "falls"),
+    [
+        # on 1/10 is not below it: the rise left the low region at or before the first sample
+        ([0.1, 1.0, 0.0], [math.nan], [0.8]),
+        # on 9/10 has reached it: the fall leaves it during the next sample, 8/9 of a sample
+        ([0.9, 0.0], [], [8 / 9]),
+        # a sample on 1/10 partway up: the rise starts there, at 1, and reaches 9/10 at 1 + 8/9
+        ([0.0, 0.1, 1.0, 0.0], [8 / 9], [0.8]),
+    ],
+)
+def test_samples_on_the_transition_levels(
+    x: list[float], rises: list[float], falls: list[float]
+) -> None:
+    r = sf.pulse_train_metrics(x, 1.0, base_level=0.0, top_level=1.0)
+    np.testing.assert_allclose(r.rise_times, rises, rtol=1e-15)
+    np.testing.assert_allclose(r.fall_times, falls, rtol=1e-15)
+
+
+def test_transition_times_of_a_falling_pulse() -> None:
+    # pulses from 3 down to -1 at 4 Hz, each edge one sample long
+    r = sf.pulse_train_metrics(
+        [3.0, 3.0, -1.0, -1.0, 3.0, 3.0], 4.0, base_level=3.0, top_level=-1.0
+    )
+    np.testing.assert_allclose(r.rise_times, [0.2], rtol=1e-15)
+    np.testing.assert_allclose(r.fall_times, [0.2], rtol=1e-15)
+
+
 def test_flat_record_with_levels_given() -> None:
     r = sf.pulse_train_metrics([0.0, 0.0, 0.0], 1.0, base_level=0.0, top_level=1.0)
     assert r.rising_edges.shape == (0,)
+    assert r.rise_times.shape == (0,)
+    assert r.fall_times.shape == (0,)
 
 
 @pytest.mark.parametrize(

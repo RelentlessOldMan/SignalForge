@@ -241,10 +241,11 @@ rule for code not written yet.
   sums in integers and one rounded division, and the level `a + c·w` as before. Rules: samples
   real, finite, 1-D, not all equal; integer `bins ≥ 2`; `method` `"mode"` or `"mean"`.
   **(implemented)**
-- **Pulse train metrics** ([ADR 0718](adr/0718-pulse-train-metrics.md);
-  `pulse_train_metrics(samples, sample_rate, *, base_level=None, top_level=None, low=0.1, mid=0.5,
-  high=0.9)`, C# `Measurements.PulseTrainMetrics`, result `PulseTrainMetrics(rising_edges,
-  falling_edges, period, width, duty_cycle)`): the mid-level edges of a train of pulses, with
+- **Pulse train metrics** ([ADR 0718](adr/0718-pulse-train-metrics.md), [ADR
+  0722](adr/0722-pulse-train-transition-times.md); `pulse_train_metrics(samples, sample_rate, *,
+  base_level=None, top_level=None, low=0.1, mid=0.5, high=0.9)`, C#
+  `Measurements.PulseTrainMetrics`, result `PulseTrainMetrics(rising_edges, falling_edges, period,
+  width, duty_cycle, rise_times, fall_times)`): the mid-level edges of a train of pulses, with
   hysteresis. `y₀` and `y₁` default to `state_levels(samples)`'s `low` and `high`; `s[n]` is as in
   the step response. The state starts high if `s[0] ≥ mid`, else low. In the low state, each `n`
   with `s[n−1] < mid ≤ s[n]` is an upward mid crossing at `n − 1 + (mid − s[n−1])/(s[n] − s[n−1])`
@@ -254,8 +255,12 @@ rule for code not written yet.
   downward crossing; the state turns low. Times are in seconds. `period` is `(last − first rising
   edge)/(count − 1)`, NaN with fewer than 2 rising edges; `width` is the mean of each rising edge's
   time to the next falling edge, summed in order, NaN if none (a record starting high pairs rising
-  edge `i` with falling edge `i + 1`); `duty_cycle = width/period`. Rules: as pulse metrics, and
-  samples not all equal when a level defaults. **(implemented)**
+  edge `i` with falling edge `i + 1`); `duty_cycle = width/period`. Each rise time runs from the
+  last `n` with `s[n−1] < low ≤ s[n]` before the edge ends to the edge's crossing of `high`, each
+  fall time from the last `n` with `s[n−1] ≥ high > s[n]` to the crossing of `low`, interpolated as
+  above, differenced in samples, then divided by the rate; NaN for a first edge with no such
+  crossing. Rules: as pulse metrics, and samples not all equal when a level defaults.
+  **(implemented)**
 - **Zero-crossing rate** ([ADR 0146](adr/0146-zero-crossing-rate.md);
   `zero_crossing_rate(samples)`, C# `Measurements.ZeroCrossingRate`): a sample is positive when
   `x ≥ 0` (so 0 and −0.0 are positive), negative otherwise; `rate = #{n : sign x[n] ≠ sign

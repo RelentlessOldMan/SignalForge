@@ -57,7 +57,7 @@ crossing count chatter, so the edges need hysteresis.
     returned, so a caller can take differences).
   - Separate thresholds for rising and falling edges.
 - **Mid-level timing.** Each edge is timed at the mid level only. Rise and fall times of each
-  edge of a train are not measured. `pulse_metrics` on a slice gives them for one pulse.
+  edge were added later by [ADR 0722](0722-pulse-train-transition-times.md).
 - **Linearity.** As for pulse metrics: offsets and mirror images give the same times.
 - **Vectors.** The generator works in exact rationals in the samples' own units, as for pulse
   metrics. It refuses a sample within `10⁻⁹` of a reference level or a bin edge, and keeps a
