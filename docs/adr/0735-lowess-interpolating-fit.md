@@ -32,7 +32,9 @@ robustness weight near 0 could still make a slight row there. Measured after: no
   `0, g, 0.5, 1` for `g` from `10⁻²` to `10⁻²⁰⁰`, and the slight row's case. Against exact fits
   on ADR 0733's 400 random cases: `8.6·10⁻¹⁶` of scale without passes (as before),
   `2.8·10⁻¹⁵` with them (from `5.7·10⁻¹⁵`).
-- **What remains.** Where the fit is a least-squares one (`m > degree + 1`), a close pair
+- **What remains** (a close triple in least squares, and the own position weighing 0, fixed by
+  [ADR 0737](0737-lowess-constant-column-last.md)). Where the fit is a least-squares one
+  (`m > degree + 1`), a close pair
   costs little: a random search of 900 cases with one pair `10⁻⁴` to `10⁻¹²` apart found
   `5·10⁻¹⁴` at most, but for ill-conditioned ones. The worst, `10⁻³` on a fit extrapolating to
   `2·10⁷` after a pass, moves by `0.03` under a one-ulp change of a position. Where a sample's

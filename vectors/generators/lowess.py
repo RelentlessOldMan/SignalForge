@@ -282,6 +282,19 @@ cases.append({"id": "lowess.positions_pivot_rounded_to_zero", "op": "lowess",
               "source": "exact generator at degree 1: four distinct weighing positions at 0, so no "
               "interpolation, and 1e-200 over 0.5 squares to 0, so the degree 2 pivot is 0 and the "
               "fit is the line (ADR 0733); the exact parabola gives the samples"})
+for cid, gap in (("positions_close_triple", 1e-16), ("positions_closer_triple", 1e-100)):
+    add(cid, [0.0, 1.0, 0.0, 0.0, 0.0], 5, f"four distinct weighing positions, three {gap:g} "
+        "apart: a least squares parabola whose coefficients grow as 1/gap, which back-substitution "
+        "with the constant column first cancelled (ADR 0737)", iterations=0, degree=2,
+        pos=[-1.0, 0.0, gap, 2 * gap, 0.5], tol={"abs": 4e-16, "rel": 1e-15})
+add("positions_degree0_fallback", [1.0, 20.0, 2.0, 1.0, 2.0], 4, "at 0 and 2 both samples weigh "
+    "0 after the pass and only 4 weighs: one distinct position, not the sample's own, so the "
+    "degree 0 fit there (ADR 0737)", iterations=1, degree=1, pos=[0, 2, 4, 6, 6])
+add("positions_rank_deficient", [1.0, 1.0, -60.0, 20.0, 2.0, 1.0, 3.0], 7, "after the first pass "
+    "the three at 5 weigh 0 and two distinct positions weigh: the line, degree 2 being singular "
+    "(ADR 0737)", iterations=2, degree=2, pos=[1, 3, 5, 5, 5, 6, 6])
+add("positions_none_weighs", [-1.0, 60.0, -2.0, -2.0, -1.0, 3.0], 4, "at 1 nothing weighs after "
+    "the pass: the samples themselves (ADR 0737)", iterations=1, degree=0, pos=[1, 1, 2, 2, 3, 5])
 add("positions_across_the_doubles_wide", [1.0, 4.0, 2.0, 5.0, 3.0], 5, "positions from -M to M "
     "in one window, whose width 2M is taken at half scale", iterations=0, pos=[-big, -0.5 * big, 0.0, 0.5 * big, big],
     tol={"abs": 0.0, "rel": 1e-14})

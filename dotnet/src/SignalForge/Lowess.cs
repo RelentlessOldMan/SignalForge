@@ -186,17 +186,53 @@ public static partial class Dsp
     // (conventions: LOWESS; ADR 0733).
     private static double LowessFitAt(double[] y, double[] delta, double[] p, int lo, bool half, int k, int degree, int i)
     {
-        int cols = degree + 1;
-        double h = Math.Max(-Offset(0), Offset(k - 1));
+        double h = Math.Max(-LowessOffset(p, lo, half, i, 0), LowessOffset(p, lo, half, i, k - 1));
         double hs = h > 0 ? h : 1.0;
         double s = 0;
         for (int j = 0; j < k; j++)
         {
-            double d = Offset(j);
-            if (Weight(d, j) > 0)
+            double d = LowessOffset(p, lo, half, i, j);
+            if (LowessWeight(delta, lo + j, d, hs) > 0)
                 s = Math.Max(s, Math.Abs(d));
         }
         double ss = s > 0 ? s : 1.0;
+        (double value, bool ok, int m, double r0, double b0) = LowessSolveAt(y, delta, p, lo, half, k, i, hs, ss, degree);
+        // with no more distinct weighing positions than coefficients the exact fit interpolates them, so at the
+        // sample's own position it is the degree 0 fit there, which the rotations of every row lose as the positions
+        // close in (ADR 0735)
+        if (m - 1 <= degree && r0 > 0)
+            return b0 / r0;
+        if (ok && m - 1 >= degree)
+            return value;
+        // m distinct weighing positions fix a degree of m - 1 at most, and a pivot rounded to 0 drops the degree
+        for (int g = degree - 1; g >= 0; g--)
+        {
+            (value, ok, _, _, _) = LowessSolveAt(y, delta, p, lo, half, k, i, hs, ss, g);
+            if (ok && m - 1 >= g)
+                return value;
+        }
+        // none weighs, or every pivot rounded to 0: the sample itself
+        return y[i];
+    }
+
+    // the offset p[lo + j] - p[i], at half scale where the window's width overflows (ADR 0733)
+    private static double LowessOffset(double[] p, int lo, bool half, int i, int j) =>
+        half ? 0.5 * p[lo + j] - 0.5 * p[i] : p[lo + j] - p[i];
+
+    private static double LowessWeight(double[] delta, int at, double d, double hs)
+    {
+        double q = Math.Abs(d) / hs;
+        double t = 1.0 - q * q * q;
+        return delta[at] * (t * t * t);
+    }
+
+    // The degree g fit at sample i, columns (v, ..., v^g, 1), so the fit is b_g/r_gg and no back-substitution cancels
+    // coefficients that grow as the positions close in (ADR 0737); whether every pivot is nonzero, the distinct v that
+    // weigh, and the rows at v = 0 rotated alone, (r0, b0).
+    private static (double Value, bool Ok, int M, double R0, double B0) LowessSolveAt(
+        double[] y, double[] delta, double[] p, int lo, bool half, int k, int i, double hs, double ss, int g)
+    {
+        int cols = g + 1;
         Span<double> r = stackalloc double[9];
         Span<double> b = stackalloc double[3];
         Span<double> row = stackalloc double[3];
@@ -204,12 +240,11 @@ public static partial class Dsp
         b.Clear();
         int m = 0;
         double last = double.NaN;
-        // the rows at the sample's own position, v = 0, rotated alone: their degree 0 fit
         double r0 = 0, b0 = 0;
         for (int j = 0; j < k; j++)
         {
-            double d = Offset(j);
-            double w = Weight(d, j);
+            double d = LowessOffset(p, lo, half, i, j);
+            double w = LowessWeight(delta, lo + j, d, hs);
             // a row of weight 0 is 0; its offset over s, which can overflow, is not taken
             double v = w > 0 ? d / ss : 0.0;
             if (w > 0)
@@ -221,10 +256,13 @@ public static partial class Dsp
             double here = v == 0 ? Math.Sqrt(w) : 0.0;
             (r0, double c0, double s0) = Givens(r0, here);
             b0 = (c0 * b0) + (s0 * (here * y[lo + j]));
-            row[0] = Math.Sqrt(w);
-            for (int q = 1; q < cols; q++)
+            double root = Math.Sqrt(w);
+            if (g > 0)
+                row[0] = root * v;
+            for (int q = 1; q < g; q++)
                 row[q] = row[q - 1] * v;
-            double xb = row[0] * y[lo + j];
+            row[g] = root;
+            double xb = root * y[lo + j];
             for (int q = 0; q < cols; q++)
             {
                 (r[q * 3 + q], double c, double sn) = Givens(r[q * 3 + q], row[q]);
@@ -233,39 +271,11 @@ public static partial class Dsp
                 (b[q], xb) = (c * b[q] + sn * xb, c * xb - sn * b[q]);
             }
         }
-        // m distinct weighing positions fix a degree of m - 1 at most; a pivot rounded to 0 caps it below that pivot;
-        // none leaves the sample itself
-        int used = Math.Min(degree, m - 1);
-        for (int g = 1; g < cols; g++)
-        {
-            if (r[g * 3 + g] == 0)
-                used = Math.Min(used, g - 1);
-        }
-        // with no more distinct weighing positions than coefficients the exact fit interpolates them, so at the
-        // sample's own position it is the degree 0 fit there, which the rotations of every row lose as the positions
-        // close in (ADR 0735)
-        if (m - 1 <= degree && r0 > 0)
-            return b0 / r0;
-        if (used < 0)
-            return y[i];
-        Span<double> a = stackalloc double[3];
-        for (int q = used; q >= 0; q--)
-        {
-            double v = b[q];
-            for (int u = q + 1; u <= used; u++)
-                v -= r[q * 3 + u] * a[u];
-            a[q] = v / r[q * 3 + q];
-        }
-        return a[0];
-
-        double Offset(int j) => half ? 0.5 * p[lo + j] - 0.5 * p[i] : p[lo + j] - p[i];
-
-        double Weight(double d, int j)
-        {
-            double q = Math.Abs(d) / hs;
-            double t = 1.0 - q * q * q;
-            return delta[lo + j] * (t * t * t);
-        }
+        bool ok = true;
+        for (int q = 0; q < cols; q++)
+            ok &= r[q * 3 + q] != 0;
+        double pivot = r[g * 3 + g];
+        return (b[g] / (pivot != 0 ? pivot : 1.0), ok, m, r0, b0);
     }
 
     // sqrt(a^2 + b^2) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0. Not hypot: LOWESS's

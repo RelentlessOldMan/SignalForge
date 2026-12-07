@@ -267,6 +267,53 @@ def test_an_interpolating_fit_is_the_tied_mean(iterations: int) -> None:
     np.testing.assert_allclose(got, [2.0, 2.0, 2.0, 0.0, 4.5, 4.5], rtol=1e-15, atol=1e-15)
 
 
+@pytest.mark.parametrize(
+    ("gap", "want"),
+    [
+        (1e-8, [1.161577617146777e-17, 0.83333334, 0.33333332666666654, -1 / 6, 1.19e-16]),
+        (1e-16, [0.0, 0.8333333333333334, 0.33333333333333326, -1 / 6, 0.0]),
+        (1e-100, [0.0, 0.8333333333333334, 0.3333333333333333, -1 / 6, 0.0]),
+    ],
+)
+def test_a_close_triple_in_a_least_squares_fit(gap: float, want: list[float]) -> None:
+    # four distinct weighing positions, three of them gap apart: a least squares parabola whose
+    # coefficients grow as 1/gap; with the constant column first the back-substitution cancelled
+    # them, 0.05 lost at 1e-16 and the degree at 1e-100 (ADR 0737). Exact generator
+    got = sf.lowess(
+        [0.0, 1.0, 0.0, 0.0, 0.0], 5, iterations=0, degree=2, positions=[-1, 0, gap, 2 * gap, 0.5]
+    )
+    np.testing.assert_allclose(got, want, rtol=1e-15, atol=4e-16)
+
+
+@pytest.mark.parametrize(
+    ("x", "p", "span", "iterations", "degree", "want"),
+    [
+        # at 0 and 2 both samples weigh 0 after the pass and only 4 weighs (6 is at the edge):
+        # one distinct position, not the sample's own, so the degree 0 fit there
+        ([1, 20, 2, 1, 2], [0, 2, 4, 6, 6], 4, 1, 1, [2, 2, 2, 1.5, 1.5]),
+        # after the first pass the three at 5 weigh 0 and two distinct positions weigh: the line,
+        # a degree 2 fit there being singular
+        ([1, 1, -60, 20, 2, 1, 3], [1, 3, 5, 5, 5, 6, 6], 7, 2, 2, [1, 1, 2, 2, 2, 2, 2]),
+        # at 1 nothing weighs after the pass: the samples themselves
+        (
+            [-1, 60, -2, -2, -1, 3],
+            [1, 1, 2, 2, 3, 5],
+            4,
+            1,
+            0,
+            [-1, 60, -2, -2, -1.5795665802002055, 1.9151072589866693],
+        ),
+    ],
+)
+def test_a_fit_below_the_degree_where_few_positions_weigh(
+    x: list[float], p: list[float], span: int, iterations: int, degree: int, want: list[float]
+) -> None:
+    # the lower degrees are fitted where the sample's own position weighs 0 and fewer distinct
+    # positions than coefficients weigh (ADR 0737). Exact generator
+    got = sf.lowess(x, span, iterations=iterations, degree=degree, positions=p)
+    np.testing.assert_allclose(got, want, rtol=1e-15)
+
+
 def test_a_pivot_rounded_to_zero_drops_the_degree() -> None:
     # at 0 the weighing positions are (0, 1e-200, 2e-200, 0.5): four, so no interpolation; 1e-200
     # over 0.5 squares to 0 in the rotations, the degree 2 pivot is 0 and the fit is the line,

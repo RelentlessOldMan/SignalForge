@@ -6,22 +6,17 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
    reviewer, both languages bit-identical; confirm with a probe, test first). Worst first:
-   - Degree 2, a close triple and one other weighing position (least squares, `m = 4`):
-     `lowess([0,1,0,0,0], 5, iterations=0, degree=2, positions=[-1,0,g,2g,0.5])` is off by
-     about `ε/g` (`4.3·10⁻⁵` at `g = 10⁻¹²`, `0.26` at `10⁻¹⁶`) where the exact fit, `0.833`,
-     hardly moves with `g`; 0.51 of scale on a 9-sample case. ADR 0735's "what remains"
-     searched pairs only and is wrong for this case. Triples with two other positions stay at
-     `10⁻¹⁵`.
    - An offset that underflows to 0 joins the sample's own position: positions
      `[0, 5e-324, 4, 8]`, samples `[1, -1, 0.5, 0.25]`, span 4, degree 2 give `[0, 0, …]`
      against the exact `[1, -1, …]`; `m` counts 2, and ADR 0735's rule averages the two.
-   - The own position not weighing (`r₀ = 0`), `m − 1 ≤ degree`: back-substitution loses
-     `ε/g` (`7·10⁻⁶` at `g = 10⁻¹²`) on a well-conditioned fit. Reached only through
-     `_lowess_fit_at` with a `delta` of 0 at the own sample; no public input found yet.
+   - Degree 2 whose curvature rests on a close cluster far from the sample (ADR 0737's
+     limitation): after the passes a triple `6·10⁻¹⁵` apart, `0.23` from the sample, gives an
+     exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
+     it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
+     may stay a documented limitation.
    - Test gaps (Python mutants that survive): half scale for every window (odd subnormal
      positions `[0, 5e-324, 1e-323, 1.5e-323]` would kill it); `here` from `d` instead of `v`
-     (the underflow lead above); the pivot cap from column 2 (column 1's pivot may never be
-     0: some weighing `|v|` is 1; then say so or drop it); ADR 0734's `k·2^−52` as `2^−50`.
+     (the underflow lead above); ADR 0734's `k·2^−52` as `2^−50`.
    - Docs: ADR 0735's speed "as before" against ADR 0733's 1.3 s at degree 2; the ADR 0733
      status entry's "18 vectors" are 15 and three bad arguments; the docstring, the C# summary
      and the conventions heading cite ADR 0733 but not 0734 or 0735;
@@ -5979,6 +5974,17 @@ Updated with every chunk of work. Dates are absolute.
   is below every tolerance), C# 6 of 6. The LOWESS review of ADRs 0733–0735 to Next 1.
   Python 15869 passed, 2 skipped; .NET 12739 passed; conformance 9274/9274 in both. Version
   2026.12.7.13.
+- 2026-12-07: LOWESS at positions rotates the constant column last (ADR 0737), from the
+  review of ADRs 0733–0735: the rows are `√w (v, …, v^g, 1 | x)`, so the fit is `b_g/r_gg` with
+  no back-substitution, and lower degrees are rotated afresh where few positions weigh. A close
+  triple in a least-squares degree 2 fit was off by `0.05` at `g = 10⁻¹⁶` and lost the degree
+  at `10⁻¹⁰⁰`; now exact to rounding, and random clustered cases `9·10⁻¹⁵` from `1.6·10⁻²`.
+  Python 13–15% faster. A curvature resting on a close cluster far from the sample stays a
+  limitation (Next 1). Tests first in both languages; 5 vectors by the exact generator, 3 of
+  them from a search for inputs that kill mutants; mutants 7 of 8 killed in each language,
+  the pivot check equivalent; bit-identical on 1500 cases.
+  Python 15880 passed, 2 skipped; .NET 12750 passed; conformance 9279/9279 in both. Version
+  2026.12.7.14.
 
 ## Not built
 

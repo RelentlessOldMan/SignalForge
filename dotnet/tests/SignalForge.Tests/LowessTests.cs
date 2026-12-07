@@ -330,6 +330,48 @@ public class LowessTests
             Assert.Equal(want[j], got[j], 1e-15 * Math.Max(1.0, Math.Abs(want[j])));
     }
 
+    public static TheoryData<double, double[]> CloseTriples() => new()
+    {
+        { 1e-8, [1.161577617146777e-17, 0.83333334, 0.33333332666666654, -1.0 / 6, 1.19e-16] },
+        { 1e-16, [0.0, 0.8333333333333334, 0.33333333333333326, -1.0 / 6, 0.0] },
+        { 1e-100, [0.0, 0.8333333333333334, 0.3333333333333333, -1.0 / 6, 0.0] },
+    };
+
+    [Theory]
+    [MemberData(nameof(CloseTriples))]
+    public void ACloseTripleInALeastSquaresFit(double gap, double[] want)
+    {
+        // four distinct weighing positions, three of them gap apart: a least squares parabola whose coefficients grow
+        // as 1/gap; with the constant column first the back-substitution cancelled them, 0.05 lost at 1e-16 and the
+        // degree at 1e-100 (ADR 0737). Exact generator
+        double[] got = Dsp.Lowess([0.0, 1.0, 0.0, 0.0, 0.0], [-1.0, 0.0, gap, 2 * gap, 0.5], 5, 0, 2);
+        for (int j = 0; j < 5; j++)
+            Assert.True(Math.Abs(got[j] - want[j]) <= 4e-16 + 1e-15 * Math.Abs(want[j]), $"[{j}] {got[j]} != {want[j]}");
+    }
+
+    public static TheoryData<double[], double[], int, int, int, double[]> FewPositionsWeigh() => new()
+    {
+        // at 0 and 2 both samples weigh 0 after the pass and only 4 weighs (6 is at the edge): one distinct position, not
+        // the sample's own, so the degree 0 fit there
+        { [1, 20, 2, 1, 2], [0, 2, 4, 6, 6], 4, 1, 1, [2, 2, 2, 1.5, 1.5] },
+        // after the first pass the three at 5 weigh 0 and two distinct positions weigh: the line, a degree 2 fit there
+        // being singular
+        { [1, 1, -60, 20, 2, 1, 3], [1, 3, 5, 5, 5, 6, 6], 7, 2, 2, [1, 1, 2, 2, 2, 2, 2] },
+        // at 1 nothing weighs after the pass: the samples themselves
+        { [-1, 60, -2, -2, -1, 3], [1, 1, 2, 2, 3, 5], 4, 1, 0, [-1, 60, -2, -2, -1.5795665802002055, 1.9151072589866693] },
+    };
+
+    [Theory]
+    [MemberData(nameof(FewPositionsWeigh))]
+    public void AFitBelowTheDegreeWhereFewPositionsWeigh(double[] x, double[] p, int span, int iterations, int degree, double[] want)
+    {
+        // the lower degrees are fitted where the sample's own position weighs 0 and fewer distinct positions than
+        // coefficients weigh (ADR 0737). Exact generator
+        double[] got = Dsp.Lowess(x, p, span, iterations, degree);
+        for (int j = 0; j < want.Length; j++)
+            Assert.True(Math.Abs(got[j] - want[j]) <= 1e-15 * Math.Abs(want[j]), $"[{j}] {got[j]} != {want[j]}");
+    }
+
     [Fact]
     public void RejectsBadPositions()
     {

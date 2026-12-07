@@ -3950,9 +3950,12 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   at `l`, moved right from the previous start while `p[i] − p[l] > p[l + k] − p[i]` (the
   default window at the indices); `h` is the larger of `p[i] − p[l]` and `p[l + k − 1] − p[i]`,
   `d_j = p[j] − p[i]`, every sample weighs `δ_j` where `h = 0`, and a window whose width
-  overflows takes `d` and `h` at half scale. The rows are `√w_j (1, v, v² | x[j])`, `v = d_j/s`,
-  `s` the largest weighing `|d_j|`, `v = 0` where `w_j = 0`; `m` counts distinct weighing `v`,
-  and the degree also stops below a pivot that rounds to 0. Where `m − 1 ≤ degree` the fit is
+  overflows takes `d` and `h` at half scale. The rows are `√w_j (v, …, v^g, 1 | x[j])`, the
+  constant column last so the fit is `b_g/r_gg` without back-substitution
+  ([ADR 0737](adr/0737-lowess-constant-column-last.md)), `v = d_j/s`, `s` the largest weighing
+  `|d_j|`, `v = 0` where `w_j = 0`; `m` counts distinct weighing `v`. The fit is of degree `g`,
+  the largest at most `degree` with `m − 1 ≥ g` and no pivot 0, each degree rotated afresh, and
+  `x[i]` where none is. Where `m − 1 ≤ degree` the fit is
   the degree 0 fit of the rows with `v = 0` alone, rotated likewise, if they weigh
   ([ADR 0735](adr/0735-lowess-interpolating-fit.md)). Then `iterations` robustness passes:
   with the residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two

@@ -3183,78 +3183,128 @@ def _lowess_offsets(pos: NDArray[np.float64], k: int) -> _LowessAt:
 def _lowess_fit_at(
     y: NDArray[np.float64], delta: NDArray[np.float64], at: _LowessAt, degree: int
 ) -> NDArray[np.float64]:
-    """``_lowess_fit`` at positions: the rows are ``sqrt(w)(1, v, v^2 | y)``, ``v = d/s``, ``s`` the
-    largest ``|d|`` that weighs, so ``|v| <= 1`` with 1 reached however close the positions, and an
-    entry whose square underflows in a rotation is below the rounding of its column; the degree is
-    capped by the distinct ``v`` that weigh and by a pivot rounded to 0 (conventions: LOWESS;
-    ADR 0733)."""
+    """``_lowess_fit`` at positions: the rows are ``sqrt(w)(v, ..., v^g, 1 | y)``, ``v = d/s``,
+    ``s`` the largest ``|d|`` that weighs, so ``|v| <= 1`` with 1 reached however close the
+    positions, and an entry whose square underflows in a rotation is below the rounding of its
+    column. The constant column is last, so the fit at the sample is ``b_g/r_gg`` and no
+    back-substitution cancels coefficients that grow as the positions close in (ADR 0737). The
+    degree is capped by the distinct ``v`` that weigh and by a pivot rounded to 0 (conventions:
+    LOWESS; ADR 0733)."""
     pos, k, lo, half = at
     n = pos.size
-
-    def offset(j: int) -> NDArray[np.float64]:
-        with np.errstate(over="ignore"):
-            out = np.where(half, 0.5 * pos[lo + j] - 0.5 * pos, pos[lo + j] - pos)
-        return np.asarray(out, dtype=np.float64)
-
-    h = np.maximum(-offset(0), offset(k - 1))
+    h = np.maximum(
+        -_lowess_offset(pos, pos, lo, half, 0), _lowess_offset(pos, pos, lo, half, k - 1)
+    )
     safe_h = np.where(h > 0, h, 1.0)
-
-    def weight(d: NDArray[np.float64], j: int) -> NDArray[np.float64]:
-        q = np.abs(d) / safe_h
-        t = 1.0 - q * q * q
-        return np.asarray(delta[lo + j] * (t * t * t), dtype=np.float64)
-
     s = np.zeros(n)
     for j in range(k):
-        d = offset(j)
-        s = np.where(weight(d, j) > 0, np.maximum(s, np.abs(d)), s)
+        d = _lowess_offset(pos, pos, lo, half, j)
+        s = np.where(_lowess_weight(delta, lo + j, d, safe_h) > 0, np.maximum(s, np.abs(d)), s)
     safe_s = np.where(s > 0, s, 1.0)
-    cols = degree + 1
+    every = np.arange(n)
+    value, ok, m, r0, b0 = _lowess_solve_at(y, delta, at, every, safe_h, safe_s, degree)
+    fit = np.where(ok & (m - 1 >= degree), value, np.nan)
+    # with no more distinct weighing positions than coefficients the exact fit interpolates
+    # them, so at the sample's own position it is the degree 0 fit there, which the rotations
+    # of every row lose as the positions close in (ADR 0735)
+    here = (m - 1 <= degree) & (r0 > 0)
+    fit = np.where(here, b0 / np.where(r0 > 0, r0, 1.0), fit)
+    # m distinct weighing positions fix a degree of m - 1 at most, and a pivot rounded to 0 drops
+    # the degree: the lower degrees, rarely needed, are fitted where they are
+    todo = np.isnan(fit)
+    for g in range(degree - 1, -1, -1):
+        idx = np.flatnonzero(todo)
+        if idx.size == 0:
+            break
+        value, ok = _lowess_solve_at(y, delta, at, idx, safe_h[idx], safe_s[idx], g)[:2]
+        good = ok & (m[idx] - 1 >= g)
+        fit[idx[good]] = value[good]
+        todo[idx[good]] = False
+    # none weighs, or every pivot rounded to 0: the sample itself
+    return np.where(todo, y, fit)
+
+
+def _lowess_offset(
+    pos: NDArray[np.float64],
+    here: NDArray[np.float64],
+    lo: NDArray[np.int64],
+    half: NDArray[np.bool_],
+    j: int,
+) -> NDArray[np.float64]:
+    """The offsets ``p[lo + j] - p[i]`` of the samples at ``here`` whose windows start at ``lo``,
+    at half scale where the window's width overflows (ADR 0733)."""
+    with np.errstate(over="ignore"):
+        out = np.where(half, 0.5 * pos[lo + j] - 0.5 * here, pos[lo + j] - here)
+    return np.asarray(out, dtype=np.float64)
+
+
+def _lowess_weight(
+    delta: NDArray[np.float64],
+    at_j: NDArray[np.int64],
+    d: NDArray[np.float64],
+    safe_h: NDArray[np.float64],
+) -> NDArray[np.float64]:
+    """The weights ``delta (1 - (|d|/h)^3)^3`` of the rows ``at_j``."""
+    q = np.abs(d) / safe_h
+    t = 1.0 - q * q * q
+    return np.asarray(delta[at_j] * (t * t * t), dtype=np.float64)
+
+
+def _lowess_solve_at(
+    y: NDArray[np.float64],
+    delta: NDArray[np.float64],
+    at: _LowessAt,
+    idx: NDArray[np.int64],
+    safe_h: NDArray[np.float64],
+    safe_s: NDArray[np.float64],
+    g: int,
+) -> tuple[
+    NDArray[np.float64],
+    NDArray[np.bool_],
+    NDArray[np.int64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+]:
+    """The degree ``g`` fits at the samples ``idx``, columns ``(v, ..., v^g, 1)`` (ADR 0737),
+    whether every pivot is nonzero, the distinct ``v`` that weigh, and the rows at ``v = 0``
+    rotated alone, ``(r0, b0)``."""
+    pos, k, every_lo, every_half = at
+    here_p, lo, half = pos[idx], every_lo[idx], every_half[idx]
+    n = idx.size
+    cols = g + 1
     r = [[np.zeros(n) for _ in range(cols)] for _ in range(cols)]
     b = [np.zeros(n) for _ in range(cols)]
     m = np.zeros(n, dtype=np.int64)
     last = np.full(n, np.nan)
-    # the rows at the sample's own position, v = 0, rotated alone: their degree 0 fit
     r0 = np.zeros(n)
     b0 = np.zeros(n)
     for j in range(k):
-        d = offset(j)
-        w = weight(d, j)
+        at_j = lo + j
+        d = _lowess_offset(pos, here_p, lo, half, j)
+        w = _lowess_weight(delta, at_j, d, safe_h)
         # a row of weight 0 is 0; its offset over s, which can overflow, is not taken
         v = np.divide(d, safe_s, out=np.zeros_like(d), where=w > 0)
         m += (w > 0) & (v != last)
         last = np.where(w > 0, v, last)
         here = np.where(v == 0, np.sqrt(w), 0.0)
         r0, c, sn = _givens(r0, here)
-        b0 = c * b0 + sn * (here * y[lo + j])
-        row = [np.sqrt(w)]
-        for _ in range(degree):
+        b0 = c * b0 + sn * (here * y[at_j])
+        root = np.sqrt(w)
+        row = [root * v]
+        for _ in range(1, g):
             row.append(row[-1] * v)
-        xb = row[0] * y[lo + j]
+        row = [*row[:g], root]
+        xb = root * y[at_j]
         for p in range(cols):
             r[p][p], c, sn = _givens(r[p][p], row[p])
             for u in range(p + 1, cols):
                 r[p][u], row[u] = c * r[p][u] + sn * row[u], c * row[u] - sn * r[p][u]
             b[p], xb = c * b[p] + sn * xb, c * xb - sn * b[p]
-    # m distinct weighing positions fix a degree of m - 1 at most; a pivot rounded to 0 caps it
-    # below that pivot; none leaves the sample itself
-    used = np.minimum(degree, m - 1)
-    for g in range(1, cols):
-        used = np.where(r[g][g] == 0, np.minimum(used, g - 1), used)
-    fit = np.array(y, dtype=np.float64)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        for g in range(cols):
-            a = [np.zeros(n)] * (g + 1)
-            for p in range(g, -1, -1):
-                v = b[p]
-                for u in range(p + 1, g + 1):
-                    v = v - r[p][u] * a[u]
-                a[p] = v / r[p][p]
-            fit = np.where(used == g, a[0], fit)
-    # with no more distinct weighing positions than coefficients the exact fit interpolates
-    # them, so at the sample's own position it is the degree 0 fit there, which the rotations
-    # of every row lose as the positions close in (ADR 0735)
-    return np.where((m - 1 <= degree) & (r0 > 0), b0 / np.where(r0 > 0, r0, 1.0), fit)
+    ok = np.ones(n, dtype=bool)
+    for p in range(cols):
+        ok &= r[p][p] != 0
+    value = b[g] / np.where(r[g][g] != 0, r[g][g], 1.0)
+    return value, ok, m, r0, b0
 
 
 def _givens(

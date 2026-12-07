@@ -39,7 +39,8 @@ listed it as not built ("An abscissa is not").
   scales `2^±40`, outliers): `8.6·10⁻¹⁶` of the samples' scale without passes, `5.7·10⁻¹⁵` with
   them. Positions at the indices agree with the uniform path to `10⁻¹³`.
 - **Limitation, degree 2 at close positions** (fixed where the fit interpolates by
-  [ADR 0735](0735-lowess-interpolating-fit.md)). When degree 2 rests on exactly three distinct
+  [ADR 0735](0735-lowess-interpolating-fit.md), and in least squares by
+  [ADR 0737](0737-lowess-constant-column-last.md)). When degree 2 rests on exactly three distinct
   weighing positions, two of them `g` apart as a fraction of the spread, the error is about
   `4ε/g`: `3.7·10⁻¹³` at `g = 10⁻⁴`, `1.6·10⁻⁵` at `10⁻¹²`, and order 1 at `10⁻²⁰`, where
   the exact parabola interpolates. The coefficients grow as `1/g` and back-substitution cancels
