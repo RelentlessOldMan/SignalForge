@@ -28,6 +28,7 @@ from .dsp import (
     CfarDetection,
     CfarDetection2D,
     Crossover,
+    Dwt,
     FirFilter,
     IirFilter,
     LeftRight,
@@ -91,6 +92,7 @@ from .dsp import (
     dead_zone,
     decimate,
     duck,
+    dwt,
     elliptic_bandpass,
     elliptic_bandstop,
     elliptic_highpass,
@@ -116,6 +118,7 @@ from .dsp import (
     hard_clip,
     high_shelf,
     hodrick_prescott,
+    idwt,
     interpolate,
     itakura_saito,
     kaiser_parameters,
@@ -843,7 +846,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.7.12"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.7.13"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -869,6 +872,7 @@ __all__ = [
     "DetrendedFluctuation",
     "DfeEqualization",
     "DfeTaps",
+    "Dwt",
     "EnergySeparation",
     "Equalization",
     "ErrorCount",
@@ -1128,6 +1132,7 @@ __all__ = [
     "dpss_tapers",
     "dpw_sawtooth",
     "duck",
+    "dwt",
     "early_decay_time",
     "eberhardt_index",
     "eigenvector_pseudospectrum",
@@ -1256,6 +1261,7 @@ __all__ = [
     "iacc",
     "icc_consistency",
     "idct",
+    "idwt",
     "ifft",
     "increment_entropy",
     "inharmonicity",

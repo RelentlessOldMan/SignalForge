@@ -676,6 +676,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "butterworth_highpass": dsp.butterworth_highpass,
     "linkwitz_riley": dsp.linkwitz_riley,
     "crossover_split": dsp.crossover_split,
+    "dwt": dsp.dwt,
+    "idwt": dsp.idwt,
     "chebyshev1_lowpass": dsp.chebyshev1_lowpass,
     "chebyshev1_highpass": dsp.chebyshev1_highpass,
     "chebyshev2_lowpass": dsp.chebyshev2_lowpass,

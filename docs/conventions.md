@@ -4233,6 +4233,17 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `Bands(low, high)`, C# `Dsp.CrossoverSplit`, [ADR 0285](adr/0285-crossover-split.md)): the
   `linkwitz_riley` bands, each run from rest over the real, finite, non-empty samples by
   `IirFilter`; `low + high` is the crossover's all-pass of the input. **(implemented)**
+- **Discrete wavelet transform** (`dwt(samples, wavelet)` returning `Dwt(approximation,
+  detail)`, and `idwt(approximation, detail, wavelet)`, C# `Dsp.Dwt` and `Dsp.Idwt` with
+  `Wavelet.Haar` and `Wavelet.Db2`, [ADR 0736](adr/0736-discrete-wavelet-transform.md)): one
+  level, orthonormal, periodic. Scaling filter `h`: `"haar"` `(1, 1)/√2`, `"db2"`
+  `(1 + √3, 3 + √3, 3 − √3, 1 − √3)/(4√2)`; wavelet filter `g_j = (−1)^j h_{L−1−j}`. For real,
+  finite samples of even length `N ≥ 2`, `a_k = Σ_j h_j x[(2k + j) mod N]` and
+  `d_k = Σ_j g_j x[(2k + j) mod N]`, `k = 0 … N/2 − 1`, summed in order of `j`. `idwt` is the
+  transpose and inverse: from 0, `x[(2k + j) mod N] += h_j a_k + g_j d_k`, `j` then `k`
+  ascending. Inputs are scaled by `2^−e`, `e` the exponent of the largest magnitude, and
+  outputs by `2^e`. `idwt` takes two real, finite arrays of the same nonzero length.
+  **(implemented)**
 - **De-esser** (`de_esser(samples, cutoff, q, threshold_db, ratio, attack, release,
   sample_rate)`, C# `Dsp.DeEsser`, [ADR 0286](adr/0286-de-esser.md)): `duck(samples, key,
   threshold_db, ratio, attack, release)` with `key = (1/q)·svf(samples, cutoff, q, fs,

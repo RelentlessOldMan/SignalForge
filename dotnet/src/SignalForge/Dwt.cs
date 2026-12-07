@@ -1,0 +1,145 @@
+namespace SignalForge;
+
+/// <summary>The wavelets of the discrete wavelet transform (conventions: Discrete wavelet
+/// transform; ADR 0736).</summary>
+public enum Wavelet
+{
+    /// <summary>Haar: scaling filter <c>(1, 1)/√2</c>.</summary>
+    Haar,
+
+    /// <summary>Daubechies 2: scaling filter <c>(1 + √3, 3 + √3, 3 − √3, 1 − √3)/(4√2)</c>.</summary>
+    Db2,
+}
+
+/// <summary>The approximation and detail coefficients of one level of a discrete wavelet
+/// transform (conventions: Discrete wavelet transform; ADR 0736).</summary>
+/// <param name="Approximation">The scaling filter's coefficients, half as many as the samples.</param>
+/// <param name="Detail">The wavelet filter's coefficients, half as many as the samples.</param>
+public sealed record Dwt(double[] Approximation, double[] Detail);
+
+public static partial class Dsp
+{
+    /// <summary>One level of the orthonormal discrete wavelet transform, extended periodically:
+    /// <c>a_k = Σ h_j x[(2k + j) mod N]</c> and <c>d_k = Σ g_j x[(2k + j) mod N]</c>
+    /// (conventions: Discrete wavelet transform; ADR 0736).</summary>
+    /// <param name="samples">Real, finite samples, an even number, at least 2.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The approximation and detail coefficients.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static Dwt Dwt(ReadOnlySpan<double> samples, Wavelet wavelet)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        if (samples.IsEmpty)
+            throw new ArgumentException("samples must not be empty", nameof(samples));
+        WaveletFinite(samples, nameof(samples));
+        int n = samples.Length;
+        if (n % 2 != 0)
+            throw new ArgumentException("samples must have an even length", nameof(samples));
+        int e = WaveletExponent(samples, []);
+        double[] xs = new double[n];
+        for (int i = 0; i < n; i++)
+            xs[i] = Math.ScaleB(samples[i], -e); // so a partial sum overflows only where the result does
+        double[] a = new double[n / 2];
+        double[] d = new double[n / 2];
+        for (int j = 0; j < h.Length; j++)
+        {
+            for (int k = 0; k < n / 2; k++)
+            {
+                double v = xs[((2 * k) + j) % n];
+                a[k] += h[j] * v;
+                d[k] += g[j] * v;
+            }
+        }
+        for (int k = 0; k < n / 2; k++)
+        {
+            a[k] = Math.ScaleB(a[k], e);
+            d[k] = Math.ScaleB(d[k], e);
+        }
+        return new Dwt(a, d);
+    }
+
+    /// <summary>The samples whose <see cref="Dwt(ReadOnlySpan{double}, Wavelet)"/> is
+    /// <c>(approximation, detail)</c>, the transform's transpose:
+    /// <c>x[(2k + j) mod N] += h_j a_k + g_j d_k</c> (conventions: Discrete wavelet transform;
+    /// ADR 0736).</summary>
+    /// <param name="approximation">Real, finite approximation coefficients, at least one.</param>
+    /// <param name="detail">Real, finite detail coefficients, as many as the approximation's.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The samples, twice as many as the approximation coefficients.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[] Idwt(ReadOnlySpan<double> approximation, ReadOnlySpan<double> detail, Wavelet wavelet)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        if (approximation.IsEmpty)
+            throw new ArgumentException("approximation must not be empty", nameof(approximation));
+        if (detail.IsEmpty)
+            throw new ArgumentException("detail must not be empty", nameof(detail));
+        WaveletFinite(approximation, nameof(approximation));
+        WaveletFinite(detail, nameof(detail));
+        if (approximation.Length != detail.Length)
+            throw new ArgumentException("approximation and detail must have the same length", nameof(detail));
+        int half = approximation.Length;
+        int n = 2 * half;
+        int e = WaveletExponent(approximation, detail);
+        double[] a = new double[half];
+        double[] d = new double[half];
+        for (int k = 0; k < half; k++)
+        {
+            a[k] = Math.ScaleB(approximation[k], -e);
+            d[k] = Math.ScaleB(detail[k], -e);
+        }
+        double[] y = new double[n];
+        for (int j = 0; j < h.Length; j++)
+        {
+            for (int k = 0; k < half; k++)
+                y[((2 * k) + j) % n] += (h[j] * a[k]) + (g[j] * d[k]);
+        }
+        for (int i = 0; i < n; i++)
+            y[i] = Math.ScaleB(y[i], e);
+        return y;
+    }
+
+    private static (double[] H, double[] G) WaveletFilters(Wavelet wavelet)
+    {
+        // the orthonormal scaling filter h and the wavelet filter g_j = (-1)^j h_{L-1-j}
+        double s2 = Math.Sqrt(2.0);
+        double[] h;
+        if (wavelet == Wavelet.Haar)
+        {
+            h = [1 / s2, 1 / s2];
+        }
+        else if (wavelet == Wavelet.Db2)
+        {
+            double s3 = Math.Sqrt(3.0);
+            h = [(1 + s3) / (4 * s2), (3 + s3) / (4 * s2), (3 - s3) / (4 * s2), (1 - s3) / (4 * s2)];
+        }
+        else
+        {
+            throw new ArgumentException("wavelet must be Haar or Db2", nameof(wavelet));
+        }
+        double[] g = new double[h.Length];
+        for (int j = 0; j < h.Length; j++)
+            g[j] = j % 2 == 0 ? h[h.Length - 1 - j] : -h[h.Length - 1 - j];
+        return (h, g);
+    }
+
+    private static void WaveletFinite(ReadOnlySpan<double> values, string name)
+    {
+        foreach (double v in values)
+        {
+            if (!double.IsFinite(v))
+                throw new ArgumentException($"{name} must be finite", name);
+        }
+    }
+
+    private static int WaveletExponent(ReadOnlySpan<double> first, ReadOnlySpan<double> second)
+    {
+        // the binary exponent of the largest magnitude, 0 if every value is 0
+        double top = 0;
+        foreach (double v in first)
+            top = Math.Max(top, Math.Abs(v));
+        foreach (double v in second)
+            top = Math.Max(top, Math.Abs(v));
+        return top > 0 ? Math.ILogB(top) : 0;
+    }
+}

@@ -4,7 +4,36 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+1. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
+   reviewer, both languages bit-identical; confirm with a probe, test first). Worst first:
+   - Degree 2, a close triple and one other weighing position (least squares, `m = 4`):
+     `lowess([0,1,0,0,0], 5, iterations=0, degree=2, positions=[-1,0,g,2g,0.5])` is off by
+     about `ε/g` (`4.3·10⁻⁵` at `g = 10⁻¹²`, `0.26` at `10⁻¹⁶`) where the exact fit, `0.833`,
+     hardly moves with `g`; 0.51 of scale on a 9-sample case. ADR 0735's "what remains"
+     searched pairs only and is wrong for this case. Triples with two other positions stay at
+     `10⁻¹⁵`.
+   - An offset that underflows to 0 joins the sample's own position: positions
+     `[0, 5e-324, 4, 8]`, samples `[1, -1, 0.5, 0.25]`, span 4, degree 2 give `[0, 0, …]`
+     against the exact `[1, -1, …]`; `m` counts 2, and ADR 0735's rule averages the two.
+   - The own position not weighing (`r₀ = 0`), `m − 1 ≤ degree`: back-substitution loses
+     `ε/g` (`7·10⁻⁶` at `g = 10⁻¹²`) on a well-conditioned fit. Reached only through
+     `_lowess_fit_at` with a `delta` of 0 at the own sample; no public input found yet.
+   - Test gaps (Python mutants that survive): half scale for every window (odd subnormal
+     positions `[0, 5e-324, 1e-323, 1.5e-323]` would kill it); `here` from `d` instead of `v`
+     (the underflow lead above); the pivot cap from column 2 (column 1's pivot may never be
+     0: some weighing `|v|` is 1; then say so or drop it); ADR 0734's `k·2^−52` as `2^−50`.
+   - Docs: ADR 0735's speed "as before" against ADR 0733's 1.3 s at degree 2; the ADR 0733
+     status entry's "18 vectors" are 15 and three bad arguments; the docstring, the C# summary
+     and the conventions heading cite ADR 0733 but not 0734 or 0735;
+     `positions_pivot_rounded_to_zero` pins the degree 1 fit where degree 2 was asked.
+   - Arguments: `[1, 0, nan]` is "finite" in Python and "nondecreasing" in C#; no vector for
+     an infinite position, too many or none; C#'s test lacks the too-long and empty cases.
+   - Speed, bit-identical (prototypes in both languages matched on 2812 and 600 random
+     cases): C# scalars for the `r`, `b` and row spans, the tricube's `t³` computed once for the
+     interior windows, offsets and weights once per window, the `r₀` fit only where
+     `m − 1 ≤ degree`, and Python's `_givens` by `np.divide(..., where=)`: C# 1.5 to 2.3 times,
+     Python 1.3 to 2 times (timed at low priority). Caching across passes costs `2kn` doubles.
+2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -14,7 +43,7 @@ Updated with every chunk of work. Dates are absolute.
    not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
    `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
    0715's order limit could be lifted for the trend, not for the score.
-2. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
@@ -22,7 +51,7 @@ Updated with every chunk of work. Dates are absolute.
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-3. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+4. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -56,7 +85,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-4. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+5. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -89,7 +118,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-5. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+6. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -98,6 +127,8 @@ Updated with every chunk of work. Dates are absolute.
      0699, 0700), and 2-D cell-averaging and ordered-statistic CFAR (ADRs 0704, 0705). 2-D
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
+   - The discrete wavelet transform is built for Haar and Daubechies 2, one level, periodic
+     (ADR 0736). Higher Daubechies orders need their taps from a spectral factorization.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
@@ -5939,6 +5970,15 @@ Updated with every chunk of work. Dates are absolute.
   near `10⁻³²`) and another far out, `1.1·10⁻¹⁵`. ADR 0735's rule stays at positions.
   Python 15822 passed, 2 skipped; .NET 12697 passed; conformance 9256/9256 in both. Version
   2026.12.7.12.
+- 2026-12-07: Discrete wavelet transform (ADR 0736): `dwt(samples, wavelet)` returning
+  `Dwt(approximation, detail)` and `idwt(approximation, detail, wavelet)` in `dsp` (C#
+  `Dsp.Dwt`, `Dsp.Idwt`, enum `Wavelet`), one level, orthonormal, periodic, `"haar"` and
+  `"db2"`. Inputs scaled by a power of 2, so a partial sum past the doubles doesn't overflow and
+  a power of 2 scales the result exactly. Tests first in both languages; 18 vectors, by a
+  `decimal` generator at 40 digits; mutants: Python 7 of 8 killed (a 1-ulp change of one tap
+  is below every tolerance), C# 6 of 6. The LOWESS review of ADRs 0733–0735 to Next 1.
+  Python 15869 passed, 2 skipped; .NET 12739 passed; conformance 9274/9274 in both. Version
+  2026.12.7.13.
 
 ## Not built
 

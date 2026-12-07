@@ -1697,6 +1697,88 @@ def crossover_split(samples: ArrayLike, order: int, cutoff: float, sample_rate: 
     return Bands(low, high)
 
 
+@dataclass(frozen=True, eq=False)
+class Dwt:
+    """The approximation and detail coefficients of one level of a discrete wavelet transform
+    (conventions: Discrete wavelet transform; ADR 0736)."""
+
+    approximation: NDArray[np.float64]
+    detail: NDArray[np.float64]
+
+
+def _wavelet_filters(wavelet: str) -> tuple[list[float], list[float]]:
+    # the orthonormal scaling filter h and the wavelet filter g_j = (-1)^j h_{L-1-j}
+    if not isinstance(wavelet, str):
+        raise ValueError("wavelet must be a name")
+    s2 = math.sqrt(2.0)
+    if wavelet == "haar":
+        h = [1 / s2, 1 / s2]
+    elif wavelet == "db2":
+        s3 = math.sqrt(3.0)
+        h = [(1 + s3) / (4 * s2), (3 + s3) / (4 * s2), (3 - s3) / (4 * s2), (1 - s3) / (4 * s2)]
+    else:
+        raise ValueError("wavelet must be 'haar' or 'db2'")
+    g = [h[-1 - j] if j % 2 == 0 else -h[-1 - j] for j in range(len(h))]
+    return h, g
+
+
+def _wavelet_exponent(*arrays: NDArray[np.float64]) -> int:
+    # the binary exponent of the largest magnitude, 0 if every value is 0
+    top = max(float(np.max(np.abs(a))) for a in arrays)
+    return math.frexp(top)[1] - 1 if top > 0 else 0
+
+
+def dwt(samples: ArrayLike, wavelet: str) -> Dwt:
+    """One level of the orthonormal discrete wavelet transform, extended periodically:
+    ``a_k = sum h_j x[(2k + j) mod N]`` and ``d_k = sum g_j x[(2k + j) mod N]`` (conventions:
+    Discrete wavelet transform; ADR 0736)."""
+    h, g = _wavelet_filters(wavelet)
+    x = _mono(samples)
+    n = x.size
+    if n % 2:
+        raise ValueError("samples must have an even length")
+    e = _wavelet_exponent(x)
+    xs = np.ldexp(x, -e)  # so a partial sum overflows only where the result does
+    k2 = 2 * np.arange(n // 2)
+    a = np.zeros(n // 2)
+    d = np.zeros(n // 2)
+    for j in range(len(h)):
+        v = xs[(k2 + j) % n]
+        a = a + h[j] * v
+        d = d + g[j] * v
+    return Dwt(np.ldexp(a, e), np.ldexp(d, e))
+
+
+def _coefficients(values: ArrayLike, what: str) -> NDArray[np.float64]:
+    c = _vector(values, what)
+    if np.iscomplexobj(c):
+        raise ValueError(f"{what} must be real")
+    if not np.all(np.isfinite(c)):
+        raise ValueError(f"{what} must be finite")
+    return np.asarray(c, dtype=np.float64)
+
+
+def idwt(approximation: ArrayLike, detail: ArrayLike, wavelet: str) -> NDArray[np.float64]:
+    """The samples whose ``dwt`` is ``(approximation, detail)``, the transform's transpose:
+    ``x[(2k + j) mod N] += h_j a_k + g_j d_k`` (conventions: Discrete wavelet transform;
+    ADR 0736)."""
+    h, g = _wavelet_filters(wavelet)
+    a = _coefficients(approximation, "approximation")
+    d = _coefficients(detail, "detail")
+    if a.size != d.size:
+        raise ValueError("approximation and detail must have the same length")
+    n = 2 * a.size
+    e = _wavelet_exponent(a, d)
+    a = np.ldexp(a, -e)
+    d = np.ldexp(d, -e)
+    k2 = 2 * np.arange(a.size)
+    y = np.zeros(n)
+    for j in range(len(h)):
+        i = (k2 + j) % n  # distinct for one j, so each sample takes one term per j
+        y[i] = y[i] + (h[j] * a + g[j] * d)
+    return np.ldexp(y, e)
+
+
 def _eq_terms(
     frequency: float, gain_db: float, q: float, sample_rate: float
 ) -> tuple[float, float, float, float]:
