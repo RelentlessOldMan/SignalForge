@@ -14,11 +14,11 @@ Updated with every chunk of work. Dates are absolute.
    not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
    `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
    0715's order limit could be lifted for the trend, not for the score.
-2. **ADR 0733's limit** (review of 2026-12-07; confirm
-   each with a probe, test first). Worst first:
-   - LOWESS degree 2 at close positions (ADR 0733): about `4ε/g` where three distinct
-     weighing positions, two `g` apart, fix the parabola. A basis that keeps the divided
-     difference (Newton form) might avoid it; not tried.
+2. **LOWESS on uniform samples, a slight row** (found 2026-12-07 writing ADR 0735): at
+   positions a row weighing `10⁻²⁶` cost an interpolating fit `4·10⁻⁹`. On uniform samples the
+   tricube never weighs that little in a window of three or fewer distinct positions, but a
+   robustness weight near 0 might. Probe against the exact generator; if it shows, take ADR
+   0735's rule there too (it changes the uniform path's bits, so an ADR).
 3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
@@ -5927,6 +5927,15 @@ Updated with every chunk of work. Dates are absolute.
   is equivalent at `λ = M`. ADR 0731's figure at `λ = M` given its `n`; no code change.
   Python 15813 passed, 2 skipped; .NET 12688 passed; conformance 9253/9253 in both. Version
   2026.12.7.10.
+- 2026-12-07: LOWESS takes an interpolating fit at the sample's own position (ADR 0735), fixing
+  ADR 0733's limitation where the fit interpolates: with no more distinct weighing positions
+  than coefficients, the fit is the degree 0 fit of the rows at the sample's position, rotated
+  alone. Positions `0, g, 0.5, 1` now give the samples for `g` down to `10⁻²⁰⁰` (from `4ε/g`
+  lost, order 1 at `10⁻²⁰`); a row weighing `10⁻²⁶` no longer costs `4·10⁻⁹`. Least-squares
+  fits with a close pair: `5·10⁻¹⁴` at most but for ill-conditioned ones. Tests first in both
+  languages, 3 vectors; mutants: 5 of 5 killed in each language; bit-identical on 1500 cases.
+  Python 15822 passed, 2 skipped; .NET 12697 passed; conformance 9256/9256 in both. Version
+  2026.12.7.11.
 
 ## Not built
 

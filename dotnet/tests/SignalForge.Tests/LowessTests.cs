@@ -293,10 +293,40 @@ public class LowessTests
     [Fact]
     public void APivotRoundedToZeroDropsTheDegree()
     {
-        // 1e-200 over 0.5 squares to 0 in the rotations, so the degree 2 pivot is 0 and the fit is the line (ADR 0733)
-        double[] got = Dsp.Lowess([1.0, 2.0, 0.0, 5.0], [0.0, 1e-200, 0.5, 1.0], 4, 0, 2);
-        double[] want = [1.5, 1.5, 0.0, 5.0];
+        // at 0 the weighing positions are (0, 1e-200, 2e-200, 0.5): four, so no interpolation; 1e-200 over 0.5 squares
+        // to 0 in the rotations, the degree 2 pivot is 0 and the fit is the line, (2, 2, 2, 0, 5) by the exact
+        // generator at degree 1 (ADR 0733)
+        double[] got = Dsp.Lowess([1.0, 2.0, 3.0, 0.0, 5.0], [0.0, 1e-200, 2e-200, 0.5, 1.0], 5, 0, 2);
+        double[] want = [2.0, 2.0, 2.0, 0.0, 5.0];
+        for (int j = 0; j < 5; j++)
+            Assert.Equal(want[j], got[j], 1e-15 * Math.Max(1.0, Math.Abs(want[j])));
+    }
+
+    [Theory]
+    [InlineData(1e-6)]
+    [InlineData(1e-12)]
+    [InlineData(1e-20)]
+    [InlineData(1e-200)]
+    public void AnInterpolatingFitIsTheSamples(double gap)
+    {
+        // at 0 and gap the weighing positions are (0, gap, 0.5): three, so the exact parabola interpolates and the fit
+        // at each is its sample, however close 0 and gap are (ADR 0735)
+        double[] got = Dsp.Lowess([1.0, 2.0, 0.0, 5.0], [0.0, gap, 0.5, 1.0], 4, 0, 2);
+        double[] want = [1.0, 2.0, 0.0, 5.0];
         for (int j = 0; j < 4; j++)
+            Assert.Equal(want[j], got[j], 1e-15 * Math.Max(1.0, Math.Abs(want[j])));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public void AnInterpolatingFitIsTheTiedMean(int iterations)
+    {
+        // at 1 the weighing positions are (1e-9, 0.5, 1), 1e-9 weighing 2.7e-26: the parabola interpolates, so the fit
+        // is the mean of the samples at 1, 4.5 (ADR 0735). Exact generator: (2, 2, 2, 0, 4.5, 4.5)
+        double[] got = Dsp.Lowess([1.0, 3.0, 2.0, 0.0, 5.0, 4.0], [0.0, 0.0, 1e-9, 0.5, 1.0, 1.0], 6, iterations, 2);
+        double[] want = [2.0, 2.0, 2.0, 0.0, 4.5, 4.5];
+        for (int j = 0; j < 6; j++)
             Assert.Equal(want[j], got[j], 1e-15 * Math.Max(1.0, Math.Abs(want[j])));
     }
 

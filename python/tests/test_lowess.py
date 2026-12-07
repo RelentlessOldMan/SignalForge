@@ -248,12 +248,34 @@ def test_positions_spanning_the_doubles() -> None:
         np.testing.assert_allclose(sf.lowess(x, span, positions=p), x, rtol=1e-14)
 
 
+@pytest.mark.parametrize("gap", [1e-6, 1e-12, 1e-20, 1e-200])
+def test_an_interpolating_fit_is_the_samples(gap: float) -> None:
+    # at 0 and gap the weighing positions are (0, gap, 0.5): three, so the exact parabola
+    # interpolates and the fit at each is its sample, however close 0 and gap are; the
+    # coefficients grow as 1/gap and lost about 4 eps/gap, or the degree (ADR 0735)
+    got = sf.lowess([1.0, 2.0, 0.0, 5.0], 4, iterations=0, degree=2, positions=[0, gap, 0.5, 1])
+    np.testing.assert_allclose(got, [1.0, 2.0, 0.0, 5.0], rtol=1e-15, atol=1e-15)
+
+
+@pytest.mark.parametrize("iterations", [0, 2])
+def test_an_interpolating_fit_is_the_tied_mean(iterations: int) -> None:
+    # at 1 the weighing positions are (1e-9, 0.5, 1), 1e-9 weighing 2.7e-26: the parabola
+    # interpolates, so the fit is the mean of the samples at 1, 4.5; the rotations lost 4e-9
+    # through the slight row (ADR 0735). Exact generator: (2, 2, 2, 0, 4.5, 4.5)
+    x = [1.0, 3.0, 2.0, 0.0, 5.0, 4.0]
+    got = sf.lowess(x, 6, iterations=iterations, degree=2, positions=[0, 0, 1e-9, 0.5, 1, 1])
+    np.testing.assert_allclose(got, [2.0, 2.0, 2.0, 0.0, 4.5, 4.5], rtol=1e-15, atol=1e-15)
+
+
 def test_a_pivot_rounded_to_zero_drops_the_degree() -> None:
-    # at 0 and 1e-200 the weighing positions are (0, 1e-200, 0.5); 1e-200 over 0.5 squares to 0
-    # in the rotations, so the degree 2 pivot is 0 and the fit is the line (ADR 0733); the exact
-    # parabola through them gives the samples, which no double fit tells from the line
-    got = sf.lowess([1.0, 2.0, 0.0, 5.0], 4, iterations=0, degree=2, positions=[0, 1e-200, 0.5, 1])
-    np.testing.assert_allclose(got, [1.5, 1.5, 0.0, 5.0], rtol=1e-15)
+    # at 0 the weighing positions are (0, 1e-200, 2e-200, 0.5): four, so no interpolation; 1e-200
+    # over 0.5 squares to 0 in the rotations, the degree 2 pivot is 0 and the fit is the line,
+    # (2, 2, 2, 0, 5) by the exact generator at degree 1 (ADR 0733); the exact parabola gives
+    # the samples, which no double fit of these rows tells from the line
+    got = sf.lowess(
+        [1.0, 2.0, 3.0, 0.0, 5.0], 5, iterations=0, degree=2, positions=[0, 1e-200, 2e-200, 0.5, 1]
+    )
+    np.testing.assert_allclose(got, [2.0, 2.0, 2.0, 0.0, 5.0], rtol=1e-15)
 
 
 @pytest.mark.parametrize(

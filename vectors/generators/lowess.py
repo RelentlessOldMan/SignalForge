@@ -268,6 +268,20 @@ add("positions_tied_pairs_passes", [-1.5, 1.5, 0.5, 1.75, -0.75, -3.0, -0.25], 7
     "groups of positions, 2 passes, degree 2: each window has three distinct positions, however "
     "many samples weigh", iterations=2, degree=2, pos=[0.0, 0.0, 0.25, 0.25, 0.75, 0.75, 0.75],
     tol={"abs": 1e-14, "rel": 1e-14})
+add("positions_close_pair", [1.0, 2.0, 0.0, 5.0], 4, "degree 2, positions 0 and 1e-12: three "
+    "distinct weighing positions, so the parabola interpolates and the fit is the samples "
+    "(ADR 0735)", 0, degree=2, pos=[0.0, 1e-12, 0.5, 1.0], tol={"abs": 1e-15, "rel": 1e-15})
+add("positions_slight_far_weight", [1.0, 3.0, 2.0, 0.0, 5.0, 4.0], 6, "at 1 the sample at 1e-9 "
+    "weighs 2.7e-26 and the parabola interpolates: the fit is the mean at 1, 2 passes (ADR 0735)",
+    2, degree=2, pos=[0.0, 0.0, 1e-9, 0.5, 1.0, 1.0], tol={"abs": 1e-15, "rel": 1e-15})
+y = lowess([1.0, 2.0, 3.0, 0.0, 5.0], 5, 0, 1, pos=[0.0, 1e-200, 2e-200, 0.5, 1.0])
+cases.append({"id": "lowess.positions_pivot_rounded_to_zero", "op": "lowess",
+              "args": {"samples": [1.0, 2.0, 3.0, 0.0, 5.0], "span": 5, "iterations": 0,
+                       "degree": 2, "positions": [0.0, 1e-200, 2e-200, 0.5, 1.0]},
+              "expected": [float(v) for v in y], "tol": {"abs": 1e-15, "rel": 1e-15},
+              "source": "exact generator at degree 1: four distinct weighing positions at 0, so no "
+              "interpolation, and 1e-200 over 0.5 squares to 0, so the degree 2 pivot is 0 and the "
+              "fit is the line (ADR 0733); the exact parabola gives the samples"})
 add("positions_across_the_doubles_wide", [1.0, 4.0, 2.0, 5.0, 3.0], 5, "positions from -M to M "
     "in one window, whose width 2M is taken at half scale", iterations=0, pos=[-big, -0.5 * big, 0.0, 0.5 * big, big],
     tol={"abs": 0.0, "rel": 1e-14})

@@ -3132,6 +3132,9 @@ def _lowess_fit_at(
     b = [np.zeros(n) for _ in range(cols)]
     m = np.zeros(n, dtype=np.int64)
     last = np.full(n, np.nan)
+    # the rows at the sample's own position, v = 0, rotated alone: their degree 0 fit
+    r0 = np.zeros(n)
+    b0 = np.zeros(n)
     for j in range(k):
         d = offset(j)
         w = weight(d, j)
@@ -3139,6 +3142,9 @@ def _lowess_fit_at(
         v = np.divide(d, safe_s, out=np.zeros_like(d), where=w > 0)
         m += (w > 0) & (v != last)
         last = np.where(w > 0, v, last)
+        here = np.where(v == 0, np.sqrt(w), 0.0)
+        r0, c, sn = _givens(r0, here)
+        b0 = c * b0 + sn * (here * y[lo + j])
         row = [np.sqrt(w)]
         for _ in range(degree):
             row.append(row[-1] * v)
@@ -3163,7 +3169,10 @@ def _lowess_fit_at(
                     v = v - r[p][u] * a[u]
                 a[p] = v / r[p][p]
             fit = np.where(used == g, a[0], fit)
-    return fit
+    # with no more distinct weighing positions than coefficients the exact fit interpolates
+    # them, so at the sample's own position it is the degree 0 fit there, which the rotations
+    # of every row lose as the positions close in (ADR 0735)
+    return np.where((m - 1 <= degree) & (r0 > 0), b0 / np.where(r0 > 0, r0, 1.0), fit)
 
 
 def _givens(

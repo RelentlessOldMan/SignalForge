@@ -3952,7 +3952,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `d_j = p[j] − p[i]`, every sample weighs `δ_j` where `h = 0`, and a window whose width
   overflows takes `d` and `h` at half scale. The rows are `√w_j (1, v, v² | x[j])`, `v = d_j/s`,
   `s` the largest weighing `|d_j|`, `v = 0` where `w_j = 0`; `m` counts distinct weighing `v`,
-  and the degree also stops below a pivot that rounds to 0. Then `iterations` robustness passes:
+  and the degree also stops below a pivot that rounds to 0. Where `m − 1 ≤ degree` the fit is
+  the degree 0 fit of the rows with `v = 0` alone, rotated likewise, if they weigh
+  ([ADR 0735](adr/0735-lowess-interpolating-fit.md)). Then `iterations` robustness passes:
   with the residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two
   for even `N`), `δ_j = (1 − u²)²` for `u = r_j/(6s)`, `|u| < 1`, else 0, and the fit is redone.
   When

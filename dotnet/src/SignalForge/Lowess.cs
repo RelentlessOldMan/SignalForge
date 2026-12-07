@@ -204,6 +204,8 @@ public static partial class Dsp
         b.Clear();
         int m = 0;
         double last = double.NaN;
+        // the rows at the sample's own position, v = 0, rotated alone: their degree 0 fit
+        double r0 = 0, b0 = 0;
         for (int j = 0; j < k; j++)
         {
             double d = Offset(j);
@@ -216,6 +218,9 @@ public static partial class Dsp
                     m++;
                 last = v;
             }
+            double here = v == 0 ? Math.Sqrt(w) : 0.0;
+            (r0, double c0, double s0) = Givens(r0, here);
+            b0 = (c0 * b0) + (s0 * (here * y[lo + j]));
             row[0] = Math.Sqrt(w);
             for (int q = 1; q < cols; q++)
                 row[q] = row[q - 1] * v;
@@ -236,6 +241,11 @@ public static partial class Dsp
             if (r[g * 3 + g] == 0)
                 used = Math.Min(used, g - 1);
         }
+        // with no more distinct weighing positions than coefficients the exact fit interpolates them, so at the
+        // sample's own position it is the degree 0 fit there, which the rotations of every row lose as the positions
+        // close in (ADR 0735)
+        if (m - 1 <= degree && r0 > 0)
+            return b0 / r0;
         if (used < 0)
             return y[i];
         Span<double> a = stackalloc double[3];
