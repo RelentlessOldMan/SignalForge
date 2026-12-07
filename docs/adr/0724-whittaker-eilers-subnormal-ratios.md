@@ -19,9 +19,13 @@ the rotations form from it. ADR 0723 measured the loss: `2·10⁻⁸` at order 1
   the `S` rows `m·2^(e+k)`, both exact. Scaling the weights and `λ` together would not help, as
   ADR 0723 noted: their ratio is what is subnormal.
 - **Every `S` entry is now normal.** The doubles' weights span at most `2^2098`, so the `√(w/λ)`
-  span at most `2^1049`. With `top ≤ 895` the smallest scaled entry is at least `2^−149`; above,
-  `k = 0` and the smallest is at least `2^(top − 1049)`. The largest is below `2^901`, and the
-  difference rows below `2^906` (`C(12, 6) < 2^10`), so the rotations' sums stay finite.
+  span at most `2^1049`, and none is below `2^−1049`. With `5 ≤ top ≤ 900` the smallest scaled
+  entry is at least `2^−149` and the largest below `2^901`; with `top < 5`, `k = 895` and the
+  smallest is at least `2^−154`; with `top` from 900 to 1000, `k = 0`, the smallest is at least
+  `2^(top − 1049)` and the largest below `2^1001`. The difference rows are below `2^906`
+  (`C(12, 6) < 2^10`), so the rotations' sums stay finite. (Corrected by the review of
+  2026-12-07, which found the earlier text said `k = 0` above 895 and the largest below `2^901`
+  for every `top`; no result changes.)
 - **No cosine or sine is formed.** A rotation with `ρ` far above one of its entries has a cosine
   or sine below the normal doubles, which would lose bits again. Each product `p·x/ρ` divides its
   larger factor by `ρ` first, so the quotient is normal unless the whole product is negligible

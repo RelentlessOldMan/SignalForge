@@ -44,7 +44,11 @@ so one fit and the diagonal of `H = (I + λD_dᵀD_d)⁻¹` are enough.
 - **Accuracy.** Against exact leave-one-out refits at `n = 30`, with `λ` from `10⁻⁸` to `10¹²`:
   within `10⁻¹⁴` relative up to `λ = 1` at every order; at larger `λ`, `2·10⁻¹⁴` (order 2),
   `10⁻¹²` (orders 3 and 4), `3·10⁻¹¹` (order 5) and `7·10⁻¹⁰` (order 6), following the
-  conditioning of `A` as ADR 0715's trend does.
+  conditioning of `A` as ADR 0715's trend does. These are not general bounds: the error grows
+  with `n` at high order and large `λ`, as the trend's does. At `n = 120` and `λ = 10¹²`, against
+  a 90-digit reference (review of 2026-12-07): `8·10⁻¹³` (order 2), `1.5·10⁻⁶` (order 4) and
+  `1.5·10⁻³` (order 6), where the trend itself is off by `3·10⁻³`; at order 6 and `λ = 10⁶`,
+  `2·10⁻¹⁰`.
 - **Scaling.** The score scales exactly with the samples by a power of 2.
 - **Vectors.** The generator solves each of the `n` refits directly, as the trend with weight 0
   at the sample left out, in exact rationals, and takes the square root in 50-digit decimals: the

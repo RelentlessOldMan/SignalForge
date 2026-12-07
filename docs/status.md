@@ -10,11 +10,7 @@ Updated with every chunk of work. Dates are absolute.
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
      faster in C#. C# is still 2.5 to 6 times the old weighted sums; blocking windows gained
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
-   - ADR 0724's bounds: "below 2^901" holds only for top ≤ 900; "above 895, k = 0" is wrong
-     for top 896–899; the smallest scaled entry can be 2^−154 for top < 5 (still normal, so
-     no result changes). Correct the text.
-   - ADR 0726's accuracy figures are from n = 30; at n = 120, order 6, λ = 10¹² the score is
-     off by 1.5·10⁻³ relative, as the trend itself is (3·10⁻³). Say that it grows with n.
+   - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
 2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
@@ -5858,6 +5854,14 @@ Updated with every chunk of work. Dates are absolute.
   Mutants: 1 of 1 killed in each language.
   Python 15744 passed, 2 skipped; .NET 12637 passed; conformance 9225/9225 in both. Version
   2026.12.7.3.
+- 2026-12-07: ADR text corrected from the review of ADRs 0724–0727, each claim checked first.
+  ADR 0724: `k` is 0 only from `top = 900`, the largest scaled entry is below `2^1001` (not
+  `2^901`) above that, and the smallest can be `2^−154` for `top < 5`; every entry is still
+  normal, so no result changes. ADR 0726: its accuracy figures are at `n = 30` and grow with
+  `n` at high order and large `λ`; at `n = 120`, `λ = 10¹²`, order 6, the score is off by
+  `1.5·10⁻³` against a 90-digit reference, as the trend is. Docs only.
+  Python 15744 passed, 2 skipped; .NET 12637 passed; conformance 9225/9225 in both. Version
+  2026.12.7.4.
 
 ## Not built
 
