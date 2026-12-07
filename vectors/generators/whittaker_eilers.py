@@ -102,6 +102,12 @@ add("long_large_lam", wave, 1e12, 2, "n = 300, lam = 1e12: the cycle form's erro
     "and n, the rotations' much less (ADR 0731); exact solve", tol={"abs": 1e-11, "rel": 0.0})
 add("sixth_order_large_lam", wave[:120], 1e8, 6, "order 6, n = 120, lam = 1e8, exact solve; to "
     "1e-9: the rotations still lose about 4 digits here (ADR 0731)", tol={"abs": 1e-9, "rel": 0.0})
+add("long_huger_lam", wave, 1e14, 2, "n = 300, lam = 1e14: the I/sqrt(lam) rows still move the "
+    "trend by about 5e-9 from the line (ADR 0731); exact solve", tol={"abs": 1e-11, "rel": 0.0})
+add("fourth_order_huge_lam", wave[:120], 1e13, 4, "order 4, n = 120, lam = 1e13: 3.5e-4 from the "
+    "cubic (ADR 0731); exact solve, to 1e-9", tol={"abs": 1e-9, "rel": 0.0})
+add("largest_lam", wave[:60], 1.7976931348623157e308, 2, "lam = the largest double: the trend is "
+    "the line to rounding (ADR 0731); exact solve", tol={"abs": 1e-12, "rel": 0.0})
 add("order_equals_length", [1.0, -2.0, 0.5], 5.0, 3, "n = order: no difference, t = x")
 add("order_above_length", [1.0, -2.0], 5.0, 3, "n < order: t = x")
 add("no_smoothing", mixed[:5], 0.0, 3, "lam = 0: t = x")

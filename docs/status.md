@@ -14,11 +14,8 @@ Updated with every chunk of work. Dates are absolute.
    not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
    `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
    0715's order limit could be lifted for the trend, not for the score.
-2. **Review leads, ADR 0731, and ADR 0733's limit** (review of 2026-12-07; confirm
+2. **ADR 0733's limit** (review of 2026-12-07; confirm
    each with a probe, test first). Worst first:
-   - Whittaker–Eilers: dropping the `I/√λ` rows from `λ = 10¹³` (the `λ → ∞` polynomial)
-     passes everything; no vector has `λ` above `10¹²` where it still matters, nor
-     `λ = 1.7·10³⁰⁸`.
    - LOWESS degree 2 at close positions (ADR 0733): about `4ε/g` where three distinct
      weighing positions, two `g` apart, fix the parabola. A basis that keeps the divided
      difference (Newton form) might avoid it; not tried.
@@ -5923,6 +5920,13 @@ Updated with every chunk of work. Dates are absolute.
   exact generator. Mutants: 2 of 2 killed in each language.
   Python 15810 passed, 2 skipped; .NET 12685 passed; conformance 9250/9250 in both. Version
   2026.12.7.9.
+- 2026-12-07: Whittaker–Eilers vectors at large `λ`, from the review of ADRs 0731–0732, which
+  found the `I/√λ` rows could be dropped from `λ = 10¹³` unnoticed: `long_huger_lam`
+  (`λ = 10¹⁴`, order 2), `fourth_order_huge_lam` (`λ = 10¹³`, order 4) and `largest_lam`
+  (`λ = M`), by the exact generator; the mutant now fails the first two in both languages, and
+  is equivalent at `λ = M`. ADR 0731's figure at `λ = M` given its `n`; no code change.
+  Python 15813 passed, 2 skipped; .NET 12688 passed; conformance 9253/9253 in both. Version
+  2026.12.7.10.
 
 ## Not built
 

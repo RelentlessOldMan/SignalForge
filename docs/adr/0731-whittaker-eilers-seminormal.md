@@ -36,8 +36,9 @@ accurate, but no longer returned a polynomial below the order exactly (off by `2
 
 - **Accuracy.** Against exact solves, on the same kind of data: `5.2·10⁻¹³` at `n = 400`,
   `λ = 10¹²`, order 2; `3.4·10⁻¹²` at `n = 2000`; `5.6·10⁻¹²` at order 4, `n = 120`; `2.3·10⁻¹⁰`
-  at order 6, `n = 120`, `λ = 10¹²`; `5.4·10⁻¹⁴` at `λ = 1.7·10³⁰⁸`. The error still grows with
-  `λ`, `n` and the order, much more slowly: order 6 at `n = 120`, `λ = 10⁸`, keeps about 11
+  at order 6, `n = 120`, `λ = 10¹²`; `5.4·10⁻¹⁴` at `λ = 1.7·10³⁰⁸` (measured again on
+  2026-12-07: `5.1·10⁻¹⁴` at `n = 60`, `1.2·10⁻¹³` at `n = 300`, order 2). The error still grows
+  with `λ`, `n` and the order, much more slowly: order 6 at `n = 120`, `λ = 10⁸`, keeps about 11
   digits.
 - **Speed.** Python `n = 10⁵`, `λ = 10⁶`: 0.47 s to 1.1 s at order 2, 0.82 s to 3.3 s at
   order 6. The weighted rotations took 1.8 s and 7.2 s.
@@ -47,7 +48,10 @@ accurate, but no longer returned a polynomial below the order exactly (off by `2
   and `sixth_order_large_lam` (`n = 120`, `λ = 10⁸`, to `10⁻⁹`), and
   `hodrick_prescott.long_large_smoothing` (`n = 400`, `λ = 10¹²`, to `10⁻¹¹`), from the exact
   generators; `max_order` tightened from `10⁻¹⁰` to `10⁻¹²` absolute. All four failed in both
-  languages before.
+  languages before. Added after the review of 2026-12-07, which found the `I/√λ` rows could be
+  dropped from `λ = 10¹³` unnoticed: `long_huger_lam` (`n = 300`, `λ = 10¹⁴`, to `10⁻¹¹`; the
+  rows move the trend `4.5·10⁻⁹` there), `fourth_order_huge_lam` (`n = 120`, `λ = 10¹³`, to
+  `10⁻⁹`; `3.5·10⁻⁴`) and `largest_lam` (`n = 60`, `λ = 1.7·10³⁰⁸`, to `10⁻¹²`).
 - **Mutants.** Six in each language (a rotation without `g`, a sign in the substitution or the
   rotation, `1/λ` for `1/√λ`, a missing `I/√λ` row, and the formed form kept up to `λ = 10⁶`):
   all killed.
