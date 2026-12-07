@@ -113,3 +113,16 @@ def test_bad_degree_raises(degree: Any) -> None:
 def test_bad_arguments_raise(samples: list[Any], span: Any, iterations: Any) -> None:
     with pytest.raises(ValueError):
         sf.lowess(samples, span, iterations=iterations)
+
+
+def test_a_fit_beyond_the_doubles_raises() -> None:
+    # the exact fit at 0 of (1, 1, -1, 1e308/M) times s*M, span 4, no pass, is 1.2395 s M, from the
+    # exact generator: 0.9916 M at s = 0.8 comes back, 1.004 M at s = 0.81 raises
+    big = 1.7976931348623157e308
+    for s in (0.8, 0.81):
+        x = [s * big, s * big, -s * big, s * 1e308]
+        if s == 0.8:
+            assert sf.lowess(x, 4, iterations=0)[0] == pytest.approx(0.9916356357097069 * big)
+        else:
+            with pytest.raises(ValueError, match="exceeds the largest double"):
+                sf.lowess(x, 4, iterations=0)

@@ -4,7 +4,21 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+1. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+   first). Worst first:
+   - LOWESS beyond the largest double: fixed (ADR 0729).
+   - Speed after ADR 0727, measured by the review at one core: C# is 2.6 times slower at
+     N = 10⁶, span 10, and 9.4 times at N = 10⁵, span 1000; Python is faster up to span about
+     300 and 2 times slower at 1000. ADR 0727 says only "Python is faster". Correct the ADR;
+     look for a cheaper C# loop (hoisting the 3 × 3 arrays, no `stackalloc` per window).
+   - ADR 0724's bounds: "below 2^901" holds only for top ≤ 900; "above 895, k = 0" is wrong
+     for top 896–899; the smallest scaled entry can be 2^−154 for top < 5 (still normal, so
+     no result changes). Correct the text.
+   - ADR 0726's accuracy figures are from n = 30; at n = 120, order 6, λ = 10¹² the score is
+     off by 1.5·10⁻³ relative, as the trend itself is (3·10⁻³). Say that it grows with n.
+   - LOWESS parity is not bit-identical (1.7·10⁻¹⁵ of scale) though both do the same
+     operations; suspect `np.hypot` against `double.Hypot`. Find out which.
+2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -38,7 +52,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -71,7 +85,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5831,6 +5845,13 @@ Updated with every chunk of work. Dates are absolute.
   from the exact generator, two by hand. Mutants: 5 of 5 killed in each language.
   Python 15741 passed, 2 skipped; .NET 12634 passed; conformance 9223/9223 in both. Version
   2026.12.7.1.
+- 2026-12-07: LOWESS beyond the doubles (ADR 0729). Where the local fit extrapolates past the
+  largest double, `lowess` and C# `Dsp.Lowess` raise `invalid_argument` instead of returning
+  infinity (Python with an overflow warning). Found by the review of ADRs 0724–0727, whose
+  other leads are now Next item 1. Tests first in both languages, bracketing the edge from the
+  exact generator; 2 vectors. Mutants: 1 of 1 killed in each language.
+  Python 15744 passed, 2 skipped; .NET 12637 passed; conformance 9225/9225 in both. Version
+  2026.12.7.2.
 
 ## Not built
 

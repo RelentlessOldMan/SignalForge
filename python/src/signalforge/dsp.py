@@ -2944,7 +2944,12 @@ def lowess(
             break
         u = r / s6
         delta = np.where(np.abs(u) < 1, (1.0 - u * u) ** 2, 0.0)
-    return np.asarray(np.ldexp(fit, e), dtype=np.float64)
+    with np.errstate(over="ignore"):
+        out = np.ldexp(fit, e)
+    # where the local fit extrapolates past the largest double (ADR 0729)
+    if not np.all(np.isfinite(out)):
+        raise ValueError("the fit exceeds the largest double")
+    return np.asarray(out, dtype=np.float64)
 
 
 def _lowess_fit(

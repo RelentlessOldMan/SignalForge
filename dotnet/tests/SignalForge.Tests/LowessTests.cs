@@ -109,6 +109,18 @@ public class LowessTests
     }
 
     [Fact]
+    public void AFitBeyondTheDoublesThrows()
+    {
+        // the exact fit at 0 of (1, 1, -1, 1e308/M) times s*M, span 4, no pass, is 1.2395 s M, from the
+        // exact generator: 0.9916 M at s = 0.8 comes back, 1.004 M at s = 0.81 throws
+        const double big = double.MaxValue;
+        double[] Scaled(double s) => [s * big, s * big, -s * big, s * 1e308];
+        Assert.Equal(0.9916356357097069 * big, Dsp.Lowess(Scaled(0.8), 4, 0)[0], 1e-14 * big);
+        var e = Assert.Throws<ArgumentException>(() => Dsp.Lowess(Scaled(0.81), 4, 0));
+        Assert.Equal("samples", e.ParamName);
+    }
+
+    [Fact]
     public void RejectsBadArguments()
     {
         Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0], 2));

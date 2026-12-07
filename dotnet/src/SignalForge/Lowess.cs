@@ -10,7 +10,7 @@ public static partial class Dsp
     /// <param name="iterations">The number of robustness passes, at least 0.</param>
     /// <param name="degree">The degree of the local polynomial: 0, 1 or 2.</param>
     /// <returns>The smoothed values, one per sample.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    /// <exception cref="ArgumentException">An argument is out of range, or the fit exceeds the largest double.</exception>
     public static double[] Lowess(ReadOnlySpan<double> samples, int span, int iterations = 3, int degree = 1)
     {
         int n = samples.Length, k = span;
@@ -65,7 +65,12 @@ public static partial class Dsp
             }
         }
         for (int i = 0; i < n; i++)
+        {
             fit[i] = Math.ScaleB(fit[i], e);
+            // where the local fit extrapolates past the largest double (ADR 0729)
+            if (!double.IsFinite(fit[i]))
+                throw new ArgumentException("the fit exceeds the largest double", nameof(samples));
+        }
         return fit;
     }
 

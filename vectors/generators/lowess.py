@@ -171,6 +171,9 @@ add("huge_scale", [v * 2.0**1000 for v in pos], 5, "x near 2^1002: the fit scale
     tol={"abs": 0.0, "rel": 1e-10})
 add("tiny_scale", [v * 2.0**-1000 for v in pos], 5, "x near 2^-998: the fit scales exactly",
     tol={"abs": 0.0, "rel": 1e-10})
+big = 1.7976931348623157e308
+add("near_the_largest_double", [0.8 * big, 0.8 * big, -0.8 * big, 0.8e308], 4, "the fit at 0 is "
+    "0.9916 times the largest double, exact (ADR 0729)", 0, tol={"abs": 0.0, "rel": 1e-10})
 add("degree2_huge", [v * 2.0**1000 for v in pos], 6, "degree 2, x near 2^1002: the fit scales "
     "exactly", tol={"abs": 0.0, "rel": 1e-10}, degree=2)
 
@@ -186,6 +189,8 @@ err("span_one", "span below 2", samples=[1.0, 2.0, 3.0], span=1)
 err("span_long", "span above N", samples=[1.0, 2.0, 3.0], span=4)
 err("iterations_negative", "iterations below 0", samples=[1.0, 2.0, 3.0], span=2, iterations=-1)
 err("nan", "a NaN sample", samples=[1.0, "nan", 3.0], span=2)
+err("beyond_the_doubles", "the fit at 0 is 1.004 times the largest double (ADR 0729)",
+    samples=[0.81 * big, 0.81 * big, -0.81 * big, 0.81e308], span=4, iterations=0)
 err("degree_negative", "degree below 0", samples=[1.0, 2.0, 3.0], span=2, degree=-1)
 err("degree_three", "degree above 2", samples=[1.0, 2.0, 3.0], span=2, degree=3)
 

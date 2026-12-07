@@ -3945,7 +3945,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `6s ≤ 2^−36 max |x|` (the fit is exact up to rounding on half the samples) the passes stop
   early. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`), so the result
   scales exactly with the samples. Rules: samples real, finite, at least 2; integer
-  `2 ≤ span ≤ N`; integer `iterations ≥ 0`; integer `degree` 0, 1 or 2. **(implemented)**
+  `2 ≤ span ≤ N`; integer `iterations ≥ 0`; integer `degree` 0, 1 or 2; a fit beyond the
+  largest double raises ([ADR 0729](adr/0729-lowess-beyond-the-doubles.md)). **(implemented)**
 - **DC blocker** (`dc_blocker(samples, pole)`, C# `Dsp.DcBlocker`,
   [ADR 0236](adr/0236-dc-blocker.md)): `y[n] = (x[n] − x[n−1]) + p·y[n−1]`, `x[−1] = y[−1] = 0`
   (from rest; `H(z) = (1 − z⁻¹)/(1 − p z⁻¹)`). Finite `0 ≤ pole < 1`; samples finite, non-empty,
