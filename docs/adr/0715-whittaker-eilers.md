@@ -1,6 +1,7 @@
 # ADR 0715: Whittaker–Eilers smoother
 
-Status: accepted, 2026-12-03.
+Status: accepted, 2026-12-03. Amended by
+[ADR 0731](0731-whittaker-eilers-seminormal.md).
 
 ## Context
 

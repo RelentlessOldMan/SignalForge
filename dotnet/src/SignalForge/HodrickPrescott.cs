@@ -92,32 +92,40 @@ public static partial class Dsp
             diff[j] = ((d - j) % 2 == 0 ? 1 : -1) * Binomial(d, j);
             band[j] = (j % 2 == 0 ? 1 : -1) * Binomial(2 * d, d + j);
         }
-        // the cycle is D_dᵀ(I/λ + D_d D_dᵀ)⁻¹D_d y; for λ ≤ 1 the inverse is λ(I + λD_d D_dᵀ)⁻¹, so no λ
-        // multiplies the samples
-        double a = smoothing <= 1 ? 1.0 : 1.0 / smoothing;
-        double b = smoothing <= 1 ? smoothing : 1.0;
+        // the cycle is D_dᵀz with (I/λ + D_d D_dᵀ)z = D_d y
         int m = n - d;
-        var rows = new double[m, d + 1];
         var rhs = new double[m];
         for (int i = 0; i < m; i++)
         {
-            rows[i, 0] = a + band[0] * b;
-            for (int q = 1; q <= d; q++)
-                rows[i, q] = band[q] * b;
             double v = diff[0] * y[i];
             for (int j = 1; j <= d; j++)
                 v += diff[j] * y[i + j];
             rhs[i] = v;
         }
-        double[] z = BandLdlSolve(rows, rhs);
+        double[] z;
+        if (smoothing <= 1)
+        {
+            // that inverse is λ(I + λD_d D_dᵀ)⁻¹, so no λ multiplies the samples
+            var rows = new double[m, d + 1];
+            for (int i = 0; i < m; i++)
+            {
+                rows[i, 0] = 1.0 + band[0] * smoothing;
+                for (int q = 1; q <= d; q++)
+                    rows[i, q] = band[q] * smoothing;
+            }
+            z = BandLdlSolve(rows, rhs);
+            for (int i = 0; i < m; i++)
+                z[i] *= smoothing;
+        }
+        else
+        {
+            // formed, I/λ + D_d D_dᵀ loses I/λ's digits as λ grows; RᵀR from rotations of [D_dᵀ; I/√λ] keeps them
+            // (ADR 0731)
+            z = SeminormalSolve(diff, 1.0 / Math.Sqrt(smoothing), rhs);
+        }
         // zz[d + i] = z[i], with d zeros either side
         var zz = new double[m + 2 * d];
         z.CopyTo(zz, d);
-        if (smoothing <= 1)
-        {
-            for (int i = d; i < m + d; i++)
-                zz[i] *= smoothing;
-        }
         var t = new double[n];
         for (int i = 0; i < n; i++)
         {
@@ -363,6 +371,90 @@ public static partial class Dsp
 
     // solves Az = rhs for a symmetric banded A given as rows[i, q] = A[i, i − q], by banded LDLᵀ with sums from the
     // nearest term outwards (ADRs 0710, 0715)
+    // Solves (s²I + D_d D_dᵀ)z = rhs as RᵀRz = rhs, R the banded triangle of [D_dᵀ; sI] by Givens rotations: row j of
+    // D_dᵀ, then once column j − d has all of them, row j − d of sI (conventions: Whittaker–Eilers smoother; ADR 0731).
+    private static double[] SeminormalSolve(double[] diff, double s, double[] rhs)
+    {
+        int m = rhs.Length, d = diff.Length - 1, n = m + d;
+        // r[c, q] = R[c, c + q]; a row of R is set by the first row to reach its column, and column c is reached by
+        // row c of D_dᵀ, whose entry there is diff[0] = ±1
+        var r = new double[m, d + 1];
+        var filled = new bool[m];
+        var u = new double[d + 1];
+
+        void Rotate(int c)
+        {
+            // u holds the row's entries at columns c, ..., c + d
+            for (; c < m; c++)
+            {
+                if (u[0] != 0)
+                {
+                    if (!filled[c])
+                    {
+                        for (int q = 0; q <= d; q++)
+                            r[c, q] = u[q];
+                        filled[c] = true;
+                        return;
+                    }
+                    double a = r[c, 0], g = u[0];
+                    double big = Math.Max(Math.Abs(a), Math.Abs(g));
+                    double ps = a / big, qs = g / big;
+                    double rho = big * Math.Sqrt(ps * ps + qs * qs);
+                    double cs = a / rho, sn = g / rho;
+                    for (int q = 1; q <= d; q++)
+                    {
+                        double rq = r[c, q];
+                        r[c, q] = cs * rq + sn * u[q];
+                        u[q] = cs * u[q] - sn * rq;
+                    }
+                    r[c, 0] = rho;
+                }
+                bool rest = false;
+                for (int q = 0; q < d; q++)
+                {
+                    u[q] = u[q + 1];
+                    rest |= u[q] != 0;
+                }
+                u[d] = 0;
+                if (!rest)
+                    return;
+            }
+        }
+
+        for (int j = 0; j < n; j++)
+        {
+            // row j of D_dᵀ: D_d[i, j] = diff[j − i] at columns i = j − d, ..., j below m
+            int c0 = Math.Max(j - d, 0);
+            for (int q = 0; q <= d; q++)
+                u[q] = c0 + q <= Math.Min(j, m - 1) ? diff[j - c0 - q] : 0.0;
+            Rotate(c0);
+            if (j >= d)
+            {
+                Array.Clear(u);
+                u[0] = s;
+                Rotate(j - d);
+            }
+        }
+        // Rᵀw = rhs, then Rz = w
+        var w = new double[m];
+        for (int i = 0; i < m; i++)
+        {
+            double v = rhs[i];
+            for (int q = 1; q <= Math.Min(d, i); q++)
+                v -= r[i - q, q] * w[i - q];
+            w[i] = v / r[i, 0];
+        }
+        var z = new double[m];
+        for (int i = m - 1; i >= 0; i--)
+        {
+            double v = w[i];
+            for (int q = 1; q <= Math.Min(d, m - 1 - i); q++)
+                v -= r[i, q] * z[i + q];
+            z[i] = v / r[i, 0];
+        }
+        return z;
+    }
+
     private static double[] BandLdlSolve(double[,] rows, double[] rhs)
     {
         var (dd, low) = BandLdlFactor(rows);

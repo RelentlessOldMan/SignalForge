@@ -3893,8 +3893,12 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `Σ (x[i] − t[i])² + λ Σ (t[i] − 2t[i+1] + t[i+2])²`, `λ = smoothing`, so
   `(I + λD₂ᵀD₂)t = x`; returned alone (the cycle is `x − t`). `n < 3`, `λ = 0` or all-zero samples
   return the samples. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`) as
-  `t = y − D₂ᵀz`, with `(I/λ + D₂D₂ᵀ)z = D₂y` for `λ > 1`, or `(I + λD₂D₂ᵀ)z = D₂y` and then `λz`
-  for `λ ≤ 1`, by banded `LDLᵀ`. Rules: finite `smoothing ≥ 0`; samples real, finite,
+  `t = y − D₂ᵀz`. For `λ ≤ 1`, `(I + λD₂D₂ᵀ)z = D₂y` by banded `LDLᵀ`, then `λz`. For `λ > 1`,
+  `(I/λ + D₂D₂ᵀ)z = D₂y` as `RᵀRz = D₂y`, `R` the banded triangle of `[D₂ᵀ; I/√λ]` by Givens
+  rotations ([ADR 0731](adr/0731-whittaker-eilers-seminormal.md)): row `j` of `D₂ᵀ`, then
+  row `j − 2` of `I/√λ`, each rotated down from its first column; a rotation of `(a, g)` takes
+  `ρ = μ√((a/μ)² + (g/μ)²)`, `μ = max(|a|, |g|)`, cosine `a/ρ`, sine `g/ρ`; then forward and
+  back substitution. Rules: finite `smoothing ≥ 0`; samples real, finite,
   non-empty; a trend beyond the largest double is `invalid_argument`
   ([ADR 0725](adr/0725-whittaker-eilers-unweighted-overflow.md)). Computed as the
   Whittaker–Eilers smoother of order 2. **(implemented)**
@@ -3907,8 +3911,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `Σ (x[i] − t[i])² + λ Σ ((D_d t)[i])²`, `λ = smoothing`, `D_d` the `(n − d) × n` difference of
   order `d = order` with rows `(−1)^(d−j) C(d, j)`, `j = 0, …, d`; so `(I + λD_dᵀD_d)t = x`.
   `n ≤ d`, `λ = 0` or all-zero samples return the samples. Computed as the Hodrick–Prescott
-  filter is, with `D_d` for `D₂`: `D_dD_dᵀ` is banded Toeplitz with entries `(−1)^k C(2d, d + k)`,
-  factored by banded `LDLᵀ` with `d` subdiagonals. With weights `w` it minimises
+  filter is, with `D_d` for `D₂` and row `j − d` of `I/√λ`: `D_dD_dᵀ` is banded Toeplitz with
+  entries `(−1)^k C(2d, d + k)`, factored by banded `LDLᵀ` with `d` subdiagonals. With weights
+  `w` it minimises
   `Σ w[i](x[i] − t[i])² + λ Σ ((D_d t)[i])²`, so `(W + λD_dᵀD_d)t = Wx`, computed as the
   least-squares solution of `[S; D_d]t = [Sy; 0]`, `S = diag(√(w/λ))` (`√(w/λ)` from the
   mantissas and exponents; both blocks times `2^k` so every entry of `S` is

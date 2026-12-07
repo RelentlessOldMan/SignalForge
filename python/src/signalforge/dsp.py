@@ -2617,6 +2617,59 @@ def _band_ldl_solve(rows: list[list[float]], rhs: list[float]) -> list[float]:
     return _band_ldl_apply(dd, low, rhs)
 
 
+def _seminormal_solve(diff: list[float], s: float, rhs: list[float]) -> list[float]:
+    """Solves ``(s^2 I + Dd Dd^T) z = rhs`` as ``R^T R z = rhs``, ``R`` the banded triangle of
+    ``[Dd^T; s I]`` by Givens rotations: row ``j`` of ``Dd^T``, then once column ``j - d`` has
+    all of them, row ``j - d`` of ``s I`` (conventions: Whittaker-Eilers smoother; ADR 0731)."""
+    m, d = len(rhs), len(diff) - 1
+    n = m + d
+    # r[c][q] = R[c, c + q]; a row of R is set by the first row to reach its column, and
+    # column c is reached by row c of Dd^T, whose entry there is diff[0] = +-1
+    r = [[0.0] * (d + 1) for _ in range(m)]
+    filled = [False] * m
+
+    def rotate(u: list[float], c: int) -> None:
+        # u holds the row's entries at columns c, ..., c + d
+        while c < m:
+            if u[0] != 0:
+                if not filled[c]:
+                    r[c], filled[c] = u, True
+                    return
+                row = r[c]
+                a, g = row[0], u[0]
+                big = max(abs(a), abs(g))
+                ps, qs = a / big, g / big
+                rho = big * math.sqrt(ps * ps + qs * qs)
+                cs, sn = a / rho, g / rho
+                r[c] = [rho] + [cs * row[q] + sn * u[q] for q in range(1, d + 1)]
+                u = [cs * u[q] - sn * row[q] for q in range(d + 1)]
+            u = [*u[1:], 0.0]
+            c += 1
+            if not any(u):
+                return
+
+    for j in range(n):
+        # row j of Dd^T: Dd[i, j] = diff[j - i] at columns i = j - d, ..., j below m
+        c0 = max(j - d, 0)
+        rotate([diff[j - c0 - q] if c0 + q <= min(j, m - 1) else 0.0 for q in range(d + 1)], c0)
+        if j >= d:
+            rotate([s] + [0.0] * d, j - d)
+    # R^T w = rhs, then R z = w
+    w = [0.0] * m
+    for i in range(m):
+        v = rhs[i]
+        for q in range(1, min(d, i) + 1):
+            v -= r[i - q][q] * w[i - q]
+        w[i] = v / r[i][0]
+    z = [0.0] * m
+    for i in range(m - 1, -1, -1):
+        v = w[i]
+        for q in range(1, min(d, m - 1 - i) + 1):
+            v -= r[i][q] * z[i + q]
+        z[i] = v / r[i][0]
+    return z
+
+
 def _band_ldl_factor(rows: list[list[float]]) -> tuple[list[float], list[list[float]]]:
     """``A = L D L^T`` for a symmetric banded ``A``: ``D`` and ``low[i][q] = L[i, i - q]``."""
     m = len(rows)
@@ -2710,21 +2763,23 @@ def whittaker_eilers(
     # the difference coefficients, and the band of Dd Dd^T: (-1)^k C(2d, d + k)
     diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
     band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
-    # the cycle is Dd^T (I/lam + Dd Dd^T)^-1 Dd y; for lam <= 1 the inverse is
-    # lam (I + lam Dd Dd^T)^-1, so no lam multiplies the samples
-    a, b = (1.0, lam) if lam <= 1 else (1.0 / lam, 1.0)
+    # the cycle is Dd^T z with (I/lam + Dd Dd^T) z = Dd y
     m = n - d
-    m0 = a + band[0] * b
-    off = [band[q] * b for q in range(d + 1)]
     rhs = [0.0] * m
     for i in range(m):
         v = diff[0] * y[i]
         for j in range(1, d + 1):
             v += diff[j] * y[i + j]
         rhs[i] = v
-    z = _band_ldl_solve([[m0, *off[1:]] for _ in range(m)], rhs)
     if lam <= 1:
-        z = [v * lam for v in z]
+        # that inverse is lam (I + lam Dd Dd^T)^-1, so no lam multiplies the samples
+        m0 = 1.0 + band[0] * lam
+        off = [band[q] * lam for q in range(d + 1)]
+        z = [v * lam for v in _band_ldl_solve([[m0, *off[1:]] for _ in range(m)], rhs)]
+    else:
+        # formed, I/lam + Dd Dd^T loses I/lam's digits as lam grows; R^T R from rotations of
+        # [Dd^T; I/sqrt(lam)] keeps them (ADR 0731)
+        z = _seminormal_solve(diff, 1.0 / math.sqrt(lam), rhs)
     zz = [0.0] * d + z + [0.0] * d
     t = [0.0] * n
     for i in range(n):

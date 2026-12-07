@@ -4,7 +4,20 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+1. **Review leads, ADRs 0728–0730** (review of 2026-12-07; confirm each with a probe, test
+   first). Worst first:
+   - LOWESS raises where the exact fit is the largest double: `lowess([M]*7, 7,
+     iterations=0, degree=0)` rounds the scaled fit up to 3 ulps above `1 − 2⁻⁵³`, which
+     scales to infinity; 133 of 208 (N, span) at every degree, both languages. ADR 0729's
+     "a degree 0 fit never overflows" is wrong.
+   - ADR 0729's parity remark predates ADR 0730 (bit-identical since); ADR 0730's bound on
+     the `d` and `d²` diagonals rests on a second weighing row, not the centre; ADR 0730's
+     parity section: only C# changed.
+2. **Whittaker–Eilers after ADR 0731**: cross-validation (ADR 0726) still factors the formed
+   `I/λ + D_dD_dᵀ` (`1.5·10⁻³` at order 6, `n = 120`, `λ = 10¹²`); Takahashi's inverse from
+   the seminormal `R` is not tried. Orders above 6 were refused on the formed matrix's error
+   (ADR 0715); not re-measured with the seminormal solve.
+3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
@@ -12,7 +25,7 @@ Updated with every chunk of work. Dates are absolute.
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+4. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -46,7 +59,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+5. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -79,7 +92,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+6. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5862,14 +5875,24 @@ Updated with every chunk of work. Dates are absolute.
   `1.5·10⁻³` against a 90-digit reference, as the trend is. Docs only.
   Python 15744 passed, 2 skipped; .NET 12637 passed; conformance 9225/9225 in both. Version
   2026.12.7.4.
+- 2026-12-07: Whittaker–Eilers and Hodrick–Prescott above `λ = 1` by seminormal equations
+  (ADR 0731): `(I/λ + D_dD_dᵀ)z = D_dy` is solved as `RᵀRz`, `R` from Givens rotations of
+  `[D_dᵀ; I/√λ]`, instead of `LDLᵀ` of the formed matrix, which rounds `I/λ` away. Against
+  exact solves: `n = 400`, `λ = 10¹²`, order 2 from `3.7·10⁻¹⁰` to `5.2·10⁻¹³` of scale;
+  `n = 2000` from `4.6·10⁻⁸` to `3.4·10⁻¹²`; order 6, `n = 120` from `4.4·10⁻⁴` to `2.3·10⁻¹⁰`.
+  Polynomials below the order still come back exactly; 2 to 4 times slower. Python and C#
+  bit-identical on 1500 random cases. Tests first: 3 new vectors and `max_order` tightened,
+  all failing in both languages before. Mutants: 6 of 6 killed in each language.
+  Python 15747 passed, 2 skipped; .NET 12640 passed; conformance 9228/9228 in both. Version
+  2026.12.7.5.
 
 ## Not built
 
 - Whittaker–Eilers orders above 6 (ADR 0715): the band of `D_dD_dᵀ` grows like `4^d`, and at
   order 8 and `λ = 10⁸` the trend was off by `4·10⁻⁶`, so orders above 6 are refused.
-- Hodrick–Prescott accuracy at long lengths and large `λ` (ADR 0710): the error grows like the
-  rounding unit times `min(16λ, n⁴)`, about `2·10⁻⁹` at `n = 400`, `λ = 10¹²`. A backward-stable
-  least-squares solve of `[I; √λD₂]` was not tried.
+- Whittaker–Eilers and Hodrick–Prescott accuracy at large `λ` (ADR 0731): smaller since the
+  seminormal solve, but the error still grows with `λ`, `n` and the order: `3.4·10⁻¹²` of scale
+  at `n = 2000`, `λ = 10¹²`, order 2, and `2.3·10⁻¹⁰` at order 6, `n = 120`.
 - Python CFAR multiplier cost: each distinct pair of side lengths (`go_cfar`, `so_cfar`) or
   training count (`os_cfar`, `os_cfar_2d`) costs a bisection of about 57 steps over `O(train)`
   terms added in order, so Python takes 4 s for `go_cfar` and `so_cfar` at train 200 on 2000

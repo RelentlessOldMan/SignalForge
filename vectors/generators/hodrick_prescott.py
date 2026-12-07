@@ -66,6 +66,9 @@ add("one_smoothing", mixed[:7], 1.0, "lam = 1, the boundary of the two forms, ex
 up = [1.0 + k / 4 + (k % 3) / 2 for k in range(20)]
 add("large_smoothing", up, 1e8, "lam = 1e8, near the least-squares line, exact solve")
 add("huge_smoothing", up[:12], 1e15, "lam = 1e15, exact solve")
+wave = [abs(k % 60 - 30) / 16 + ((k * 37) % 11 - 5) / 8 for k in range(400)]
+add("long_large_smoothing", wave, 1e12, "n = 400, lam = 1e12: the cycle form was off by 3e-10, "
+    "the rotations by 4e-12 (ADR 0731); exact solve", tol={"abs": 1e-11, "rel": 0.0})
 add("tiny_smoothing", up[:6], 2.0**-1070, "a subnormal lam: t is x to the last bit")
 pos = [2.0, 3.5, 2.5, 4.0, 3.75, 5.0, 4.5]
 add("huge_scale", [v * 2.0**1000 for v in pos], 3.0, "x near 2^1001: t scales with x, exact",
@@ -91,7 +94,8 @@ err("trend_too_large", "at lam = 1e300 the trend of (0, 0, a, a) is its least-sq
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "hodrick_prescott",
-       "description": "Hodrick-Prescott trend (conventions: Hodrick-Prescott filter; ADR 0710).",
+       "description": "Hodrick-Prescott trend (conventions: Hodrick-Prescott filter; "
+                      "ADRs 0710, 0731).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "hodrick_prescott.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)
