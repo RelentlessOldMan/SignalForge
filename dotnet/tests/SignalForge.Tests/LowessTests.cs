@@ -151,6 +151,138 @@ public class LowessTests
         Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, double.PositiveInfinity, 3.0], 2));
     }
 
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(1, 3)]
+    [InlineData(2, 6)]
+    [InlineData(1, 11)]
+    [InlineData(2, 11)]
+    public void PositionsAtTheIndicesAreTheDefault(int degree, int span)
+    {
+        // Cleveland's sliding window at 0, 1, ..., N - 1 is the default window, ties to the left (ADR 0733); the
+        // rows are scaled differently, so the two agree to rounding
+        var rng = new Random(733);
+        double[] x = [.. Enumerable.Range(0, 11).Select(_ => Gaussian(rng))];
+        x[4] += 6.0;
+        double[] p = [.. Enumerable.Range(0, 11).Select(j => (double)j)];
+        double[] got = Dsp.Lowess(x, p, span, degree: degree);
+        double[] want = Dsp.Lowess(x, span, degree: degree);
+        for (int j = 0; j < x.Length; j++)
+            Assert.True(Math.Abs(got[j] - want[j]) <= 1e-13, $"{j}: {got[j]} {want[j]}");
+    }
+
+    [Fact]
+    public void PositionsHandExample()
+    {
+        // positions (0, 1, 3), samples (0, 3, 0), span 3, no pass: (0, 3, 0); degree 0 at 0 is the weighted mean
+        // 3 (26/27)^3 / (1 + (26/27)^3) = 52728/37259
+        double[] p = [0.0, 1.0, 3.0];
+        double[] got = Dsp.Lowess([0.0, 3.0, 0.0], p, 3, 0);
+        Assert.Equal(0.0, got[0], 1e-15);
+        Assert.Equal(3.0, got[1], 1e-15);
+        Assert.Equal(0.0, got[2], 1e-15);
+        Assert.Equal(52728.0 / 37259.0, Dsp.Lowess([0.0, 3.0, 0.0], p, 3, 0, 0)[0], 1e-15);
+    }
+
+    [Fact]
+    public void TiedPositionsCountOnce()
+    {
+        // positions (0, 0, 1, 1), span 2: each window is one tied pair, h = 0, and one distinct position fixes
+        // only the mean (ADR 0733)
+        double[] got = Dsp.Lowess([1.0, 3.0, 5.0, 7.0], [0.0, 0.0, 1.0, 1.0], 2, 0);
+        double[] want = [2.0, 2.0, 6.0, 6.0];
+        for (int j = 0; j < 4; j++)
+            Assert.Equal(want[j], got[j], 1e-15 * want[j]);
+    }
+
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(1, 9)]
+    [InlineData(2, 5)]
+    [InlineData(2, 30)]
+    public void APolynomialInThePositionsComesBack(int degree, int span)
+    {
+        var rng = new Random(span);
+        var p = new double[30];
+        double at = -20.0;
+        for (int j = 0; j < 30; j++)
+            p[j] = at += 0.01 + 2.99 * rng.NextDouble();
+        double[] x = [.. p.Select(v => 1.5 - 0.25 * v + (degree == 2 ? 0.0625 * v * v : 0.0))];
+        double top = x.Max(Math.Abs);
+        double[] got = Dsp.Lowess(x, p, span, degree: degree);
+        for (int j = 0; j < 30; j++)
+            Assert.True(Math.Abs(got[j] - x[j]) <= 1e-12 * top, $"{j}: {got[j]} {x[j]}");
+    }
+
+    [Fact]
+    public void ClusteredPositionsDoNotUnderflow()
+    {
+        // offsets of 1e-200 square to 0, so the rows take them relative to the weighing spread (ADR 0733)
+        double[] got = Dsp.Lowess([5.0, 7.0, 100.0], [0.0, 1e-200, 0.5], 3, 0);
+        Assert.Equal(5.0, got[0], 5e-15);
+        Assert.Equal(7.0, got[1], 7e-15);
+        double[] y = [1.0, 2.0, 5.0, 10.0, 0.0];
+        double[] q = Dsp.Lowess(y, [0.0, 1e-200, 2e-200, 3e-200, 1.0], 4, 0, 2);
+        for (int j = 0; j < 4; j++)
+            Assert.Equal(y[j], q[j], 1e-14 * y[j]);
+    }
+
+    [Fact]
+    public void AWeightlessFarPositionDoesNotOverflow()
+    {
+        // 1e300 weighs 0 at 0 and 1e-300; over the weighing spread 1e-300 it overflows (ADR 0733)
+        double[] got = Dsp.Lowess([5.0, 7.0, 100.0], [0.0, 1e-300, 1e300], 3, 0);
+        Assert.Equal(5.0, got[0], 1e-14);
+        Assert.Equal(7.0, got[1], 1e-14);
+        Assert.Equal(100.0, got[2], 1e-13);
+    }
+
+    [Fact]
+    public void PositionsScaleAndSpanTheDoubles()
+    {
+        var rng = new Random(7330);
+        var p = new double[25];
+        double at = 0;
+        for (int j = 0; j < 25; j++)
+            p[j] = at += 2.0 * rng.NextDouble();
+        double[] x = [.. Enumerable.Range(0, 25).Select(_ => Gaussian(rng))];
+        double[] baseFit = Dsp.Lowess(x, p, 7, degree: 2);
+        foreach (int e in new[] { -1000, 900 })
+        {
+            double[] got = Dsp.Lowess(x, [.. p.Select(v => Math.ScaleB(v, e))], 7, degree: 2);
+            for (int j = 0; j < 25; j++)
+                Assert.True(Math.Abs(got[j] - baseFit[j]) <= 1e-13, $"{e} {j}");
+        }
+        // differences up to 2M are taken at half scale where they would overflow
+        double big = double.MaxValue;
+        foreach (int span in new[] { 4, 5 })
+        {
+            double[] line = Dsp.Lowess([1.0, 2.0, 3.0, 4.0, 5.0], [-big, -0.5 * big, 0.0, 0.5 * big, big], span);
+            for (int j = 0; j < 5; j++)
+                Assert.Equal(j + 1.0, line[j], 1e-14 * (j + 1));
+        }
+    }
+
+    [Fact]
+    public void APivotRoundedToZeroDropsTheDegree()
+    {
+        // 1e-200 over 0.5 squares to 0 in the rotations, so the degree 2 pivot is 0 and the fit is the line (ADR 0733)
+        double[] got = Dsp.Lowess([1.0, 2.0, 0.0, 5.0], [0.0, 1e-200, 0.5, 1.0], 4, 0, 2);
+        double[] want = [1.5, 1.5, 0.0, 5.0];
+        for (int j = 0; j < 4; j++)
+            Assert.Equal(want[j], got[j], 1e-15 * Math.Max(1.0, Math.Abs(want[j])));
+    }
+
+    [Fact]
+    public void RejectsBadPositions()
+    {
+        Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [0.0, 1.0], 2));
+        Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [0.0, 2.0, 1.0], 2));
+        Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [0.0, double.NaN, 2.0], 2));
+        var e = Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [0.0, double.PositiveInfinity, double.PositiveInfinity], 2));
+        Assert.Equal("positions", e.ParamName);
+    }
+
     private static double Gaussian(Random rng) =>
         Math.Sqrt(-2.0 * Math.Log(1.0 - rng.NextDouble())) * Math.Cos(2.0 * Math.PI * rng.NextDouble());
 }

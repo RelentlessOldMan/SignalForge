@@ -139,3 +139,113 @@ def test_a_fit_beyond_the_doubles_raises() -> None:
         else:
             with pytest.raises(ValueError, match="exceeds the largest double"):
                 sf.lowess(x, 4, iterations=0)
+
+
+@pytest.mark.parametrize("degree", [0, 1, 2])
+@pytest.mark.parametrize("span", [2, 3, 6, 11])
+def test_positions_at_the_indices_are_the_default(degree: int, span: int) -> None:
+    # Cleveland's sliding window at 0, 1, ..., N - 1 is the default window, ties to the left
+    # (ADR 0733); the rows are scaled differently, so the two agree to rounding
+    rng = np.random.default_rng(733)
+    x = rng.normal(size=11)
+    x[4] += 6.0
+    got = sf.lowess(x, span, degree=degree, positions=np.arange(11.0))
+    np.testing.assert_allclose(got, sf.lowess(x, span, degree=degree), rtol=0, atol=1e-13)
+
+
+def test_positions_hand_example() -> None:
+    # positions (0, 1, 3), samples (0, 3, 0), span 3, no pass. At 0: h = 3, q = (0, 1/3, 1),
+    # weights (1, (26/27)^3, 0), the line through (0, 0), (1, 3): 0. At 1: h = 2, weights
+    # ((7/8)^3, 1, 0): 3. At 3: h = 3, weights (0, (19/27)^3, 1), the line through (1, 3), (3, 0)
+    # at 3: 0. Degree 0 at 0 is the weighted mean 3 (26/27)^3 / (1 + (26/27)^3) = 52728/37259
+    p = [0.0, 1.0, 3.0]
+    np.testing.assert_allclose(
+        sf.lowess([0.0, 3.0, 0.0], 3, iterations=0, positions=p), [0, 3, 0], rtol=0, atol=1e-15
+    )
+    got = sf.lowess([0.0, 3.0, 0.0], 3, iterations=0, degree=0, positions=p)
+    assert got[0] == pytest.approx(52728 / 37259, rel=1e-15)
+
+
+def test_tied_positions_count_once() -> None:
+    # positions (0, 0, 1, 1), span 2: each window is one tied pair, h = 0, both weigh 1, and one
+    # distinct position fixes only the mean (ADR 0733)
+    got = sf.lowess([1.0, 3.0, 5.0, 7.0], 2, iterations=0, positions=[0.0, 0.0, 1.0, 1.0])
+    np.testing.assert_allclose(got, [2.0, 2.0, 6.0, 6.0], rtol=1e-15)
+
+
+@pytest.mark.parametrize("degree", [1, 2])
+@pytest.mark.parametrize("span", [3, 5, 9, 30])
+def test_a_polynomial_in_the_positions_comes_back(degree: int, span: int) -> None:
+    rng = np.random.default_rng(span)
+    p = np.cumsum(rng.uniform(0.01, 3.0, size=30)) - 20.0
+    x = 1.5 - 0.25 * p + (0.0625 * p * p if degree == 2 else 0.0)
+    got = sf.lowess(x, span, degree=degree, positions=p)
+    np.testing.assert_allclose(got, x, rtol=0, atol=1e-12 * np.max(np.abs(x)))
+
+
+def test_clustered_positions_do_not_underflow() -> None:
+    # at 0 the window is (0, 1e-200, 0.5) with h = 0.5: the first two weigh 1 and the third 0, so
+    # the line through two points 1e-200 apart gives the sample; offsets of 1e-200 square to 0,
+    # so the rows take them relative to the weighing spread (ADR 0733)
+    p = [0.0, 1e-200, 0.5]
+    np.testing.assert_allclose(
+        sf.lowess([5.0, 7.0, 100.0], 3, iterations=0, positions=p), [5, 7, 100], rtol=1e-15
+    )
+    q = [0.0, 1e-200, 2e-200, 3e-200, 1.0]
+    y = [1.0, 2.0, 5.0, 10.0, 0.0]
+    got = sf.lowess(y, 4, iterations=0, degree=2, positions=q)
+    np.testing.assert_allclose(got[:4], y[:4], rtol=1e-14)
+
+
+def test_a_weightless_far_position_does_not_overflow() -> None:
+    # at 0 and 1e-300 the window reaches 1e300, which weighs 0, so the line through the first two
+    # gives each its sample; 1e300 over the weighing spread 1e-300 overflows, and 0 times it
+    # must not make the row NaN (ADR 0733)
+    got = sf.lowess([5.0, 7.0, 100.0], 3, iterations=0, positions=[0.0, 1e-300, 1e300])
+    np.testing.assert_allclose(got, [5, 7, 100], rtol=1e-15)
+
+
+def test_positions_scale_and_shift() -> None:
+    rng = np.random.default_rng(7330)
+    p = np.cumsum(rng.uniform(0.0, 2.0, size=25))
+    x = rng.normal(size=25)
+    base = sf.lowess(x, 7, degree=2, positions=p)
+    for scale in (2.0**-1000, 2.0**900):
+        np.testing.assert_allclose(
+            sf.lowess(x, 7, degree=2, positions=p * scale), base, rtol=0, atol=1e-13
+        )
+    np.testing.assert_array_equal(sf.lowess(x, 7, positions=p), sf.lowess(x, 7, positions=p + 0.0))
+
+
+def test_positions_spanning_the_doubles() -> None:
+    # differences up to 2M are taken at half scale where they would overflow (ADR 0733)
+    big = 1.7976931348623157e308
+    p = [-big, -0.5 * big, 0.0, 0.5 * big, big]
+    x = [1.0, 2.0, 3.0, 4.0, 5.0]
+    for span in (4, 5):
+        np.testing.assert_allclose(sf.lowess(x, span, positions=p), x, rtol=1e-14)
+
+
+def test_a_pivot_rounded_to_zero_drops_the_degree() -> None:
+    # at 0 and 1e-200 the weighing positions are (0, 1e-200, 0.5); 1e-200 over 0.5 squares to 0
+    # in the rotations, so the degree 2 pivot is 0 and the fit is the line (ADR 0733); the exact
+    # parabola through them gives the samples, which no double fit tells from the line
+    got = sf.lowess([1.0, 2.0, 0.0, 5.0], 4, iterations=0, degree=2, positions=[0, 1e-200, 0.5, 1])
+    np.testing.assert_allclose(got, [1.5, 1.5, 0.0, 5.0], rtol=1e-15)
+
+
+@pytest.mark.parametrize(
+    "positions",
+    [
+        [0.0, 1.0],
+        [0.0, 1.0, 2.0, 3.0],
+        [0.0, 2.0, 1.0],
+        [0.0, math.nan, 2.0],
+        [0.0, math.inf, math.inf],
+        [0.0, 1.0 + 1j, 2.0],
+        [[0.0, 1.0, 2.0]],
+    ],
+)
+def test_bad_positions_raise(positions: list[Any]) -> None:
+    with pytest.raises(ValueError):
+        sf.lowess([1.0, 2.0, 3.0], 2, positions=positions)

@@ -2962,11 +2962,17 @@ def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list
 
 
 def lowess(
-    samples: ArrayLike, span: int, *, iterations: int = 3, degree: int = 1
+    samples: ArrayLike,
+    span: int,
+    *,
+    iterations: int = 3,
+    degree: int = 1,
+    positions: ArrayLike | None = None,
 ) -> NDArray[np.float64]:
     """Cleveland's robust locally weighted polynomial of ``degree`` 0, 1 (LOWESS) or 2 (LOESS)
-    over windows of ``span`` samples, with ``iterations`` bisquare robustness passes
-    (conventions: LOWESS; ADRs 0713, 0728)."""
+    over windows of ``span`` samples, with ``iterations`` bisquare robustness passes, the samples
+    at 0, 1, ... or at nondecreasing ``positions`` (conventions: LOWESS; ADRs 0713, 0728,
+    0733)."""
     k = count(span, "span")
     passes = count(iterations, "iterations")
     g = count(degree, "degree")
@@ -2984,13 +2990,25 @@ def lowess(
         raise ValueError("iterations must be at least 0")
     if not 0 <= g <= 2:
         raise ValueError("degree must be 0, 1 or 2")
+    at = None
+    if positions is not None:
+        pos = _vector(positions, "positions")
+        if np.iscomplexobj(pos):
+            raise ValueError("positions must be real")
+        if pos.size != n:
+            raise ValueError("positions must have one value per sample")
+        if not np.all(np.isfinite(pos)):
+            raise ValueError("positions must be finite")
+        if np.any(pos[1:] < pos[:-1]):
+            raise ValueError("positions must be nondecreasing")
+        at = _lowess_offsets(np.asarray(pos, dtype=np.float64), k)
     # at a power-of-2 scale near 1, so no sum can overflow; the result scales back exactly
     e = math.frexp(float(np.max(np.abs(x))))[1]
     y = np.ldexp(np.asarray(x, dtype=np.float64), -e)
     stop = math.ldexp(float(np.max(np.abs(y))), -36)
     delta = np.ones(n)
     for step in range(passes + 1):
-        fit = _lowess_fit(y, delta, k, g)
+        fit = _lowess_fit(y, delta, k, g) if at is None else _lowess_fit_at(y, delta, at, g)
         if step == passes:
             break
         r = y - fit
@@ -3044,6 +3062,97 @@ def _lowess_fit(
     # m samples with weight above 0 fix a polynomial of degree m - 1 at most; none leaves the
     # sample itself
     used = np.minimum(degree, m - 1)
+    fit = np.array(y, dtype=np.float64)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for g in range(cols):
+            a = [np.zeros(n)] * (g + 1)
+            for p in range(g, -1, -1):
+                v = b[p]
+                for u in range(p + 1, g + 1):
+                    v = v - r[p][u] * a[u]
+                a[p] = v / r[p][p]
+            fit = np.where(used == g, a[0], fit)
+    return fit
+
+
+_LowessAt = tuple[NDArray[np.float64], int, NDArray[np.int64], NDArray[np.bool_]]
+
+
+def _lowess_offsets(pos: NDArray[np.float64], k: int) -> _LowessAt:
+    """The positions, the span, each sample's window start ``lo`` by Cleveland's sliding rule,
+    and where a window's width overflows, so that its offsets are taken at half scale
+    (conventions: LOWESS; ADR 0733)."""
+    n = pos.size
+    p = pos.tolist()
+    lo = np.empty(n, dtype=np.int64)
+    left = 0
+    for i in range(n):
+        # moved right while its far end is further than the next position past the window; the
+        # two distances add to at most 2M, so at most one overflows, and infinity compares with
+        # the other as the exact distance would
+        while left + k < n and p[i] - p[left] > p[left + k] - p[i]:
+            left += 1
+        lo[i] = left
+    with np.errstate(over="ignore"):
+        half = np.isinf(pos[lo + k - 1] - pos[lo])
+    return pos, k, lo, half
+
+
+def _lowess_fit_at(
+    y: NDArray[np.float64], delta: NDArray[np.float64], at: _LowessAt, degree: int
+) -> NDArray[np.float64]:
+    """``_lowess_fit`` at positions: the rows are ``sqrt(w)(1, v, v^2 | y)``, ``v = d/s``, ``s`` the
+    largest ``|d|`` that weighs, so ``|v| <= 1`` with 1 reached however close the positions, and an
+    entry whose square underflows in a rotation is below the rounding of its column; the degree is
+    capped by the distinct ``v`` that weigh and by a pivot rounded to 0 (conventions: LOWESS;
+    ADR 0733)."""
+    pos, k, lo, half = at
+    n = pos.size
+
+    def offset(j: int) -> NDArray[np.float64]:
+        with np.errstate(over="ignore"):
+            out = np.where(half, 0.5 * pos[lo + j] - 0.5 * pos, pos[lo + j] - pos)
+        return np.asarray(out, dtype=np.float64)
+
+    h = np.maximum(-offset(0), offset(k - 1))
+    safe_h = np.where(h > 0, h, 1.0)
+
+    def weight(d: NDArray[np.float64], j: int) -> NDArray[np.float64]:
+        q = np.abs(d) / safe_h
+        t = 1.0 - q * q * q
+        return np.asarray(delta[lo + j] * (t * t * t), dtype=np.float64)
+
+    s = np.zeros(n)
+    for j in range(k):
+        d = offset(j)
+        s = np.where(weight(d, j) > 0, np.maximum(s, np.abs(d)), s)
+    safe_s = np.where(s > 0, s, 1.0)
+    cols = degree + 1
+    r = [[np.zeros(n) for _ in range(cols)] for _ in range(cols)]
+    b = [np.zeros(n) for _ in range(cols)]
+    m = np.zeros(n, dtype=np.int64)
+    last = np.full(n, np.nan)
+    for j in range(k):
+        d = offset(j)
+        w = weight(d, j)
+        # a row of weight 0 is 0; its offset over s, which can overflow, is not taken
+        v = np.divide(d, safe_s, out=np.zeros_like(d), where=w > 0)
+        m += (w > 0) & (v != last)
+        last = np.where(w > 0, v, last)
+        row = [np.sqrt(w)]
+        for _ in range(degree):
+            row.append(row[-1] * v)
+        xb = row[0] * y[lo + j]
+        for p in range(cols):
+            r[p][p], c, sn = _givens(r[p][p], row[p])
+            for u in range(p + 1, cols):
+                r[p][u], row[u] = c * r[p][u] + sn * row[u], c * row[u] - sn * r[p][u]
+            b[p], xb = c * b[p] + sn * xb, c * xb - sn * b[p]
+    # m distinct weighing positions fix a degree of m - 1 at most; a pivot rounded to 0 caps it
+    # below that pivot; none leaves the sample itself
+    used = np.minimum(degree, m - 1)
+    for g in range(1, cols):
+        used = np.where(r[g][g] == 0, np.minimum(used, g - 1), used)
     fit = np.array(y, dtype=np.float64)
     with np.errstate(divide="ignore", invalid="ignore"):
         for g in range(cols):

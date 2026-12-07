@@ -14,7 +14,20 @@ Updated with every chunk of work. Dates are absolute.
    not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
    `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
    0715's order limit could be lifted for the trend, not for the score.
-2. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+2. **Review leads, ADRs 0731–0732, and ADR 0733's limit** (review of 2026-12-07; confirm
+   each with a probe, test first). Worst first:
+   - LOWESS constant `±M` raises from a span of 2000 (probe confirmed, degrees 0 and 2): the
+     rotations' rounding grows with the span past ADR 0732's fixed `2⁻⁴⁶` (`1.8·10⁻¹⁴` at
+     2000, `2.6·10⁻¹⁴` at 3000).
+   - No test or vector tells ADR 0732's tolerance from a looser one: `2⁻³⁰` passes everything.
+     A constant run with one sample just below `M`, its exact fit `10⁻¹³` past `M`, would.
+   - Whittaker–Eilers: dropping the `I/√λ` rows from `λ = 10¹³` (the `λ → ∞` polynomial)
+     passes everything; no vector has `λ` above `10¹²` where it still matters, nor
+     `λ = 1.7·10³⁰⁸`.
+   - LOWESS degree 2 at close positions (ADR 0733): about `4ε/g` where three distinct
+     weighing positions, two `g` apart, fix the parabola. A basis that keeps the divided
+     difference (Newton form) might avoid it; not tried.
+3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
@@ -22,7 +35,7 @@ Updated with every chunk of work. Dates are absolute.
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-3. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+4. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -56,7 +69,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-4. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+5. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -89,7 +102,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-5. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+6. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -103,8 +116,8 @@ Updated with every chunk of work. Dates are absolute.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
      weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723, 0724), and its
      leave-one-out cross-validation score (ADR 0726). Cross-validation with weights is not.
-   - LOWESS and LOESS are built (ADRs 0713, 0727, 0728), local degree 0 to 2, on uniform
-     samples with an integer span. An abscissa is not.
+   - LOWESS and LOESS are built (ADRs 0713, 0727, 0728), local degree 0 to 2, with an integer
+     span, on uniform samples or at positions (ADR 0733). A span as a fraction is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
      metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. State levels
      by the histogram mode and mean are built (ADR 0717, ADR 0719). Pulse train metrics
@@ -5897,6 +5910,16 @@ Updated with every chunk of work. Dates are absolute.
   one long line rewrapped.
   Python 15752 passed, 2 skipped; .NET 12645 passed; conformance 9230/9230 in both. Version
   2026.12.7.7.
+- 2026-12-07: LOWESS at positions (ADR 0733): `lowess(..., positions=)` and a C# overload;
+  Cleveland's sliding window, tricube weights of the distances, rows scaled by the largest
+  weighing offset, the degree capped by distinct weighing positions and by a pivot rounded to
+  0. Against exact fits `8.6·10⁻¹⁶` of scale without passes, `5.7·10⁻¹⁵` with them; degree 2
+  resting on three positions `g` apart loses about `4ε/g` (a limitation, in Next). Parity on
+  1500 random cases found a weightless row's offset overflowing to NaN, fixed with tests first;
+  bit-identical since. 18 vectors by the exact generator; mutants: 8 of 9 killed in Python
+  and 9 of 10 in C#, the tie rule equivalent.
+  Python 15804 passed, 2 skipped; .NET 12679 passed; conformance 9248/9248 in both. Version
+  2026.12.7.8.
 
 ## Not built
 

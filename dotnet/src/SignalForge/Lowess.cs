@@ -11,7 +11,23 @@ public static partial class Dsp
     /// <param name="degree">The degree of the local polynomial: 0, 1 or 2.</param>
     /// <returns>The smoothed values, one per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range, or the fit exceeds the largest double.</exception>
-    public static double[] Lowess(ReadOnlySpan<double> samples, int span, int iterations = 3, int degree = 1)
+    public static double[] Lowess(ReadOnlySpan<double> samples, int span, int iterations = 3, int degree = 1) =>
+        LowessCore(samples, null, span, iterations, degree);
+
+    /// <summary>Cleveland's robust locally weighted polynomial of <paramref name="degree"/> 0, 1 (LOWESS) or 2
+    /// (LOESS) over windows of <paramref name="span"/> samples at <paramref name="positions"/>, with
+    /// <paramref name="iterations"/> bisquare robustness passes (conventions: LOWESS; ADRs 0713, 0728, 0733).</summary>
+    /// <param name="samples">Finite samples, at least 2.</param>
+    /// <param name="positions">The samples' finite, nondecreasing positions, one per sample; ties allowed.</param>
+    /// <param name="span">The number of samples in each window, from 2 to the number of samples.</param>
+    /// <param name="iterations">The number of robustness passes, at least 0.</param>
+    /// <param name="degree">The degree of the local polynomial: 0, 1 or 2.</param>
+    /// <returns>The smoothed values, one per sample.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the fit exceeds the largest double.</exception>
+    public static double[] Lowess(ReadOnlySpan<double> samples, ReadOnlySpan<double> positions, int span, int iterations = 3, int degree = 1) =>
+        LowessCore(samples, positions.ToArray(), span, iterations, degree);
+
+    private static double[] LowessCore(ReadOnlySpan<double> samples, double[]? positions, int span, int iterations, int degree)
     {
         int n = samples.Length, k = span;
         if (n < 2)
@@ -28,6 +44,22 @@ public static partial class Dsp
         ArgumentOutOfRangeException.ThrowIfNegative(iterations);
         if (degree is < 0 or > 2)
             throw new ArgumentOutOfRangeException(nameof(degree), "degree must be 0, 1 or 2");
+        double[]? pos = positions;
+        int[] starts = [];
+        bool[] half = [];
+        if (pos is not null)
+        {
+            if (pos.Length != n)
+                throw new ArgumentException("positions must have one value per sample", nameof(positions));
+            for (int i = 0; i < n; i++)
+            {
+                if (!double.IsFinite(pos[i]))
+                    throw new ArgumentException("positions must be finite", nameof(positions));
+                if (i > 0 && pos[i] < pos[i - 1])
+                    throw new ArgumentException("positions must be nondecreasing", nameof(positions));
+            }
+            (starts, half) = LowessWindows(pos, k);
+        }
         // at a power-of-2 scale near 1, so no sum can overflow; the result scales back exactly
         int e = peak > 0 ? Math.ILogB(peak) + 1 : 0;
         var y = new double[n];
@@ -44,7 +76,7 @@ public static partial class Dsp
         for (int step = 0; ; step++)
         {
             for (int i = 0; i < n; i++)
-                fit[i] = LowessFit(y, delta, k, degree, i);
+                fit[i] = pos is null ? LowessFit(y, delta, k, degree, i) : LowessFitAt(y, delta, pos, starts[i], half[i], k, degree, i);
             if (step == iterations)
                 break;
             var r = new double[n];
@@ -125,6 +157,104 @@ public static partial class Dsp
             a[p] = v / r[p * 3 + p];
         }
         return a[0];
+    }
+
+    // Each sample's window start by Cleveland's sliding rule, and whether the window's width overflows, so that its
+    // offsets are taken at half scale (conventions: LOWESS; ADR 0733).
+    private static (int[] Starts, bool[] Half) LowessWindows(double[] p, int k)
+    {
+        int n = p.Length, left = 0;
+        var starts = new int[n];
+        var half = new bool[n];
+        for (int i = 0; i < n; i++)
+        {
+            // moved right while its far end is further than the next position past the window; the two distances add
+            // to at most 2M, so at most one overflows, and infinity compares with the other as the exact distance would
+            while (left + k < n && p[i] - p[left] > p[left + k] - p[i])
+                left++;
+            starts[i] = left;
+        }
+        for (int i = 0; i < n; i++)
+            half[i] = double.IsInfinity(p[starts[i] + k - 1] - p[starts[i]]);
+        return (starts, half);
+    }
+
+    // LowessFit at positions: the rows are sqrt(w)(1, v, v^2 | y), v = d/s, s the largest |d| that weighs, so |v| <= 1
+    // with 1 reached however close the positions, and an entry whose square underflows in a rotation is below the
+    // rounding of its column; the degree is capped by the distinct v that weigh and by a pivot rounded to 0
+    // (conventions: LOWESS; ADR 0733).
+    private static double LowessFitAt(double[] y, double[] delta, double[] p, int lo, bool half, int k, int degree, int i)
+    {
+        int cols = degree + 1;
+        double h = Math.Max(-Offset(0), Offset(k - 1));
+        double hs = h > 0 ? h : 1.0;
+        double s = 0;
+        for (int j = 0; j < k; j++)
+        {
+            double d = Offset(j);
+            if (Weight(d, j) > 0)
+                s = Math.Max(s, Math.Abs(d));
+        }
+        double ss = s > 0 ? s : 1.0;
+        Span<double> r = stackalloc double[9];
+        Span<double> b = stackalloc double[3];
+        Span<double> row = stackalloc double[3];
+        r.Clear();
+        b.Clear();
+        int m = 0;
+        double last = double.NaN;
+        for (int j = 0; j < k; j++)
+        {
+            double d = Offset(j);
+            double w = Weight(d, j);
+            // a row of weight 0 is 0; its offset over s, which can overflow, is not taken
+            double v = w > 0 ? d / ss : 0.0;
+            if (w > 0)
+            {
+                if (v != last)
+                    m++;
+                last = v;
+            }
+            row[0] = Math.Sqrt(w);
+            for (int q = 1; q < cols; q++)
+                row[q] = row[q - 1] * v;
+            double xb = row[0] * y[lo + j];
+            for (int q = 0; q < cols; q++)
+            {
+                (r[q * 3 + q], double c, double sn) = Givens(r[q * 3 + q], row[q]);
+                for (int u = q + 1; u < cols; u++)
+                    (r[q * 3 + u], row[u]) = (c * r[q * 3 + u] + sn * row[u], c * row[u] - sn * r[q * 3 + u]);
+                (b[q], xb) = (c * b[q] + sn * xb, c * xb - sn * b[q]);
+            }
+        }
+        // m distinct weighing positions fix a degree of m - 1 at most; a pivot rounded to 0 caps it below that pivot;
+        // none leaves the sample itself
+        int used = Math.Min(degree, m - 1);
+        for (int g = 1; g < cols; g++)
+        {
+            if (r[g * 3 + g] == 0)
+                used = Math.Min(used, g - 1);
+        }
+        if (used < 0)
+            return y[i];
+        Span<double> a = stackalloc double[3];
+        for (int q = used; q >= 0; q--)
+        {
+            double v = b[q];
+            for (int u = q + 1; u <= used; u++)
+                v -= r[q * 3 + u] * a[u];
+            a[q] = v / r[q * 3 + q];
+        }
+        return a[0];
+
+        double Offset(int j) => half ? 0.5 * p[lo + j] - 0.5 * p[i] : p[lo + j] - p[i];
+
+        double Weight(double d, int j)
+        {
+            double q = Math.Abs(d) / hs;
+            double t = 1.0 - q * q * q;
+            return delta[lo + j] * (t * t * t);
+        }
     }
 
     // sqrt(a^2 + b^2) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0. Not hypot: LOWESS's

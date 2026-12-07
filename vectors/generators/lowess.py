@@ -7,6 +7,12 @@ tricube weights times bisquare robustness weights; every weight, median and fit 
 Exact robustness weights grow too long to compute after two passes, so each is rounded to a
 multiple of 2^-256: the fit is continuous in them and moves by about 2^-250 relative.
 
+With positions (ADR 0733) the window is Cleveland's: it starts at 0 and slides right while the
+position past its far end is nearer to i than its first; the weights are the tricube of the
+distance in position over the window's larger distance (taken as 0 where that is 0), the local
+polynomial is in the offset in position, and its degree is capped by the number of distinct
+positions that weigh. At positions 0, 1, ..., N - 1 this is the window above, asserted below.
+
 Hand check: x = (0, 3, 0, 0), span 3, no robustness pass. At i = 0 the window is 0..2, h = 2,
 weights (1, 7/8 cubed = 343/512, 0), so the fit is the line through (0, 0) and (1, 3) at 0: 0.
 At i = 1, window 0..2, h = 1: weights (0, 1, 0), one point, the value 3. At i = 2, window 1..3,
@@ -51,32 +57,62 @@ def solve(a, b):
     return [m[r][n] / m[r][r] for r in range(n)]
 
 
-def local_fit(ws, xs, i, degree):
-    # the weighted least-squares polynomial in the offset j - i, at offset 0: its constant term;
-    # m indices with weight above 0 fix a degree of m - 1 at most (ADRs 0727, 0728)
-    pts = [(j - i, w, xs[j]) for j, w in ws.items() if w != 0]
-    g = min(degree, len(pts) - 1)
+def local_fit(ws, xs, i, degree, pos=None):
+    # the weighted least-squares polynomial in the offset j - i (or pos[j] - pos[i]), at offset 0:
+    # its constant term; m distinct offsets with weight above 0 fix a degree of m - 1 at most
+    # (ADRs 0727, 0728, 0733)
+    pts = [(j - i if pos is None else pos[j] - pos[i], w, xs[j]) for j, w in ws.items() if w != 0]
+    g = min(degree, len({d for d, _, _ in pts}) - 1)
     a = [[sum(w * Fr(d) ** (p + q) for d, w, _ in pts) for q in range(g + 1)] for p in range(g + 1)]
     b = [sum(w * Fr(d) ** p * v for d, w, v in pts) for p in range(g + 1)]
     return solve(a, b)[0]
 
 
-def lowess(x, span, iterations=3, degree=1, general=False):
+def windows(pos, k):
+    # Cleveland's sliding rule: start at 0, move right while the position past the far end is
+    # nearer to i than the first; ties stay left
+    lo, out = 0, []
+    for i in range(len(pos)):
+        while lo + k < len(pos) and pos[i] - pos[lo] > pos[lo + k] - pos[i]:
+            lo += 1
+        out.append(lo)
+    return out
+
+
+for nn in range(2, 14):
+    for kk in range(2, nn + 1):
+        assert windows(list(range(nn)), kk) == [min(max(i - kk // 2, 0), nn - kk)
+                                                for i in range(nn)]
+
+
+def lowess(x, span, iterations=3, degree=1, general=False, pos=None):
     x = [Fr(v) for v in x]
     n, k = len(x), span
+    if pos is not None:
+        pos = [Fr(v) for v in pos]
+        starts = windows(pos, k)
     top = max(abs(v) for v in x)
     delta = [Fr(1)] * n
     for step in range(iterations + 1):
         fit = []
         for i in range(n):
-            lo = min(max(i - k // 2, 0), n - k)
-            hi = lo + k - 1
-            h = max(i - lo, hi - i)
-            js = range(lo, hi + 1)
-            w = {j: delta[j] * (1 - (Fr(abs(j - i), h)) ** 3) ** 3 for j in js}
+            if pos is None:
+                lo = min(max(i - k // 2, 0), n - k)
+                hi = lo + k - 1
+                h = max(i - lo, hi - i)
+                js = range(lo, hi + 1)
+                w = {j: delta[j] * (1 - (Fr(abs(j - i), h)) ** 3) ** 3 for j in js}
+            else:
+                js = range(starts[i], starts[i] + k)
+                h = max(pos[i] - pos[js[0]], pos[js[-1]] - pos[i])
+                q = {j: abs(pos[j] - pos[i]) / h if h else Fr(0) for j in js}
+                w = {j: delta[j] * (1 - q[j] ** 3) ** 3 for j in js}
             s0 = sum(w.values())
             if s0 == 0:
                 fit.append(x[i])
+                continue
+            if pos is not None:
+                fit.append(local_fit(w, x, i, degree, pos))
                 continue
             if degree != 1 or general:
                 fit.append(local_fit(w, x, i, degree))
@@ -107,14 +143,16 @@ assert lowess([0, 3, 0, 0], 3, 0) == [0, 3, 0, 0]
 cases = []
 
 
-def add(cid, x, span, why, iterations=None, tol=TOL, degree=None):
+def add(cid, x, span, why, iterations=None, tol=TOL, degree=None, pos=None):
     args = {"samples": [float(v) for v in x], "span": span}
     its = 3 if iterations is None else iterations
     if iterations is not None:
         args["iterations"] = iterations
     if degree is not None:
         args["degree"] = degree
-    y = lowess(x, span, its, 1 if degree is None else degree)
+    if pos is not None:
+        args["positions"] = [float(v) for v in pos]
+    y = lowess(x, span, its, 1 if degree is None else degree, pos=pos)
     cases.append({"id": f"lowess.{cid}", "op": "lowess", "args": args,
                   "expected": [float(v) for v in y], "tol": tol, "source": why})
     return y
@@ -182,6 +220,49 @@ add("largest_double_negative", [-big] * 9, 5, "constant data at minus the larges
 add("degree2_huge", [v * 2.0**1000 for v in pos], 6, "degree 2, x near 2^1002: the fit scales "
     "exactly", tol={"abs": 0.0, "rel": 1e-10}, degree=2)
 
+# positions (ADR 0733)
+assert add("positions_hand", [0.0, 3.0, 0.0], 3, "positions (0, 1, 3), by hand: at 0 the weights "
+           "(1, (26/27)^3, 0), at 1 ((7/8)^3, 1, 0), at 3 (0, (19/27)^3, 1), each the line through "
+           "two samples: (0, 3, 0)", 0, pos=[0.0, 1.0, 3.0]) == [0, 3, 0]
+assert add("positions_degree0_hand", [0.0, 3.0, 0.0], 3, "degree 0 at positions (0, 1, 3), by "
+           "hand at 0: 3 (26/27)^3 / (1 + (26/27)^3) = 52728/37259", 0, degree=0,
+           pos=[0.0, 1.0, 3.0])[0] == Fr(52728, 37259)
+assert add("positions_ties", [1.0, 3.0, 5.0, 7.0], 2, "positions (0, 0, 1, 1), span 2: each "
+           "window is a tied pair, one distinct position, the mean: (2, 2, 6, 6)", 0,
+           pos=[0.0, 0.0, 1.0, 1.0]) == [2, 2, 6, 6]
+uneven = [0.0, 0.25, 1.5, 1.75, 2.0, 4.5, 4.5, 5.0, 7.25, 7.5, 8.0, 11.0, 11.125, 12.0]
+add("positions_uneven", wavy, 5, "uneven positions with a tie, 3 passes, exact", pos=uneven)
+add("positions_uneven_no_pass", wavy, 6, "uneven positions, even span, no pass, exact", 0,
+    pos=uneven)
+add("positions_degree2", wavy, 7, "uneven positions, degree 2, 2 passes, exact", 2, degree=2,
+    pos=uneven)
+add("positions_degree0", wavy, 4, "uneven positions, degree 0, 1 pass, exact", 1, degree=0,
+    pos=uneven)
+add("positions_outlier", ramp, 7, "an outlier at 7 is down-weighted, uneven positions, exact",
+    pos=[j * 0.5 + (j % 4) * 0.125 for j in range(16)])
+add("positions_clustered", [5.0, 7.0, 100.0], 3, "positions (0, 1e-200, 0.5): the line through two "
+    "samples 1e-200 apart, whose offsets square to 0 in doubles: the samples back (ADR 0733)", 0,
+    pos=[0.0, 1e-200, 0.5], tol={"abs": 0.0, "rel": 1e-14})
+add("positions_clustered_degree2", [1.0, 2.0, 5.0, 10.0, 0.0], 4, "four positions 1e-200 apart "
+    "and one at 1, degree 2, exact", 0, degree=2, pos=[0.0, 1e-200, 2e-200, 3e-200, 1.0],
+    tol={"abs": 1e-13, "rel": 1e-12})
+add("positions_across_the_doubles", [1.0, 2.0, 3.0, 4.0, 5.0], 4, "positions from -M to M: "
+    "windows 1.5M wide, where the sliding rule meets a distance past M; a line, so the samples "
+    "back (ADR 0733)",
+    pos=[-big, -0.5 * big, 0.0, 0.5 * big, big], tol={"abs": 0.0, "rel": 1e-14})
+add("positions_tiny", wavy[:10], 5, "uneven positions times 2^-1060, subnormal: exact as at "
+    "scale 1 (powers of 2 there)", pos=[v * 2.0**-1060 for v in uneven[:10]])
+add("positions_tied_pairs_passes", [-1.5, 1.5, 0.5, 1.75, -0.75, -3.0, -0.25], 7, "three tied "
+    "groups of positions, 2 passes, degree 2: each window has three distinct positions, however "
+    "many samples weigh", iterations=2, degree=2, pos=[0.0, 0.0, 0.25, 0.25, 0.75, 0.75, 0.75],
+    tol={"abs": 1e-14, "rel": 1e-14})
+add("positions_across_the_doubles_wide", [1.0, 4.0, 2.0, 5.0, 3.0], 5, "positions from -M to M "
+    "in one window, whose width 2M is taken at half scale", iterations=0, pos=[-big, -0.5 * big, 0.0, 0.5 * big, big],
+    tol={"abs": 0.0, "rel": 1e-14})
+add("positions_weightless_far", [5.0, 7.0, 100.0], 3, "positions (0, 1e-300, 1e300): at the first "
+    "two the far one weighs 0 and the line through them gives each sample; at the last only it "
+    "weighs", iterations=0, pos=[0.0, 1e-300, 1e300], tol={"abs": 0.0, "rel": 1e-14})
+
 
 def err(cid, why, **args):
     cases.append({"id": f"lowess.{cid}", "op": "lowess", "args": args,
@@ -198,10 +279,16 @@ err("beyond_the_doubles", "the fit at 0 is 1.004 times the largest double (ADR 0
     samples=[0.81 * big, 0.81 * big, -0.81 * big, 0.81e308], span=4, iterations=0)
 err("degree_negative", "degree below 0", samples=[1.0, 2.0, 3.0], span=2, degree=-1)
 err("degree_three", "degree above 2", samples=[1.0, 2.0, 3.0], span=2, degree=3)
+err("positions_short", "fewer positions than samples", samples=[1.0, 2.0, 3.0], span=2,
+    positions=[0.0, 1.0])
+err("positions_decreasing", "positions not nondecreasing", samples=[1.0, 2.0, 3.0], span=2,
+    positions=[0.0, 2.0, 1.0])
+err("positions_nan", "a NaN position", samples=[1.0, 2.0, 3.0], span=2,
+    positions=[0.0, "nan", 2.0])
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "lowess",
-       "description": "LOWESS (conventions: LOWESS; ADR 0713).",
+       "description": "LOWESS (conventions: LOWESS; ADRs 0713, 0728, 0733).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "lowess.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

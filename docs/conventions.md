@@ -3934,10 +3934,11 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   neither term carries `λ`; the mean square is taken of `e/max|e|`. Rules: integer `1 ≤ order ≤ 6`;
   finite `smoothing > 0`; samples real, finite, more than `order`; all samples 0 give 0; a score
   beyond the largest double is `invalid_argument`. **(implemented)**
-- **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1)`, C# `Dsp.Lowess`,
-  [ADR 0713](adr/0713-lowess.md), [ADR 0728](adr/0728-loess-degree.md)): Cleveland's robust
-  locally weighted polynomial of `degree` 0, 1 or 2 (LOESS at 2), the samples at
-  `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from
+- **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1, positions=None)`, C#
+  `Dsp.Lowess`, [ADR 0713](adr/0713-lowess.md), [ADR 0728](adr/0728-loess-degree.md),
+  [ADR 0733](adr/0733-lowess-positions.md)): Cleveland's robust locally weighted polynomial of
+  `degree` 0, 1 or 2 (LOESS at 2), the samples at `positions`, by default `0, …, N − 1`.
+  At the default, for each `i`, the window is the `k = span` indices from
   `l = min(max(i − ⌊k/2⌋, 0), N − k)`, so an even `k` reaches one further left; `h` is the larger
   of `i − l` and `l + k − 1 − i`. Each `j` in it has weight `w_j = δ_j (1 − (|j − i|/h)³)³`, `δ_j`
   the robustness weight, 1 on the first pass. Where `m` indices have `w_j > 0` the value is the
@@ -3945,13 +3946,20 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   where `m = 0`. It is solved by Givens rotations of the rows `√w_j (1, d, d² | x[j])`,
   `d = j − i`, in order of `j`, with `r = √(a² + b²)`, never through a rounded weighted mean
   ([ADR 0727](adr/0727-lowess-lone-weight.md),
-  [ADR 0730](adr/0730-lowess-rotation-without-hypot.md)). Then `iterations` robustness passes:
+  [ADR 0730](adr/0730-lowess-rotation-without-hypot.md)). At positions `p`, `i`'s window starts
+  at `l`, moved right from the previous start while `p[i] − p[l] > p[l + k] − p[i]` (the
+  default window at the indices); `h` is the larger of `p[i] − p[l]` and `p[l + k − 1] − p[i]`,
+  `d_j = p[j] − p[i]`, every sample weighs `δ_j` where `h = 0`, and a window whose width
+  overflows takes `d` and `h` at half scale. The rows are `√w_j (1, v, v² | x[j])`, `v = d_j/s`,
+  `s` the largest weighing `|d_j|`, `v = 0` where `w_j = 0`; `m` counts distinct weighing `v`,
+  and the degree also stops below a pivot that rounds to 0. Then `iterations` robustness passes:
   with the residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two
   for even `N`), `δ_j = (1 − u²)²` for `u = r_j/(6s)`, `|u| < 1`, else 0, and the fit is redone.
   When
   `6s ≤ 2^−36 max |x|` (the fit is exact up to rounding on half the samples) the passes stop
   early. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`), so the result
-  scales exactly with the samples. Rules: samples real, finite, at least 2; integer
+  scales exactly with the samples. Rules: samples real, finite, at least 2; positions real,
+  finite, nondecreasing, one per sample; integer
   `2 ≤ span ≤ N`; integer `iterations ≥ 0`; integer `degree` 0, 1 or 2; a fit beyond the
   largest double `M` raises ([ADR 0729](adr/0729-lowess-beyond-the-doubles.md)), except that
   one past it by at most `2⁻⁴⁶` of it, within LOWESS's rounding, is `±M`
