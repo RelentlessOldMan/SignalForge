@@ -37,6 +37,13 @@ def test_scales_exactly(shift: int) -> None:
     )
 
 
+def test_a_lone_weighted_sample_gives_its_value() -> None:
+    # after the first fit the bisquare zeroes samples 0, 1 and 2, and sample 4 is at the tricube's
+    # edge, so only sample 3 weighs in the first window and the fit there is its value
+    x = [39.0, -57.0, 2.0, -3.0, -3.0, -3.0, -1.0, -1.0]
+    assert sf.lowess(x, 5, iterations=1)[0] == pytest.approx(-3.0, rel=1e-15)
+
+
 def test_span_two_and_zero_passes() -> None:
     x = [1.0, -2.0, 0.5, 4.0]
     np.testing.assert_array_equal(sf.lowess(x, 2), x)

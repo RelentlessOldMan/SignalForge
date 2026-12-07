@@ -112,6 +112,11 @@ add("zero_weight", [-2.0, -1.5, -1.5, 2.0, -1.5, -1.5, -1.0], 4,
     "on the second pass every weighted index of the window at 3 has robustness weight 0, so "
     "the value there is the sample, exact", 2)
 add("two_samples", [3.0, -1.0], 2, "N = 2, span 2: the samples back")
+lone = add("lone_weighted_sample", [39.0, -57.0, 2.0, -3.0, -3.0, -3.0, -1.0, -1.0], 5,
+           "after the first fit only sample 3 weighs in the first window (ADR 0727), exact", 1)
+assert lone[0] == -3
+outliers = [-1.75, 1.5, 2.0, -1.25, 1.5, 32.5, 69.0, -54.25, -28.5, -1.5, 1.75, 2.0, -42.75]
+add("many_outliers", outliers, 5, "outliers zero most robustness weights (ADR 0727), exact", 1)
 add("zeros", [0.0, 0.0, 0.0], 3, "all zero: zeros")
 pos = [2.0, 3.5, 2.5, 4.0, 3.75, 5.0, 4.5, 6.0]
 add("huge_scale", [v * 2.0**1000 for v in pos], 5, "x near 2^1002: the fit scales exactly",

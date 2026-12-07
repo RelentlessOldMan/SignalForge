@@ -1,6 +1,7 @@
 # ADR 0713: LOWESS
 
-Status: accepted, 2026-12-03.
+Status: accepted, 2026-12-03. Amended by [ADR 0727](0727-lowess-lone-weight.md): the line
+is solved by Givens rotations, and the count of weighing indices picks the fit.
 
 ## Context
 

@@ -5812,6 +5812,16 @@ Updated with every chunk of work. Dates are absolute.
   killed in Python, 10 of 10 in C# after a message check was added.
   Python 15714 passed, 2 skipped; .NET 12609 passed; conformance 9209/9209 in both. Version
   2026.12.3.39.
+- 2026-12-07: LOWESS where few samples weigh (ADR 0727). The local line went through a rounded
+  weighted mean, so a window with one weighing sample divided rounding residues:
+  `lowess([39, −57, 2, −3, −3, −3, −1, −1], 5, iterations=1)` gave `−2·10¹⁶` for `−3`, in both
+  languages. The count of samples with weight above 0 now picks line, value or sample, and the
+  line comes from Givens rotations of `√w (1, d | x)`: worst error against exact fits `4·10⁻¹⁵`
+  of scale (was `1.5·10¹⁴`), `10⁻¹⁴` with weight ratios to `10⁴⁰`. Tests first in both
+  languages; 2 vectors from the exact generator. Mutants: 8 of 9 killed in Python (the survivor
+  equivalent), 7 of 7 in C#.
+  Python 15717 passed, 2 skipped; .NET 12612 passed; conformance 9211/9211 in both. Version
+  2026.12.7.0.
 
 ## Not built
 

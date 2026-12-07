@@ -43,6 +43,15 @@ public class LowessTests
     }
 
     [Fact]
+    public void ALoneWeightedSampleGivesItsValue()
+    {
+        // after the first fit the bisquare zeroes samples 0, 1 and 2, and sample 4 is at the
+        // tricube's edge, so only sample 3 weighs in the first window and the fit there is its value
+        double[] y = Dsp.Lowess([39.0, -57.0, 2.0, -3.0, -3.0, -3.0, -1.0, -1.0], 5, 1);
+        Assert.Equal(-3.0, y[0], 1e-14);
+    }
+
+    [Fact]
     public void RejectsBadArguments()
     {
         Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0], 2));

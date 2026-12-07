@@ -2928,27 +2928,8 @@ def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.
     y = np.ldexp(np.asarray(x, dtype=np.float64), -e)
     stop = math.ldexp(float(np.max(np.abs(y))), -36)
     delta = np.ones(n)
-    fit = np.empty(n)
     for step in range(passes + 1):
-        for i in range(n):
-            lo = min(max(i - k // 2, 0), n - k)
-            d = np.arange(lo - i, lo + k - i, dtype=np.float64)
-            h = max(i - lo, lo + k - 1 - i)
-            q = np.abs(d) / h
-            t = 1.0 - q * q * q
-            w = delta[lo : lo + k] * (t * t * t)
-            yw = y[lo : lo + k]
-            total = float(np.sum(w))
-            if total == 0:
-                fit[i] = y[i]
-                continue
-            mean = float(np.sum(w * d)) / total
-            dm = d - mean
-            c = float(np.sum(w * dm * dm))
-            v = float(np.sum(w * yw)) / total
-            if c > 0:
-                v -= mean * float(np.sum(w * dm * yw)) / c
-            fit[i] = v
+        fit = _lowess_fit(y, delta, k)
         if step == passes:
             break
         r = y - fit
@@ -2958,6 +2939,47 @@ def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.
         u = r / s6
         delta = np.where(np.abs(u) < 1, (1.0 - u * u) ** 2, 0.0)
     return np.asarray(np.ldexp(fit, e), dtype=np.float64)
+
+
+def _lowess_fit(y: NDArray[np.float64], delta: NDArray[np.float64], k: int) -> NDArray[np.float64]:
+    """Every window's weighted line at its own index, by Givens rotations of the rows
+    ``sqrt(w)(1, d | y)`` taken in order, all windows at once (conventions: LOWESS; ADR 0727)."""
+    n = y.size
+    i = np.arange(n)
+    lo = np.minimum(np.maximum(i - k // 2, 0), n - k)
+    h = np.maximum(i - lo, lo + k - 1 - i).astype(np.float64)
+    r00, r01, r11, b0, b1 = (np.zeros(n) for _ in range(5))
+    m = np.zeros(n, dtype=np.int64)
+    for j in range(k):
+        d = (lo + j - i).astype(np.float64)
+        q = np.abs(d) / h
+        t = 1.0 - q * q * q
+        w = delta[lo + j] * (t * t * t)
+        m += w > 0
+        s = np.sqrt(w)
+        x0, x1, xb = s, s * d, s * y[lo + j]
+        # a row of weight 0 meets c = 1, s = 0 and changes nothing
+        r00, c, sn = _givens(r00, x0)
+        r01, x1 = c * r01 + sn * x1, c * x1 - sn * r01
+        b0, xb = c * b0 + sn * xb, c * xb - sn * b0
+        r11, c, sn = _givens(r11, x1)
+        b1 = c * b1 + sn * xb
+    with np.errstate(divide="ignore", invalid="ignore"):
+        a1 = b1 / r11
+        line = (b0 - r01 * a1) / r00
+        mean = b0 / r00
+    # one sample with weight above 0 fixes only a constant, none leaves the sample itself
+    return np.where(m >= 2, line, np.where(m == 1, mean, y))
+
+
+def _givens(
+    a: NDArray[np.float64], b: NDArray[np.float64]
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """``hypot(a, b)`` and the rotation ``(c, s)`` taking ``(a, b)`` to it, ``(1, 0)`` where both
+    are 0."""
+    r = np.hypot(a, b)
+    safe = np.where(r > 0, r, 1.0)
+    return r, np.where(r > 0, a / safe, 1.0), np.where(r > 0, b / safe, 0.0)
 
 
 @dataclass(frozen=True, eq=False)

@@ -37,42 +37,10 @@ public static partial class Dsp
         var delta = new double[n];
         Array.Fill(delta, 1.0);
         var fit = new double[n];
-        var w = new double[k];
         for (int step = 0; ; step++)
         {
             for (int i = 0; i < n; i++)
-            {
-                int lo = Math.Min(Math.Max(i - k / 2, 0), n - k);
-                int h = Math.Max(i - lo, lo + k - 1 - i);
-                double total = 0, sd = 0;
-                for (int j = 0; j < k; j++)
-                {
-                    double d = lo + j - i;
-                    double q = Math.Abs(d) / h;
-                    double t = 1.0 - q * q * q;
-                    w[j] = delta[lo + j] * (t * t * t);
-                    total += w[j];
-                    sd += w[j] * d;
-                }
-                if (total == 0)
-                {
-                    fit[i] = y[i];
-                    continue;
-                }
-                double mean = sd / total;
-                double c = 0, sy = 0, sdy = 0;
-                for (int j = 0; j < k; j++)
-                {
-                    double dm = lo + j - i - mean;
-                    c += w[j] * dm * dm;
-                    sy += w[j] * y[lo + j];
-                    sdy += w[j] * dm * y[lo + j];
-                }
-                double v = sy / total;
-                if (c > 0)
-                    v -= mean * sdy / c;
-                fit[i] = v;
-            }
+                fit[i] = LowessFit(y, delta, k, i);
             if (step == iterations)
                 break;
             var r = new double[n];
@@ -95,5 +63,42 @@ public static partial class Dsp
         for (int i = 0; i < n; i++)
             fit[i] = Math.ScaleB(fit[i], e);
         return fit;
+    }
+
+    // The window's weighted line at i, by Givens rotations of the rows sqrt(w)(1, d | y) taken in
+    // order (conventions: LOWESS; ADR 0727).
+    private static double LowessFit(double[] y, double[] delta, int k, int i)
+    {
+        int n = y.Length;
+        int lo = Math.Min(Math.Max(i - k / 2, 0), n - k);
+        int h = Math.Max(i - lo, lo + k - 1 - i);
+        double r00 = 0, r01 = 0, r11 = 0, b0 = 0, b1 = 0;
+        int m = 0;
+        for (int j = 0; j < k; j++)
+        {
+            double d = lo + j - i;
+            double q = Math.Abs(d) / h;
+            double t = 1.0 - q * q * q;
+            double w = delta[lo + j] * (t * t * t);
+            if (w > 0)
+                m++;
+            double s = Math.Sqrt(w);
+            double x1 = s * d, xb = s * y[lo + j];
+            // a row of weight 0 meets c = 1, s = 0 and changes nothing
+            (r00, double c, double sn) = Givens(r00, s);
+            (r01, x1) = (c * r01 + sn * x1, c * x1 - sn * r01);
+            (b0, xb) = (c * b0 + sn * xb, c * xb - sn * b0);
+            (r11, c, sn) = Givens(r11, x1);
+            b1 = c * b1 + sn * xb;
+        }
+        // one sample with weight above 0 fixes only a constant, none leaves the sample itself
+        return m >= 2 ? (b0 - r01 * (b1 / r11)) / r00 : m == 1 ? b0 / r00 : y[i];
+    }
+
+    // hypot(a, b) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0.
+    private static (double R, double C, double S) Givens(double a, double b)
+    {
+        double r = double.Hypot(a, b);
+        return r > 0 ? (r, a / r, b / r) : (0.0, 1.0, 0.0);
     }
 }
