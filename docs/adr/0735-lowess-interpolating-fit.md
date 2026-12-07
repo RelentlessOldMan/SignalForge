@@ -22,7 +22,9 @@ Where `m − 1 ≤ degree` and that fit has weight (`r₀ > 0`), the fit is `b�
 as before: the degree capped by `m − 1` and by a pivot rounded to 0, then back-substitution.
 This covers a pivot rounded to 0 as well, as long as the positions number no more than the
 coefficients. The uniform path is unchanged, to the bit: its positions are a unit apart, but a
-robustness weight near 0 could still make a slight row there; that is not measured (Next).
+robustness weight near 0 could still make a slight row there. Measured after: nothing past
+`7·10⁻¹⁵` of scale against the exact generator, at the bisquare's edge included (status,
+2026-12-07).
 
 ## Consequences
 

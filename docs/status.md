@@ -14,12 +14,7 @@ Updated with every chunk of work. Dates are absolute.
    not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
    `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
    0715's order limit could be lifted for the trend, not for the score.
-2. **LOWESS on uniform samples, a slight row** (found 2026-12-07 writing ADR 0735): at
-   positions a row weighing `10⁻²⁶` cost an interpolating fit `4·10⁻⁹`. On uniform samples the
-   tricube never weighs that little in a window of three or fewer distinct positions, but a
-   robustness weight near 0 might. Probe against the exact generator; if it shows, take ADR
-   0735's rule there too (it changes the uniform path's bits, so an ADR).
-3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+2. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
@@ -27,7 +22,7 @@ Updated with every chunk of work. Dates are absolute.
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-4. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+3. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -61,7 +56,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-5. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+4. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -94,7 +89,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-6. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+5. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5936,6 +5931,14 @@ Updated with every chunk of work. Dates are absolute.
   languages, 3 vectors; mutants: 5 of 5 killed in each language; bit-identical on 1500 cases.
   Python 15822 passed, 2 skipped; .NET 12697 passed; conformance 9256/9256 in both. Version
   2026.12.7.11.
+- 2026-12-07: LOWESS on uniform samples near a robustness weight of 0 measured, no code change
+  (Next 2 of ADR 0735): on uniform samples a window interpolates only at spans to `degree + 2`,
+  where every fit is its sample and no pass runs, or where robustness weights of 0 leave
+  `degree + 1` samples weighing. Against the exact generator: 1500 random cases with outliers,
+  `7·10⁻¹⁵` of scale at most; 60 cases with one sample bisected to the bisquare's edge (weight
+  near `10⁻³²`) and another far out, `1.1·10⁻¹⁵`. ADR 0735's rule stays at positions.
+  Python 15822 passed, 2 skipped; .NET 12697 passed; conformance 9256/9256 in both. Version
+  2026.12.7.12.
 
 ## Not built
 
