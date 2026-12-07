@@ -3001,9 +3001,10 @@ def _lowess_fit(
 def _givens(
     a: NDArray[np.float64], b: NDArray[np.float64]
 ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
-    """``hypot(a, b)`` and the rotation ``(c, s)`` taking ``(a, b)`` to it, ``(1, 0)`` where both
-    are 0."""
-    r = np.hypot(a, b)
+    """``sqrt(a² + b²)`` and the rotation ``(c, s)`` taking ``(a, b)`` to it, ``(1, 0)`` where both
+    are 0. Not ``hypot``: LOWESS's scaled entries square without overflow or underflow, and the
+    plain form is faster and the same in both languages (ADR 0730)."""
+    r = np.sqrt(a * a + b * b)
     safe = np.where(r > 0, r, 1.0)
     return r, np.where(r > 0, a / safe, 1.0), np.where(r > 0, b / safe, 0.0)
 

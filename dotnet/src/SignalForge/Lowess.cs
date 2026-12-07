@@ -123,10 +123,12 @@ public static partial class Dsp
         return a[0];
     }
 
-    // hypot(a, b) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0.
+    // sqrt(a^2 + b^2) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0. Not hypot: LOWESS's
+    // scaled entries square without overflow or underflow, and the plain form is faster and the same in both
+    // languages (ADR 0730).
     private static (double R, double C, double S) Givens(double a, double b)
     {
-        double r = double.Hypot(a, b);
+        double r = Math.Sqrt(a * a + b * b);
         return r > 0 ? (r, a / r, b / r) : (0.0, 1.0, 0.0);
     }
 }

@@ -7,17 +7,15 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
-   - Speed after ADR 0727, measured by the review at one core: C# is 2.6 times slower at
-     N = 10⁶, span 10, and 9.4 times at N = 10⁵, span 1000; Python is faster up to span about
-     300 and 2 times slower at 1000. ADR 0727 says only "Python is faster". Correct the ADR;
-     look for a cheaper C# loop (hoisting the 3 × 3 arrays, no `stackalloc` per window).
+   - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
+     faster in C#. C# is still 2.5 to 6 times the old weighted sums; blocking windows gained
+     only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds: "below 2^901" holds only for top ≤ 900; "above 895, k = 0" is wrong
      for top 896–899; the smallest scaled entry can be 2^−154 for top < 5 (still normal, so
      no result changes). Correct the text.
    - ADR 0726's accuracy figures are from n = 30; at n = 120, order 6, λ = 10¹² the score is
      off by 1.5·10⁻³ relative, as the trend itself is (3·10⁻³). Say that it grows with n.
-   - LOWESS parity is not bit-identical (1.7·10⁻¹⁵ of scale) though both do the same
-     operations; suspect `np.hypot` against `double.Hypot`. Find out which.
+   - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
 2. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
@@ -5852,6 +5850,14 @@ Updated with every chunk of work. Dates are absolute.
   exact generator; 2 vectors. Mutants: 1 of 1 killed in each language.
   Python 15744 passed, 2 skipped; .NET 12637 passed; conformance 9225/9225 in both. Version
   2026.12.7.2.
+- 2026-12-07: LOWESS rotations without hypot (ADR 0730). The Givens rotations take
+  `√(a² + b²)` in both languages: the scaled entries cannot overflow or underflow. C# is 1.8
+  times faster (span 300, N = 10⁵: 5.3 s to 2.9 s), and Python and C# now agree to the bit on
+  2386 random cases, where `hypot`'s rounding split them by up to `1.7·10⁻¹⁵` of scale.
+  ADR 0727's speed claim corrected. No new test: speed and rounding only; vectors unchanged.
+  Mutants: 1 of 1 killed in each language.
+  Python 15744 passed, 2 skipped; .NET 12637 passed; conformance 9225/9225 in both. Version
+  2026.12.7.3.
 
 ## Not built
 

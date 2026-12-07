@@ -1,6 +1,7 @@
 # ADR 0727: LOWESS where few samples weigh
 
-Status: accepted, 2026-12-07. Amends [ADR 0713](0713-lowess.md).
+Status: accepted, 2026-12-07. Amends [ADR 0713](0713-lowess.md). Amended by
+[ADR 0730](0730-lowess-rotation-without-hypot.md).
 
 ## Context
 
@@ -29,14 +30,17 @@ light one's distance from it.
   intercept. A rotation's error is relative to the rows it combines, so the result does not
   depend on how unequal the weights are, and a row of weight 0 meets the rotation `(1, 0)` and
   changes nothing. Python rotates every window at once, one row position at a time; C# one window
-  at a time. Both do the same operations per window.
+  at a time. Both do the same operations per window, but `hypot` rounded differently in the two
+  until ADR 0730.
 
 ## Consequences
 
 - Against exact rational fits, the worst error over the same 1500 random cases is `4·10⁻¹⁵` of
   the samples' scale; with robustness weights from 1 down to `10⁻⁴⁰` and exact zeros, `1.1·10⁻¹⁴`.
 - Results elsewhere change by rounding only; every earlier vector passes unchanged.
-- Python is faster: the loop is over the `span` row positions, not the `N` windows.
+- Speed, corrected by the review of ADRs 0724–0727: Python is faster up to a span of about 300
+  and 2 times slower at 1000. C# is 3 to 10 times slower than the weighted sums. ADR 0730 cuts
+  that by dropping `hypot`.
 - **Vectors.** `lone_weighted_sample` (the case above) and `many_outliers`, from the exact
   generator, which solves the normal equations in rationals and takes the mean where their
   determinant is 0.

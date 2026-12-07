@@ -3938,10 +3938,12 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   the robustness weight, 1 on the first pass. Where `m` indices have `w_j > 0` the value is the
   weighted least-squares polynomial of degree `min(degree, m − 1)` through them at `i`, and `x[i]`
   where `m = 0`. It is solved by Givens rotations of the rows `√w_j (1, d, d² | x[j])`,
-  `d = j − i`, in order of `j`, never through a rounded weighted mean
-  ([ADR 0727](adr/0727-lowess-lone-weight.md)). Then `iterations` robustness passes: with the
-  residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two for even
-  `N`), `δ_j = (1 − u²)²` for `u = r_j/(6s)`, `|u| < 1`, else 0, and the fit is redone. When
+  `d = j − i`, in order of `j`, with `r = √(a² + b²)`, never through a rounded weighted mean
+  ([ADR 0727](adr/0727-lowess-lone-weight.md),
+  [ADR 0730](adr/0730-lowess-rotation-without-hypot.md)). Then `iterations` robustness passes:
+  with the residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two
+  for even `N`), `δ_j = (1 − u²)²` for `u = r_j/(6s)`, `|u| < 1`, else 0, and the fit is redone.
+  When
   `6s ≤ 2^−36 max |x|` (the fit is exact up to rounding on half the samples) the passes stop
   early. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`), so the result
   scales exactly with the samples. Rules: samples real, finite, at least 2; integer
