@@ -100,8 +100,9 @@ public static partial class Dsp
         {
             double f = fit[i];
             fit[i] = Math.ScaleB(f, e);
-            // a fit past the largest double by no more than LOWESS's rounding, 2⁻⁴⁶ of it, is that double (ADR 0732)
-            if (double.IsInfinity(fit[i]) && Math.Abs(Math.ScaleB(f, e - 1024)) <= 1.0 + Math.ScaleB(1.0, -46))
+            // a fit past the largest double by no more than LOWESS's rounding, 2⁻⁴⁶ + k 2⁻⁵² of it (exact), is that
+            // double (ADRs 0732, 0734)
+            if (double.IsInfinity(fit[i]) && Math.Abs(Math.ScaleB(f, e - 1024)) <= 1.0 + (Math.ScaleB(1.0, -46) + (k * Math.ScaleB(1.0, -52))))
                 fit[i] = Math.CopySign(double.MaxValue, f);
             // where the local fit extrapolates past the largest double (ADR 0729)
             if (!double.IsFinite(fit[i]))

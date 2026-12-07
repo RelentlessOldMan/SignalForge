@@ -14,13 +14,8 @@ Updated with every chunk of work. Dates are absolute.
    not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
    `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
    0715's order limit could be lifted for the trend, not for the score.
-2. **Review leads, ADRs 0731–0732, and ADR 0733's limit** (review of 2026-12-07; confirm
+2. **Review leads, ADR 0731, and ADR 0733's limit** (review of 2026-12-07; confirm
    each with a probe, test first). Worst first:
-   - LOWESS constant `±M` raises from a span of 2000 (probe confirmed, degrees 0 and 2): the
-     rotations' rounding grows with the span past ADR 0732's fixed `2⁻⁴⁶` (`1.8·10⁻¹⁴` at
-     2000, `2.6·10⁻¹⁴` at 3000).
-   - No test or vector tells ADR 0732's tolerance from a looser one: `2⁻³⁰` passes everything.
-     A constant run with one sample just below `M`, its exact fit `10⁻¹³` past `M`, would.
    - Whittaker–Eilers: dropping the `I/√λ` rows from `λ = 10¹³` (the `λ → ∞` polynomial)
      passes everything; no vector has `λ` above `10¹²` where it still matters, nor
      `λ = 1.7·10³⁰⁸`.
@@ -5920,6 +5915,14 @@ Updated with every chunk of work. Dates are absolute.
   and 9 of 10 in C#, the tie rule equivalent.
   Python 15804 passed, 2 skipped; .NET 12679 passed; conformance 9248/9248 in both. Version
   2026.12.7.8.
+- 2026-12-07: LOWESS's rounding at the largest double grows with the span (ADR 0734), from the
+  review of ADRs 0731–0732: constant `±M` raised from span 2000 in both languages, the
+  overshoot growing as about `3√k` to `5√k` ulps; the tolerance is now `2⁻⁴⁶ + k·2⁻⁵²`
+  (exact). Tests first in both languages (spans 2000 and 3000), and a case past `M` by
+  `2.0·10⁻¹⁴` that still raises, with one `1.2·10⁻¹⁴` past that returns `M`; 2 vectors by the
+  exact generator. Mutants: 2 of 2 killed in each language.
+  Python 15810 passed, 2 skipped; .NET 12685 passed; conformance 9250/9250 in both. Version
+  2026.12.7.9.
 
 ## Not built
 

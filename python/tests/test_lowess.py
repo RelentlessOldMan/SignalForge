@@ -128,6 +128,28 @@ def test_the_largest_double_comes_back(degree: int) -> None:
                     assert np.all(np.abs(out - sign * big) <= 1e-14 * big), (n, span, its)
 
 
+@pytest.mark.parametrize("degree", [0, 1, 2])
+def test_the_largest_double_comes_back_at_long_spans(degree: int) -> None:
+    # the rotations' rounding grows with the span: constant M overshoots by about 2^-46 at span
+    # 2000 and more beyond, which is still rounding (ADR 0734)
+    big = 1.7976931348623157e308
+    for n in (2000, 3000):
+        for its in (0, 3):
+            out = sf.lowess([big] * n, n, iterations=its, degree=degree)
+            assert np.all(np.abs(out - big) <= 1e-12 * big), (n, its)
+
+
+def test_a_fit_just_past_the_rounding_raises() -> None:
+    # one sample below M and six at M, span 6, degree 2, no pass: the exact parabola at 2 is past M
+    # by 1.2e-14 of it at the first value, within rounding, and by 2.0e-14 at the second, beyond
+    # the span's rounding (2^-46 + 6 * 2^-52 = 1.55e-14), from the exact generator (ADR 0734)
+    big = 1.7976931348623157e308
+    out = sf.lowess([1.7976931348620367e308] + [big] * 6, 6, iterations=0, degree=2)
+    assert out[2] == big
+    with pytest.raises(ValueError, match="exceeds the largest double"):
+        sf.lowess([1.7976931348618507e308] + [big] * 6, 6, iterations=0, degree=2)
+
+
 def test_a_fit_beyond_the_doubles_raises() -> None:
     # the exact fit at 0 of (1, 1, -1, 1e308/M) times s*M, span 4, no pass, is 1.2395 s M, from the
     # exact generator: 0.9916 M at s = 0.8 comes back, 1.004 M at s = 0.81 raises

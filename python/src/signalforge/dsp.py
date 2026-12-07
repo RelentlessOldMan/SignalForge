@@ -3019,9 +3019,9 @@ def lowess(
         delta = np.where(np.abs(u) < 1, (1.0 - u * u) ** 2, 0.0)
     with np.errstate(over="ignore"):
         out = np.ldexp(fit, e)
-    # a fit past the largest double by no more than LOWESS's rounding, 2^-46 of it, is that
-    # double (ADR 0732)
-    near = np.isinf(out) & (np.abs(np.ldexp(fit, e - 1024)) <= 1.0 + 2.0**-46)
+    # a fit past the largest double by no more than LOWESS's rounding, 2^-46 + k 2^-52 of it
+    # (exact), is that double (ADRs 0732, 0734)
+    near = np.isinf(out) & (np.abs(np.ldexp(fit, e - 1024)) <= 1.0 + (2.0**-46 + k * 2.0**-52))
     out = np.where(near, np.copysign(np.finfo(np.float64).max, fit), out)
     # where the local fit extrapolates past the largest double (ADR 0729)
     if not np.all(np.isfinite(out)):

@@ -129,6 +129,33 @@ public class LowessTests
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TheLargestDoubleComesBackAtLongSpans(int degree)
+    {
+        // the rotations' rounding grows with the span: constant M overshoots by about 2⁻⁴⁶ at span 2000 and more
+        // beyond, which is still rounding (ADR 0734)
+        foreach (int n in new[] { 2000, 3000 })
+        {
+            foreach (int its in new[] { 0, 3 })
+                Assert.All(Dsp.Lowess(Enumerable.Repeat(double.MaxValue, n).ToArray(), n, its, degree), y => Assert.Equal(double.MaxValue, y, 1e-12 * double.MaxValue));
+        }
+    }
+
+    [Fact]
+    public void AFitJustPastTheRoundingThrows()
+    {
+        // one sample below M and six at M, span 6, degree 2, no pass: the exact parabola at 2 is past M by 1.2e-14 of
+        // it at the first value, within rounding, and by 2.0e-14 at the second, beyond the span's rounding
+        // (2⁻⁴⁶ + 6 · 2⁻⁵² = 1.55e-14), from the exact generator (ADR 0734)
+        static double[] Samples(double first) => [first, .. Enumerable.Repeat(double.MaxValue, 6)];
+        Assert.Equal(double.MaxValue, Dsp.Lowess(Samples(1.7976931348620367e308), 6, 0, 2)[2]);
+        var e = Assert.Throws<ArgumentException>(() => Dsp.Lowess(Samples(1.7976931348618507e308), 6, 0, 2));
+        Assert.Contains("exceeds the largest double", e.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AFitBeyondTheDoublesThrows()
     {

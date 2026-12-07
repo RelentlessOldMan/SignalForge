@@ -217,6 +217,18 @@ add("largest_double", [big] * 7, 7, "constant data at the largest double: the fi
     tol={"abs": 0.0, "rel": 1e-14}, degree=0)
 add("largest_double_negative", [-big] * 9, 5, "constant data at minus the largest double, "
     "degree 2: the fit is the data (ADR 0732)", tol={"abs": 0.0, "rel": 1e-14}, degree=2)
+# one sample below the largest double and six at it, span 6, degree 2, no pass: the exact parabola
+# at 2 is past it by 1.2e-14 of it, within the span's rounding 2^-46 + 6 2^-52, so it is the
+# largest double (ADR 0734)
+within = [1.7976931348620367e308] + [big] * 6
+y = lowess(within, 6, 0, 2)
+assert 0 < y[2] / Fr(big) - 1 < Fr(2**-46)
+cases.append({"id": "lowess.just_within_the_rounding", "op": "lowess",
+              "args": {"samples": within, "span": 6, "iterations": 0, "degree": 2},
+              "expected": [float(min(v, Fr(big))) for v in y],
+              "tol": {"abs": 0.0, "rel": 1e-14},
+              "source": "exact generator; the fit at 2 is past the largest double by 1.2e-14 of "
+              "it, within the span's rounding 2^-46 + 6 2^-52, so it is that double (ADR 0734)"})
 add("degree2_huge", [v * 2.0**1000 for v in pos], 6, "degree 2, x near 2^1002: the fit scales "
     "exactly", tol={"abs": 0.0, "rel": 1e-10}, degree=2)
 
@@ -277,6 +289,10 @@ err("iterations_negative", "iterations below 0", samples=[1.0, 2.0, 3.0], span=2
 err("nan", "a NaN sample", samples=[1.0, "nan", 3.0], span=2)
 err("beyond_the_doubles", "the fit at 0 is 1.004 times the largest double (ADR 0729)",
     samples=[0.81 * big, 0.81 * big, -0.81 * big, 0.81e308], span=4, iterations=0)
+err("just_past_the_rounding", "one sample below the largest double and six at it, span 6, "
+    "degree 2, no pass: the exact fit at 2 is past it by 2.0e-14 of it, beyond the span's rounding "
+    "2^-46 + 6 2^-52 = 1.55e-14, from the exact generator (ADR 0734)",
+    samples=[1.7976931348618507e308] + [big] * 6, span=6, iterations=0, degree=2)
 err("degree_negative", "degree below 0", samples=[1.0, 2.0, 3.0], span=2, degree=-1)
 err("degree_three", "degree above 2", samples=[1.0, 2.0, 3.0], span=2, degree=3)
 err("positions_short", "fewer positions than samples", samples=[1.0, 2.0, 3.0], span=2,
