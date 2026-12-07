@@ -4,10 +4,16 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Whittaker–Eilers after ADR 0731**: cross-validation (ADR 0726) still factors the formed
-   `I/λ + D_dD_dᵀ` (`1.5·10⁻³` at order 6, `n = 120`, `λ = 10¹²`); Takahashi's inverse from
-   the seminormal `R` is not tried. Orders above 6 were refused on the formed matrix's error
-   (ADR 0715); not re-measured with the seminormal solve.
+1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+   cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
+   (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
+   seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
+   at `n = 60`, order 3, `λ = 10¹⁴`; `4.5·10⁻⁶` against `7·10⁻⁶` at order 6, `λ = 10¹²`), and
+   `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
+   kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
+   not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
+   `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
+   0715's order limit could be lifted for the trend, not for the score.
 2. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
@@ -5885,6 +5891,12 @@ Updated with every chunk of work. Dates are absolute.
   each language; 2000 random near-`M` cases bit-identical or raising together.
   Python 15752 passed, 2 skipped; .NET 12645 passed; conformance 9230/9230 in both. Version
   2026.12.7.6.
+- 2026-12-07: Whittaker–Eilers after ADR 0731 measured, no code change: the cross-validation
+  score's error is cancellation in `1 − h`, which no factor tried removes (Next 1 has the
+  figures); the seminormal trend holds `5·10⁻¹⁰` to `3·10⁻⁹` at orders 7 to 10. ADR 0732's
+  one long line rewrapped.
+  Python 15752 passed, 2 skipped; .NET 12645 passed; conformance 9230/9230 in both. Version
+  2026.12.7.7.
 
 ## Not built
 

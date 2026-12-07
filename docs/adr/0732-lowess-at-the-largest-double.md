@@ -17,8 +17,8 @@ rounding is not.
 A fit whose scaled-back value is infinite but whose magnitude is at most `2¹⁰²⁴(1 + 2⁻⁴⁶)`
 (tested at the scaled value times `2^(e − 1024)`, which cannot overflow) is `±M`, with the
 fit's sign. `2⁻⁴⁶`, about `1.4·10⁻¹⁴`, is above LOWESS's rounding (worst `8·10⁻¹⁵` of scale
-against exact fits, at degree 2, ADR 0728) and far below any real extrapolation. A fit further past still
-raises.
+against exact fits, at degree 2, ADR 0728) and far below any real extrapolation. A fit further
+past still raises.
 
 ## Consequences
 
