@@ -2906,11 +2906,15 @@ def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list
     return t
 
 
-def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.float64]:
-    """Cleveland's robust locally weighted line over windows of ``span`` samples, with
-    ``iterations`` bisquare robustness passes (conventions: LOWESS; ADR 0713)."""
+def lowess(
+    samples: ArrayLike, span: int, *, iterations: int = 3, degree: int = 1
+) -> NDArray[np.float64]:
+    """Cleveland's robust locally weighted polynomial of ``degree`` 0, 1 (LOWESS) or 2 (LOESS)
+    over windows of ``span`` samples, with ``iterations`` bisquare robustness passes
+    (conventions: LOWESS; ADRs 0713, 0728)."""
     k = count(span, "span")
     passes = count(iterations, "iterations")
+    g = count(degree, "degree")
     x = _vector(samples, "samples")
     if np.iscomplexobj(x):
         raise ValueError("samples must be real")
@@ -2923,13 +2927,15 @@ def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.
         raise ValueError("span must be from 2 to the number of samples")
     if passes < 0:
         raise ValueError("iterations must be at least 0")
+    if not 0 <= g <= 2:
+        raise ValueError("degree must be 0, 1 or 2")
     # at a power-of-2 scale near 1, so no sum can overflow; the result scales back exactly
     e = math.frexp(float(np.max(np.abs(x))))[1]
     y = np.ldexp(np.asarray(x, dtype=np.float64), -e)
     stop = math.ldexp(float(np.max(np.abs(y))), -36)
     delta = np.ones(n)
     for step in range(passes + 1):
-        fit = _lowess_fit(y, delta, k)
+        fit = _lowess_fit(y, delta, k, g)
         if step == passes:
             break
         r = y - fit
@@ -2941,14 +2947,19 @@ def lowess(samples: ArrayLike, span: int, *, iterations: int = 3) -> NDArray[np.
     return np.asarray(np.ldexp(fit, e), dtype=np.float64)
 
 
-def _lowess_fit(y: NDArray[np.float64], delta: NDArray[np.float64], k: int) -> NDArray[np.float64]:
-    """Every window's weighted line at its own index, by Givens rotations of the rows
-    ``sqrt(w)(1, d | y)`` taken in order, all windows at once (conventions: LOWESS; ADR 0727)."""
+def _lowess_fit(
+    y: NDArray[np.float64], delta: NDArray[np.float64], k: int, degree: int
+) -> NDArray[np.float64]:
+    """Every window's weighted polynomial at its own index, by Givens rotations of the rows
+    ``sqrt(w)(1, d, ..., d^degree | y)`` taken in order, all windows at once (conventions: LOWESS;
+    ADRs 0727, 0728)."""
     n = y.size
     i = np.arange(n)
     lo = np.minimum(np.maximum(i - k // 2, 0), n - k)
     h = np.maximum(i - lo, lo + k - 1 - i).astype(np.float64)
-    r00, r01, r11, b0, b1 = (np.zeros(n) for _ in range(5))
+    cols = degree + 1
+    r = [[np.zeros(n) for _ in range(cols)] for _ in range(cols)]
+    b = [np.zeros(n) for _ in range(cols)]
     m = np.zeros(n, dtype=np.int64)
     for j in range(k):
         d = (lo + j - i).astype(np.float64)
@@ -2956,20 +2967,30 @@ def _lowess_fit(y: NDArray[np.float64], delta: NDArray[np.float64], k: int) -> N
         t = 1.0 - q * q * q
         w = delta[lo + j] * (t * t * t)
         m += w > 0
-        s = np.sqrt(w)
-        x0, x1, xb = s, s * d, s * y[lo + j]
+        row = [np.sqrt(w)]
+        for _ in range(degree):
+            row.append(row[-1] * d)
+        xb = row[0] * y[lo + j]
         # a row of weight 0 meets c = 1, s = 0 and changes nothing
-        r00, c, sn = _givens(r00, x0)
-        r01, x1 = c * r01 + sn * x1, c * x1 - sn * r01
-        b0, xb = c * b0 + sn * xb, c * xb - sn * b0
-        r11, c, sn = _givens(r11, x1)
-        b1 = c * b1 + sn * xb
+        for p in range(cols):
+            r[p][p], c, sn = _givens(r[p][p], row[p])
+            for u in range(p + 1, cols):
+                r[p][u], row[u] = c * r[p][u] + sn * row[u], c * row[u] - sn * r[p][u]
+            b[p], xb = c * b[p] + sn * xb, c * xb - sn * b[p]
+    # m samples with weight above 0 fix a polynomial of degree m - 1 at most; none leaves the
+    # sample itself
+    used = np.minimum(degree, m - 1)
+    fit = np.array(y, dtype=np.float64)
     with np.errstate(divide="ignore", invalid="ignore"):
-        a1 = b1 / r11
-        line = (b0 - r01 * a1) / r00
-        mean = b0 / r00
-    # one sample with weight above 0 fixes only a constant, none leaves the sample itself
-    return np.where(m >= 2, line, np.where(m == 1, mean, y))
+        for g in range(cols):
+            a = [np.zeros(n)] * (g + 1)
+            for p in range(g, -1, -1):
+                v = b[p]
+                for u in range(p + 1, g + 1):
+                    v = v - r[p][u] * a[u]
+                a[p] = v / r[p][p]
+            fit = np.where(used == g, a[0], fit)
+    return fit
 
 
 def _givens(

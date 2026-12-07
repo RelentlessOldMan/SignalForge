@@ -37,7 +37,31 @@ def round_weight(d):
     return Fr(round(d * 2**256), 2**256)
 
 
-def lowess(x, span, iterations=3):
+def solve(a, b):
+    # Gauss-Jordan in rationals: exact
+    n = len(b)
+    m = [row[:] + [v] for row, v in zip(a, b)]
+    for c in range(n):
+        p = next(r for r in range(c, n) if m[r][c] != 0)
+        m[c], m[p] = m[p], m[c]
+        for r in range(n):
+            if r != c and m[r][c] != 0:
+                f = m[r][c] / m[c][c]
+                m[r] = [u - f * v for u, v in zip(m[r], m[c])]
+    return [m[r][n] / m[r][r] for r in range(n)]
+
+
+def local_fit(ws, xs, i, degree):
+    # the weighted least-squares polynomial in the offset j - i, at offset 0: its constant term;
+    # m indices with weight above 0 fix a degree of m - 1 at most (ADRs 0727, 0728)
+    pts = [(j - i, w, xs[j]) for j, w in ws.items() if w != 0]
+    g = min(degree, len(pts) - 1)
+    a = [[sum(w * Fr(d) ** (p + q) for d, w, _ in pts) for q in range(g + 1)] for p in range(g + 1)]
+    b = [sum(w * Fr(d) ** p * v for d, w, v in pts) for p in range(g + 1)]
+    return solve(a, b)[0]
+
+
+def lowess(x, span, iterations=3, degree=1, general=False):
     x = [Fr(v) for v in x]
     n, k = len(x), span
     top = max(abs(v) for v in x)
@@ -53,6 +77,9 @@ def lowess(x, span, iterations=3):
             s0 = sum(w.values())
             if s0 == 0:
                 fit.append(x[i])
+                continue
+            if degree != 1 or general:
+                fit.append(local_fit(w, x, i, degree))
                 continue
             s1 = sum(w[j] * j for j in js)
             s2 = sum(w[j] * j * j for j in js)
@@ -80,12 +107,14 @@ assert lowess([0, 3, 0, 0], 3, 0) == [0, 3, 0, 0]
 cases = []
 
 
-def add(cid, x, span, why, iterations=None, tol=TOL):
+def add(cid, x, span, why, iterations=None, tol=TOL, degree=None):
     args = {"samples": [float(v) for v in x], "span": span}
     its = 3 if iterations is None else iterations
     if iterations is not None:
         args["iterations"] = iterations
-    y = lowess(x, span, its)
+    if degree is not None:
+        args["degree"] = degree
+    y = lowess(x, span, its, 1 if degree is None else degree)
     cases.append({"id": f"lowess.{cid}", "op": "lowess", "args": args,
                   "expected": [float(v) for v in y], "tol": tol, "source": why})
     return y
@@ -117,12 +146,33 @@ lone = add("lone_weighted_sample", [39.0, -57.0, 2.0, -3.0, -3.0, -3.0, -1.0, -1
 assert lone[0] == -3
 outliers = [-1.75, 1.5, 2.0, -1.25, 1.5, 32.5, 69.0, -54.25, -28.5, -1.5, 1.75, 2.0, -42.75]
 add("many_outliers", outliers, 5, "outliers zero most robustness weights (ADR 0727), exact", 1)
+# degree 1 by the general solve too, as a check of local_fit against the 2 x 2 form above
+for cid_x in (wavy, ramp, outliers):
+    assert lowess(cid_x, 5, 2) == lowess(cid_x, 5, 2, general=True), "degree 1 forms differ"
+assert [local_fit({0: Fr(1), 1: Fr(343, 512)}, [Fr(0), Fr(3)], 0, 0)] == [Fr(343, 285)]
+assert add("degree0_hand", [0.0, 3.0, 0.0, 0.0], 3, "degree 0, by hand: the weighted means "
+           "(343/285, 3, 0, 0) (ADR 0728)", 0, degree=0)[0] == Fr(343, 285)
+assert add("degree2_hand", [0.0, 0.0, 1.0, 0.0, 0.0], 5, "degree 2, by hand at 2: the parabola "
+           "through (-1, 0), (0, 1), (1, 0) gives 1 (ADR 0728), exact", 0, degree=2)[2] == 1
+parabola = [0.5 - 0.25 * j + 0.125 * j * j for j in range(12)]
+assert add("degree2_parabola", parabola, 6, "degree 2: a parabola comes back, the passes stop "
+           "early (ADR 0728)", degree=2) == parabola
+add("degree2_span3", [1.0, -2.0, 0.5, 4.0, -3.0], 3, "degree 2, span 3: at most two samples weigh, "
+    "so the line through them, the samples back (ADR 0728)", 0, degree=2)
+add("degree2_no_pass", wavy, 7, "degree 2, no robustness pass, exact", 0, degree=2)
+add("degree2_passes", wavy, 8, "degree 2, even span, 3 passes, exact", degree=2)
+add("degree2_outlier", ramp, 9, "degree 2: the outlier at 7 is down-weighted, exact", degree=2)
+add("degree2_outliers", outliers, 6, "degree 2, outliers zero most robustness weights, exact", 1,
+    degree=2)
+add("degree0_passes", wavy, 5, "degree 0, 2 passes, exact", 2, degree=0)
 add("zeros", [0.0, 0.0, 0.0], 3, "all zero: zeros")
 pos = [2.0, 3.5, 2.5, 4.0, 3.75, 5.0, 4.5, 6.0]
 add("huge_scale", [v * 2.0**1000 for v in pos], 5, "x near 2^1002: the fit scales exactly",
     tol={"abs": 0.0, "rel": 1e-10})
 add("tiny_scale", [v * 2.0**-1000 for v in pos], 5, "x near 2^-998: the fit scales exactly",
     tol={"abs": 0.0, "rel": 1e-10})
+add("degree2_huge", [v * 2.0**1000 for v in pos], 6, "degree 2, x near 2^1002: the fit scales "
+    "exactly", tol={"abs": 0.0, "rel": 1e-10}, degree=2)
 
 
 def err(cid, why, **args):
@@ -136,6 +186,8 @@ err("span_one", "span below 2", samples=[1.0, 2.0, 3.0], span=1)
 err("span_long", "span above N", samples=[1.0, 2.0, 3.0], span=4)
 err("iterations_negative", "iterations below 0", samples=[1.0, 2.0, 3.0], span=2, iterations=-1)
 err("nan", "a NaN sample", samples=[1.0, "nan", 3.0], span=2)
+err("degree_negative", "degree below 0", samples=[1.0, 2.0, 3.0], span=2, degree=-1)
+err("degree_three", "degree above 2", samples=[1.0, 2.0, 3.0], span=2, degree=3)
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "lowess",

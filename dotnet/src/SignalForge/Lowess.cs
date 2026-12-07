@@ -2,14 +2,16 @@ namespace SignalForge;
 
 public static partial class Dsp
 {
-    /// <summary>Cleveland's robust locally weighted line over windows of <paramref name="span"/> samples, with
-    /// <paramref name="iterations"/> bisquare robustness passes (conventions: LOWESS; ADR 0713).</summary>
+    /// <summary>Cleveland's robust locally weighted polynomial of <paramref name="degree"/> 0, 1 (LOWESS) or 2
+    /// (LOESS) over windows of <paramref name="span"/> samples, with <paramref name="iterations"/> bisquare
+    /// robustness passes (conventions: LOWESS; ADRs 0713, 0728).</summary>
     /// <param name="samples">Finite samples at 0, 1, …, at least 2.</param>
     /// <param name="span">The number of samples in each window, from 2 to the number of samples.</param>
     /// <param name="iterations">The number of robustness passes, at least 0.</param>
+    /// <param name="degree">The degree of the local polynomial: 0, 1 or 2.</param>
     /// <returns>The smoothed values, one per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static double[] Lowess(ReadOnlySpan<double> samples, int span, int iterations = 3)
+    public static double[] Lowess(ReadOnlySpan<double> samples, int span, int iterations = 3, int degree = 1)
     {
         int n = samples.Length, k = span;
         if (n < 2)
@@ -24,6 +26,8 @@ public static partial class Dsp
         if (k < 2 || k > n)
             throw new ArgumentOutOfRangeException(nameof(span), "span must be from 2 to the number of samples");
         ArgumentOutOfRangeException.ThrowIfNegative(iterations);
+        if (degree is < 0 or > 2)
+            throw new ArgumentOutOfRangeException(nameof(degree), "degree must be 0, 1 or 2");
         // at a power-of-2 scale near 1, so no sum can overflow; the result scales back exactly
         int e = peak > 0 ? Math.ILogB(peak) + 1 : 0;
         var y = new double[n];
@@ -40,7 +44,7 @@ public static partial class Dsp
         for (int step = 0; ; step++)
         {
             for (int i = 0; i < n; i++)
-                fit[i] = LowessFit(y, delta, k, i);
+                fit[i] = LowessFit(y, delta, k, degree, i);
             if (step == iterations)
                 break;
             var r = new double[n];
@@ -65,14 +69,18 @@ public static partial class Dsp
         return fit;
     }
 
-    // The window's weighted line at i, by Givens rotations of the rows sqrt(w)(1, d | y) taken in
-    // order (conventions: LOWESS; ADR 0727).
-    private static double LowessFit(double[] y, double[] delta, int k, int i)
+    // The window's weighted polynomial at i, by Givens rotations of the rows sqrt(w)(1, d, ..., d^degree | y)
+    // taken in order (conventions: LOWESS; ADRs 0727, 0728).
+    private static double LowessFit(double[] y, double[] delta, int k, int degree, int i)
     {
-        int n = y.Length;
+        int n = y.Length, cols = degree + 1;
         int lo = Math.Min(Math.Max(i - k / 2, 0), n - k);
         int h = Math.Max(i - lo, lo + k - 1 - i);
-        double r00 = 0, r01 = 0, r11 = 0, b0 = 0, b1 = 0;
+        Span<double> r = stackalloc double[9];
+        Span<double> b = stackalloc double[3];
+        Span<double> row = stackalloc double[3];
+        r.Clear();
+        b.Clear();
         int m = 0;
         for (int j = 0; j < k; j++)
         {
@@ -82,17 +90,32 @@ public static partial class Dsp
             double w = delta[lo + j] * (t * t * t);
             if (w > 0)
                 m++;
-            double s = Math.Sqrt(w);
-            double x1 = s * d, xb = s * y[lo + j];
+            row[0] = Math.Sqrt(w);
+            for (int p = 1; p < cols; p++)
+                row[p] = row[p - 1] * d;
+            double xb = row[0] * y[lo + j];
             // a row of weight 0 meets c = 1, s = 0 and changes nothing
-            (r00, double c, double sn) = Givens(r00, s);
-            (r01, x1) = (c * r01 + sn * x1, c * x1 - sn * r01);
-            (b0, xb) = (c * b0 + sn * xb, c * xb - sn * b0);
-            (r11, c, sn) = Givens(r11, x1);
-            b1 = c * b1 + sn * xb;
+            for (int p = 0; p < cols; p++)
+            {
+                (r[p * 3 + p], double c, double sn) = Givens(r[p * 3 + p], row[p]);
+                for (int u = p + 1; u < cols; u++)
+                    (r[p * 3 + u], row[u]) = (c * r[p * 3 + u] + sn * row[u], c * row[u] - sn * r[p * 3 + u]);
+                (b[p], xb) = (c * b[p] + sn * xb, c * xb - sn * b[p]);
+            }
         }
-        // one sample with weight above 0 fixes only a constant, none leaves the sample itself
-        return m >= 2 ? (b0 - r01 * (b1 / r11)) / r00 : m == 1 ? b0 / r00 : y[i];
+        // m samples with weight above 0 fix a polynomial of degree m - 1 at most; none leaves the sample itself
+        int used = Math.Min(degree, m - 1);
+        if (used < 0)
+            return y[i];
+        Span<double> a = stackalloc double[3];
+        for (int p = used; p >= 0; p--)
+        {
+            double v = b[p];
+            for (int u = p + 1; u <= used; u++)
+                v -= r[p * 3 + u] * a[u];
+            a[p] = v / r[p * 3 + p];
+        }
+        return a[0];
     }
 
     // hypot(a, b) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0.

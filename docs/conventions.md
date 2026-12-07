@@ -3929,22 +3929,23 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   neither term carries `λ`; the mean square is taken of `e/max|e|`. Rules: integer `1 ≤ order ≤ 6`;
   finite `smoothing > 0`; samples real, finite, more than `order`; all samples 0 give 0; a score
   beyond the largest double is `invalid_argument`. **(implemented)**
-- **LOWESS** (`lowess(samples, span, *, iterations=3)`, C# `Dsp.Lowess`,
-  [ADR 0713](adr/0713-lowess.md)): Cleveland's robust locally weighted line, the samples at
+- **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1)`, C# `Dsp.Lowess`,
+  [ADR 0713](adr/0713-lowess.md), [ADR 0728](adr/0728-loess-degree.md)): Cleveland's robust
+  locally weighted polynomial of `degree` 0, 1 or 2 (LOESS at 2), the samples at
   `x = 0, …, N − 1`. For each `i`, the window is the `k = span` indices from
   `l = min(max(i − ⌊k/2⌋, 0), N − k)`, so an even `k` reaches one further left; `h` is the larger
   of `i − l` and `l + k − 1 − i`. Each `j` in it has weight `w_j = δ_j (1 − (|j − i|/h)³)³`, `δ_j`
-  the robustness weight, 1 on the first pass. Where two or more `j` have `w_j > 0` the value is
-  the weighted least-squares line through them at `i`; where one has, it is that `x[j]`; where
-  none, `x[i]`. The line is solved by Givens rotations of the rows `√w_j (1, j − i | x[j])` in
-  order of `j`, never through a rounded weighted mean ([ADR 0727](adr/0727-lowess-lone-weight.md)).
-  Then `iterations` robustness passes: with the
+  the robustness weight, 1 on the first pass. Where `m` indices have `w_j > 0` the value is the
+  weighted least-squares polynomial of degree `min(degree, m − 1)` through them at `i`, and `x[i]`
+  where `m = 0`. It is solved by Givens rotations of the rows `√w_j (1, d, d² | x[j])`,
+  `d = j − i`, in order of `j`, never through a rounded weighted mean
+  ([ADR 0727](adr/0727-lowess-lone-weight.md)). Then `iterations` robustness passes: with the
   residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two for even
   `N`), `δ_j = (1 − u²)²` for `u = r_j/(6s)`, `|u| < 1`, else 0, and the fit is redone. When
   `6s ≤ 2^−36 max |x|` (the fit is exact up to rounding on half the samples) the passes stop
   early. Computed at a `2^−e` scale (`e` the `frexp` exponent of `max |x|`), so the result
   scales exactly with the samples. Rules: samples real, finite, at least 2; integer
-  `2 ≤ span ≤ N`; integer `iterations ≥ 0`. **(implemented)**
+  `2 ≤ span ≤ N`; integer `iterations ≥ 0`; integer `degree` 0, 1 or 2. **(implemented)**
 - **DC blocker** (`dc_blocker(samples, pole)`, C# `Dsp.DcBlocker`,
   [ADR 0236](adr/0236-dc-blocker.md)): `y[n] = (x[n] − x[n−1]) + p·y[n−1]`, `x[−1] = y[−1] = 0`
   (from rest; `H(z) = (1 − z⁻¹)/(1 − p z⁻¹)`). Finite `0 ≤ pole < 1`; samples finite, non-empty,

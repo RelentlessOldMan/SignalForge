@@ -50,6 +50,50 @@ def test_span_two_and_zero_passes() -> None:
     assert sf.lowess(x, 3, iterations=0).dtype == np.float64
 
 
+@pytest.mark.parametrize("span", [4, 7, 20])
+def test_a_parabola_comes_back_at_degree_two(span: int) -> None:
+    j = np.arange(20.0)
+    x = 0.5 - 0.25 * j + 0.125 * j * j
+    np.testing.assert_allclose(sf.lowess(x, span, degree=2), x, rtol=0, atol=1e-12)
+
+
+def test_degree_zero_is_the_weighted_mean() -> None:
+    # by hand: at 0 the window 0..2 has h = 2 and weights 1, (7/8)^3 = 343/512, 0 on (0, 3), so the
+    # mean is 3 (343/512)/(855/512) = 343/285; at 1 only index 1 weighs; at 2 and 3 only zeros do
+    y = sf.lowess([0.0, 3.0, 0.0, 0.0], 3, iterations=0, degree=0)
+    np.testing.assert_allclose(y, [343 / 285, 3.0, 0.0, 0.0], rtol=1e-15, atol=0)
+
+
+def test_degree_two_through_three_weighing_samples() -> None:
+    # at 2 the window 0..4 has h = 2, so only 1, 2 and 3 weigh and the parabola through
+    # (-1, 0), (0, 1), (1, 0) gives 1, where a line gives the weighted mean
+    # 1/(1 + 2 (343/512)) = 256/599
+    y = sf.lowess([0.0, 0.0, 1.0, 0.0, 0.0], 5, iterations=0, degree=2)
+    assert y[2] == pytest.approx(1.0, rel=1e-15)
+    assert sf.lowess([0.0, 0.0, 1.0, 0.0, 0.0], 5, iterations=0)[2] == pytest.approx(256 / 599)
+
+
+def test_degree_two_drops_to_the_line_where_two_samples_weigh() -> None:
+    # span 3: at an end two samples weigh, so the line through them gives the end sample;
+    # inside only the sample itself weighs
+    x = [1.0, -2.0, 0.5, 4.0, -3.0]
+    np.testing.assert_allclose(sf.lowess(x, 3, iterations=0, degree=2), x, rtol=1e-15, atol=0)
+
+
+@pytest.mark.parametrize("shift", [1000, -1000])
+def test_degree_two_scales_exactly(shift: int) -> None:
+    x = np.array([2.0, 3.5, 2.5, 4.0, 3.75, 5.0, 4.5, 6.0, 1.0, 2.25])
+    np.testing.assert_array_equal(
+        sf.lowess(np.ldexp(x, shift), 6, degree=2), np.ldexp(sf.lowess(x, 6, degree=2), shift)
+    )
+
+
+@pytest.mark.parametrize("degree", [-1, 3, 1.0, True])
+def test_bad_degree_raises(degree: Any) -> None:
+    with pytest.raises(ValueError):
+        sf.lowess([1.0, 2.0, 3.0], 2, degree=degree)
+
+
 @pytest.mark.parametrize(
     ("samples", "span", "iterations"),
     [

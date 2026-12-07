@@ -1197,7 +1197,7 @@ public static class Conformance
                 t => Dsp.WhittakerEilers(t.Item1, t.Item2, t.Item3)),
             "whittaker_eilers_cv" => Bind((Reals(a.Get("samples")), a.D("smoothing"), a.OptInt("order") ?? 2),
                 t => Dsp.WhittakerEilersCv(t.Item1, t.Item2, t.Item3)),
-            "lowess" => Bind((Reals(a.Get("samples")), a.I("span"), a.OptInt("iterations") ?? 3), t => Dsp.Lowess(t.Item1, t.Item2, t.Item3)),
+            "lowess" => Bind((Reals(a.Get("samples")), a.I("span"), a.OptInt("iterations") ?? 3, a.OptInt("degree") ?? 1), t => Dsp.Lowess(t.Item1, t.Item2, t.Item3, t.Item4)),
             "ca_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.D("pfa")), t => Dsp.CaCfar(t.Item1, t.Item2, t.Item3, t.Item4)),
             "ca_cfar_2d" => Bind((Rows(a.Get("power")), Pair(a.Get("guard")), Pair(a.Get("train")), a.D("pfa")), t => CfarRecord2D(Dsp.CaCfar2D(t.Item1, t.Item2, t.Item3, t.Item4))),
             "os_cfar" => Bind((Reals(a.Get("power")), a.I("guard"), a.I("train"), a.I("rank"), a.D("pfa")), t => Dsp.OsCfar(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),

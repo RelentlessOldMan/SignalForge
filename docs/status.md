@@ -85,8 +85,8 @@ Updated with every chunk of work. Dates are absolute.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
      weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723, 0724), and its
      leave-one-out cross-validation score (ADR 0726). Cross-validation with weights is not.
-   - LOWESS is built (ADR 0713), on uniform samples with an integer span. LOESS with a
-     quadratic local fit, or with an abscissa, is not.
+   - LOWESS and LOESS are built (ADRs 0713, 0727, 0728), local degree 0 to 2, on uniform
+     samples with an integer span. An abscissa is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
      metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. State levels
      by the histogram mode and mean are built (ADR 0717, ADR 0719). Pulse train metrics
@@ -5822,6 +5822,15 @@ Updated with every chunk of work. Dates are absolute.
   equivalent), 7 of 7 in C#.
   Python 15717 passed, 2 skipped; .NET 12612 passed; conformance 9211/9211 in both. Version
   2026.12.7.0.
+- 2026-12-07: LOESS (ADR 0728). `lowess` and C# `Dsp.Lowess` take `degree`, 0, 1 or 2, default
+  1: the same Givens solve with columns `1, d, d²`, the degree capped at one less than the count
+  of weighing samples. Degree 1 unchanged to the bit. Against exact fits: `8·10⁻¹⁵` of scale at
+  degree 2, `1.1·10⁻¹⁵` at 0. Limitation recorded, not fixed: where at most `degree + 1`
+  samples weigh, a weight crossing 0 moves the fit by a finite step, so a robustness argument
+  exactly ±1 that rounds inside changes the result. Tests first in both languages; 12 vectors
+  from the exact generator, two by hand. Mutants: 5 of 5 killed in each language.
+  Python 15741 passed, 2 skipped; .NET 12634 passed; conformance 9223/9223 in both. Version
+  2026.12.7.1.
 
 ## Not built
 

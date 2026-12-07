@@ -51,6 +51,63 @@ public class LowessTests
         Assert.Equal(-3.0, y[0], 1e-14);
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(7)]
+    [InlineData(20)]
+    public void AParabolaComesBackAtDegreeTwo(int span)
+    {
+        double[] x = [.. Enumerable.Range(0, 20).Select(j => 0.5 - 0.25 * j + 0.125 * j * j)];
+        double[] y = Dsp.Lowess(x, span, degree: 2);
+        for (int j = 0; j < x.Length; j++)
+            Assert.True(Math.Abs(y[j] - x[j]) <= 1e-12, $"{j}: {y[j]}");
+    }
+
+    [Fact]
+    public void DegreeZeroIsTheWeightedMean()
+    {
+        // by hand: at 0 the window 0..2 has h = 2 and weights 1, 343/512, 0 on (0, 3): 343/285
+        double[] y = Dsp.Lowess([0.0, 3.0, 0.0, 0.0], 3, 0, 0);
+        Assert.Equal(343.0 / 285.0, y[0], 1e-15);
+        Assert.Equal([3.0, 0.0, 0.0], y[1..]);
+    }
+
+    [Fact]
+    public void DegreeTwoThroughThreeWeighingSamples()
+    {
+        // at 2 only 1, 2 and 3 weigh: the parabola through (-1, 0), (0, 1), (1, 0) gives 1
+        Assert.Equal(1.0, Dsp.Lowess([0.0, 0.0, 1.0, 0.0, 0.0], 5, 0, 2)[2], 1e-15);
+        Assert.Equal(256.0 / 599.0, Dsp.Lowess([0.0, 0.0, 1.0, 0.0, 0.0], 5, 0)[2], 1e-15);
+    }
+
+    [Fact]
+    public void DegreeTwoDropsToTheLineWhereTwoSamplesWeigh()
+    {
+        double[] x = [1.0, -2.0, 0.5, 4.0, -3.0];
+        double[] y = Dsp.Lowess(x, 3, 0, 2);
+        for (int j = 0; j < x.Length; j++)
+            Assert.Equal(x[j], y[j], 1e-15);
+    }
+
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(-1000)]
+    public void DegreeTwoScalesExactly(int shift)
+    {
+        double[] x = [2.0, 3.5, 2.5, 4.0, 3.75, 5.0, 4.5, 6.0, 1.0, 2.25];
+        double[] scaled = Dsp.Lowess([.. x.Select(v => Math.ScaleB(v, shift))], 6, degree: 2);
+        Assert.Equal(Dsp.Lowess(x, 6, degree: 2).Select(v => Math.ScaleB(v, shift)), scaled);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void RejectsABadDegree(int degree)
+    {
+        var e = Assert.Throws<ArgumentOutOfRangeException>(() => Dsp.Lowess([1.0, 2.0, 3.0], 2, 3, degree));
+        Assert.Equal("degree", e.ParamName);
+    }
+
     [Fact]
     public void RejectsBadArguments()
     {
