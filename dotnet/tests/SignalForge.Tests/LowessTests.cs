@@ -108,6 +108,27 @@ public class LowessTests
         Assert.Equal("degree", e.ParamName);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void TheLargestDoubleComesBack(int degree)
+    {
+        // every fit of constant data is that constant; at ±M the rotations can round the scaled fit a few ulps either
+        // side, and past M is within rounding of M, not beyond the doubles (ADR 0732)
+        foreach (double v in new[] { double.MaxValue, -double.MaxValue })
+        {
+            for (int n = 2; n <= 12; n++)
+            {
+                for (int span = 2; span <= n; span++)
+                {
+                    foreach (int its in new[] { 0, 3 })
+                        Assert.All(Dsp.Lowess(Enumerable.Repeat(v, n).ToArray(), span, its, degree), y => Assert.Equal(v, y, 1e-14 * double.MaxValue));
+                }
+            }
+        }
+    }
+
     [Fact]
     public void AFitBeyondTheDoublesThrows()
     {

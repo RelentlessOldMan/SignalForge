@@ -21,8 +21,10 @@ This is safe without `hypot`'s scaling. The samples are scaled to below 1. Each 
 `2⁻¹⁵⁹`, by the same argument. So every nonzero `w` is above `2⁻²⁶⁵`. Every `|d|` is below
 `2³¹`, so a squared entry or a sum of them lies between `2⁻²⁶⁵` and about `2¹⁵⁵`: well inside the
 doubles. Cancelled residues can underflow when squared, but they are then negligible beside the
-diagonal entry they are added to. That entry is at least `√w` of the window's centre, or the
-window gives `x[i]`.
+diagonal entry they are added to. In the first column that entry is at least `√w` of the
+window's centre, or the window gives `x[i]`; in the `d` and `d²` columns, where the centre's row
+is 0, it comes from a second or third weighing row, about `√(min w)` or more (corrected by the
+review of ADRs 0728–0730; the conclusion holds).
 
 Blocking the windows of C# so that their latencies overlap was tried and gained 10%. It was not
 kept.
@@ -34,7 +36,9 @@ kept.
     to 6 times the weighted sums: the cost of three square roots and four divisions per row.
   - Python: 0.53 s, 6.7 s and 17.6 s at spans 10, 300 and 1000.
 - **Parity:** Python and C# now agree to the bit. That holds on 1486 random cases from the
-  review's probe, and on 900 more at degrees 0, 1 and 2 with outliers.
+  review's probe, and on 900 more at degrees 0, 1 and 2 with outliers. Only C# changed:
+  Python's results are the same to the bit as with `np.hypot` (review of ADRs 0728–0730, 2000
+  random cases).
 - **Accuracy:** against exact rational fits it is unchanged: `1.1·10⁻¹⁵` of scale at degree 0,
   `8·10⁻¹⁵` at degree 2. Every vector passes unchanged.
 - **Tests:** no new test. This changes speed and rounding, not behaviour. A mutant that scales

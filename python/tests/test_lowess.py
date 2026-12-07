@@ -115,6 +115,19 @@ def test_bad_arguments_raise(samples: list[Any], span: Any, iterations: Any) -> 
         sf.lowess(samples, span, iterations=iterations)
 
 
+@pytest.mark.parametrize("degree", [0, 1, 2])
+def test_the_largest_double_comes_back(degree: int) -> None:
+    # every fit of constant data is that constant; at +-M the rotations can round the scaled fit a
+    # few ulps either side, and past M is within rounding of M, not beyond the doubles (ADR 0732)
+    big = 1.7976931348623157e308
+    for sign in (1.0, -1.0):
+        for n in range(2, 13):
+            for span in range(2, n + 1):
+                for its in (0, 3):
+                    out = sf.lowess([sign * big] * n, span, iterations=its, degree=degree)
+                    assert np.all(np.abs(out - sign * big) <= 1e-14 * big), (n, span, its)
+
+
 def test_a_fit_beyond_the_doubles_raises() -> None:
     # the exact fit at 0 of (1, 1, -1, 1e308/M) times s*M, span 4, no pass, is 1.2395 s M, from the
     # exact generator: 0.9916 M at s = 0.8 comes back, 1.004 M at s = 0.81 raises

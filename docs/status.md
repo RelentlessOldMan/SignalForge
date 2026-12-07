@@ -4,20 +4,11 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0728–0730** (review of 2026-12-07; confirm each with a probe, test
-   first). Worst first:
-   - LOWESS raises where the exact fit is the largest double: `lowess([M]*7, 7,
-     iterations=0, degree=0)` rounds the scaled fit up to 3 ulps above `1 − 2⁻⁵³`, which
-     scales to infinity; 133 of 208 (N, span) at every degree, both languages. ADR 0729's
-     "a degree 0 fit never overflows" is wrong.
-   - ADR 0729's parity remark predates ADR 0730 (bit-identical since); ADR 0730's bound on
-     the `d` and `d²` diagonals rests on a second weighing row, not the centre; ADR 0730's
-     parity section: only C# changed.
-2. **Whittaker–Eilers after ADR 0731**: cross-validation (ADR 0726) still factors the formed
+1. **Whittaker–Eilers after ADR 0731**: cross-validation (ADR 0726) still factors the formed
    `I/λ + D_dD_dᵀ` (`1.5·10⁻³` at order 6, `n = 120`, `λ = 10¹²`); Takahashi's inverse from
    the seminormal `R` is not tried. Orders above 6 were refused on the formed matrix's error
    (ADR 0715); not re-measured with the seminormal solve.
-3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+2. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
@@ -25,7 +16,7 @@ Updated with every chunk of work. Dates are absolute.
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-4. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+3. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -59,7 +50,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-5. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+4. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -92,7 +83,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-6. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+5. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -5885,6 +5876,15 @@ Updated with every chunk of work. Dates are absolute.
   all failing in both languages before. Mutants: 6 of 6 killed in each language.
   Python 15747 passed, 2 skipped; .NET 12640 passed; conformance 9228/9228 in both. Version
   2026.12.7.5.
+- 2026-12-07: LOWESS at the largest double (ADR 0732), from the review of ADRs 0728–0730:
+  constant data `M` raised "the fit exceeds the largest double" in both languages, since the
+  rotations round the scaled fit up to 3 ulps past `1 − 2⁻⁵³`. A fit past `M` by at most
+  `2⁻⁴⁶` of it, within LOWESS's rounding, now returns `±M`; further past still raises. Tests
+  first in both languages (constant `±M`, N 2 to 12, every span, degrees 0 to 2), 2 vectors by
+  hand; the review's text corrections to ADRs 0729 and 0730 made. Mutants: 3 of 3 killed in
+  each language; 2000 random near-`M` cases bit-identical or raising together.
+  Python 15752 passed, 2 skipped; .NET 12645 passed; conformance 9230/9230 in both. Version
+  2026.12.7.6.
 
 ## Not built
 

@@ -174,6 +174,11 @@ add("tiny_scale", [v * 2.0**-1000 for v in pos], 5, "x near 2^-998: the fit scal
 big = 1.7976931348623157e308
 add("near_the_largest_double", [0.8 * big, 0.8 * big, -0.8 * big, 0.8e308], 4, "the fit at 0 is "
     "0.9916 times the largest double, exact (ADR 0729)", 0, tol={"abs": 0.0, "rel": 1e-10})
+add("largest_double", [big] * 7, 7, "constant data at the largest double: the fit is the data; "
+    "the rotations round it a few ulps past, which is within rounding (ADR 0732)", 0,
+    tol={"abs": 0.0, "rel": 1e-14}, degree=0)
+add("largest_double_negative", [-big] * 9, 5, "constant data at minus the largest double, "
+    "degree 2: the fit is the data (ADR 0732)", tol={"abs": 0.0, "rel": 1e-14}, degree=2)
 add("degree2_huge", [v * 2.0**1000 for v in pos], 6, "degree 2, x near 2^1002: the fit scales "
     "exactly", tol={"abs": 0.0, "rel": 1e-10}, degree=2)
 
