@@ -314,6 +314,50 @@ def test_a_fit_below_the_degree_where_few_positions_weigh(
     np.testing.assert_allclose(got, want, rtol=1e-15)
 
 
+@pytest.mark.parametrize(("degree", "want"), [(2, [1, -1, 0.5, 0.25]), (1, [0, 0, 0.5, 0.25])])
+def test_an_offset_that_underflows_is_not_the_own_position(degree: int, want: list[float]) -> None:
+    # at 0 and 5e-324 the weighing positions are (0, 5e-324, 4): v = 5e-324/8 underflows to 0,
+    # but three distinct positions weigh, so the exact parabola interpolates and the fit is the
+    # sample, not the mean of the two; the line, a least squares fit, is that mean (ADR 0738).
+    # Exact generator
+    got = sf.lowess([1, -1, 0.5, 0.25], 4, iterations=0, degree=degree, positions=[0, 5e-324, 4, 8])
+    np.testing.assert_allclose(got, want, rtol=1e-15)
+
+
+@pytest.mark.parametrize(
+    ("x", "p", "span", "iterations", "degree", "want"),
+    [
+        # at 0 the weighing positions are (0, 0, 5e-324, 4): three, so the parabola interpolates
+        # and the fit is the mean at 0, 2; four rows would make it least squares, where the
+        # underflowing v merges all three samples near 0
+        ([1, 3, -1, 0.5, 0.25], [0, 0, 5e-324, 4, 8], 5, 0, 2, [2, 2, -1, 0.5, 0.25]),
+        # 60 weighs 0 after a pass; the other samples at 1 still count, so at 1e-323 two positions
+        # weigh and the fit is their weighted mean, not the sample
+        (
+            [0, 60, -3, 3, -2, -2],
+            [1e-323, 1, 1, 1, 1, 3],
+            6,
+            2,
+            0,
+            [
+                -0.4028745967482742,
+                -0.45346912271282735,
+                -0.45346912271282735,
+                -0.45346912271282735,
+                -0.45346912271282735,
+                -1.2752385499710277,
+            ],
+        ),
+    ],
+)
+def test_each_distinct_position_counts_once(
+    x: list[float], p: list[float], span: int, iterations: int, degree: int, want: list[float]
+) -> None:
+    # (ADR 0738) Exact generator
+    got = sf.lowess(x, span, iterations=iterations, degree=degree, positions=p)
+    np.testing.assert_allclose(got, want, rtol=1e-15)
+
+
 def test_a_pivot_rounded_to_zero_drops_the_degree() -> None:
     # at 0 the weighing positions are (0, 1e-200, 2e-200, 0.5): four, so no interpolation; 1e-200
     # over 0.5 squares to 0 in the rotations, the degree 2 pivot is 0 and the fit is the line,

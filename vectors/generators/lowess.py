@@ -295,6 +295,18 @@ add("positions_rank_deficient", [1.0, 1.0, -60.0, 20.0, 2.0, 1.0, 3.0], 7, "afte
     "(ADR 0737)", iterations=2, degree=2, pos=[1, 3, 5, 5, 5, 6, 6])
 add("positions_none_weighs", [-1.0, 60.0, -2.0, -2.0, -1.0, 3.0], 4, "at 1 nothing weighs after "
     "the pass: the samples themselves (ADR 0737)", iterations=1, degree=0, pos=[1, 1, 2, 2, 3, 5])
+add("positions_offset_underflows", [1.0, -1.0, 0.5, 0.25], 4, "at 0 and 5e-324 three distinct "
+    "positions weigh, so the parabola interpolates and the fit is the sample, though 5e-324/8 "
+    "underflows (ADR 0738)", iterations=0, degree=2, pos=[0, 5e-324, 4, 8], tol={"abs": 0.0, "rel": 1e-15})
+add("positions_offset_underflows_line", [1.0, -1.0, 0.5, 0.25], 4, "the line at 0 and 5e-324: "
+    "three distinct positions weigh, a least squares fit, whose exact value is the mean of the "
+    "two (ADR 0738)", iterations=0, degree=1, pos=[0, 5e-324, 4, 8], tol={"abs": 1e-15, "rel": 1e-15})
+add("positions_tie_and_underflow", [1.0, 3.0, -1.0, 0.5, 0.25], 5, "at 0 three distinct positions "
+    "weigh in four rows: the parabola interpolates and the fit is the mean at 0 (ADR 0738)",
+    iterations=0, degree=2, pos=[0, 0, 5e-324, 4, 8], tol={"abs": 0.0, "rel": 1e-15})
+add("positions_weightless_first_of_a_tie", [0.0, 60.0, -3.0, 3.0, -2.0, -2.0], 6, "60 weighs 0 "
+    "after a pass and the rest of the tie at 1 still counts: at 1e-323 the weighted mean of two "
+    "positions (ADR 0738)", iterations=2, degree=0, pos=[1e-323, 1, 1, 1, 1, 3])
 add("positions_across_the_doubles_wide", [1.0, 4.0, 2.0, 5.0, 3.0], 5, "positions from -M to M "
     "in one window, whose width 2M is taken at half scale", iterations=0, pos=[-big, -0.5 * big, 0.0, 0.5 * big, big],
     tol={"abs": 0.0, "rel": 1e-14})

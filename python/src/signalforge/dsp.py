@@ -3202,12 +3202,13 @@ def _lowess_fit_at(
         s = np.where(_lowess_weight(delta, lo + j, d, safe_h) > 0, np.maximum(s, np.abs(d)), s)
     safe_s = np.where(s > 0, s, 1.0)
     every = np.arange(n)
-    value, ok, m, r0, b0 = _lowess_solve_at(y, delta, at, every, safe_h, safe_s, degree)
+    value, ok, m, distinct, r0, b0 = _lowess_solve_at(y, delta, at, every, safe_h, safe_s, degree)
     fit = np.where(ok & (m - 1 >= degree), value, np.nan)
     # with no more distinct weighing positions than coefficients the exact fit interpolates
     # them, so at the sample's own position it is the degree 0 fit there, which the rotations
-    # of every row lose as the positions close in (ADR 0735)
-    here = (m - 1 <= degree) & (r0 > 0)
+    # of every row lose as the positions close in (ADR 0735); positions, not v, which can
+    # underflow to 0 (ADR 0738)
+    here = (distinct - 1 <= degree) & (r0 > 0)
     fit = np.where(here, b0 / np.where(r0 > 0, r0, 1.0), fit)
     # m distinct weighing positions fix a degree of m - 1 at most, and a pivot rounded to 0 drops
     # the degree: the lower degrees, rarely needed, are fitted where they are
@@ -3262,12 +3263,13 @@ def _lowess_solve_at(
     NDArray[np.float64],
     NDArray[np.bool_],
     NDArray[np.int64],
+    NDArray[np.int64],
     NDArray[np.float64],
     NDArray[np.float64],
 ]:
     """The degree ``g`` fits at the samples ``idx``, columns ``(v, ..., v^g, 1)`` (ADR 0737),
-    whether every pivot is nonzero, the distinct ``v`` that weigh, and the rows at ``v = 0``
-    rotated alone, ``(r0, b0)``."""
+    whether every pivot is nonzero, the distinct ``v`` and the distinct positions that weigh,
+    and the rows at the sample's own position rotated alone, ``(r0, b0)`` (ADR 0738)."""
     pos, k, every_lo, every_half = at
     here_p, lo, half = pos[idx], every_lo[idx], every_half[idx]
     n = idx.size
@@ -3276,6 +3278,8 @@ def _lowess_solve_at(
     b = [np.zeros(n) for _ in range(cols)]
     m = np.zeros(n, dtype=np.int64)
     last = np.full(n, np.nan)
+    distinct = np.zeros(n, dtype=np.int64)
+    last_p = np.full(n, np.nan)
     r0 = np.zeros(n)
     b0 = np.zeros(n)
     for j in range(k):
@@ -3286,7 +3290,10 @@ def _lowess_solve_at(
         v = np.divide(d, safe_s, out=np.zeros_like(d), where=w > 0)
         m += (w > 0) & (v != last)
         last = np.where(w > 0, v, last)
-        here = np.where(v == 0, np.sqrt(w), 0.0)
+        p_j = pos[at_j]
+        distinct += (w > 0) & (p_j != last_p)
+        last_p = np.where(w > 0, p_j, last_p)
+        here = np.where(p_j == here_p, np.sqrt(w), 0.0)
         r0, c, sn = _givens(r0, here)
         b0 = c * b0 + sn * (here * y[at_j])
         root = np.sqrt(w)
@@ -3304,7 +3311,7 @@ def _lowess_solve_at(
     for p in range(cols):
         ok &= r[p][p] != 0
     value = b[g] / np.where(r[g][g] != 0, r[g][g], 1.0)
-    return value, ok, m, r0, b0
+    return value, ok, m, distinct, r0, b0
 
 
 def _givens(

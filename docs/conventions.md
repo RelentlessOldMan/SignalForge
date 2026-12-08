@@ -3955,9 +3955,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   ([ADR 0737](adr/0737-lowess-constant-column-last.md)), `v = d_j/s`, `s` the largest weighing
   `|d_j|`, `v = 0` where `w_j = 0`; `m` counts distinct weighing `v`. The fit is of degree `g`,
   the largest at most `degree` with `m − 1 ≥ g` and no pivot 0, each degree rotated afresh, and
-  `x[i]` where none is. Where `m − 1 ≤ degree` the fit is
-  the degree 0 fit of the rows with `v = 0` alone, rotated likewise, if they weigh
-  ([ADR 0735](adr/0735-lowess-interpolating-fit.md)). Then `iterations` robustness passes:
+  `x[i]` where none is. Where `q − 1 ≤ degree`, `q` the distinct weighing positions, the fit
+  is the degree 0 fit of the rows at `p[i]` alone, rotated likewise, if they weigh
+  ([ADR 0735](adr/0735-lowess-interpolating-fit.md)); positions, not `v`, which can underflow
+  to 0 ([ADR 0738](adr/0738-lowess-distinct-positions.md)). Then `iterations` robustness passes:
   with the residuals `r_j = x[j] − ŷ[j]` and `s` the median of `|r_j|` (the mean of the middle two
   for even `N`), `δ_j = (1 − u²)²` for `u = r_j/(6s)`, `|u| < 1`, else 0, and the fit is redone.
   When

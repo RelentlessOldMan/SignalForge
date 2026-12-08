@@ -6,17 +6,13 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
    reviewer, both languages bit-identical; confirm with a probe, test first). Worst first:
-   - An offset that underflows to 0 joins the sample's own position: positions
-     `[0, 5e-324, 4, 8]`, samples `[1, -1, 0.5, 0.25]`, span 4, degree 2 give `[0, 0, …]`
-     against the exact `[1, -1, …]`; `m` counts 2, and ADR 0735's rule averages the two.
    - Degree 2 whose curvature rests on a close cluster far from the sample (ADR 0737's
      limitation): after the passes a triple `6·10⁻¹⁵` apart, `0.23` from the sample, gives an
      exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
      it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
      may stay a documented limitation.
    - Test gaps (Python mutants that survive): half scale for every window (odd subnormal
-     positions `[0, 5e-324, 1e-323, 1.5e-323]` would kill it); `here` from `d` instead of `v`
-     (the underflow lead above); ADR 0734's `k·2^−52` as `2^−50`.
+     positions `[0, 5e-324, 1e-323, 1.5e-323]` would kill it); ADR 0734's `k·2^−52` as `2^−50`.
    - Docs: ADR 0735's speed "as before" against ADR 0733's 1.3 s at degree 2; the ADR 0733
      status entry's "18 vectors" are 15 and three bad arguments; the docstring, the C# summary
      and the conventions heading cite ADR 0733 but not 0734 or 0735;
@@ -5985,6 +5981,16 @@ Updated with every chunk of work. Dates are absolute.
   the pivot check equivalent; bit-identical on 1500 cases.
   Python 15880 passed, 2 skipped; .NET 12750 passed; conformance 9279/9279 in both. Version
   2026.12.7.14.
+- 2026-12-07: LOWESS at positions counts distinct positions for the interpolating fit
+  (ADR 0738), from the review of ADRs 0733–0735: an offset that underflowed to 0 joined the
+  sample's own position, so positions `[0, 5e-324, 4, 8]` at degree 2 gave the mean of the two
+  near samples, `0`, where the parabola interpolates and the exact fit is `1`. The rule now
+  counts weighing positions and fits the rows at `p[i]`; least-squares fits keep `m`. Random
+  cases with subnormal gaps: `3·10⁻¹⁵` from `0.5`; ADR 0737's runs unchanged; bit-identical on
+  1500 cases. Tests first in both languages; 4 vectors by the exact generator, two found by a
+  search that kills mutants; mutants 4 of 4 in each language.
+  Python 15888 passed, 2 skipped; .NET 12758 passed; conformance 9283/9283 in both. Version
+  2026.12.7.15.
 
 ## Not built
 
