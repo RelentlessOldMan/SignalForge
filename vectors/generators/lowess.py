@@ -281,7 +281,8 @@ cases.append({"id": "lowess.positions_pivot_rounded_to_zero", "op": "lowess",
               "expected": [float(v) for v in y], "tol": {"abs": 1e-15, "rel": 1e-15},
               "source": "exact generator at degree 1: four distinct weighing positions at 0, so no "
               "interpolation, and 1e-200 over 0.5 squares to 0, so the degree 2 pivot is 0 and the "
-              "fit is the line (ADR 0733); the exact parabola gives the samples"})
+              "fit is the line (ADR 0733); the exact parabola gives the samples, so this pins a "
+              "limitation, not the exact fit (ADR 0737)"})
 for cid, gap in (("positions_close_triple", 1e-16), ("positions_closer_triple", 1e-100)):
     add(cid, [0.0, 1.0, 0.0, 0.0, 0.0], 5, f"four distinct weighing positions, three {gap:g} "
         "apart: a least squares parabola whose coefficients grow as 1/gap, which back-substitution "

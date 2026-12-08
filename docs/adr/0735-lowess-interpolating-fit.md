@@ -42,7 +42,8 @@ robustness weight near 0 could still make a slight row there. Measured after: no
   between positions, and is as ill-conditioned as the positions make it. Below `g ≈ 10⁻¹⁵⁴`
   with four or more distinct positions the pivot still rounds to 0 and the fit is the line.
 - **Speed.** Python, `N = 10⁵`, span 31: 1.1 s at degree 1 and 1.45 s at degree 2 at positions,
-  as before.
+  against ADR 0733's 1.1 s and 1.3 s timed in an earlier session, not side by side (corrected
+  2026-12-07; it said "as before"). ADR 0737 timed it side by side.
 - **Parity.** Bit-identical on ADR 0733's 1500 random cases.
 - **Vectors.** `positions_close_pair` and `positions_slight_far_weight`, by the exact
   generator, both failing in both languages before; `positions_pivot_rounded_to_zero`, the

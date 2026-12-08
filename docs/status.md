@@ -11,10 +11,6 @@ Updated with every chunk of work. Dates are absolute.
      exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
      it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
      may stay a documented limitation.
-   - Docs: ADR 0735's speed "as before" against ADR 0733's 1.3 s at degree 2; the ADR 0733
-     status entry's "18 vectors" are 15 and three bad arguments; the docstring, the C# summary
-     and the conventions heading cite ADR 0733 but not 0734 or 0735;
-     `positions_pivot_rounded_to_zero` pins the degree 1 fit where degree 2 was asked.
    - Arguments: `[1, 0, nan]` is "finite" in Python and "nondecreasing" in C#; no vector for
      an infinite position, too many or none; C#'s test lacks the too-long and empty cases.
    - Speed, bit-identical (prototypes in both languages matched on 2812 and 600 random
@@ -5923,7 +5919,8 @@ Updated with every chunk of work. Dates are absolute.
   0. Against exact fits `8.6·10⁻¹⁶` of scale without passes, `5.7·10⁻¹⁵` with them; degree 2
   resting on three positions `g` apart loses about `4ε/g` (a limitation, in Next). Parity on
   1500 random cases found a weightless row's offset overflowing to NaN, fixed with tests first;
-  bit-identical since. 18 vectors by the exact generator; mutants: 8 of 9 killed in Python
+  bit-identical since. 15 vectors by the exact generator and 3 bad arguments (it said 18
+  vectors); mutants: 8 of 9 killed in Python
   and 9 of 10 in C#, the tie rule equivalent.
   Python 15804 passed, 2 skipped; .NET 12679 passed; conformance 9248/9248 in both. Version
   2026.12.7.8.
@@ -5998,6 +5995,13 @@ Updated with every chunk of work. Dates are absolute.
   Exact values from the generator; both mutants killed in both languages.
   Python 15893 passed, 2 skipped; .NET 12763 passed; conformance 9285/9285 in both. Version
   2026.12.7.16.
+- 2026-12-07: LOWESS doc fixes from the review of ADRs 0733–0735, no code change: ADR 0735's
+  speed "as before" against ADR 0733's 1.3 s at degree 2 corrected; the ADR 0733 entry's
+  "18 vectors" are 15 and 3 bad arguments; the docstring, the C# summary and the conventions
+  heading now cite ADRs 0733 to 0738; `positions_pivot_rounded_to_zero`'s source says it pins a
+  limitation, the line where the exact parabola gives the samples.
+  Python 15893 passed, 2 skipped; .NET 12763 passed; conformance 9285/9285 in both. Version
+  2026.12.7.17.
 
 ## Not built
 

@@ -16,7 +16,8 @@ public static partial class Dsp
 
     /// <summary>Cleveland's robust locally weighted polynomial of <paramref name="degree"/> 0, 1 (LOWESS) or 2
     /// (LOESS) over windows of <paramref name="span"/> samples at <paramref name="positions"/>, with
-    /// <paramref name="iterations"/> bisquare robustness passes (conventions: LOWESS; ADRs 0713, 0728, 0733).</summary>
+    /// <paramref name="iterations"/> bisquare robustness passes (conventions: LOWESS; ADRs 0713, 0728, 0733,
+    /// 0734, 0735, 0737, 0738).</summary>
     /// <param name="samples">Finite samples, at least 2.</param>
     /// <param name="positions">The samples' finite, nondecreasing positions, one per sample; ties allowed.</param>
     /// <param name="span">The number of samples in each window, from 2 to the number of samples.</param>

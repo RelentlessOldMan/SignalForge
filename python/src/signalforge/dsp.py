@@ -3054,7 +3054,7 @@ def lowess(
     """Cleveland's robust locally weighted polynomial of ``degree`` 0, 1 (LOWESS) or 2 (LOESS)
     over windows of ``span`` samples, with ``iterations`` bisquare robustness passes, the samples
     at 0, 1, ... or at nondecreasing ``positions`` (conventions: LOWESS; ADRs 0713, 0728,
-    0733)."""
+    0733, 0734, 0735, 0737, 0738)."""
     k = count(span, "span")
     passes = count(iterations, "iterations")
     g = count(degree, "degree")

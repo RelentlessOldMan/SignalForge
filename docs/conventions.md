@@ -3936,9 +3936,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   beyond the largest double is `invalid_argument`. **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1, positions=None)`, C#
   `Dsp.Lowess`, [ADR 0713](adr/0713-lowess.md), [ADR 0728](adr/0728-loess-degree.md),
-  [ADR 0733](adr/0733-lowess-positions.md)): Cleveland's robust locally weighted polynomial of
-  `degree` 0, 1 or 2 (LOESS at 2), the samples at `positions`, by default `0, …, N − 1`.
-  At the default, for each `i`, the window is the `k = span` indices from
+  [ADR 0733](adr/0733-lowess-positions.md) to
+  [ADR 0738](adr/0738-lowess-distinct-positions.md)): Cleveland's robust locally weighted
+  polynomial of `degree` 0, 1 or 2 (LOESS at 2), the samples at `positions`, by default
+  `0, …, N − 1`. At the default, for each `i`, the window is the `k = span` indices from
   `l = min(max(i − ⌊k/2⌋, 0), N − k)`, so an even `k` reaches one further left; `h` is the larger
   of `i − l` and `l + k − 1 − i`. Each `j` in it has weight `w_j = δ_j (1 − (|j − i|/h)³)³`, `δ_j`
   the robustness weight, 1 on the first pass. Where `m` indices have `w_j > 0` the value is the
