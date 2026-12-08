@@ -4,7 +4,14 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
+1. **Review leads, ADR 0736** (review of 2026-12-07, two angles; minor, worst first):
+   - Python `dsp.py`'s `wavelet must be a name` branch (a non-string wavelet) is reached by no
+     test or vector.
+   - C# `Idwt`'s `2 * half` overflows past `2^30` coefficients, an `OverflowException` from
+     the allocation rather than `ArgumentException` (not run; an 8 GB input).
+   - `dwt.haar_hand`'s source says "by hand", but the generator sums it in `decimal` like the
+     rest; still independent of the code.
+2. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
    reviewer, both languages bit-identical; confirm with a probe, test first). Worst first:
    - Degree 2 whose curvature rests on a close cluster far from the sample (ADR 0737's
      limitation): after the passes a triple `6·10⁻¹⁵` apart, `0.23` from the sample, gives an
@@ -13,7 +20,7 @@ Updated with every chunk of work. Dates are absolute.
      may stay a documented limitation.
    - Speed: the C# prototypes are all taken (2026-12-07). Caching offsets and weights across
      passes would cost `2kn` doubles; not tried.
-2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+3. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -21,7 +28,7 @@ Updated with every chunk of work. Dates are absolute.
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
    not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+4. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
@@ -29,7 +36,7 @@ Updated with every chunk of work. Dates are absolute.
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-4. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+5. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -63,7 +70,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-5. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+6. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -96,7 +103,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-6. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+7. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6052,6 +6059,17 @@ Updated with every chunk of work. Dates are absolute.
   1.27 BIG, the result 0.92 BIG, decimal at 40 digits) kills that mutant in both languages.
   Python 15919 passed, 2 skipped; .NET 12777 passed; conformance 9296/9296 in both. Version
   2026.12.7.23.
+- 2026-12-07: the DWT scales only where a sum could leave the doubles (ADR 0740, amending ADR
+  0736), from the review of ADR 0736: scaling every input by the largest magnitude's exponent
+  lost coefficients far above the subnormals beside a large sample (`dwt([1e308, 1e308, 1e-300,
+  1e-300], "haar")` gave `a₁ = 0` for `1.41·10⁻³⁰⁰`). Now `s = min(e, 0) + max(e − 1022, 0)`:
+  up to `[1, 2)` below 1, down by 1 from `2^1023` (partial sums are at most `Σ|h| = 1.673`
+  times the largest magnitude), else none. Tests first: three wide-range vectors with `abs`
+  tolerance 0 failed in Python before the fix; `db2_tiny` is now exact, which needs the
+  scale-up. Mutants: the old scaling, no scale-down, no scale-up and `min(e, −1)` killed in both
+  languages (Python 4 of 5, C# 3 of 3); a threshold of 1021 is equivalent (ADR 0740).
+  Python 15922 passed, 2 skipped; .NET 12780 passed; conformance 9299/9299 in both. Version
+  2026.12.7.24.
 
 ## Not built
 

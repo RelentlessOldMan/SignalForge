@@ -134,12 +134,15 @@ public static partial class Dsp
 
     private static int WaveletExponent(ReadOnlySpan<double> first, ReadOnlySpan<double> second)
     {
-        // the binary exponent of the largest magnitude, 0 if every value is 0
+        // the power of 2 to scale by: up to a largest magnitude in [1, 2) below 1, exact; down by 1
+        // from 2^1023, so every partial sum, at most sum |h| < 1.7 times it, fits; else 0, so no
+        // sample loses digits to a large one (ADR 0740)
         double top = 0;
         foreach (double v in first)
             top = Math.Max(top, Math.Abs(v));
         foreach (double v in second)
             top = Math.Max(top, Math.Abs(v));
-        return top > 0 ? Math.ILogB(top) : 0;
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        return Math.Min(e, 0) + Math.Max(e - 1022, 0);
     }
 }

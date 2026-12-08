@@ -1723,9 +1723,12 @@ def _wavelet_filters(wavelet: str) -> tuple[list[float], list[float]]:
 
 
 def _wavelet_exponent(*arrays: NDArray[np.float64]) -> int:
-    # the binary exponent of the largest magnitude, 0 if every value is 0
+    # the power of 2 to scale by: up to a largest magnitude in [1, 2) below 1, exact; down by 1
+    # from 2^1023, so every partial sum, at most sum |h| < 1.7 times it, fits; else 0, so no
+    # sample loses digits to a large one (ADR 0740)
     top = max(float(np.max(np.abs(a))) for a in arrays)
-    return math.frexp(top)[1] - 1 if top > 0 else 0
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    return min(e, 0) + max(e - 1022, 0)
 
 
 def dwt(samples: ArrayLike, wavelet: str) -> Dwt:

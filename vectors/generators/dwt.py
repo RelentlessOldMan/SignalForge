@@ -75,7 +75,15 @@ add("db2_partial_overflow", XBIG, "db2",
     "Daubechies 2 at the largest double: partial sums reach 1.13 BIG, every result fits",
     {"abs": 0.0, "rel": 1e-15})
 add("db2_tiny", [5e-324, -1.5e-323, 2.5e-323, 1e-323], "db2",
-    "Daubechies 2 of subnormals, each sum rounded to a subnormal", {"abs": 5e-324, "rel": 0.0})
+    "Daubechies 2 of subnormals: scaled up, each sum is rounded once to a subnormal, so exactly "
+    "the rounded decimal sum", {"abs": 0.0, "rel": 0.0})
+add("haar_wide_range", [1e308, 1e308, 1e-300, 1e-300], "haar",
+    "Haar of samples 1e308 and 1e-300: a_1 = 1.41e-300 is far above the subnormals and must not "
+    "be lost to the large samples' scale (review of ADR 0736); decimal at 40 digits",
+    {"abs": 0.0, "rel": 1e-15})
+add("db2_wide_range", [1e300, 0.0, 1e-20, 3e-20, -2e-20, 5e-21], "db2",
+    "Daubechies 2 with one sample 1e300 and the rest near 1e-20: each sum keeps its own digits; "
+    "decimal at 40 digits", {"abs": 0.0, "rel": 1e-15})
 add_inverse("haar_inverse", [3.0, -1.0], [1.0, 2.0], "haar",
             "Haar inverse by hand: x_2k = (a_k + d_k)/sqrt2, x_2k+1 = (a_k - d_k)/sqrt2")
 add_inverse("db2_inverse", X[:6], X[6:], "db2", "Daubechies 2 inverse, decimal at 40 digits")
@@ -84,6 +92,9 @@ add_inverse("db2_inverse_one", [0.6], [-1.7], "db2",
 add_inverse("db2_inverse_big", *forward(XBIG, "db2"), "db2",
             "Daubechies 2 inverse of db2_partial_overflow's coefficients, back to its samples "
             "near the largest double; every partial sum fits", {"abs": 0.0, "rel": 1e-15})
+add_inverse("haar_inverse_wide_range", [1e308, 1e-300], [0.0, 2e-300], "haar",
+            "Haar inverse with coefficients 1e308 and 1e-300: the small samples come back "
+            "(review of ADR 0736); decimal at 40 digits", {"abs": 0.0, "rel": 1e-15})
 add_inverse("db2_inverse_overflow", [BIG, -0.5 * BIG], [BIG, -0.5 * BIG], "db2",
             "Daubechies 2 inverse at the largest double: h0 a0 + g0 d0 is 1.27 BIG, past the "
             "doubles, and the result fits (0.92 BIG); decimal at 40 digits",

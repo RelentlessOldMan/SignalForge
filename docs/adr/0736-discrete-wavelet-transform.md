@@ -1,6 +1,7 @@
 # ADR 0736: Discrete wavelet transform, one level, periodic
 
-Status: accepted, 2026-12-07.
+Status: accepted, 2026-12-07. Amended by [ADR 0740](0740-dwt-scaling-only-where-needed.md),
+which scales only where a sum could leave the doubles.
 
 ## Context
 
