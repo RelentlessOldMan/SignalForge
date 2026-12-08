@@ -4,10 +4,8 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07):
-   - A run of gaps at either end ruins the score: samples 4..10 of 20 weighted, order 6,
-     `λ = 10¹⁰`, gives 0.0213 against the exact 0.00272 (confirmed); gaps in the middle are fine.
-     End gaps change no scored error, so trimming them is exact.
+1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07; end gaps done
+   in ADR 0750):
    - Weights over many decades lose far more than ADR 0746 says: `5.7·10⁻²` at order 4 over
      `10^±6`, a factor of 7 at order 6 over `10^±8`, though the problem is well-conditioned.
    - `w/λ` below about `10⁻³¹⁰` raises "singular in doubles" (`Ω_ii` overflows to NaN) where the
@@ -6144,6 +6142,14 @@ Updated with every chunk of work. Dates are absolute.
   3 new vectors, mutants 9 of 9.
   Python 16300 passed, 2 skipped; .NET 13046 passed; conformance 9430/9430 in both. Version
   2026.12.8.2.
+- 2026-12-08: weighted Whittaker–Eilers cross-validation drops the gaps at either end (ADR 0750),
+  from the review of ADR 0746: with weights 1 on samples 4 to 10 of 20, order 6, `λ = 10¹⁰`, the
+  score was 0.0213 for the exact 0.00272, and up to 8 times off elsewhere, because `R`'s rows over
+  the gaps lost the digits. Dropping end gaps is exact: the trend over them continues the
+  polynomial through its neighbours, and they add nothing to the score. Tests first, 3 vectors,
+  mutants 5 of 5.
+  Python 16307 passed, 2 skipped; .NET 13053 passed; conformance 9433/9433 in both. Version
+  2026.12.8.3.
 
 ## Not built
 

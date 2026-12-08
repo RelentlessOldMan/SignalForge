@@ -119,6 +119,10 @@ ones = [1.0] * 16
 for lam in (1e-12, 1e10):
     add(f"weights_one_order6_lam{lam:g}", noisy, lam, 6, "weights 1, order 6: h near 1 at small "
         "lam, a trend near a polynomial at large: exact leave-one-out refits", w=ones)
+for cid, lo, hi in (("both", 3, 12), ("start", 5, 16), ("end", 0, 9)):
+    add(f"end_gaps_{cid}", noisy, 1e10, 6, f"weights 1 on samples {lo} to {hi - 1} of 16, gaps "
+        "elsewhere, order 6: exact leave-one-out refits (ADR 0750)",
+        w=[1.0 if lo <= k < hi else 0.0 for k in range(16)])
 add("weighted_huge_scale", huge, 5.0, 2, "samples near 2^1000, weights and gaps: exact "
     "leave-one-out refits", tol={"abs": 0.0, "rel": 1e-10}, w=wts[:10])
 add("weighted_tiny_scale", tiny, 5.0, 2, "samples near 2^-1060, weights and gaps: exact "

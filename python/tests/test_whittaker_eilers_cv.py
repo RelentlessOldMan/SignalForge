@@ -173,6 +173,17 @@ def test_weighted_keeps_its_digits_at_order_six(lam: float) -> None:
     assert sf.whittaker_eilers_cv(x, lam, order=6, weights=w) == pytest.approx(want, rel=1e-11)
 
 
+@pytest.mark.parametrize(("lo", "hi"), [(4, 11), (0, 11), (4, 20), (9, 16)])
+def test_gaps_at_the_ends_keep_the_digits(lo: int, hi: int) -> None:
+    # gaps before the first weight above 0 and after the last change no scored error, so they
+    # are trimmed: left in, R's rows over them lost digits, 0.0213 for the exact 0.00272 at
+    # samples 4 to 10 of 20 (review of ADR 0746, ADR 0750)
+    x = [math.sin(k / 3) + 0.3 * math.cos(1.7 * k) for k in range(20)]
+    w = [1.0 if lo <= k < hi else 0.0 for k in range(20)]
+    want = exact_weighted_score(x, w, 1e10, 6)
+    assert sf.whittaker_eilers_cv(x, 1e10, order=6, weights=w) == pytest.approx(want, rel=1e-10)
+
+
 def test_a_gap_is_not_scored_and_its_sample_is_unused() -> None:
     x = np.random.default_rng(8).normal(size=12)
     w = np.ones(12)

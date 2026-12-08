@@ -128,6 +128,27 @@ public class WhittakerEilersCvTests
         Assert.Equal(b, Dsp.WhittakerEilersCv(x, 3.0, w, 2));
     }
 
+    [Theory]
+    [InlineData(4, 11)]
+    [InlineData(0, 11)]
+    [InlineData(4, 20)]
+    [InlineData(9, 16)]
+    public void GapsAtTheEndsKeepTheDigits(int lo, int hi)
+    {
+        // gaps before the first weight above 0 and after the last change no scored error, so the score is the
+        // trimmed samples' exactly; left in, R's rows over them lost digits, 0.0213 for the exact 0.00272 at samples
+        // 4 to 10 of 20 (review of ADR 0746, ADR 0750)
+        double[] x = new double[20], w = new double[20];
+        for (int k = 0; k < 20; k++)
+        {
+            bool kept = lo <= k && k < hi;
+            x[k] = kept ? Math.Sin(k / 3.0) + (0.3 * Math.Cos(1.7 * k)) : 1e6;
+            w[k] = kept ? 1.0 : 0.0;
+        }
+        double want = Dsp.WhittakerEilersCv(x.AsSpan(lo..hi), 1e10, w.AsSpan(lo..hi), 6);
+        Assert.Equal(want, Dsp.WhittakerEilersCv(x, 1e10, w, 6), want * 1e-10);
+    }
+
     [Fact]
     public void WeightedScalings()
     {

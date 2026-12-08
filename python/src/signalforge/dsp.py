@@ -3114,7 +3114,14 @@ def _weighted_loo(
 ) -> list[float]:
     """Each leave-one-out error ``(y - t)/(1 - h)`` of the weighted smoother, 0 at a gap: the
     recurrence loses digits away from ``R``'s last row, so the first half comes from the samples
-    reversed, the same smoother, its last rows there (ADR 0746)."""
+    reversed, the same smoother, its last rows there (ADR 0746). Gaps at either end are dropped
+    first: the trend over them continues the polynomial through its neighbours, so they change no
+    other error, and their rows of ``R`` lost digits (ADR 0750)."""
+    lo = next(i for i, v in enumerate(wt) if v > 0)
+    hi = max(i for i, v in enumerate(wt) if v > 0) + 1
+    if lo > 0 or hi < len(y):
+        inner = _weighted_loo(y[lo:hi], wt[lo:hi], lam, d, diff)
+        return [0.0] * lo + inner + [0.0] * (len(y) - hi)
     n = len(y)
     head = n // 2
     back = _weighted_loo_pass(y[::-1], wt[::-1], lam, d, diff)[::-1]

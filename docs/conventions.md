@@ -3939,7 +3939,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   samples with `w > 0`, each predicted by the weighted trend of the rest; `h_ii = s_i²Σ_ii`,
   `s_i = √(w_i/λ)`, `Σ = (RᵀR)⁻¹` within the band from the weighted QR's `R`, and each `e_i` by
   whichever of `(x − t)/(1 − h)` and `(Pt)_i/(s_i²(ΣP)_ii)`, `P = D_dᵀD_d`, cancels less. Weights
-  real, as long as the samples, finite, at least 0, more than `order` above 0. **(implemented)**
+  real, as long as the samples, finite, at least 0, more than `order` above 0. Gaps before the
+  first weight above 0 and after the last are dropped before solving, which is exact
+  ([ADR 0750](adr/0750-whittaker-eilers-cv-end-gaps.md)). **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1, positions=None)`, C#
   `Dsp.Lowess`, [ADR 0713](adr/0713-lowess.md), [ADR 0728](adr/0728-loess-degree.md),
   [ADR 0733](adr/0733-lowess-positions.md) to

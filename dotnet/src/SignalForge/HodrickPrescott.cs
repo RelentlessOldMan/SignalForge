@@ -413,9 +413,17 @@ public static partial class Dsp
 
     // each leave-one-out error (y − t)/(1 − h) of the weighted smoother, 0 at a gap: the recurrence loses digits away
     // from R's last row, so the first half comes from the samples reversed, the same smoother, its last rows there
-    // (ADR 0746)
+    // (ADR 0746); gaps at either end are dropped first: the trend over them continues the polynomial through its
+    // neighbours, so they change no other error, and their rows of R lost digits (ADR 0750)
     private static double[] WeightedLoo(double[] y, double[] weights, double smoothing, int d, double[] diff)
     {
+        int lo = Array.FindIndex(weights, v => v > 0), hi = Array.FindLastIndex(weights, v => v > 0) + 1;
+        if (lo > 0 || hi < y.Length)
+        {
+            var padded = new double[y.Length];
+            WeightedLoo(y.AsSpan(lo..hi).ToArray(), weights.AsSpan(lo..hi).ToArray(), smoothing, d, diff).CopyTo(padded, lo);
+            return padded;
+        }
         int n = y.Length, head = n / 2;
         double[] ry = [.. y], rw = [.. weights];
         Array.Reverse(ry);
