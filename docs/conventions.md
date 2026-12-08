@@ -3936,9 +3936,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   finite `smoothing > 0`; samples real, finite, more than `order`; all samples 0 give 0; a score
   beyond the largest double is `invalid_argument`. With `weights`
   ([ADR 0746](adr/0746-whittaker-eilers-weighted-cv.md)) the score is `√(Σ w e² / Σ w)` over the
-  samples with `w > 0`, each predicted by the weighted trend of the rest; `h_ii = s_i²Σ_ii`,
-  `s_i = √(w_i/λ)`, `Σ = (RᵀR)⁻¹` within the band from the weighted QR's `R`, and each `e_i` by
-  whichever of `(x − t)/(1 − h)` and `(Pt)_i/(s_i²(ΣP)_ii)`, `P = D_dᵀD_d`, cancels less. Weights
+  samples with `w > 0`, each predicted by the weighted trend of the rest, `e_i = x_i − t_i`, each
+  refit solved directly by Givens rotations: a forward and a backward sweep each leave a triangle
+  over the columns `[i, i + d)`, combined with the samples there after `i`
+  ([ADR 0753](adr/0753-whittaker-eilers-cv-direct-refits.md)). Weights
   real, as long as the samples, finite, at least 0, more than `order` above 0. Gaps before the
   first weight above 0 and after the last are dropped before solving, which is exact
   ([ADR 0750](adr/0750-whittaker-eilers-cv-end-gaps.md)), and a smoothing above `2⁶⁰⁰` times the

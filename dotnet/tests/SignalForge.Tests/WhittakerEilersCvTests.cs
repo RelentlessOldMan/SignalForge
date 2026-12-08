@@ -182,6 +182,24 @@ public class WhittakerEilersCvTests
         Assert.Equal(want, Dsp.WhittakerEilersCv(x, lam, Enumerable.Repeat(w, 5).ToArray(), 2), want * 1e-14);
     }
 
+    [Theory]
+    [InlineData(2, 6, 1e10, 2.361758465658604)]
+    [InlineData(4, 6, 1e6, 1.0418144140830017)]
+    [InlineData(4, 4, 1e10, 2.2951968734970887)]
+    [InlineData(4, 6, 1e10, 1.0418144140829548)]
+    [InlineData(3, 5, 1.0, 0.9147875909735)]
+    public void WeightsOverSixteenDecades(int heavy, int order, double lam, double want)
+    {
+        // every heavy-th weight 1e8, the rest 1e−8: the heavy samples' 1 − h cancelled and so did the other form, up to 5
+        // times off (review of ADR 0746); each refit is now solved directly (ADR 0753). Expected values from exact
+        // rational refits
+        double[] x = [0.3, -1.2, 0.8, 2.1, -0.4, 1.7, -2.2, 0.9, 0.1, -1.5, 1.1, -0.6, 0.5];
+        double[] w = new double[13];
+        for (int i = 0; i < 13; i++)
+            w[i] = i % heavy == 1 ? 1e8 : 1e-8;
+        Assert.Equal(want, Dsp.WhittakerEilersCv(x, lam, w, order), want * 1e-12);
+    }
+
     [Fact]
     public void WeightsNearTheLargestDouble()
     {

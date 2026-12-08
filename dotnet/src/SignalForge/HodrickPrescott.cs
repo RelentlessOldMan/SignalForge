@@ -216,12 +216,11 @@ public static partial class Dsp
         }
         if (weights is not null)
         {
-            // below w/λ = 2^−600 the trend is the weighted polynomial fit to far below rounding, and R's rows would lie
-            // too far apart for the recurrence (ADR 0751)
+            // below w/λ = 2^−600 the trend is the weighted polynomial fit to far below rounding (ADR 0751)
             double wmax = weights.Max();
             if (wmax < Math.ScaleB(smoothing, -600))
                 smoothing = Math.ScaleB(wmax, 600);
-            return RmsScore(WeightedLoo(y, weights, smoothing, d, diff), weights, e, nameof(samples));
+            return RmsScore(WeightedLoo(y, weights, smoothing, d), weights, e, nameof(samples));
         }
         // as WhittakerEilers: A = I/λ + D_d D_dᵀ for λ > 1, I + λD_d D_dᵀ for λ ≤ 1, the cycle x − t = c·D_dᵀA⁻¹D_d y
         // and 1 − h_ii = c·(D_dᵀA⁻¹D_d)_ii with c = 1 or λ, so c cancels from each leave-one-out error
@@ -309,17 +308,10 @@ public static partial class Dsp
     private static double Over(double p, double x, double rho) =>
         Math.Abs(x) >= Math.Abs(p) ? p * (x / rho) : p / rho * x;
 
-    // the least-squares solution of [S; D_d]t = [Sy; 0], S = √(W/λ), which is (W + λD_dᵀD_d)t = Wy, by Givens
-    // rotations into a banded R (ADR 0721)
-    private static double[] WeightedTrend(double[] y, double[] weights, double smoothing, int d) =>
-        WeightedQr(y, weights, smoothing, d).Trend;
-
-    // WeightedTrend's trend, with its R (r[c, q] = R[c, c + q]) and the diagonal of S, both times the same power of 2
-    // (ADRs 0721, 0746)
-    private static (double[] Trend, double[,] R, double[] S) WeightedQr(double[] y, double[] weights, double smoothing,
-        int d)
+    // the difference row and the diagonal of S = √(W/λ), both times the same power of 2 (ADRs 0721, 0724)
+    private static (double[] Diff, double[] S) WeightedRows(double[] weights, double smoothing, int d)
     {
-        int n = y.Length;
+        int n = weights.Length;
         var roots = new (double Root, int Exponent)[n];
         int top = int.MinValue;
         for (int j = 0; j < n; j++)
@@ -339,12 +331,23 @@ public static partial class Dsp
         var diff = new double[d + 1];
         for (int j = 0; j <= d; j++)
             diff[j] = Math.ScaleB(((d - j) % 2 == 0 ? 1 : -1) * Binomial(d, j), k);
+        var s = new double[n];
+        for (int j = 0; j < n; j++)
+            s[j] = weights[j] > 0 ? Math.ScaleB(roots[j].Root, roots[j].Exponent + k) : 0.0;
+        return (diff, s);
+    }
+
+    // the least-squares solution of [S; D_d]t = [Sy; 0], S = √(W/λ), which is (W + λD_dᵀD_d)t = Wy, by Givens
+    // rotations into a banded R (ADR 0721)
+    private static double[] WeightedTrend(double[] y, double[] weights, double smoothing, int d)
+    {
+        int n = y.Length;
+        var (diff, s) = WeightedRows(weights, smoothing, d);
         // r[c, q] = R[c, c + q]; a row of R is set by the first row to reach its column
         var r = new double[n, d + 1];
         var rr = new double[n];
         var filled = new bool[n];
         var u = new double[d + 1];
-        var roots2 = new double[n];
 
         void Rotate(double b, int c)
         {
@@ -399,13 +402,11 @@ public static partial class Dsp
                 diff.CopyTo(u, 0);
                 Rotate(0.0, j);
             }
-            if (weights[j] > 0)
+            if (s[j] > 0)
             {
-                double s = Math.ScaleB(roots[j].Root, roots[j].Exponent + k);
-                roots2[j] = s;
                 Array.Clear(u);
-                u[0] = s;
-                Rotate(s * y[j], j);
+                u[0] = s[j];
+                Rotate(s[j] * y[j], j);
             }
         }
         var t = new double[n];
@@ -418,111 +419,159 @@ public static partial class Dsp
                 v -= r[i, q] * t[i + q];
             t[i] = v / r[i, 0];
         }
-        return (t, r, roots2);
+        return t;
     }
 
-    // each leave-one-out error (y − t)/(1 − h) of the weighted smoother, 0 at a gap: the recurrence loses digits away
-    // from R's last row, so the first half comes from the samples reversed, the same smoother, its last rows there
-    // (ADR 0746); gaps at either end are dropped first: the trend over them continues the polynomial through its
-    // neighbours, so they change no other error, and their rows of R lost digits (ADR 0750)
-    private static double[] WeightedLoo(double[] y, double[] weights, double smoothing, int d, double[] diff)
+    // each leave-one-out error y_i − t_i of the weighted smoother, t the trend of the other samples, 0 at a gap
+    // (ADR 0753); gaps at either end are dropped first: the trend over them continues the polynomial through its
+    // neighbours, so they change no other error (ADR 0750)
+    private static double[] WeightedLoo(double[] y, double[] weights, double smoothing, int d)
     {
         int lo = Array.FindIndex(weights, v => v > 0), hi = Array.FindLastIndex(weights, v => v > 0) + 1;
         if (lo > 0 || hi < y.Length)
         {
             var padded = new double[y.Length];
-            WeightedLoo(y.AsSpan(lo..hi).ToArray(), weights.AsSpan(lo..hi).ToArray(), smoothing, d, diff).CopyTo(padded, lo);
+            WeightedLoo(y.AsSpan(lo..hi).ToArray(), weights.AsSpan(lo..hi).ToArray(), smoothing, d).CopyTo(padded, lo);
             return padded;
         }
-        int n = y.Length, head = n / 2;
-        double[] ry = [.. y], rw = [.. weights];
-        Array.Reverse(ry);
-        Array.Reverse(rw);
-        double[] back = WeightedLooPass(ry, rw, smoothing, d, diff);
-        double[] loo = WeightedLooPass(y, weights, smoothing, d, diff);
-        for (int i = 0; i < head; i++)
-            loo[i] = back[n - 1 - i];
+        // each refit is the least-squares solution of [S; D_d]t = [Sy; 0] without sample i's row; no row reaches both a
+        // column before i and one from i + d on, so Givens rotations eliminate the columns before i (forward, f) and
+        // those from i + d on (backward, b) apart, leaving each a triangle over the window of columns [i, i + d); those,
+        // with the samples inside the window after i, solve for t_i. Every step is a rotation, so each refit is solved
+        // stably, with no 1 − h to cancel (ADR 0753)
+        int n = y.Length;
+        var (diff, s) = WeightedRows(weights, smoothing, d);
+        var b = new List<double[]>[n];
+        var cur = new List<double[]>();
+        for (int i = n - 1; i >= 0; i--)
+        {
+            int width = Math.Min(d + 1, n - i);
+            var rows = new List<double[]>();
+            foreach (double[] row in cur)
+                rows.Add([0.0, .. row]);
+            if (width == d + 1)
+            {
+                if (s[i + d] > 0)
+                {
+                    var u = new double[d + 2];
+                    u[d] = s[i + d];
+                    u[d + 1] = s[i + d] * y[i + d];
+                    rows.Add(u);
+                }
+                rows.Add([.. diff, 0.0]);
+                // column i + d eliminated first: the rows' columns reversed, triangulated, the first row dropped and the
+                // columns put back
+                foreach (double[] row in rows)
+                    Array.Reverse(row, 0, d + 1);
+                double[][] tri = GivensTriangle(rows, width);
+                cur = [];
+                for (int q = 1; q <= d; q++)
+                {
+                    double[] row = tri[q].AsSpan(1).ToArray();
+                    Array.Reverse(row, 0, d);
+                    cur.Add(row);
+                }
+            }
+            else
+            {
+                cur = rows;
+            }
+            b[i] = cur;
+        }
+        var loo = new double[n];
+        var f = new List<double[]>();
+        for (int i = 0; i < n; i++)
+        {
+            int width = Math.Min(d, n - i);
+            if (s[i] > 0)
+            {
+                var rows = new List<double[]>(f);
+                rows.AddRange(b[i]);
+                for (int j = i + 1; j < i + width; j++)
+                {
+                    if (s[j] > 0)
+                    {
+                        var u = new double[width + 1];
+                        u[j - i] = s[j];
+                        u[width] = s[j] * y[j];
+                        rows.Add(u);
+                    }
+                }
+                double[][] tri = GivensTriangle(rows, width);
+                var sol = new double[width];
+                for (int c = width - 1; c >= 0; c--)
+                {
+                    if (tri[c][c] == 0)
+                        throw new ArgumentException("the weighted system is singular in doubles", nameof(weights));
+                    double v = tri[c][width];
+                    for (int q = c + 1; q < width; q++)
+                        v -= tri[c][q] * sol[q];
+                    sol[c] = v / tri[c][c];
+                }
+                loo[i] = y[i] - sol[0];
+            }
+            // f for i + 1: sample i's row and difference row i added, column i eliminated
+            width = Math.Min(d + 1, n - i);
+            var next = new List<double[]>();
+            foreach (double[] row in f)
+            {
+                var u = new double[width + 1];
+                Array.Copy(row, u, row.Length - 1);
+                u[width] = row[^1];
+                next.Add(u);
+            }
+            if (s[i] > 0)
+            {
+                var u = new double[width + 1];
+                u[0] = s[i];
+                u[width] = s[i] * y[i];
+                next.Add(u);
+            }
+            if (width == d + 1)
+                next.Add([.. diff, 0.0]);
+            double[][] fold = GivensTriangle(next, width);
+            f = [];
+            for (int q = 1; q < width; q++)
+                f.Add(fold[q].AsSpan(1).ToArray());
+        }
         return loo;
     }
 
-    // WeightedLoo's errors from one QR solve's R, best near its last row
-    private static double[] WeightedLooPass(double[] y, double[] weights, double smoothing, int d, double[] diff)
+    // the rows (width coefficients and a right-hand side each) rotated into an upper triangle of width rows, a row of
+    // zeros where a column has none (ADR 0753)
+    private static double[][] GivensTriangle(List<double[]> rows, int width)
     {
-        int n = y.Length, m = n - d;
-        var (t, r, s) = WeightedQr(y, weights, smoothing, d);
-        // with Σ = (RᵀR)⁻¹, Ω = diag(R)·Σ·diag(R) within the band, ob[i, q] = Ω[i, i + q], by Takahashi's recurrence
-        // RΣ = R⁻ᵀ from the last row up: Ω[i, j] = [i = j] − Σ over k > i of (R[i, k]/R[k, k])·Ω[k, j]; so no entry
-        // carries R's scale, which can be near 2⁹⁰⁰
-        var ob = new double[n, d + 1];
-        double At(int i, int j) => i <= j ? ob[i, j - i] : ob[j, i - j];
-        var ratio = new double[d];
-        for (int i = n - 1; i >= 0; i--)
+        var output = new double[width][];
+        foreach (double[] row in rows)
         {
-            int top = Math.Min(i + d, n - 1);
-            for (int k = i + 1; k <= top; k++)
-                ratio[k - i - 1] = r[i, k - i] / r[k, 0];
-            for (int j = top; j > i; j--)
+            double[] u = [.. row];
+            for (int c = 0; c < width; c++)
             {
-                double v = 0.0;
-                for (int k = i + 1; k <= top; k++)
-                    v -= ratio[k - i - 1] * At(k, j);
-                ob[i, j - i] = v;
-            }
-            double w = 1.0;
-            for (int k = i + 1; k <= top; k++)
-                w -= ratio[k - i - 1] * ob[i, k - i];
-            ob[i, 0] = w;
-        }
-        var loo = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            if (s[i] == 0)
-                continue;
-            // h = s_i²·Σ_ii, and s_i ≤ R_ii, so the ratio cannot overflow
-            double g = s[i] / r[i, 0];
-            double h = g * g * ob[i, 0];
-            double res = y[i] - t[i];
-            // the same error another way: with P = D_dᵀD_d, y − t = λ(Pt)_i/w_i and 1 − h = λ(ZP)_ii,
-            // Z = (W + λP)⁻¹, so e = (Pt)_i/(s_i²·(ΣP)_ii); it keeps the digits where h is near 1 and t near y
-            // (small λ), but cancels where t is near a polynomial (large λ), so each form's cancellation is measured
-            // and the smaller taken
-            double num = 0.0, size = 0.0, den = 0.0, dsize = 0.0;
-            for (int k = Math.Max(i - d, 0); k <= Math.Min(i + d, n - 1); k++)
-            {
-                double pk = 0.0;
-                for (int p = Math.Max(i, k) - d; p <= Math.Min(i, k); p++)
+                if (u[c] == 0)
+                    continue;
+                double[]? top = output[c];
+                if (top is null)
                 {
-                    if (p >= 0 && p < m)
-                        pk += diff[i - p] * diff[k - p];
+                    output[c] = u;
+                    break;
                 }
-                num += pk * t[k];
-                size += Math.Abs(pk * t[k]);
-                double v = At(i, k) * pk * (r[i, 0] / r[k, 0]);
-                den += v;
-                dsize += Math.Abs(v);
+                double a = top[c], g = u[c];
+                double m = Math.Max(Math.Abs(a), Math.Abs(g));
+                double ps = a / m, qs = g / m;
+                double rho = m * Math.Sqrt(ps * ps + qs * qs);
+                // as WeightedTrend: neither the cosine nor the sine is formed (ADR 0724)
+                for (int q = 0; q <= width; q++)
+                {
+                    double tq = top[q];
+                    top[q] = Over(a, tq, rho) + Over(g, u[q], rho);
+                    u[q] = Over(a, u[q], rho) - Over(g, tq, rho);
+                }
+                u[c] = 0.0;
             }
-            // each form's relative error over the rounding unit, about: infinite where it is lost
-            double lost;
-            if (h >= 1 || (res == 0 && y[i] != 0))
-            {
-                lost = double.PositiveInfinity;
-            }
-            else
-            {
-                lost = res != 0 ? (Math.Abs(y[i]) + Math.Abs(t[i])) / Math.Abs(res) : 0.0;
-                lost += 1.0 / (1.0 - h);
-            }
-            double plost = den == 0 || (num == 0 && size != 0)
-                ? double.PositiveInfinity
-                : (num != 0 ? size / Math.Abs(num) : 0.0) + (dsize / Math.Abs(den));
-            if (plost < lost)
-                loo[i] = num / (g * g * den);
-            else if (lost < double.PositiveInfinity)
-                loo[i] = res / (1.0 - h);
-            else
-                throw new ArgumentException("the weighted system is singular in doubles", nameof(weights));
         }
-        return loo;
+        for (int c = 0; c < width; c++)
+            output[c] ??= new double[width + 1];
+        return output;
     }
 
     // √(Σ w·loo²/Σ w)·2^e, each term from its factors' mantissas and exponents, so no sum overflows or underflows

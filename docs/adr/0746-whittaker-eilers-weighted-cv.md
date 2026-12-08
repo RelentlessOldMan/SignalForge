@@ -1,6 +1,8 @@
 # ADR 0746: Whittaker–Eilers cross-validation with weights
 
-Status: accepted, 2026-12-07. Amends [ADR 0726](0726-whittaker-eilers-cross-validation.md).
+Status: accepted, 2026-12-07. Amends [ADR 0726](0726-whittaker-eilers-cross-validation.md). Its
+leave-one-out errors are superseded by [ADR 0753](0753-whittaker-eilers-cv-direct-refits.md),
+which solves each refit directly.
 
 ## Context
 

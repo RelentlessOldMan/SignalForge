@@ -126,6 +126,12 @@ for cid, lo, hi in (("both", 3, 12), ("start", 5, 16), ("end", 0, 9)):
 for cid, w, lam in (("subnormal", 1e-310, 1.0), ("least", 5e-324, 1e300)):
     add(f"weights_far_below_smoothing_{cid}", [1.0, 2.0, 0.5, 3.0, 1.5], lam, 2, f"weights {w:g}, "
         f"lambda {lam:g}: exact leave-one-out refits (ADR 0751)", w=[w] * 5)
+spread = [0.3, -1.2, 0.8, 2.1, -0.4, 1.7, -2.2, 0.9, 0.1, -1.5, 1.1, -0.6, 0.5]
+for heavy, order, lam in ((2, 6, 1e10), (4, 6, 1e6), (4, 4, 1e10)):
+    add(f"weights_over_sixteen_decades_{heavy}_{order}", spread, lam, order, f"every {heavy}th "
+        f"weight 1e8, the rest 1e-8, lambda {lam:g}: the heavy samples' 1 - h cancels; exact "
+        "leave-one-out refits (ADR 0753)", tol={"abs": 0.0, "rel": 1e-12},
+        w=[1e8 if k % heavy == 1 else 1e-8 for k in range(13)])
 small = [round(rng.gauss(0, 1), 6) * 1e-160 for _ in range(10)]
 small[6] = 1.0
 add("mean_of_subnormal_terms", small, 1.0, 2, "samples near 1e-160 weighted 1 and one at 1 weighted "

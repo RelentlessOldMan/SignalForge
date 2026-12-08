@@ -5,15 +5,12 @@ Updated with every chunk of work. Dates are absolute.
 ## Next
 
 1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07; end gaps done
-   in ADR 0750, tiny `w/λ` in ADR 0751, the mean and `wmax = 1` in ADR 0752):
-   - Weights over many decades lose far more than ADR 0746 says: `5.7·10⁻²` at order 4 over
-     `10^±6`, a factor of 7 at order 6 over `10^±8`, though the problem is well-conditioned.
-   - Surviving mutants: the `res == 0` guard;
-     four error terms killed only by one hand vector.
+   in ADR 0750, tiny `w/λ` in ADR 0751, the mean and `wmax = 1` in ADR 0752; the spread of
+   weights, the surviving mutants and the cost note in ADR 0753):
    - Sweep the tests for `pytest.approx` on values below `10⁻¹²` without `abs=0`: its default
      absolute tolerance passes them vacuously (found in ADR 0752).
-   - The ADR's cost says one QR; each pass runs its own. Error precedence differs between the
-     languages when the order or smoothing and the weights are both bad.
+   - Error precedence differs between the languages when the order or smoothing and the weights
+     are both bad.
 2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
@@ -6164,6 +6161,15 @@ Updated with every chunk of work. Dates are absolute.
   10 (the survivor, a redundant zeroing, removed).
   Python 16363 passed, 2 skipped; .NET 13064 passed; conformance 9438/9438 in both. Version
   2026.12.8.5.
+- 2026-12-08: weighted Whittaker–Eilers cross-validation solves each refit directly (ADR 0753),
+  from the review of ADR 0746: with weights over many decades both of ADR 0746's error forms
+  cancelled, up to 5 times off (13 samples, every fourth weight `10⁸`, the rest `10⁻⁸`, order 6,
+  `λ = 10⁶`). Now forward and backward Givens sweeps leave triangles over each window, solved
+  with the samples inside it: worst `5·10⁻¹²` against exact refits over `10^±8` weights, no worse
+  anywhere measured; the recurrence, the second form and the reversed pass removed. `O(n d³)`:
+  order 6 about twice as slow. Tests first, 3 vectors, mutants 13 of 13.
+  Python 16377 passed, 2 skipped; .NET 13072 passed; conformance 9441/9441 in both. Version
+  2026.12.8.6.
 
 ## Not built
 

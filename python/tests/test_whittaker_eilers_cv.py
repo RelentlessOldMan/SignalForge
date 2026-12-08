@@ -201,6 +201,35 @@ def test_weights_far_below_the_smoothing(w: float, lam: float) -> None:
     assert got == pytest.approx(want, rel=1e-14)
 
 
+SPREAD_X = [0.3, -1.2, 0.8, 2.1, -0.4, 1.7, -2.2, 0.9, 0.1, -1.5, 1.1, -0.6, 0.5]
+
+
+@pytest.mark.parametrize(
+    ("heavy", "order", "lam"),
+    [(2, 6, 1e10), (4, 6, 1e6), (4, 4, 1e10), (4, 6, 1e10), (3, 5, 1.0)],
+)
+def test_weights_over_sixteen_decades(heavy: int, order: int, lam: float) -> None:
+    # every heavy-th weight 1e8, the rest 1e-8: the heavy samples' 1 - h cancelled and so did
+    # the other form, up to 5 times off (review of ADR 0746); each refit is now solved
+    # directly (ADR 0753)
+    w = [1e8 if i % heavy == 1 else 1e-8 for i in range(13)]
+    want = exact_weighted_score(SPREAD_X, w, lam, order)
+    got = sf.whittaker_eilers_cv(SPREAD_X, lam, order=order, weights=w)
+    assert got == pytest.approx(want, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_random_weights_over_many_decades(seed: int) -> None:
+    rng = np.random.default_rng(seed)
+    order = 1 + seed % 6
+    x = rng.normal(size=16).tolist()
+    w = (10.0 ** rng.uniform(-8, 8, 16)).tolist()
+    for lam in (1e-6, 1.0, 1e10):
+        want = exact_weighted_score(x, w, lam, order)
+        got = sf.whittaker_eilers_cv(x, lam, order=order, weights=w)
+        assert got == pytest.approx(want, rel=1e-11, abs=0)
+
+
 @pytest.mark.parametrize("seed", range(4))
 def test_a_mean_of_subnormal_terms_keeps_its_digits(seed: int) -> None:
     # one far sample weighted 1e-315, the rest near 1e-160 weighted 1: each term w e^2, over the

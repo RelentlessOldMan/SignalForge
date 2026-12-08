@@ -3054,12 +3054,12 @@ def whittaker_eilers_cv(
     y = np.ldexp(x, -e).tolist()
     diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
     if wt is not None:
-        # below w/lam = 2^-600 the trend is the weighted polynomial fit to far below rounding, and
-        # R's rows would lie too far apart for the recurrence (ADR 0751)
+        # below w/lam = 2^-600 the trend is the weighted polynomial fit to far below rounding
+        # (ADR 0751)
         wmax = max(wt)
         if wmax < math.ldexp(lam, -600):
             lam = math.ldexp(wmax, 600)
-        return _rms_score(_weighted_loo(y, wt, lam, d, diff), wt, e)
+        return _rms_score(_weighted_loo(y, wt, lam, d), wt, e)
     band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
     # as whittaker_eilers: A = I/lam + Dd Dd^T for lam > 1, I + lam Dd Dd^T for lam <= 1, the
     # cycle x - t = c Dd^T A^-1 Dd y and 1 - h_ii = c (Dd^T A^-1 Dd)_ii with c = 1 or lam, so c
@@ -3116,97 +3116,94 @@ def whittaker_eilers_cv(
     return score
 
 
-def _weighted_loo(
-    y: list[float], wt: list[float], lam: float, d: int, diff: list[float]
-) -> list[float]:
-    """Each leave-one-out error ``(y - t)/(1 - h)`` of the weighted smoother, 0 at a gap: the
-    recurrence loses digits away from ``R``'s last row, so the first half comes from the samples
-    reversed, the same smoother, its last rows there (ADR 0746). Gaps at either end are dropped
-    first: the trend over them continues the polynomial through its neighbours, so they change no
-    other error, and their rows of ``R`` lost digits (ADR 0750)."""
+def _weighted_loo(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:
+    """Each leave-one-out error ``y_i - t_i`` of the weighted smoother, ``t`` the trend of the
+    other samples, 0 at a gap (ADR 0753). Gaps at either end are dropped first: the trend over
+    them continues the polynomial through its neighbours, so they change no other error
+    (ADR 0750)."""
     lo = next(i for i, v in enumerate(wt) if v > 0)
     hi = max(i for i, v in enumerate(wt) if v > 0) + 1
     if lo > 0 or hi < len(y):
-        inner = _weighted_loo(y[lo:hi], wt[lo:hi], lam, d, diff)
+        inner = _weighted_loo(y[lo:hi], wt[lo:hi], lam, d)
         return [0.0] * lo + inner + [0.0] * (len(y) - hi)
+    # each refit is the least-squares solution of [S; Dd] t = [S y; 0] without sample i's row;
+    # no row reaches both a column before i and one from i + d on, so Givens rotations eliminate
+    # the columns before i (forward, f) and those from i + d on (backward, b) apart, leaving
+    # each a triangle over the window of columns [i, i + d); those, with the samples inside the
+    # window after i, solve for t_i. Every step is a rotation, so each refit is solved stably,
+    # with no 1 - h to cancel (ADR 0753)
     n = len(y)
-    head = n // 2
-    back = _weighted_loo_pass(y[::-1], wt[::-1], lam, d, diff)[::-1]
-    return back[:head] + _weighted_loo_pass(y, wt, lam, d, diff)[head:]
-
-
-def _weighted_loo_pass(
-    y: list[float], wt: list[float], lam: float, d: int, diff: list[float]
-) -> list[float]:
-    """``_weighted_loo``'s errors from one QR solve's ``R``, best near its last row."""
-    n = len(y)
-    t, r, s = _weighted_qr(y, wt, lam, d)
-    # with Sigma = (R^T R)^-1, Omega = diag(R) Sigma diag(R) within the band, ob[i][q] =
-    # Omega[i, i + q], by Takahashi's recurrence R Sigma = R^-T from the last row up:
-    # Omega[i, j] = [i = j] - sum over k > i of (R[i, k]/R[k, k]) Omega[k, j]; so no entry
-    # carries R's scale, which can be near 2^900
-    ob = [[0.0] * (d + 1) for _ in range(n)]
-
-    def oat(i: int, j: int) -> float:
-        return ob[i][j - i] if i <= j else ob[j][i - j]
-
+    diff, s = _weighted_rows(wt, lam, d)
+    b: list[list[list[float]]] = [[] for _ in range(n)]
+    cur: list[list[float]] = []
     for i in range(n - 1, -1, -1):
-        top = min(i + d, n - 1)
-        ratio = [r[i][k - i] / r[k][0] for k in range(i + 1, top + 1)]
-        for j in range(top, i, -1):
-            v = 0.0
-            for k in range(i + 1, top + 1):
-                v -= ratio[k - i - 1] * oat(k, j)
-            ob[i][j - i] = v
-        v = 1.0
-        for k in range(i + 1, top + 1):
-            v -= ratio[k - i - 1] * ob[i][k - i]
-        ob[i][0] = v
-    m = n - d
+        width = min(d + 1, n - i)
+        rows = [[0.0, *row] for row in cur]
+        if width == d + 1:
+            if s[i + d] > 0:
+                rows.append([0.0] * d + [s[i + d], s[i + d] * y[i + d]])
+            rows.append([*diff, 0.0])
+            # column i + d eliminated first: the rows' columns reversed, triangulated, the
+            # first row dropped and the columns put back
+            tri = _givens_triangle([[*row[-2::-1], row[-1]] for row in rows], width)
+            cur = [[*row[-2:0:-1], row[-1]] for row in tri[1:]]
+        else:
+            cur = rows
+        b[i] = cur
     loo = [0.0] * n
+    f: list[list[float]] = []
     for i in range(n):
-        if s[i] == 0:
-            continue
-        # h = s_i^2 Sigma_ii, and s_i <= R_ii, so the ratio cannot overflow
-        g = s[i] / r[i][0]
-        h = g * g * ob[i][0]
-        res = y[i] - t[i]
-        # the same error another way: with P = Dd^T Dd, y - t = lam (P t)_i / w_i and
-        # 1 - h = lam (Z P)_ii, Z = (W + lam P)^-1, so e = (P t)_i / (s_i^2 (Sigma P)_ii); it
-        # keeps the digits where h is near 1 and t near y (small lam), but cancels where t is
-        # near a polynomial (large lam), so each form's cancellation is measured and the
-        # smaller taken
-        num = 0.0
-        size = 0.0
-        den = 0.0
-        dsize = 0.0
-        for k in range(max(i - d, 0), min(i + d, n - 1) + 1):
-            pk = 0.0
-            for p in range(max(i, k) - d, min(i, k) + 1):
-                if 0 <= p < m:
-                    pk += diff[i - p] * diff[k - p]
-            num += pk * t[k]
-            size += abs(pk * t[k])
-            v = oat(i, k) * pk * (r[i][0] / r[k][0])
-            den += v
-            dsize += abs(v)
-        # each form's relative error over the rounding unit, about: inf where it is lost
-        if h >= 1 or (res == 0 and y[i] != 0):
-            lost = math.inf
-        else:
-            lost = (abs(y[i]) + abs(t[i])) / abs(res) if res else 0.0
-            lost += 1.0 / (1.0 - h)
-        if den == 0 or (num == 0 and size != 0):
-            plost = math.inf
-        else:
-            plost = (size / abs(num) if num else 0.0) + dsize / abs(den)
-        if plost < lost:
-            loo[i] = num / (g * g * den)
-        elif lost < math.inf:
-            loo[i] = res / (1.0 - h)
-        else:
-            raise ValueError("the weighted system is singular in doubles")
+        width = min(d, n - i)
+        if s[i] > 0:
+            rows = [*f, *b[i]]
+            for j in range(i + 1, i + width):
+                if s[j] > 0:
+                    rows.append(
+                        [0.0] * (j - i) + [s[j]] + [0.0] * (width - 1 - j + i) + [s[j] * y[j]]
+                    )
+            tri = _givens_triangle(rows, width)
+            sol = [0.0] * width
+            for c in range(width - 1, -1, -1):
+                if tri[c][c] == 0:
+                    raise ValueError("the weighted system is singular in doubles")
+                v = tri[c][-1]
+                for q in range(c + 1, width):
+                    v -= tri[c][q] * sol[q]
+                sol[c] = v / tri[c][c]
+            loo[i] = y[i] - sol[0]
+        # f for i + 1: sample i's row and difference row i added, column i eliminated
+        width = min(d + 1, n - i)
+        rows = [[*row[:-1], *[0.0] * (width - len(row) + 1), row[-1]] for row in f]
+        if s[i] > 0:
+            rows.append([s[i]] + [0.0] * (width - 1) + [s[i] * y[i]])
+        if width == d + 1:
+            rows.append([*diff, 0.0])
+        f = [row[1:] for row in _givens_triangle(rows, width)[1:]]
     return loo
+
+
+def _givens_triangle(rows: list[list[float]], width: int) -> list[list[float]]:
+    """The rows (``width`` coefficients and a right-hand side each) rotated into an upper
+    triangle of ``width`` rows, a row of zeros where a column has none (ADR 0753)."""
+    out: list[list[float] | None] = [None] * width
+    for row in rows:
+        u = list(row)
+        for c in range(width):
+            if u[c] == 0:
+                continue
+            top = out[c]
+            if top is None:
+                out[c] = u
+                break
+            a, g = top[c], u[c]
+            m = max(abs(a), abs(g))
+            ps, qs = a / m, g / m
+            rho = m * math.sqrt(ps * ps + qs * qs)
+            # as _weighted_trend: neither the cosine nor the sine is formed (ADR 0724)
+            out[c] = [_over(a, top[q], rho) + _over(g, u[q], rho) for q in range(width + 1)]
+            u = [_over(a, u[q], rho) - _over(g, top[q], rho) for q in range(width + 1)]
+            u[c] = 0.0
+    return [row if row is not None else [0.0] * (width + 1) for row in out]
 
 
 def _rms_score(loo: list[float], wt: list[float], e: int) -> float:
@@ -3256,18 +3253,9 @@ def _over(p: float, x: float, rho: float) -> float:
     return p * (x / rho) if abs(x) >= abs(p) else (p / rho) * x
 
 
-def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:
-    """The least-squares solution of ``[S; Dd] t = [S y; 0]``, ``S = sqrt(W/lam)``, which is
-    ``(W + lam Dd^T Dd) t = W y``, by Givens rotations into a banded ``R`` (ADR 0721)."""
-    return _weighted_qr(y, wt, lam, d)[0]
-
-
-def _weighted_qr(
-    y: list[float], wt: list[float], lam: float, d: int
-) -> tuple[list[float], list[list[float]], list[float]]:
-    """``_weighted_trend``'s trend, with its ``R`` (``r[c][q] = R[c, c + q]``) and the diagonal
-    of ``S``, both times the same power of 2 (ADRs 0721, 0746)."""
-    n = len(y)
+def _weighted_rows(wt: list[float], lam: float, d: int) -> tuple[list[float], list[float]]:
+    """The difference row and the diagonal of ``S = sqrt(W/lam)``, both times the same power of
+    2 (ADRs 0721, 0724)."""
     roots = [_sqrt_ratio(v, lam) if v > 0 else (0.0, 0) for v in wt]
     top = max(e for v, (_, e) in zip(wt, roots, strict=True) if v > 0)
     if top > 1000:
@@ -3278,6 +3266,14 @@ def _weighted_qr(
     k = max(0, 900 - max(top, 5))
     diff = [math.ldexp((-1) ** (d - j) * math.comb(d, j), k) for j in range(d + 1)]
     s = [math.ldexp(m, e + k) for m, e in roots]
+    return diff, s
+
+
+def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:
+    """The least-squares solution of ``[S; Dd] t = [S y; 0]``, ``S = sqrt(W/lam)``, which is
+    ``(W + lam Dd^T Dd) t = W y``, by Givens rotations into a banded ``R`` (ADR 0721)."""
+    n = len(y)
+    diff, s = _weighted_rows(wt, lam, d)
     # r[c][q] = R[c, c + q]; a row of R is set by the first row to reach its column
     r = [[0.0] * (d + 1) for _ in range(n)]
     rr = [0.0] * n
@@ -3327,7 +3323,7 @@ def _weighted_qr(
         for q in range(1, min(d, n - 1 - i) + 1):
             v -= r[i][q] * t[i + q]
         t[i] = v / r[i][0]
-    return t, r, s
+    return t
 
 
 def lowess(
