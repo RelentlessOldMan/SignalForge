@@ -3032,7 +3032,8 @@ def whittaker_eilers_cv(
     n = x.size
     if n <= d:
         raise ValueError("samples must be longer than order")
-    wt: list[float] | None = None
+    # unweighted is every weight 1
+    wt = [1.0] * n
     if weights is not None:
         wv = _vector(weights, "weights")
         if np.iscomplexobj(wv):
@@ -3052,68 +3053,10 @@ def whittaker_eilers_cv(
         return 0.0
     e = math.frexp(peak)[1]
     y = np.ldexp(x, -e).tolist()
-    diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
-    if wt is not None:
-        # below w/lam = 2^-600 the trend is the weighted polynomial fit to far below rounding
-        # (ADR 0751)
-        wmax = max(wt)
-        if wmax < math.ldexp(lam, -600):
-            lam = math.ldexp(wmax, 600)
-        return _rms_score(_weighted_loo(y, wt, lam, d), wt, e)
-    band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
-    # as whittaker_eilers: A = I/lam + Dd Dd^T for lam > 1, I + lam Dd Dd^T for lam <= 1, the
-    # cycle x - t = c Dd^T A^-1 Dd y and 1 - h_ii = c (Dd^T A^-1 Dd)_ii with c = 1 or lam, so c
-    # cancels from each leave-one-out error (Dd^T z)_i / (Dd^T Z Dd)_ii, Z = A^-1
-    a, b = (1.0, lam) if lam <= 1 else (1.0 / lam, 1.0)
-    m = n - d
-    dd, low = _band_ldl_factor([[a + band[0] * b, *(band[q] * b for q in range(1, d + 1))]] * m)
-    rhs = [0.0] * m
-    for i in range(m):
-        v = diff[0] * y[i]
-        for j in range(1, d + 1):
-            v += diff[j] * y[i + j]
-        rhs[i] = v
-    z = _band_ldl_apply(dd, low, rhs)
-    # Z within the band, zb[i][q] = Z[i, i + q], from the factors (Takahashi's recurrence,
-    # Z = D^-1 L^-1 + (I - L^T) Z), from the last row up
-    zb = [[0.0] * (d + 1) for _ in range(m)]
-
-    def zat(i: int, j: int) -> float:
-        return zb[i][j - i] if i <= j else zb[j][i - j]
-
-    for i in range(m - 1, -1, -1):
-        top = min(i + d, m - 1)
-        for j in range(top, i, -1):
-            v = 0.0
-            for k in range(i + 1, top + 1):
-                v -= low[k][k - i] * zat(k, j)
-            zb[i][j - i] = v
-        v = 1.0 / dd[i]
-        for k in range(i + 1, top + 1):
-            v -= low[k][k - i] * zb[i][k - i]
-        zb[i][0] = v
-    loo = [0.0] * n
-    for i in range(n):
-        # the rows p of Dd with column i: Dd[p, i] = diff[i - p]
-        lo, hi = max(i - d, 0), min(i, m - 1)
-        c = 0.0
-        q = 0.0
-        for p in range(lo, hi + 1):
-            c += diff[i - p] * z[p]
-            for r in range(lo, hi + 1):
-                q += diff[i - p] * diff[i - r] * zat(p, r)
-        loo[i] = c / q
-    big = max(abs(v) for v in loo)
-    if big == 0:
-        return 0.0
-    s = 0.0
-    for v in loo:
-        s += (v / big) ** 2
-    with np.errstate(over="ignore"):
-        score = float(np.ldexp(big * math.sqrt(s / n), e))
-    if not math.isfinite(score):
-        raise ValueError("the score exceeds the largest double")
-    return score
+    # each refit is solved directly, weighted or not: unweighted, 1 - h_ii cancels terms of Z's
+    # size, up to 1e-6 off at order 6; solved so, a smoothing far above the weights needs no
+    # lowering (ADR 0754, after ADR 0751)
+    return _rms_score(_weighted_loo(y, wt, lam, d), wt, e)
 
 
 def _weighted_loo(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:

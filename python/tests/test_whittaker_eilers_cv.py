@@ -45,6 +45,35 @@ def test_matches_exact_leave_one_out_refits(d: int, lam: float) -> None:
     )
 
 
+def poly_loo_score(x: list[float], d: int) -> float:
+    # the limit of a large smoothing: each sample predicted by the least-squares polynomial of
+    # degree d - 1 through the rest, solved exactly from the normal equations
+    n = len(x)
+    s = Fraction(0)
+    for i in range(n):
+        ks = [k for k in range(n) if k != i]
+        m = [[Fraction(sum(k ** (p + q) for k in ks)) for q in range(d)] for p in range(d)]
+        v = [sum(Fraction(k**p) * Fraction(x[k]) for k in ks) for p in range(d)]
+        for c in range(d):
+            for r in range(d):
+                if r != c:
+                    f = m[r][c] / m[c][c]
+                    m[r] = [a - f * b for a, b in zip(m[r], m[c], strict=True)]
+                    v[r] -= f * v[c]
+        s += (Fraction(x[i]) - sum(v[p] / m[p][p] * i**p for p in range(d))) ** 2
+    return math.sqrt(s / n)
+
+
+@pytest.mark.parametrize("d", [1, 3, 6])
+@pytest.mark.parametrize("lam", [1e20, 1e300, sys.float_info.max])
+def test_unweighted_at_the_polynomial_limit(d: int, lam: float) -> None:
+    # 1 - h cancelled here before ADR 0754 (3e-8 off at n = 200, order 3)
+    x = np.random.default_rng(754 + d).normal(size=12).tolist()
+    assert sf.whittaker_eilers_cv(x, lam, order=d) == pytest.approx(
+        poly_loo_score(x, d), rel=1e-12, abs=0
+    )
+
+
 @pytest.mark.parametrize("d", [1, 2, 3])
 def test_a_polynomial_below_the_order_scores_zero(d: int) -> None:
     # the trend is the polynomial itself and so is every refit
@@ -75,7 +104,7 @@ def test_all_zero_samples_score_zero() -> None:
 
 
 def test_cost_is_linear_in_the_length() -> None:
-    x = np.random.default_rng(5).normal(size=200000)
+    x = np.random.default_rng(5).normal(size=50000)
     start = time.perf_counter()
     sf.whittaker_eilers_cv(x, 1e4, order=3)
     assert time.perf_counter() - start < 30

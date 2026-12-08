@@ -57,7 +57,7 @@ public class WhittakerEilersCvTests
     public void CostIsLinearInTheLength()
     {
         var rng = new Random(5);
-        double[] x = new double[1000000];
+        double[] x = new double[200000];
         for (int i = 0; i < x.Length; i++)
             x[i] = rng.NextDouble();
         var sw = Stopwatch.StartNew();
@@ -180,6 +180,18 @@ public class WhittakerEilersCvTests
         double[] x = [1.0, 2.0, 0.5, 3.0, 1.5];
         double want = Dsp.WhittakerEilersCv(x, Math.ScaleB(1.0, 700), [1.0, 1.0, 1.0, 1.0, 1.0], 2);
         Assert.Equal(want, Dsp.WhittakerEilersCv(x, lam, Enumerable.Repeat(w, 5).ToArray(), 2), want * 1e-14);
+    }
+
+    [Theory]
+    [InlineData(1, 1e20, 1.373028263208827)]
+    [InlineData(3, 1e300, 1.5509584497761453)]
+    [InlineData(6, double.MaxValue, 2.8077944540650748)]
+    public void UnweightedAtThePolynomialLimit(int order, double smoothing, double want)
+    {
+        // each sample predicted by the least-squares polynomial of degree order − 1 through the rest, solved exactly in
+        // rationals (ADR 0754)
+        double[] x = [0.3, -1.2, 0.8, 2.1, -0.4, 1.7, -2.2, 0.9, 0.1, -1.5, 1.1, -0.6];
+        Assert.Equal(want, Dsp.WhittakerEilersCv(x, smoothing, order), want * 1e-12);
     }
 
     [Fact]

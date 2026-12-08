@@ -40,15 +40,18 @@ def refit(x, lam, d, left, wts=None):
             for j, b in row.items():
                 m[k + i][k + j] += lam * a * b
     b = [w[i] * Fr(x[i]) for i in range(n)]
+    # the matrix is banded, d on each side of the diagonal, and elimination keeps the band
     for col in range(n):
-        for r in range(col + 1, n):
+        top = min(n, col + d + 1)
+        for r in range(col + 1, top):
             f = m[r][col] / m[col][col]
             if f:
-                m[r] = [p - f * q for p, q in zip(m[r], m[col])]
+                for j in range(col, top):
+                    m[r][j] -= f * m[col][j]
                 b[r] -= f * b[col]
     t = [Fr(0)] * n
     for i in range(n - 1, -1, -1):
-        t[i] = (b[i] - sum(m[i][j] * t[j] for j in range(i + 1, n))) / m[i][i]
+        t[i] = (b[i] - sum(m[i][j] * t[j] for j in range(i + 1, min(n, i + d + 1)))) / m[i][i]
     return t[left]
 
 
@@ -83,9 +86,8 @@ rng = random.Random(726)
 noisy = [round(math.sin(k / 3) + rng.uniform(-0.5, 0.5), 6) for k in range(16)]
 for d in range(1, 7):
     for lam in (1e-3, 1.0, 50.0, 1e6):
-        tol = TOL if d <= 4 or lam < 1e6 else {"abs": 1e-12, "rel": 1e-8}
         add(f"order{d}_lam{lam:g}", noisy, lam, d, "16 noisy samples of sin(k/3): exact "
-            "leave-one-out refits", tol)
+            "leave-one-out refits")
 add("minimal_length", [0.5, -1.0, 2.0, 0.25], 3.0, 3, "n = d + 1, each refit through 3 samples: "
     "exact leave-one-out refits")
 add("line_order2", [0.5 * k - 2.0 for k in range(10)], 40.0, 2, "a line, kept by every refit of "
@@ -150,6 +152,14 @@ add("weighted_tiny_scale", tiny, 5.0, 2, "samples near 2^-1060, weights and gaps
     "leave-one-out refits", tol={"abs": 0.0, "rel": 1e-10}, w=wts[:10])
 add("weighted_zeros", [0.0] * 5, 3.0, 2, "all samples 0: score 0", tol={"abs": 0.0, "rel": 0.0},
     w=[1.0, 0.0, 2.0, 1.0, 1.0])
+
+# unweighted, solved directly (ADR 0754): 1 - h cancels terms of Z's size
+rng40 = random.Random(754)
+noisy40 = [round(math.sin(k / 3) + rng40.uniform(-0.5, 0.5), 6) for k in range(40)]
+for n, d, lam in ((40, 6, 1e12), (30, 5, 1e10), (40, 3, 1e20)):
+    add(f"n{n}_order{d}_lam{lam:g}", noisy40[:n], lam, d, f"{n} noisy samples of sin(k/3), "
+        f"lambda {lam:g}: 1 - h cancels; exact leave-one-out refits (ADR 0754)",
+        tol={"abs": 0.0, "rel": 1e-12})
 
 
 def err(cid, why, **args):

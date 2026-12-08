@@ -3930,9 +3930,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `Dsp.WhittakerEilersCv`, [ADR 0726](adr/0726-whittaker-eilers-cross-validation.md)): the
   leave-one-out score `√(mean(e²))`, `e[i] = (x[i] − t[i])/(1 − h_ii)`, `t` the unweighted
   Whittaker–Eilers trend and `h_ii` the diagonal of `(I + λD_dᵀD_d)⁻¹`; `e[i]` is `x[i]` minus the
-  trend at `i` fitted without sample `i`. Computed as `(D_dᵀz)_i / (D_dᵀZD_d)_ii` with `z = A⁻¹D_dy`
-  and `Z = A⁻¹` within the band (Takahashi's recurrence), `A` the smoother's banded matrix, so
-  neither term carries `λ`; the mean square is taken of `e/max|e|`. Rules: integer `1 ≤ order ≤ 6`;
+  trend at `i` fitted without sample `i`. Computed as the weighted score below with every weight 1:
+  each refit is solved directly, as `1 − h_ii` cancels terms of `(I + λD_dᵀD_d)⁻¹`'s size
+  ([ADR 0754](adr/0754-whittaker-eilers-cv-unweighted-direct.md)). Rules: integer `1 ≤ order ≤ 6`;
   finite `smoothing > 0`; samples real, finite, more than `order`; all samples 0 give 0; a score
   beyond the largest double is `invalid_argument`. With `weights`
   ([ADR 0746](adr/0746-whittaker-eilers-weighted-cv.md)) the score is `√(Σ w e² / Σ w)` over the
@@ -3942,9 +3942,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   ([ADR 0753](adr/0753-whittaker-eilers-cv-direct-refits.md)). Weights
   real, as long as the samples, finite, at least 0, more than `order` above 0. Gaps before the
   first weight above 0 and after the last are dropped before solving, which is exact
-  ([ADR 0750](adr/0750-whittaker-eilers-cv-end-gaps.md)), and a smoothing above `2⁶⁰⁰` times the
-  largest weight is lowered to it, which changes the score far below rounding
-  ([ADR 0751](adr/0751-whittaker-eilers-cv-smoothing-floor.md)). The samples' power of 2 comes
+  ([ADR 0750](adr/0750-whittaker-eilers-cv-end-gaps.md)); a smoothing far above the weights is
+  solved as given, with no lowering (ADR 0754, after
+  [ADR 0751](adr/0751-whittaker-eilers-cv-smoothing-floor.md)). The samples' power of 2 comes
   from those with `w > 0`, and each term `w e²` is summed from its mantissas and exponents, so no
   term underflows ([ADR 0752](adr/0752-whittaker-eilers-cv-weighted-mean.md)). **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1, positions=None)`, C#

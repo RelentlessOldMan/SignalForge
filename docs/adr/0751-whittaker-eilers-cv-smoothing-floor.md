@@ -1,6 +1,8 @@
 # ADR 0751: Weighted cross-validation lowers a smoothing far above the weights
 
 Status: accepted, 2026-12-08. Amends [ADR 0746](0746-whittaker-eilers-weighted-cv.md).
+Superseded by [ADR 0754](0754-whittaker-eilers-cv-unweighted-direct.md): with each refit solved
+directly (ADR 0753) the lowering changed nothing, and it was removed.
 
 ## Context
 

@@ -4,15 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
-   cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
-   (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
-   seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
-   at `n = 60`, order 3, `λ = 10¹⁴`; `4.5·10⁻⁶` against `7·10⁻⁶` at order 6, `λ = 10¹²`), and
-   `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
-   kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
-   not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+1. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -45,7 +37,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6180,6 +6172,19 @@ Updated with every chunk of work. Dates are absolute.
   mutants 3 of 3. No change to any result.
   Python 16379 passed, 2 skipped; .NET 13073 passed; conformance 9441/9441 in both. Version
   2026.12.8.8.
+- 2026-12-08: unweighted Whittaker–Eilers cross-validation solves each refit directly (ADR 0754),
+  the top of Next: the score is the weighted one with every weight 1, solved as in ADR 0753, as
+  `1 − h_ii` from Takahashi's recurrence cancelled terms of `Z`'s size. Against exact rationals:
+  `1.1·10⁻⁶` to `3.6·10⁻¹³` at n = 60, order 6, `λ = 10¹²`; `2.9·10⁻⁸` to `1.7·10⁻¹³` at the
+  polynomial limit, n = 200, order 3. The recurrence is gone from both languages, and so is ADR
+  0751's lowering of the smoothing: its mutants survived, and over 450 extreme settings it
+  changed nothing beyond `2·10⁻¹³`. 3 vectors (the old code fails two in both languages);
+  polynomial-limit tests in both against exact fits; the vectors' loosened tolerance at orders
+  5 and 6 is back to the default; the generator's exact solve keeps to the band. Cost `O(n d³)`:
+  order 6 on 10000 samples takes 4.5 s in Python (0.27 s before). Mutants 2 of 2 killed, 2 of 2
+  survivors removed as dead code.
+  Python 16391 passed, 2 skipped; .NET 13079 passed; conformance 9444/9444 in both. Version
+  2026.12.8.9.
 
 ## Not built
 

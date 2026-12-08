@@ -1,6 +1,7 @@
 # ADR 0726: Whittaker–Eilers leave-one-out cross-validation
 
-Status: accepted, 2026-12-03.
+Status: accepted, 2026-12-03. Its computation, from `1 − h`, is superseded by
+[ADR 0754](0754-whittaker-eilers-cv-unweighted-direct.md); the score is unchanged.
 
 ## Context
 

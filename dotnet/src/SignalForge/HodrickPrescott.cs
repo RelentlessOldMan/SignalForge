@@ -212,85 +212,11 @@ public static partial class Dsp
         var y = new double[n];
         for (int i = 0; i < n; i++)
             y[i] = Math.ScaleB(samples[i], -e);
-        var diff = new double[d + 1];
-        var band = new double[d + 1];
-        for (int j = 0; j <= d; j++)
-        {
-            diff[j] = ((d - j) % 2 == 0 ? 1 : -1) * Binomial(d, j);
-            band[j] = (j % 2 == 0 ? 1 : -1) * Binomial(2 * d, d + j);
-        }
-        if (weights is not null)
-        {
-            // below w/λ = 2^−600 the trend is the weighted polynomial fit to far below rounding (ADR 0751)
-            double wmax = weights.Max();
-            if (wmax < Math.ScaleB(smoothing, -600))
-                smoothing = Math.ScaleB(wmax, 600);
-            return RmsScore(WeightedLoo(y, weights, smoothing, d), weights, e, nameof(samples));
-        }
-        // as WhittakerEilers: A = I/λ + D_d D_dᵀ for λ > 1, I + λD_d D_dᵀ for λ ≤ 1, the cycle x − t = c·D_dᵀA⁻¹D_d y
-        // and 1 − h_ii = c·(D_dᵀA⁻¹D_d)_ii with c = 1 or λ, so c cancels from each leave-one-out error
-        // (D_dᵀz)_i / (D_dᵀZ D_d)_ii, Z = A⁻¹
-        double a = smoothing <= 1 ? 1.0 : 1.0 / smoothing;
-        double b = smoothing <= 1 ? smoothing : 1.0;
-        int m = n - d;
-        var rows = new double[m, d + 1];
-        var rhs = new double[m];
-        for (int i = 0; i < m; i++)
-        {
-            rows[i, 0] = a + band[0] * b;
-            for (int q = 1; q <= d; q++)
-                rows[i, q] = band[q] * b;
-            double v = diff[0] * y[i];
-            for (int j = 1; j <= d; j++)
-                v += diff[j] * y[i + j];
-            rhs[i] = v;
-        }
-        var (dd, low) = BandLdlFactor(rows);
-        double[] z = BandLdlApply(dd, low, rhs);
-        // Z within the band, zb[i, q] = Z[i, i + q], from the factors (Takahashi's recurrence,
-        // Z = D⁻¹L⁻¹ + (I − Lᵀ)Z), from the last row up
-        var zb = new double[m, d + 1];
-        double At(int i, int j) => i <= j ? zb[i, j - i] : zb[j, i - j];
-        for (int i = m - 1; i >= 0; i--)
-        {
-            int top = Math.Min(i + d, m - 1);
-            for (int j = top; j > i; j--)
-            {
-                double v = 0.0;
-                for (int k = i + 1; k <= top; k++)
-                    v -= low[k, k - i] * At(k, j);
-                zb[i, j - i] = v;
-            }
-            double s = 1.0 / dd[i];
-            for (int k = i + 1; k <= top; k++)
-                s -= low[k, k - i] * zb[i, k - i];
-            zb[i, 0] = s;
-        }
-        var loo = new double[n];
-        double big = 0;
-        for (int i = 0; i < n; i++)
-        {
-            // the rows p of D_d with column i: D_d[p, i] = diff[i − p]
-            int lo = Math.Max(i - d, 0), hi = Math.Min(i, m - 1);
-            double c = 0.0, q = 0.0;
-            for (int p = lo; p <= hi; p++)
-            {
-                c += diff[i - p] * z[p];
-                for (int r = lo; r <= hi; r++)
-                    q += diff[i - p] * diff[i - r] * At(p, r);
-            }
-            loo[i] = c / q;
-            big = Math.Max(big, Math.Abs(loo[i]));
-        }
-        if (big == 0)
-            return 0.0;
-        double sum = 0;
-        foreach (double v in loo)
-            sum += v / big * (v / big);
-        double score = Math.ScaleB(big * Math.Sqrt(sum / n), e);
-        if (!double.IsFinite(score))
-            throw new ArgumentException("the score exceeds the largest double", nameof(samples));
-        return score;
+        // each refit is solved directly, weighted or not: unweighted (every weight 1), 1 − h_ii cancels terms of Z's
+        // size, up to 1e−6 off at order 6; solved so, a smoothing far above the weights needs no lowering (ADR 0754,
+        // after ADR 0751)
+        double[] w = weights ?? [.. Enumerable.Repeat(1.0, n)];
+        return RmsScore(WeightedLoo(y, w, smoothing, d), w, e, nameof(samples));
     }
 
     // √(w/λ) as m·2^e, m from 1/√2 to 2, without forming w/λ, which can underflow: from the mantissas' quotient
