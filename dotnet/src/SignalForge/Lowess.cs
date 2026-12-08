@@ -201,19 +201,22 @@ public static partial class Dsp
                 s = Math.Max(s, Math.Abs(d));
         }
         double ss = s > 0 ? s : 1.0;
-        (double value, bool ok, int m, int distinct, double r0, double b0) =
-            LowessSolveAt(y, delta, p, lo, half, k, i, hs, ss, degree);
+        (double value, bool ok, int m, int distinct) = LowessSolveAt(y, delta, p, lo, half, k, i, hs, ss, degree);
         // with no more distinct weighing positions than coefficients the exact fit interpolates them, so at the
         // sample's own position it is the degree 0 fit there, which the rotations of every row lose as the positions
         // close in (ADR 0735); positions, not v, which can underflow to 0 (ADR 0738)
-        if (distinct - 1 <= degree && r0 > 0)
-            return b0 / r0;
+        if (distinct - 1 <= degree)
+        {
+            (double r0, double b0) = LowessOwnAt(y, delta, p, lo, half, k, i, hs);
+            if (r0 > 0)
+                return b0 / r0;
+        }
         if (ok && m - 1 >= degree)
             return value;
         // m distinct weighing positions fix a degree of m - 1 at most, and a pivot rounded to 0 drops the degree
         for (int g = degree - 1; g >= 0; g--)
         {
-            (value, ok, _, _, _, _) = LowessSolveAt(y, delta, p, lo, half, k, i, hs, ss, g);
+            (value, ok, _, _) = LowessSolveAt(y, delta, p, lo, half, k, i, hs, ss, g);
             if (ok && m - 1 >= g)
                 return value;
         }
@@ -233,9 +236,9 @@ public static partial class Dsp
     }
 
     // The degree g fit at sample i, columns (v, ..., v^g, 1), so the fit is b_g/r_gg and no back-substitution cancels
-    // coefficients that grow as the positions close in (ADR 0737); whether every pivot is nonzero, the distinct v and
-    // the distinct positions that weigh, and the rows at the sample's own position rotated alone, (r0, b0) (ADR 0738).
-    private static (double Value, bool Ok, int M, int Distinct, double R0, double B0) LowessSolveAt(
+    // coefficients that grow as the positions close in (ADR 0737); whether every pivot is nonzero, and the distinct v
+    // and the distinct positions that weigh (ADR 0738).
+    private static (double Value, bool Ok, int M, int Distinct) LowessSolveAt(
         double[] y, double[] delta, double[] p, int lo, bool half, int k, int i, double hs, double ss, int g)
     {
         int cols = g + 1;
@@ -248,7 +251,6 @@ public static partial class Dsp
         double last = double.NaN;
         int distinct = 0;
         double lastP = double.NaN;
-        double r0 = 0, b0 = 0;
         for (int j = 0; j < k; j++)
         {
             double d = LowessOffset(p, lo, half, i, j);
@@ -264,9 +266,6 @@ public static partial class Dsp
                     distinct++;
                 lastP = p[lo + j];
             }
-            double here = p[lo + j] == p[i] ? Math.Sqrt(w) : 0.0;
-            (r0, double c0, double s0) = Givens(r0, here);
-            b0 = (c0 * b0) + (s0 * (here * y[lo + j]));
             double root = Math.Sqrt(w);
             if (g > 0)
                 row[0] = root * v;
@@ -286,7 +285,22 @@ public static partial class Dsp
         for (int q = 0; q < cols; q++)
             ok &= r[q * 3 + q] != 0;
         double pivot = r[g * 3 + g];
-        return (b[g] / (pivot != 0 ? pivot : 1.0), ok, m, distinct, r0, b0);
+        return (b[g] / (pivot != 0 ? pivot : 1.0), ok, m, distinct);
+    }
+
+    // the rows at sample i's own position rotated alone, (r0, b0) (ADRs 0735, 0738)
+    private static (double R0, double B0) LowessOwnAt(
+        double[] y, double[] delta, double[] p, int lo, bool half, int k, int i, double hs)
+    {
+        double r0 = 0, b0 = 0;
+        for (int j = 0; j < k; j++)
+        {
+            double w = LowessWeight(delta, lo + j, LowessOffset(p, lo, half, i, j), hs);
+            double here = p[lo + j] == p[i] ? Math.Sqrt(w) : 0.0;
+            (r0, double c, double s) = Givens(r0, here);
+            b0 = (c * b0) + (s * (here * y[lo + j]));
+        }
+        return (r0, b0);
     }
 
     // sqrt(a^2 + b^2) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0. Not hypot: LOWESS's

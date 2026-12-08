@@ -11,11 +11,11 @@ Updated with every chunk of work. Dates are absolute.
      exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
      it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
      may stay a documented limitation.
-   - Speed, bit-identical (prototypes in both languages matched on 2812 and 600 random
-     cases): C# scalars for the `r`, `b` and row spans, the tricube's `t³` computed once for the
-     interior windows, offsets and weights once per window, the `r₀` fit only where
-     `m − 1 ≤ degree`, and Python's `_givens` by `np.divide(..., where=)`: C# 1.5 to 2.3 times,
-     Python 1.3 to 2 times (timed at low priority). Caching across passes costs `2kn` doubles.
+   - Speed, bit-identical (prototypes of 2026-12-07, before ADR 0737, matched on 2812 and 600
+     random cases): C# scalars for the `r`, `b` and row spans, the tricube's `t³` computed once
+     for the interior windows, offsets and weights once per window: C# up to 1.5 to 2.3 times
+     with the parts already taken (timed at low priority). Caching across passes costs `2kn`
+     doubles.
 2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
@@ -6008,6 +6008,15 @@ Updated with every chunk of work. Dates are absolute.
   first. Empty positions still read "non-empty" in Python and "one value per sample" in C#.
   Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
   2026.12.7.18.
+- 2026-12-07: LOWESS at positions rotates the own position's rows only where the fit
+  interpolates (`q − 1 ≤ degree`, ADR 0738), in a second loop over those samples, and Python's
+  `_givens` divides by `np.divide(..., where=)`; bit-identical to the code before on 3000 random
+  cases and to C# on 1500. `N = 10⁵`, span 31, 3 passes, at low priority, old and new
+  interleaved: Python at positions 1.23 to 1.06 s at degree 1 and 1.64 to 1.27 s at degree 2,
+  uniform 7–10% faster; C# 0.72 to 0.70 s and 0.62 to 0.58 s. Mutants 3 of 3 in Python (one by a
+  vector only) and 2 of 2 in C#.
+  Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
+  2026.12.7.19.
 
 ## Not built
 

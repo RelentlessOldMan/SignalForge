@@ -3202,14 +3202,16 @@ def _lowess_fit_at(
         s = np.where(_lowess_weight(delta, lo + j, d, safe_h) > 0, np.maximum(s, np.abs(d)), s)
     safe_s = np.where(s > 0, s, 1.0)
     every = np.arange(n)
-    value, ok, m, distinct, r0, b0 = _lowess_solve_at(y, delta, at, every, safe_h, safe_s, degree)
+    value, ok, m, distinct = _lowess_solve_at(y, delta, at, every, safe_h, safe_s, degree)
     fit = np.where(ok & (m - 1 >= degree), value, np.nan)
     # with no more distinct weighing positions than coefficients the exact fit interpolates
     # them, so at the sample's own position it is the degree 0 fit there, which the rotations
     # of every row lose as the positions close in (ADR 0735); positions, not v, which can
     # underflow to 0 (ADR 0738)
-    here = (distinct - 1 <= degree) & (r0 > 0)
-    fit = np.where(here, b0 / np.where(r0 > 0, r0, 1.0), fit)
+    few = np.flatnonzero(distinct - 1 <= degree)
+    if few.size:
+        r0, b0 = _lowess_own_at(y, delta, at, few, safe_h[few])
+        fit[few[r0 > 0]] = b0[r0 > 0] / r0[r0 > 0]
     # m distinct weighing positions fix a degree of m - 1 at most, and a pivot rounded to 0 drops
     # the degree: the lower degrees, rarely needed, are fitted where they are
     todo = np.isnan(fit)
@@ -3264,12 +3266,10 @@ def _lowess_solve_at(
     NDArray[np.bool_],
     NDArray[np.int64],
     NDArray[np.int64],
-    NDArray[np.float64],
-    NDArray[np.float64],
 ]:
     """The degree ``g`` fits at the samples ``idx``, columns ``(v, ..., v^g, 1)`` (ADR 0737),
-    whether every pivot is nonzero, the distinct ``v`` and the distinct positions that weigh,
-    and the rows at the sample's own position rotated alone, ``(r0, b0)`` (ADR 0738)."""
+    whether every pivot is nonzero, and the distinct ``v`` and the distinct positions that weigh
+    (ADR 0738)."""
     pos, k, every_lo, every_half = at
     here_p, lo, half = pos[idx], every_lo[idx], every_half[idx]
     n = idx.size
@@ -3280,8 +3280,6 @@ def _lowess_solve_at(
     last = np.full(n, np.nan)
     distinct = np.zeros(n, dtype=np.int64)
     last_p = np.full(n, np.nan)
-    r0 = np.zeros(n)
-    b0 = np.zeros(n)
     for j in range(k):
         at_j = lo + j
         d = _lowess_offset(pos, here_p, lo, half, j)
@@ -3293,9 +3291,6 @@ def _lowess_solve_at(
         p_j = pos[at_j]
         distinct += (w > 0) & (p_j != last_p)
         last_p = np.where(w > 0, p_j, last_p)
-        here = np.where(p_j == here_p, np.sqrt(w), 0.0)
-        r0, c, sn = _givens(r0, here)
-        b0 = c * b0 + sn * (here * y[at_j])
         root = np.sqrt(w)
         row = [root * v]
         for _ in range(1, g):
@@ -3311,7 +3306,29 @@ def _lowess_solve_at(
     for p in range(cols):
         ok &= r[p][p] != 0
     value = b[g] / np.where(r[g][g] != 0, r[g][g], 1.0)
-    return value, ok, m, distinct, r0, b0
+    return value, ok, m, distinct
+
+
+def _lowess_own_at(
+    y: NDArray[np.float64],
+    delta: NDArray[np.float64],
+    at: _LowessAt,
+    idx: NDArray[np.int64],
+    safe_h: NDArray[np.float64],
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """The rows at the samples' own positions rotated alone, ``(r0, b0)``, for the samples
+    ``idx`` (ADRs 0735, 0738)."""
+    pos, k, every_lo, every_half = at
+    here_p, lo, half = pos[idx], every_lo[idx], every_half[idx]
+    r0 = np.zeros(idx.size)
+    b0 = np.zeros(idx.size)
+    for j in range(k):
+        at_j = lo + j
+        w = _lowess_weight(delta, at_j, _lowess_offset(pos, here_p, lo, half, j), safe_h)
+        here = np.where(pos[at_j] == here_p, np.sqrt(w), 0.0)
+        r0, c, sn = _givens(r0, here)
+        b0 = c * b0 + sn * (here * y[at_j])
+    return r0, b0
 
 
 def _givens(
@@ -3321,8 +3338,9 @@ def _givens(
     are 0. Not ``hypot``: LOWESS's scaled entries square without overflow or underflow, and the
     plain form is faster and the same in both languages (ADR 0730)."""
     r = np.sqrt(a * a + b * b)
-    safe = np.where(r > 0, r, 1.0)
-    return r, np.where(r > 0, a / safe, 1.0), np.where(r > 0, b / safe, 0.0)
+    some = r > 0
+    c = np.divide(a, r, out=np.ones_like(r), where=some)
+    return r, c, np.divide(b, r, out=np.zeros_like(r), where=some)
 
 
 @dataclass(frozen=True, eq=False)
