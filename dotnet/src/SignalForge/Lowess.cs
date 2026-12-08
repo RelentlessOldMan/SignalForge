@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace SignalForge;
 
 public static partial class Dsp
@@ -147,11 +149,7 @@ public static partial class Dsp
         int lo = Math.Min(Math.Max(i - k / 2, 0), n - k);
         int h = Math.Max(i - lo, lo + k - 1 - i);
         bool inside = lo == i - (k / 2);
-        Span<double> r = stackalloc double[9];
-        Span<double> b = stackalloc double[3];
-        Span<double> row = stackalloc double[3];
-        r.Clear();
-        b.Clear();
+        var qr = default(LowessQr);
         int m = 0;
         for (int j = 0; j < k; j++)
         {
@@ -170,32 +168,36 @@ public static partial class Dsp
             double w = delta[lo + j] * t3;
             if (w > 0)
                 m++;
-            row[0] = Math.Sqrt(w);
-            for (int p = 1; p < cols; p++)
-                row[p] = row[p - 1] * d;
-            double xb = row[0] * y[lo + j];
+            double root = Math.Sqrt(w);
+            double row1 = root * d;
             // a row of weight 0 meets c = 1, s = 0 and changes nothing
-            for (int p = 0; p < cols; p++)
-            {
-                (r[p * 3 + p], double c, double sn) = Givens(r[p * 3 + p], row[p]);
-                for (int u = p + 1; u < cols; u++)
-                    (r[p * 3 + u], row[u]) = (c * r[p * 3 + u] + sn * row[u], c * row[u] - sn * r[p * 3 + u]);
-                (b[p], xb) = (c * b[p] + sn * xb, c * xb - sn * b[p]);
-            }
+            double xb = root * y[lo + j];
+            if (cols == 1)
+                qr.Add(1, root, 0.0, 0.0, xb);
+            else if (cols == 2)
+                qr.Add(2, root, row1, 0.0, xb);
+            else
+                qr.Add(3, root, row1, row1 * d, xb);
         }
         // m samples with weight above 0 fix a polynomial of degree m - 1 at most; none leaves the sample itself
         int used = Math.Min(degree, m - 1);
         if (used < 0)
             return y[i];
-        Span<double> a = stackalloc double[3];
-        for (int p = used; p >= 0; p--)
+        double a2 = used == 2 ? qr.B2 / qr.R22 : 0.0;
+        double a1 = 0.0;
+        if (used >= 1)
         {
-            double v = b[p];
-            for (int u = p + 1; u <= used; u++)
-                v -= r[p * 3 + u] * a[u];
-            a[p] = v / r[p * 3 + p];
+            double v = qr.B1;
+            if (used == 2)
+                v -= qr.R12 * a2;
+            a1 = v / qr.R11;
         }
-        return a[0];
+        double v0 = qr.B0;
+        if (used >= 1)
+            v0 -= qr.R01 * a1;
+        if (used == 2)
+            v0 -= qr.R02 * a2;
+        return v0 / qr.R00;
     }
 
     // Each sample's window start by Cleveland's sliding rule, and whether the window's width overflows, so that its
@@ -279,11 +281,7 @@ public static partial class Dsp
         double[] y, double[] p, int lo, int k, int i, double ss, int g, double[] ds, double[] ws)
     {
         int cols = g + 1;
-        Span<double> r = stackalloc double[9];
-        Span<double> b = stackalloc double[3];
-        Span<double> row = stackalloc double[3];
-        r.Clear();
-        b.Clear();
+        var qr = default(LowessQr);
         int m = 0;
         double last = double.NaN;
         int distinct = 0;
@@ -304,25 +302,19 @@ public static partial class Dsp
                 lastP = p[lo + j];
             }
             double root = Math.Sqrt(w);
-            if (g > 0)
-                row[0] = root * v;
-            for (int q = 1; q < g; q++)
-                row[q] = row[q - 1] * v;
-            row[g] = root;
             double xb = root * y[lo + j];
-            for (int q = 0; q < cols; q++)
-            {
-                (r[q * 3 + q], double c, double sn) = Givens(r[q * 3 + q], row[q]);
-                for (int u = q + 1; u < cols; u++)
-                    (r[q * 3 + u], row[u]) = (c * r[q * 3 + u] + sn * row[u], c * row[u] - sn * r[q * 3 + u]);
-                (b[q], xb) = (c * b[q] + sn * xb, c * xb - sn * b[q]);
-            }
+            double rv = root * v;
+            if (g == 0)
+                qr.Add(1, root, 0.0, 0.0, xb);
+            else if (g == 1)
+                qr.Add(2, rv, root, 0.0, xb);
+            else
+                qr.Add(3, rv, rv * v, root, xb);
         }
-        bool ok = true;
-        for (int q = 0; q < cols; q++)
-            ok &= r[q * 3 + q] != 0;
-        double pivot = r[g * 3 + g];
-        return (b[g] / (pivot != 0 ? pivot : 1.0), ok, m, distinct);
+        bool ok = qr.R00 != 0 && (g < 1 || qr.R11 != 0) && (g < 2 || qr.R22 != 0);
+        double pivot = g == 0 ? qr.R00 : g == 1 ? qr.R11 : qr.R22;
+        double top = g == 0 ? qr.B0 : g == 1 ? qr.B1 : qr.B2;
+        return (top / (pivot != 0 ? pivot : 1.0), ok, m, distinct);
     }
 
     // the rows at sample i's own position rotated alone, (r0, b0) (ADRs 0735, 0738)
@@ -342,6 +334,37 @@ public static partial class Dsp
     // sqrt(a^2 + b^2) and the rotation (c, s) taking (a, b) to it, (1, 0) where both are 0. Not hypot: LOWESS's
     // scaled entries square without overflow or underflow, and the plain form is faster and the same in both
     // languages (ADR 0730).
+    // The upper triangle R and right side b of up to three columns, built by Givens rotations of one row at a time; the
+    // rows of LowessFit and LowessSolveAt in the same order of operations as a loop over the columns
+    private struct LowessQr
+    {
+        public double R00, R01, R02, R11, R12, R22, B0, B1, B2;
+
+        // rotates the row (x0, x1, x2 | xb), its first cols entries, into R and b; inlined, so that cols is a constant
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Add(int cols, double x0, double x1, double x2, double xb)
+        {
+            (R00, double c, double s) = Givens(R00, x0);
+            if (cols > 1)
+                (R01, x1) = (c * R01 + s * x1, c * x1 - s * R01);
+            if (cols > 2)
+                (R02, x2) = (c * R02 + s * x2, c * x2 - s * R02);
+            (B0, xb) = (c * B0 + s * xb, c * xb - s * B0);
+            if (cols > 1)
+            {
+                (R11, c, s) = Givens(R11, x1);
+                if (cols > 2)
+                    (R12, x2) = (c * R12 + s * x2, c * x2 - s * R12);
+                (B1, xb) = (c * B1 + s * xb, c * xb - s * B1);
+            }
+            if (cols > 2)
+            {
+                (R22, c, s) = Givens(R22, x2);
+                B2 = c * B2 + s * xb;
+            }
+        }
+    }
+
     private static (double R, double C, double S) Givens(double a, double b)
     {
         double r = Math.Sqrt(a * a + b * b);

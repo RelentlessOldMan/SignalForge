@@ -11,9 +11,8 @@ Updated with every chunk of work. Dates are absolute.
      exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
      it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
      may stay a documented limitation.
-   - Speed, bit-identical (prototypes of 2026-12-07, before ADR 0737): C# scalars for the `r`,
-     `b` and row spans, not tried since. Offsets and weights once per window and the interior
-     tricube are done (2026-12-07). Caching across passes costs `2kn` doubles.
+   - Speed: the C# prototypes are all taken (2026-12-07). Caching offsets and weights across
+     passes would cost `2kn` doubles; not tried.
 2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
@@ -6024,6 +6023,18 @@ Updated with every chunk of work. Dates are absolute.
   at weight 1 are killed; `max(k/2, k − 1 − k/2)` equals `k/2` and was simplified to it.
   Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
   2026.12.7.20.
+- 2026-12-07: C# LOWESS rotates each row into nine scalars (one struct, inlined, with the column
+  count constant at each call) instead of spans, in the same order of operations. Bit-identical
+  to Python on 1500 random cases at positions and 1500 uniform. `N = 10⁵`, span 31, 3 passes, at
+  low priority, old and new interleaved: uniform 0.50 to 0.20 s at degree 1 and 0.46 to 0.31 s
+  at degree 2; at positions 0.59 to 0.39–0.42 s and 0.48 to 0.38 s. Without the constant count,
+  uniform degree 1 was 14% slower. Mutants: a rotation's sign, the back-substitution's `R₀₂`
+  term, the degree 1 pivot, the last `b` and the column count are killed; the degree 2 pivot
+  check is equivalent (ADR 0737). The C# parity checks behind the last three entries had run a
+  probe that read nothing, so they compared no case; rerun with a probe that must answer every
+  case, each of the four commits is bit-identical to Python at positions and uniform.
+  Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
+  2026.12.7.21.
 
 ## Not built
 
