@@ -6134,9 +6134,22 @@ Updated with every chunk of work. Dates are absolute.
   `2⁻⁶⁷` is equivalent anywhere from about `2⁻³²` down.
   Python 16293 passed, 2 skipped; .NET 13039 passed; conformance 9427/9427 in both. Version
   2026.12.7.41.
+- 2026-12-07: wavelet denoising's scale pinned by tests (ADR 0749, correcting ADR 0747), from
+  the review of ADR 0747: the tests passed with the scaled top anywhere from `2^40` to `2^1020`
+  (six levels of `−0.9·BIG` do not overflow at `2^1020`, as ADR 0747 said); twenty levels on
+  `2^20` samples and a sample `2^−1981` below the top now pin it to about `[2^959, 2^1013]`. Also
+  tested: a given threshold that overflows when scaled, the largest magnitude last. ADR 0747's
+  account corrected: ADR 0745's code got the hard decisions right and only the values wrong
+  (`3.8·10⁻⁵`, not the `2.4·10⁻⁶` the test comments said); the bound is `2^994`. No code change.
+  3 new vectors, mutants 9 of 9.
+  Python 16300 passed, 2 skipped; .NET 13046 passed; conformance 9430/9430 in both. Version
+  2026.12.8.2.
 
 ## Not built
 
+- Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to
+  even (`[0, 4.68·10⁻³²¹]`, hard, threshold `BIG`: 473 units of `2^−1074` for 473.5), from three
+  roundings through `1/√2`; no vector has such a pair (review of ADR 0747, ADR 0749).
 - Whittaker–Eilers trend orders above 10 (ADR 0739) and score orders above 6 (ADR 0715):
   the trend's error at `λ = 10¹²`, `n = 120`, weighted, is `2.4·10⁻⁸` at order 10 and
   `5.9·10⁻⁷` at 12, and the `λ ≤ 1` path reaches `1.6·10⁻⁷` at order 20.

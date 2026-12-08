@@ -95,8 +95,9 @@ def test_noise_past_the_doubles_shrinks_every_detail() -> None:
 @pytest.mark.parametrize("k", [-1054, -1050, -1040, -1000, 1000, 1020])
 @pytest.mark.parametrize(("wavelet", "levels"), [("haar", 1), ("haar", 3), ("db2", 2)])
 def test_a_power_of_two_scales_exactly(k: int, wavelet: str, levels: int) -> None:
-    # computed on the samples scaled into [1, 2) (ADR 0745), so 2^k times the samples gives 2^k
-    # times the result, rounded once: decisions do not change in the subnormals or near the top
+    # computed on the samples scaled by a power of 2 (ADRs 0745, 0747), so 2^k times the samples
+    # gives 2^k times the result, rounded once: decisions do not change in the subnormals or near
+    # the top
     # multiples of 2^-20 below 2, so 2^k x is exact down to k = -1054
     x = np.round(NOISY / np.max(np.abs(NOISY)) * 1.5 * 2**20) / 2**20
     r = sf.wavelet_denoise(x, wavelet, levels)
@@ -177,13 +178,13 @@ def test_rejects_what_dwt_multilevel_rejects(x: object, wavelet: str, levels: in
         sf.wavelet_denoise(x, wavelet, levels)  # type: ignore[arg-type]
 
 
-SMALL = 1.3 * 2.0**-60  # 2^-1060 times the top near 2^1000 once scaled into [1, 2)
+SMALL = 1.3 * 2.0**-60  # 2^-1060 times a top near 2^1000: subnormal if scaled into [1, 2)
 BIG = 1.7976931348623157e308
 
 
 def test_a_small_sample_beside_a_huge_top_keeps_its_digits() -> None:
     # haar, one level, threshold 0 gives the samples back; scaled into [1, 2) the small one was
-    # subnormal and came back 2.4e-6 off (review of ADR 0745)
+    # subnormal and came back 3.8e-5 off (review of ADR 0745)
     x = [2.0**1000, 2.0**1000, 0.0, SMALL]
     r = sf.wavelet_denoise(x, "haar", 1, threshold=0.0)
     np.testing.assert_allclose(r.samples, x, rtol=1e-15, atol=0)
@@ -226,3 +227,32 @@ def test_six_levels_of_a_constant_near_the_largest_double() -> None:
     # twelve rounded haar steps, six each way
     x = [-0.9 * BIG] * 64
     np.testing.assert_allclose(sf.wavelet_denoise(x, "haar", 6).samples, x, rtol=3e-15, atol=0)
+
+
+def test_twenty_levels_of_a_constant_near_the_largest_double() -> None:
+    # a_20 = 2^10 times the samples: fits below the largest double only with the top at 2^960
+    # (a top at 2^1014 or above overflows); forty rounded haar steps (ADR 0749)
+    x = np.full(2**20, -0.9 * BIG)
+    np.testing.assert_allclose(sf.wavelet_denoise(x, "haar", 20).samples, x, rtol=1e-14, atol=0)
+
+
+def test_a_sample_2_to_the_1981_below_the_top_keeps_its_digits() -> None:
+    # scaled to a top in [2^960, 2^961), 1.3 2^-959 lands at 1.3 2^-1021, still normal; a top
+    # scaled to 2^900 would make it subnormal (ADRs 0747, 0749)
+    x = [2.0**1022, 2.0**1022, 0.0, 1.3 * 2.0**-959]
+    r = sf.wavelet_denoise(x, "haar", 1, threshold=0.0)
+    np.testing.assert_allclose(r.samples, x, rtol=1e-15, atol=0)
+
+
+def test_a_given_threshold_past_the_doubles_when_scaled() -> None:
+    # subnormal samples scale up by about 2^2000: a threshold of 1 scales past the doubles, is
+    # taken as infinite and removes every detail, and is reported as given (ADR 0749)
+    r = sf.wavelet_denoise([3e-320, 1e-320, 0.0, 2e-320], "haar", 1, threshold=1.0)
+    np.testing.assert_array_equal(r.samples, [2e-320, 2e-320, 1e-320, 1e-320])
+    assert r.threshold == 1.0
+
+
+def test_the_scale_is_not_taken_without_the_last_sample() -> None:
+    x = [1.0, 2.0, 0.0, 0.9 * BIG]
+    r = sf.wavelet_denoise(x, "haar", 1, threshold=0.0)
+    np.testing.assert_allclose(r.samples, x, rtol=1e-15, atol=0)

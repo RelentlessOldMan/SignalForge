@@ -140,7 +140,7 @@ public class WaveletDenoiseTests
     [MemberData(nameof(Scales))]
     public void APowerOfTwoScalesExactly(int k, Wavelet wavelet, int levels)
     {
-        // computed on the samples scaled into [1, 2) (ADR 0745), so 2^k times the samples gives
+        // computed on the samples scaled by a power of 2 (ADRs 0745, 0747), so 2^k times the samples gives
         // 2^k times the result, rounded once; multiples of 2^-20 below 2, exact down to k = -1054
         double[] n = Noisy();
         double top = n.Max(Math.Abs);
@@ -233,7 +233,7 @@ public class WaveletDenoiseTests
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise([1.0, 2.0], (Wavelet)7, 1));
     }
 
-    private static readonly double Small = 1.3 * Math.ScaleB(1.0, -60); // 2^-1060 times a top near 2^1000 in [1, 2)
+    private static readonly double Small = 1.3 * Math.ScaleB(1.0, -60); // 2^-1060 times a top near 2^1000: subnormal if scaled into [1, 2)
 
     private static void Near(double[] want, double[] got)
     {
@@ -246,7 +246,7 @@ public class WaveletDenoiseTests
     public void ASmallSampleBesideAHugeTopKeepsItsDigits()
     {
         // haar, one level, threshold 0 gives the samples back; scaled into [1, 2) the small one was subnormal and
-        // came back 2.4e-6 off (review of ADR 0745)
+        // came back 3.8e-5 off (review of ADR 0745)
         double[] x = [Math.ScaleB(1.0, 1000), Math.ScaleB(1.0, 1000), 0.0, Small];
         Near(x, Dsp.WaveletDenoise(x, Wavelet.Haar, 1, 0.0).Samples);
     }
@@ -301,5 +301,46 @@ public class WaveletDenoiseTests
         double[] got = Dsp.WaveletDenoise(x, Wavelet.Haar, 6).Samples;
         for (int i = 0; i < 64; i++)
             Assert.Equal(x[i], got[i], 0.9 * Big * 3e-15);
+    }
+
+    [Fact]
+    public void TwentyLevelsOfAConstantNearTheLargestDouble()
+    {
+        // a_20 = 2^10 times the samples: fits below the largest double only with the top at 2^960 (a top at
+        // 2^1014 or above overflows); forty rounded haar steps (ADR 0749)
+        double[] x = Enumerable.Repeat(-0.9 * Big, 1 << 20).ToArray();
+        double[] got = Dsp.WaveletDenoise(x, Wavelet.Haar, 20).Samples;
+        for (int i = 0; i < x.Length; i++)
+            Assert.Equal(x[i], got[i], 0.9 * Big * 1e-14);
+    }
+
+    [Fact]
+    public void ASample2ToThe1981BelowTheTopKeepsItsDigits()
+    {
+        // scaled to a top in [2^960, 2^961), 1.3 2^-959 lands at 1.3 2^-1021, still normal; a top scaled to
+        // 2^900 would make it subnormal (ADRs 0747, 0749)
+        double[] x = [Math.ScaleB(1.0, 1022), Math.ScaleB(1.0, 1022), 0.0, 1.3 * Math.ScaleB(1.0, -959)];
+        double[] got = Dsp.WaveletDenoise(x, Wavelet.Haar, 1, 0).Samples;
+        for (int i = 0; i < 4; i++)
+            Assert.Equal(x[i], got[i], Math.Abs(x[i]) * 1e-15);
+    }
+
+    [Fact]
+    public void AGivenThresholdPastTheDoublesWhenScaled()
+    {
+        // subnormal samples scale up by about 2^2000: a threshold of 1 scales past the doubles, is taken as
+        // infinite and removes every detail, and is reported as given (ADR 0749)
+        var r = Dsp.WaveletDenoise([3e-320, 1e-320, 0.0, 2e-320], Wavelet.Haar, 1, 1.0);
+        Assert.Equal([2e-320, 2e-320, 1e-320, 1e-320], r.Samples);
+        Assert.Equal(1.0, r.Threshold);
+    }
+
+    [Fact]
+    public void TheScaleIsNotTakenWithoutTheLastSample()
+    {
+        double[] x = [1.0, 2.0, 0.0, 0.9 * Big];
+        double[] got = Dsp.WaveletDenoise(x, Wavelet.Haar, 1, 0).Samples;
+        for (int i = 0; i < 4; i++)
+            Assert.Equal(x[i], got[i], Math.Abs(x[i]) * 1e-15);
     }
 }

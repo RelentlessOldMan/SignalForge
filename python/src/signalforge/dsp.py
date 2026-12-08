@@ -1863,9 +1863,10 @@ def wavelet_denoise(
     """Wavelet shrinkage: ``dwt_multilevel``, every detail coefficient shrunk by the threshold
     (``"soft"``: toward 0 by it, ``"hard"``: kept or 0), the approximation kept, then
     ``idwt_multilevel``. The noise is ``1.4826 median(|d_1|)``; the threshold, unless given,
-    ``noise sqrt(2 ln N)``; all on the samples scaled into [2^960, 2^961) by a power of 2,
-    scaled back once; a denoised sample past the doubles is inf, with NumPy's overflow warning
-    (conventions: Wavelet denoising; ADRs 0744, 0745 and 0747)."""
+    ``noise sqrt(2 ln N)``; all on the samples scaled by the power of 2 that puts their largest
+    magnitude in [2^960, 2^961), scaled back once; a denoised sample past the doubles is inf,
+    with NumPy's overflow warning (conventions: Wavelet denoising; ADRs 0744, 0745, 0747 and
+    0749)."""
     x = _mono(samples)
     # on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient,
     # at most sqrt(N) times it, nor the median or threshold, leaves the doubles, and a sample

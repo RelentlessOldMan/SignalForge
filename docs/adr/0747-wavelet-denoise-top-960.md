@@ -1,6 +1,9 @@
 # ADR 0747: Wavelet denoising scales its top to 2^960, not into [1, 2)
 
-Status: accepted, 2026-12-07. Amends [ADR 0745](0745-wavelet-denoise-scaled.md).
+Status: accepted, 2026-12-07. Amends [ADR 0745](0745-wavelet-denoise-scaled.md). Corrected by
+[ADR 0749](0749-wavelet-denoise-scale-pinned.md): ADR 0745's code got the decisions below right
+and only the values wrong; a top at `2^1020` does not overflow six levels, so the mutant counts
+were overstated; the bound below is `2^994`, not `2^993`.
 
 ## Context
 

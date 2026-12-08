@@ -226,6 +226,17 @@ add("tiny_threshold_beside_huge", [0.9 * BIG, 0.0, 0.5, 0.25], "haar", 1,
     "A threshold of 3 times 2^-1074 beside a top near the largest double is reported as given, "
     "not scaled down to 0 and back (ADR 0747); decimal", threshold=3 * 5e-324,
     tol={"abs": 0.0, "rel": 1e-15})
+add("far_below_the_top", [2.0**1022, 2.0**1022, 0.0, 1.3 * 2.0**-959], "haar", 1,
+    "A threshold of 0, a sample 2^-1981 times the top: normal once the top is scaled to "
+    "[2^960, 2^961), so the samples come back (ADR 0749); decimal",
+    threshold=0.0, tol={"abs": 0.0, "rel": 1e-15})
+add("given_threshold_past_the_doubles", [3e-320, 1e-320, 0.0, 2e-320], "haar", 1,
+    "A given threshold of 1 beside subnormal samples scales past the doubles: every detail "
+    "removed, the pairs averaged, the threshold reported as 1 (ADR 0749); decimal",
+    threshold=1.0, mode="hard", tol={"abs": 0.0, "rel": 1e-15})
+add("largest_last", [1.0, 2.0, 0.0, 0.9 * BIG], "haar", 1,
+    "A threshold of 0 with the largest magnitude last: the scale comes from every sample, the "
+    "samples come back (ADR 0749); decimal", threshold=0.0, tol={"abs": 0.0, "rel": 1e-15})
 
 
 def err(cid, why, **args):

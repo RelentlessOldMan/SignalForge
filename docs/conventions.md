@@ -4282,7 +4282,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   else `c`; then `idwt_multilevel`. All of it on the samples scaled by `2^−s`, their largest
   magnitude into `[2^960, 2^961)`, the samples, noise and a computed threshold scaled back by
   `2^s`, `inf` where past the doubles ([ADR 0745](adr/0745-wavelet-denoise-scaled.md),
-  [ADR 0747](adr/0747-wavelet-denoise-top-960.md)). Rules as `dwt_multilevel`, but no level is
+  [ADR 0747](adr/0747-wavelet-denoise-top-960.md),
+  [ADR 0749](adr/0749-wavelet-denoise-scale-pinned.md)). Rules as `dwt_multilevel`, but no level is
   refused for leaving the doubles; mode `"soft"` or `"hard"`. **(implemented)**
 - **De-esser** (`de_esser(samples, cutoff, q, threshold_db, ratio, attack, release,
   sample_rate)`, C# `Dsp.DeEsser`, [ADR 0286](adr/0286-de-esser.md)): `duck(samples, key,

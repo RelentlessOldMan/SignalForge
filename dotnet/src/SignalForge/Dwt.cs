@@ -217,9 +217,10 @@ public static partial class Dsp
     /// <summary>Wavelet shrinkage: <see cref="DwtMultilevel"/>, every detail coefficient shrunk by the
     /// threshold, the approximation kept, then <see cref="IdwtMultilevel"/>. The noise is
     /// <c>κ·median(|d_1|)</c>, <c>κ = 1/Φ⁻¹(3/4)</c>; the threshold, unless given,
-    /// <c>noise·√(2 ln N)</c>; all on the samples scaled into <c>[2^960, 2^961)</c> by a power of 2,
+    /// <c>noise·√(2 ln N)</c>; all on the samples scaled by the power of 2 that puts their largest magnitude in
+    /// <c>[2^960, 2^961)</c>,
     /// scaled back once; a denoised sample past the doubles is infinite (conventions: Wavelet denoising;
-    /// ADRs 0744, 0745 and 0747).</summary>
+    /// ADRs 0744, 0745, 0747 and 0749).</summary>
     /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
     /// <param name="wavelet">The wavelet.</param>
     /// <param name="levels">The number of levels, at least 1.</param>
