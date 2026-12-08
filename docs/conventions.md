@@ -4275,9 +4275,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   median of `|d_1|` about 0 (`(lo + hi)/2` for an even count); the threshold is given (finite,
   `≥ 0`, `−0` reported as 0) or `noise·√(2·ln N)`. Every detail coefficient is shrunk, the
   approximation kept: soft `0` where `|c| ≤ λ`, else `c − λ·sign(c)`; hard `0` where `|c| ≤ λ`,
-  else `c`; then `idwt_multilevel`. All of it on the samples scaled by `2^−s` into `[1, 2)`, the
-  samples, noise and a computed threshold scaled back by `2^s`, `inf` where past the doubles
-  ([ADR 0745](adr/0745-wavelet-denoise-scaled.md)). Rules as `dwt_multilevel`, but no level is
+  else `c`; then `idwt_multilevel`. All of it on the samples scaled by `2^−s`, their largest
+  magnitude into `[2^960, 2^961)`, the samples, noise and a computed threshold scaled back by
+  `2^s`, `inf` where past the doubles ([ADR 0745](adr/0745-wavelet-denoise-scaled.md),
+  [ADR 0747](adr/0747-wavelet-denoise-top-960.md)). Rules as `dwt_multilevel`, but no level is
   refused for leaving the doubles; mode `"soft"` or `"hard"`. **(implemented)**
 - **De-esser** (`de_esser(samples, cutoff, q, threshold_db, ratio, attack, release,
   sample_rate)`, C# `Dsp.DeEsser`, [ADR 0286](adr/0286-de-esser.md)): `duck(samples, key,

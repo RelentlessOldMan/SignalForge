@@ -4,19 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads of ADR 0745** (wavelet denoising on scaled samples, review of 2026-12-07):
-   - Scaling down into `[1, 2)` pushes small samples into the subnormals when the top is near
-     `2^1000`: `[2^1000, 2^1000, 0, 1.07·10⁻¹⁸]`, haar level 1, threshold 0 returns the last
-     sample 2.4·10⁻⁶ off, and a hard threshold just under a detail removes it; ADR 0744's code
-     got both right. ADR 0745's "as any transform of such samples rounds them" is false
-     (`dwt_multilevel` scales only up). Scale down only as far as overflow needs.
-   - Surviving mutants: the scale from `max(x)` not `max|x|`, or from `|x[0]|`; the given
-     threshold reported after a scaling round trip. Tests: negative samples near the top, a top
-     near `2^1000` with a tiny given threshold.
-   - The generator's tie-snap rule never fires (60 digits were the fix): remove or say so.
-   - Commit 32ae7ec9's "to the bit" is false for subnormal results (the ADR's wording is right).
-   - Denoised samples past the doubles become inf (Python warns), not documented.
-2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -24,7 +12,7 @@ Updated with every chunk of work. Dates are absolute.
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
    not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -57,7 +45,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6114,6 +6102,17 @@ Updated with every chunk of work. Dates are absolute.
   value and 6 error vectors, mutants 18 of 18 after a test for the rule's own message.
   Python 16227 passed, 2 skipped; .NET 12973 passed; conformance 9394/9394 in both. Version
   2026.12.7.37.
+- 2026-12-07: wavelet denoising scales its top to `2^960` (ADR 0747, amending ADR 0745), from
+  the review of ADR 0745: scaled into `[1, 2)`, a sample `2^−60` beside a top near `2^1000` was
+  subnormal, came back `4·10⁻⁵` off and a hard threshold 3% under its detail removed it; ADR
+  0744's code got both right. The top now lies in `[2^960, 2^961)`, room for every coefficient
+  (at most `√N` times it) and a sample `2^1982` below it still normal; `2^k·x` still gives `2^k`
+  times the result. Tests for ADR 0745's surviving mutants (the scale from `max(x)` or `x[0]`, the
+  given threshold reported after scaling). The generator's tie snap, which never fired, is now a
+  check. A denoised sample past the doubles is `inf` (Python warns), now in the docstrings. Tests
+  first, 6 new vectors, mutants 10 of 10.
+  Python 16240 passed, 2 skipped; .NET 12986 passed; conformance 9400/9400 in both. Version
+  2026.12.7.40.
 
 ## Not built
 

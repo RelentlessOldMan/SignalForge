@@ -1863,13 +1863,15 @@ def wavelet_denoise(
     """Wavelet shrinkage: ``dwt_multilevel``, every detail coefficient shrunk by the threshold
     (``"soft"``: toward 0 by it, ``"hard"``: kept or 0), the approximation kept, then
     ``idwt_multilevel``. The noise is ``1.4826 median(|d_1|)``; the threshold, unless given,
-    ``noise sqrt(2 ln N)``; all on the samples scaled into [1, 2) by a power of 2, scaled back
-    once (conventions: Wavelet denoising; ADRs 0744 and 0745)."""
+    ``noise sqrt(2 ln N)``; all on the samples scaled into [2^960, 2^961) by a power of 2,
+    scaled back once; a denoised sample past the doubles is inf, with NumPy's overflow warning
+    (conventions: Wavelet denoising; ADRs 0744, 0745 and 0747)."""
     x = _mono(samples)
-    # on the samples scaled so their largest magnitude is in [1, 2), so no detail, median or
-    # threshold rounds to the subnormals or leaves the doubles; scaled back once (ADR 0745)
+    # on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient,
+    # at most sqrt(N) times it, nor the median or threshold, leaves the doubles, and a sample
+    # 2^1982 below the top is still normal; scaled back once (ADRs 0745 and 0747)
     top = float(np.max(np.abs(x))) if x.size else 0.0
-    s = math.frexp(top)[1] - 1 if top > 0 else 0
+    s = math.frexp(top)[1] - 1 - _DENOISE_TOP if top > 0 else 0
     c = dwt_multilevel(np.ldexp(x, -s), wavelet, levels)
     if not isinstance(mode, str) or mode not in ("soft", "hard"):
         raise ValueError("mode must be 'soft' or 'hard'")
@@ -1895,6 +1897,9 @@ def wavelet_denoise(
     return WaveletDenoise(
         out, _ldexp_or_inf(lam, s) if given is None else given, _ldexp_or_inf(noise, s)
     )
+
+
+_DENOISE_TOP = 960  # wavelet_denoise's scaled top exponent (ADR 0747)
 
 
 def _ldexp_or_inf(v: float, e: int) -> float:

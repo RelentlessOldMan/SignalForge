@@ -217,8 +217,9 @@ public static partial class Dsp
     /// <summary>Wavelet shrinkage: <see cref="DwtMultilevel"/>, every detail coefficient shrunk by the
     /// threshold, the approximation kept, then <see cref="IdwtMultilevel"/>. The noise is
     /// <c>κ·median(|d_1|)</c>, <c>κ = 1/Φ⁻¹(3/4)</c>; the threshold, unless given,
-    /// <c>noise·√(2 ln N)</c>; all on the samples scaled into <c>[1, 2)</c> by a power of 2, scaled
-    /// back once (conventions: Wavelet denoising; ADRs 0744 and 0745).</summary>
+    /// <c>noise·√(2 ln N)</c>; all on the samples scaled into <c>[2^960, 2^961)</c> by a power of 2,
+    /// scaled back once; a denoised sample past the doubles is infinite (conventions: Wavelet denoising;
+    /// ADRs 0744, 0745 and 0747).</summary>
     /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
     /// <param name="wavelet">The wavelet.</param>
     /// <param name="levels">The number of levels, at least 1.</param>
@@ -230,12 +231,13 @@ public static partial class Dsp
         double? threshold = null, ThresholdMode mode = ThresholdMode.Soft)
     {
         WaveletFinite(samples, nameof(samples));
-        // on the samples scaled so their largest magnitude is in [1, 2), so no detail, median or
-        // threshold rounds to the subnormals or leaves the doubles; scaled back once (ADR 0745)
+        // on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient, at most √N times
+        // it, nor the median or threshold, leaves the doubles, and a sample 2^1982 below the top is still normal;
+        // scaled back once (ADRs 0745 and 0747)
         double top = 0;
         foreach (double v in samples)
             top = Math.Max(top, Math.Abs(v));
-        int s = top > 0 ? Math.ILogB(top) : 0;
+        int s = top > 0 ? Math.ILogB(top) - DenoiseTop : 0;
         double[][] c = DwtMultilevel(ScaleAll(samples.ToArray(), -s), wavelet, levels);
         if (mode is not (ThresholdMode.Soft or ThresholdMode.Hard))
             throw new ArgumentException("mode must be Soft or Hard", nameof(mode));
@@ -271,6 +273,8 @@ public static partial class Dsp
         }
         return new WaveletDenoise(ScaleAll(IdwtMultilevel(c, wavelet), s), given ?? Math.ScaleB(lam, s), Math.ScaleB(noise, s));
     }
+
+    private const int DenoiseTop = 960; // WaveletDenoise's scaled top exponent (ADR 0747)
 
     private static void PastTheDoubles(double[] values)
     {

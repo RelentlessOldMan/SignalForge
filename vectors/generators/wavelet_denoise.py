@@ -7,10 +7,11 @@ distribution, Phi(z) = (1 + erf(z/sqrt2))/2 with erf from its Taylor series and 
 formula; the noise is kappa times the median of |d_1|, the threshold noise * sqrt(2 ln N); the
 shrinkage and the inverse transform are exact, rounded once to doubles. Each case checks that
 no detail coefficient is within 1e-9 of the threshold relative to it, so the code's rounding
-cannot flip a decision (the code computes on samples scaled into [1, 2), ADR 0745, so this holds
-in the subnormals too). Haar's averages of doubles can be exact ties between two doubles, which
-the 60-digit 1/sqrt2 * 1/sqrt2 misses by 1e-60: a value within 1e-45 of a tie is the tie,
-rounded half to even; Daubechies 2's irrational values are checked to be far from ties.
+cannot flip a decision (the code computes on samples scaled to a top in [2^960, 2^961), ADRs
+0745 and 0747, so this holds in the subnormals too). Each value is rounded once by float(), which rounds a Decimal correctly,
+an exact tie half to even. A value within 1e-45 of a tie between two doubles but not at it would
+round on the side the 60 digits' error chose, so each is checked to be either exactly a tie or
+farther from one; no case comes that near (a snap to the tie, tried for ADR 0745, never fired).
 
 Run from the repo root: python vectors/generators/wavelet_denoise.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -97,7 +98,8 @@ def enc(v):
 
 
 def rounded(v, wavelet):
-    # once to a double, a tie half to even (see the module docstring)
+    # once to a double, an exact tie half to even; never within 1e-45 of a tie but not at it
+    # (see the module docstring)
     f = float(v)
     if not math.isfinite(f):
         return f
@@ -105,9 +107,8 @@ def rounded(v, wavelet):
         if not math.isfinite(g):
             continue
         tie = (Decimal(f) + Decimal(g)) / 2
-        if abs(v - tie) <= Decimal("1e-45") * max(abs(tie), Decimal(2) ** -1074):
-            assert wavelet == "haar", ("a Daubechies 2 value at a tie", v)
-            return float(tie)
+        near = abs(v - tie) <= Decimal("1e-45") * max(abs(tie), Decimal(2) ** -1074)
+        assert v == tie or not near, (wavelet, "a value near a tie between two doubles", v)
     return f
 
 
@@ -201,6 +202,30 @@ add("subnormal", SUBNORMAL, "haar", 1,
     tol={"abs": 0.0, "rel": 1e-15})
 add("negative_zero_threshold", STEP, "haar", 1,
     "A threshold of -0 is 0: the samples come back, the threshold reported as 0", threshold=-0.0)
+HUGE2 = [2.0**1000, 2.0**1000, 0.0, 1.3 * 2.0**-60]
+add("small_beside_huge", HUGE2, "haar", 1,
+    "A threshold of 0 beside a top near 2^1000: the samples come back, the small one too, which "
+    "scaled into [1, 2) was subnormal and came back 4e-5 off (ADR 0747); decimal",
+    threshold=0.0, tol={"abs": 0.0, "rel": 1e-15})
+add("small_detail_kept", HUGE2, "haar", 1,
+    "Hard, the threshold 0.97 times the pair (0, y)'s detail y/sqrt2, beside a top near 2^1000: "
+    "kept, the samples come back (ADR 0747); decimal",
+    threshold=0.97 * HUGE2[3] / math.sqrt(2), mode="hard", tol={"abs": 0.0, "rel": 1e-15})
+add("small_detail_removed", HUGE2, "haar", 1,
+    "Hard, the threshold 1.03 times the pair (0, y)'s detail: removed, the pair becomes "
+    "(y/2, y/2) (ADR 0747); decimal",
+    threshold=1.03 * HUGE2[3] / math.sqrt(2), mode="hard", tol={"abs": 0.0, "rel": 1e-15})
+add("negative_near_the_largest", [-0.9 * BIG] * 4, "haar", 2,
+    "A constant -0.9 BIG at two levels: the scale comes from the largest magnitude, not the "
+    "largest value; every detail 0, the samples come back", tol={"abs": 0.0, "rel": 1e-15})
+add("six_levels_near_the_largest", [-0.9 * BIG] * 64, "haar", 6,
+    "A constant -0.9 BIG at six levels: a_6 = -7.2 BIG, so the scaled top needs room below the "
+    "largest double (ADR 0747); every detail 0, the samples come back, to twelve rounded haar "
+    "steps", tol={"abs": 0.0, "rel": 3e-15})
+add("tiny_threshold_beside_huge", [0.9 * BIG, 0.0, 0.5, 0.25], "haar", 1,
+    "A threshold of 3 times 2^-1074 beside a top near the largest double is reported as given, "
+    "not scaled down to 0 and back (ADR 0747); decimal", threshold=3 * 5e-324,
+    tol={"abs": 0.0, "rel": 1e-15})
 
 
 def err(cid, why, **args):

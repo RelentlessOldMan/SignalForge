@@ -1,6 +1,8 @@
 # ADR 0745: Wavelet denoising computes on the samples scaled into [1, 2)
 
-Status: accepted, 2026-12-07.
+Status: accepted, 2026-12-07. Amended by [ADR 0747](0747-wavelet-denoise-top-960.md): the top
+is scaled into `[2^960, 2^961)`, not `[1, 2)`, which pushed small samples beside a huge top into
+the subnormals.
 
 ## Context
 
@@ -39,9 +41,9 @@ of the doubles, each probed in both languages:
   denoising used their finite scaled values. The threshold can be `inf` while the noise is
   finite (noise above `BIG/√(2 ln N)`).
 - **Limitation:** details more than `2¹⁰²²` below the largest sample are subnormal even when
-  scaled, so they are rounded before the median, as any transform of such samples rounds them.
-  A given threshold more than that far below the largest sample may round to the subnormals
-  when scaled.
+  scaled, so they are rounded before the median. A given threshold more than that far below the
+  largest sample may round to the subnormals when scaled. (Replaced by ADR 0747: "as any
+  transform of such samples rounds them" was false, since `dwt_multilevel` scales only up.)
 - Expected values: the generator's decimal arithmetic needs no change for scaling; it now runs
   at 60 digits and settles Haar's exact ties between two doubles half to even (the averages of
   doubles in `huge_threshold`, found by the review, were 1 ulp off). New vectors: `subnormal`,

@@ -175,3 +175,54 @@ def test_rejects_a_bad_threshold(threshold: object) -> None:
 def test_rejects_what_dwt_multilevel_rejects(x: object, wavelet: str, levels: int) -> None:
     with pytest.raises(ValueError):
         sf.wavelet_denoise(x, wavelet, levels)  # type: ignore[arg-type]
+
+
+SMALL = 1.3 * 2.0**-60  # 2^-1060 times the top near 2^1000 once scaled into [1, 2)
+BIG = 1.7976931348623157e308
+
+
+def test_a_small_sample_beside_a_huge_top_keeps_its_digits() -> None:
+    # haar, one level, threshold 0 gives the samples back; scaled into [1, 2) the small one was
+    # subnormal and came back 2.4e-6 off (review of ADR 0745)
+    x = [2.0**1000, 2.0**1000, 0.0, SMALL]
+    r = sf.wavelet_denoise(x, "haar", 1, threshold=0.0)
+    np.testing.assert_allclose(r.samples, x, rtol=1e-15, atol=0)
+
+
+@pytest.mark.parametrize(("factor", "kept"), [(0.97, True), (1.03, False)])
+def test_a_small_detail_beside_a_huge_top_is_judged_exactly(factor: float, kept: bool) -> None:
+    # the pair (0, y) has detail -y/sqrt2; just above the threshold it stays, just below it goes
+    x = [2.0**1000, 2.0**1000, 0.0, SMALL]
+    r = sf.wavelet_denoise(x, "haar", 1, threshold=factor * SMALL / math.sqrt(2), mode="hard")
+    want = x if kept else [2.0**1000, 2.0**1000, SMALL / 2, SMALL / 2]
+    np.testing.assert_allclose(r.samples, want, rtol=1e-15, atol=0)
+
+
+def test_negative_samples_near_the_largest_double() -> None:
+    # the scale is taken from the largest magnitude, not the largest value: 0.9 BIG at two
+    # levels of haar is 1.8 BIG unscaled. All details 0: the samples come back
+    x = [-0.9 * BIG] * 4
+    r = sf.wavelet_denoise(x, "haar", 2)
+    np.testing.assert_allclose(r.samples, x, rtol=1e-15, atol=0)
+    assert r.noise == 0.0
+
+
+def test_the_scale_is_not_taken_from_the_first_sample() -> None:
+    x = [1.0, 0.9 * BIG, 0.9 * BIG, 0.9 * BIG]
+    r = sf.wavelet_denoise(x, "haar", 2, threshold=0.0)
+    np.testing.assert_allclose(r.samples, x, rtol=1e-15, atol=1e-15 * BIG)
+
+
+def test_a_tiny_given_threshold_is_reported_as_given() -> None:
+    # 3 times the smallest subnormal, beside a top near the largest double: scaled down and back
+    # it would round to 0
+    tiny = 3 * 5e-324
+    r = sf.wavelet_denoise([0.9 * BIG, 0.0, 0.5, 0.25], "haar", 1, threshold=tiny)
+    assert r.threshold == tiny
+
+
+def test_six_levels_of_a_constant_near_the_largest_double() -> None:
+    # a_6 = 8 times the samples: the scaled top needs room below the largest double (ADR 0747);
+    # twelve rounded haar steps, six each way
+    x = [-0.9 * BIG] * 64
+    np.testing.assert_allclose(sf.wavelet_denoise(x, "haar", 6).samples, x, rtol=3e-15, atol=0)
