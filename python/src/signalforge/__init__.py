@@ -36,6 +36,7 @@ from .dsp import (
     MidSide,
     Resampler,
     Schur,
+    WaveletDenoise,
     a_law_compress,
     a_law_expand,
     a_weighting_sos,
@@ -202,6 +203,7 @@ from .dsp import (
     vibrato,
     vocoder,
     wavefold,
+    wavelet_denoise,
     whittaker_eilers,
     whittaker_eilers_cv,
     zero_phase_filter,
@@ -848,7 +850,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.7.32"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.7.33"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -944,6 +946,7 @@ __all__ = [
     "TwoToneImd",
     "TwoToneIp2",
     "TwoToneIp5",
+    "WaveletDenoise",
     "WindowStats",
     "a_law_compress",
     "a_law_expand",
@@ -1652,6 +1655,7 @@ __all__ = [
     "w_to_dbm",
     "wasserstein_distance",
     "wavefold",
+    "wavelet_denoise",
     "wavetable",
     "weighted_permutation_entropy",
     "welch_dof",

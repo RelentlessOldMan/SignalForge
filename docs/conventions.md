@@ -4264,6 +4264,13 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   arrays, the first two the same nonzero length, each later one twice the one before; an
   approximation past the doubles before the last level is `invalid_argument` (a detail is
   returned, `inf` where past the doubles). **(implemented)**
+- **Wavelet denoising** (`wavelet_denoise(samples, wavelet, levels, *, threshold=None,
+  mode="soft")`, C# `Dsp.WaveletDenoise`, [ADR 0744](adr/0744-wavelet-denoise.md)): result
+  `WaveletDenoise(samples, threshold, noise)`. `noise = κ·m`, `κ = 1.4826022185056018`, `m` the
+  median of `|d_1|` about 0 (`lo/2 + hi/2` for an even count); the threshold is given (finite,
+  `≥ 0`) or `noise·√(2·ln N)`. Every detail coefficient is shrunk, the approximation kept: soft
+  `0` where `|c| ≤ λ`, else `c − λ·sign(c)`; hard `0` where `|c| ≤ λ`, else `c`; then
+  `idwt_multilevel`. Rules as `dwt_multilevel`; mode `"soft"` or `"hard"`. **(implemented)**
 - **De-esser** (`de_esser(samples, cutoff, q, threshold_db, ratio, attack, release,
   sample_rate)`, C# `Dsp.DeEsser`, [ADR 0286](adr/0286-de-esser.md)): `duck(samples, key,
   threshold_db, ratio, attack, release)` with `key = (1/q)·svf(samples, cutoff, q, fs,

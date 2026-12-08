@@ -99,7 +99,10 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-7. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+7. **Review ADR 0744, wavelet denoising** (built 2026-12-07): the median and threshold near the
+   doubles' edges, subnormal details, the vectors' margin check, C# against Python on the same
+   inputs.
+8. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6116,6 +6119,14 @@ Updated with every chunk of work. Dates are absolute.
   (two exponent mutants equivalent). The review of ADR 0741 is done.
   Python 16058 passed, 2 skipped; .NET 12850 passed; conformance 9330/9330 in both. Version
   2026.12.7.32.
+- **Wavelet denoising** (ADR 0744): `wavelet_denoise` / `Dsp.WaveletDenoise` shrinks every
+  detail of `dwt_multilevel` by one threshold, soft or hard, keeps the approximation and
+  inverts; the noise is `κ·median(|d_1|)` (the even-count median halved first, so it cannot
+  overflow), the threshold `noise·√(2 ln N)` unless given. Found on the way: the Hampel filter's
+  `κ` was 1 ulp high (ADR 0742). Tests first; 19 vectors computed in decimal and kept off the
+  threshold; mutants 17 of 17.
+  Python 16105 passed, 2 skipped; .NET 12887 passed; conformance 9349/9349 in both. Version
+  2026.12.7.33.
 
 ## Not built
 

@@ -1,0 +1,206 @@
+"""Writes vectors/cases/wavelet_denoise.json, stdlib only.
+
+Wavelet denoising by the universal threshold (conventions: Wavelet denoising; ADR 0744). The
+taps come from sqrt(2) and sqrt(3) in decimal at 40 digits, and every level of the transform is
+taken exactly at that precision. kappa = 1/Phi^-1(3/4) comes from bisection on the normal
+distribution, Phi(z) = (1 + erf(z/sqrt2))/2 with erf from its Taylor series and pi from Machin's
+formula; the noise is kappa times the median of |d_1|, the threshold noise * sqrt(2 ln N); the
+shrinkage and the inverse transform are exact, rounded once to doubles. Each case checks that
+no detail coefficient is within 1e-9 of the threshold relative to it, so the code's rounding
+cannot flip a decision.
+
+Run from the repo root: python vectors/generators/wavelet_denoise.py [--check]
+With --check it writes nothing and exits 1 unless the file matches what it would write.
+"""
+
+import json
+import pathlib
+import sys
+from decimal import Decimal, getcontext
+
+getcontext().prec = 40
+S2, S3 = Decimal(2).sqrt(), Decimal(3).sqrt()
+TAPS = {
+    "haar": [1 / S2, 1 / S2],
+    "db2": [(1 + S3) / (4 * S2), (3 + S3) / (4 * S2), (3 - S3) / (4 * S2), (1 - S3) / (4 * S2)],
+}
+TOL = {"abs": 1e-14, "rel": 1e-14}
+BIG = 1.7976931348623157e308
+cases = []
+
+
+def atan_inverse(m):
+    # atan(1/m) = sum (-1)^k / ((2k + 1) m^(2k + 1))
+    total, term, k = Decimal(0), Decimal(1) / m, 0
+    while abs(term) > Decimal(10) ** -45:
+        total += term / (2 * k + 1) * (-1 if k % 2 else 1)
+        term /= m * m
+        k += 1
+    return total
+
+
+PI = 16 * atan_inverse(5) - 4 * atan_inverse(239)
+
+
+def erf(x):
+    # 2/sqrt(pi) sum (-1)^n x^(2n + 1) / (n! (2n + 1))
+    total, power, n = Decimal(0), x, 0
+    while abs(power) > Decimal(10) ** -45:
+        total += power / (2 * n + 1)
+        n += 1
+        power = -power * x * x / n
+    return 2 / PI.sqrt() * total
+
+
+def phi(z):
+    return (1 + erf(z / S2)) / 2
+
+
+lo, hi = Decimal(0), Decimal(1)
+for _ in range(150):
+    mid = (lo + hi) / 2
+    lo, hi = (mid, hi) if phi(mid) < Decimal(3) / 4 else (lo, mid)
+KAPPA = 1 / ((lo + hi) / 2)
+assert float(KAPPA) == 1.4826022185056018  # the Hampel filter's constant, ADR 0742
+
+
+def filters(wavelet):
+    h = TAPS[wavelet]
+    return h, [h[-1 - j] if j % 2 == 0 else -h[-1 - j] for j in range(len(h))]
+
+
+def forward(xs, wavelet):
+    h, g = filters(wavelet)
+    n = len(xs)
+    a = [sum(h[j] * xs[(2 * k + j) % n] for j in range(len(h))) for k in range(n // 2)]
+    d = [sum(g[j] * xs[(2 * k + j) % n] for j in range(len(h))) for k in range(n // 2)]
+    return a, d
+
+
+def inverse(a, d, wavelet):
+    h, g = filters(wavelet)
+    n = 2 * len(a)
+    y = [Decimal(0)] * n
+    for k in range(len(a)):
+        for j in range(len(h)):
+            y[(2 * k + j) % n] += h[j] * a[k] + g[j] * d[k]
+    return y
+
+
+def enc(v):
+    # a double past the largest is written as the vectors' "inf"
+    return v if abs(v) != float("inf") else ("inf" if v > 0 else "-inf")
+
+
+def denoise(x, wavelet, levels, threshold, mode):
+    a, ds = [Decimal(v) for v in x], []
+    for _ in range(levels):
+        a, d = forward(a, wavelet)
+        ds.insert(0, d)
+    m = sorted(abs(v) for v in ds[-1])
+    k = len(m)
+    med = m[k // 2] if k % 2 else (m[k // 2 - 1] + m[k // 2]) / 2
+    noise = KAPPA * med
+    lam = Decimal(threshold) if threshold is not None else noise * (2 * Decimal(len(x)).ln()).sqrt()
+    near = [v for d in ds for v in d if lam > 0 and abs(abs(v) - lam) <= lam * Decimal("1e-9")]
+    assert not near, ("a coefficient is too near the threshold", near)
+    if lam == 0:
+        assert all(abs(v) > 0 or v == 0 for d in ds for v in d)
+    shrunk = []
+    for d in ds:
+        if mode == "soft":
+            shrunk.append([0 if abs(v) <= lam else v - lam * (1 if v > 0 else -1) for v in d])
+        else:
+            shrunk.append([0 if abs(v) <= lam else v for v in d])
+    for d in shrunk:
+        a = inverse(a, [Decimal(v) for v in d], wavelet)
+    return [float(v) for v in a], float(lam), float(noise)
+
+
+def add(cid, x, wavelet, levels, why, threshold=None, mode=None, tol=TOL):
+    y, lam, noise = denoise(x, wavelet, levels, threshold, mode or "soft")
+    args = {"samples": x, "wavelet": wavelet, "levels": levels}
+    if threshold is not None:
+        args["threshold"] = threshold
+    if mode is not None:
+        args["mode"] = mode
+    cases.append({"id": f"wavelet_denoise.{cid}", "op": "wavelet_denoise", "args": args,
+                  "expected": {"samples": y, "threshold": enc(lam), "noise": enc(noise)},
+                  "tol": tol, "source": why})
+
+
+# a step at an odd index with small, fixed perturbations: the finest details are mostly noise
+WIGGLE = [0.03, -0.05, 0.02, 0.04, -0.01, -0.03, 0.05, -0.02,
+          0.01, 0.06, -0.04, 0.02, -0.06, 0.03, 0.0, -0.01]
+STEP = [(0.0 if i < 5 else 2.0) + WIGGLE[i] for i in range(16)]
+RAMP = [0.25 * i + WIGGLE[i % 16] * (1 if i < 16 else -1) for i in range(32)]
+
+add("haar_soft", STEP, "haar", 2,
+    "Haar, two levels, universal threshold, soft (ADR 0744): the step's detail at samples 4 and 5 "
+    "survives shrunk, the rest go to 0; decimal at 40 digits")
+add("haar_hard", STEP, "haar", 2,
+    "Haar, two levels, universal threshold, hard: the surviving details are kept whole; decimal "
+    "at 40 digits", mode="hard")
+add("db2_soft", RAMP, "db2", 3,
+    "Daubechies 2, three levels of 32 samples, universal threshold, soft; the wrap from 7.75 back "
+    "to 0 makes large details that survive; decimal at 40 digits")
+add("db2_hard", RAMP, "db2", 3,
+    "Daubechies 2, three levels of 32 samples, universal threshold, hard; decimal at 40 digits",
+    mode="hard")
+add("odd_count", STEP[:10], "db2", 1,
+    "Daubechies 2, one level of 10 samples: d_1 has 5 coefficients, the median the middle one; "
+    "decimal at 40 digits")
+add("given_threshold", RAMP, "db2", 2,
+    "Daubechies 2, two levels, the threshold given as 0.1, soft; the noise is still reported; "
+    "decimal at 40 digits", threshold=0.1)
+add("given_threshold_hard", STEP, "haar", 1,
+    "Haar, one level, the threshold given as 0.05, hard; decimal at 40 digits", threshold=0.05,
+    mode="hard")
+add("zero_threshold", STEP, "db2", 2,
+    "A threshold of 0 shrinks nothing: the samples come back (to rounding); decimal at 40 digits",
+    threshold=0.0)
+add("huge_threshold", STEP, "haar", 2,
+    "A threshold above every detail keeps only a_2: each group of 4 samples becomes its mean; "
+    "decimal at 40 digits", threshold=1e6)
+add("constant", [1.5] * 8, "haar", 3,
+    "A constant: every detail 0, so the noise and the threshold are 0 and the samples come back")
+add("noise_past_the_doubles", [0.6 * BIG, -0.6 * BIG] * 4, "haar", 1,
+    "Haar of +-0.6 BIG: every d_1 = 0.85 BIG, the noise 1.26 BIG is past the doubles (inf, ADR "
+    "0742), so every detail goes to 0 and with a_1 = 0 the samples are 0",
+    tol={"abs": 0.0, "rel": 1e-15})
+
+
+def err(cid, why, **args):
+    base = {"samples": STEP[:8], "wavelet": "haar", "levels": 2}
+    base.update(args)
+    cases.append({"id": f"wavelet_denoise.{cid}", "op": "wavelet_denoise", "args": base,
+                  "error": "invalid_argument", "source": why})
+
+
+err("unknown_mode", "mode must be soft or hard", mode="garrote")
+err("negative_threshold", "the threshold must be at least 0", threshold=-0.1)
+err("infinite_threshold", "the threshold must be finite", threshold="inf")
+err("nan_threshold", "the threshold must be finite", threshold="nan")
+err("zero_levels", "levels must be at least 1, as dwt_multilevel", levels=0)
+err("length", "8 samples are not divisible by 2^4, as dwt_multilevel", levels=4)
+err("unknown_wavelet", "only haar and db2", wavelet="db4")
+err("not_finite", "samples must be finite", samples=[1.0, "nan", 3.0, 4.0])
+
+doc = {
+    "schema": 1,
+    "suite": "wavelet_denoise",
+    "description": "Wavelet denoising by the universal threshold (conventions: Wavelet "
+                   "denoising; ADR 0744).",
+    "cases": cases,
+}
+out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "wavelet_denoise.json"
+lines = ",\n".join("    " + json.dumps(c) for c in cases)
+head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, indent=2)[:-2]
+text = head + ',\n  "cases": [\n' + lines + "\n  ]\n}\n"
+if "--check" in sys.argv[1:]:
+    if json.loads(out.read_text(encoding="utf-8")) != json.loads(text):
+        sys.exit(f"{out} is out of date: run python vectors/generators/wavelet_denoise.py")
+    print(f"{out} is up to date")
+    sys.exit(0)
+out.write_text(text, encoding="utf-8", newline="\n")
+print(f"wrote {out} ({len(cases)} cases)")

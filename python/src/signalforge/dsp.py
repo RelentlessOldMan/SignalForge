@@ -1842,6 +1842,51 @@ def idwt_multilevel(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[
     return np.ldexp(a, s)
 
 
+@dataclass(frozen=True, eq=False)
+class WaveletDenoise:
+    """Denoised samples, the threshold used and the noise level estimated from the finest
+    detail (conventions: Wavelet denoising; ADR 0744)."""
+
+    samples: NDArray[np.float64]
+    threshold: float
+    noise: float
+
+
+def wavelet_denoise(
+    samples: ArrayLike,
+    wavelet: str,
+    levels: int,
+    *,
+    threshold: float | None = None,
+    mode: str = "soft",
+) -> WaveletDenoise:
+    """Wavelet shrinkage: ``dwt_multilevel``, every detail coefficient shrunk by the threshold
+    (``"soft"``: toward 0 by it, ``"hard"``: kept or 0), the approximation kept, then
+    ``idwt_multilevel``. The noise is ``1.4826 median(|d_1|)``; the threshold, unless given,
+    ``noise sqrt(2 ln N)`` (conventions: Wavelet denoising; ADR 0744)."""
+    c = dwt_multilevel(samples, wavelet, levels)
+    if not isinstance(mode, str) or mode not in ("soft", "hard"):
+        raise ValueError("mode must be 'soft' or 'hard'")
+    m = np.sort(np.abs(c[-1]))
+    k = m.size
+    # halved first, so two middle magnitudes above half the largest double don't overflow
+    med = float(m[k // 2]) if k % 2 else float(m[k // 2 - 1]) / 2 + float(m[k // 2]) / 2
+    noise = _MAD_SCALE * med  # inf where past the doubles
+    if threshold is None:
+        lam = noise * math.sqrt(2 * math.log(2 * c[-1].size))
+    else:
+        lam = real(threshold, "threshold")
+        if lam < 0:
+            raise ValueError("threshold must be at least 0")
+    shrunk = [c[0]]
+    for d in c[1:]:
+        y = np.zeros(d.size)
+        keep = np.abs(d) > lam
+        y[keep] = d[keep] - lam * np.sign(d[keep]) if mode == "soft" else d[keep]
+        shrunk.append(y)
+    return WaveletDenoise(idwt_multilevel(shrunk, wavelet), lam, noise)
+
+
 def _eq_terms(
     frequency: float, gain_db: float, q: float, sample_rate: float
 ) -> tuple[float, float, float, float]:
