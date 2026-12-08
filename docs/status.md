@@ -6045,6 +6045,13 @@ Updated with every chunk of work. Dates are absolute.
   limits of 6, 9 and 11 are killed in both languages.
   Python 15918 passed, 2 skipped; .NET 12776 passed; conformance 9295/9295 in both. Version
   2026.12.7.22.
+- 2026-12-07: DWT inverse scaling tested, from the review of ADR 0736: `db2_inverse_big`'s
+  source said its partial sums went past the doubles, but they reach 0.9955 of the largest
+  double, so taking `idwt`'s scaling out passed every test and vector in Python. Its source is
+  corrected, and the new `db2_inverse_overflow` (`a = d = [BIG, −BIG/2]`, `h₀a₀ + g₀d₀` is
+  1.27 BIG, the result 0.92 BIG, decimal at 40 digits) kills that mutant in both languages.
+  Python 15919 passed, 2 skipped; .NET 12777 passed; conformance 9296/9296 in both. Version
+  2026.12.7.23.
 
 ## Not built
 

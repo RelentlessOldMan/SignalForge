@@ -82,8 +82,12 @@ add_inverse("db2_inverse", X[:6], X[6:], "db2", "Daubechies 2 inverse, decimal a
 add_inverse("db2_inverse_one", [0.6], [-1.7], "db2",
             "Daubechies 2 inverse of one pair, the filter wrapping twice")
 add_inverse("db2_inverse_big", *forward(XBIG, "db2"), "db2",
-            "Daubechies 2 inverse of db2_partial_overflow's coefficients: partial sums past the "
-            "doubles", {"abs": 0.0, "rel": 1e-15})
+            "Daubechies 2 inverse of db2_partial_overflow's coefficients, back to its samples "
+            "near the largest double; every partial sum fits", {"abs": 0.0, "rel": 1e-15})
+add_inverse("db2_inverse_overflow", [BIG, -0.5 * BIG], [BIG, -0.5 * BIG], "db2",
+            "Daubechies 2 inverse at the largest double: h0 a0 + g0 d0 is 1.27 BIG, past the "
+            "doubles, and the result fits (0.92 BIG); decimal at 40 digits",
+            {"abs": 0.0, "rel": 1e-15})
 
 
 def err(cid, why, op="dwt", **args):
