@@ -2073,21 +2073,24 @@ def wavelet_denoise(
     *,
     threshold: float | None = None,
     mode: str = "soft",
+    stationary: bool = False,
 ) -> WaveletDenoise:
     """Wavelet shrinkage: ``dwt_multilevel``, every detail coefficient shrunk by the threshold
     (``"soft"``: toward 0 by it, ``"hard"``: kept or 0), the approximation kept, then
-    ``idwt_multilevel``. The noise is ``1.4826 median(|d_1|)``; the threshold, unless given,
+    ``idwt_multilevel``; with ``stationary``, ``swt`` and ``iswt`` instead, translation-invariant
+    (ADR 0758). The noise is ``1.4826 median(|d_1|)``; the threshold, unless given,
     ``noise sqrt(2 ln N)``; all on the samples scaled by the power of 2 that puts their largest
     magnitude in [2^960, 2^961), scaled back once; a denoised sample past the doubles is inf,
-    with NumPy's overflow warning (conventions: Wavelet denoising; ADRs 0744, 0745, 0747 and
-    0749)."""
+    with NumPy's overflow warning (conventions: Wavelet denoising; ADRs 0744, 0745, 0747, 0749
+    and 0758)."""
     x = _mono(samples)
     # on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient,
     # at most sqrt(N) times it, nor the median or threshold, leaves the doubles, and a sample
     # 2^1982 below the top is still normal; scaled back once (ADRs 0745 and 0747)
     top = float(np.max(np.abs(x))) if x.size else 0.0
     s = math.frexp(top)[1] - 1 - _DENOISE_TOP if top > 0 else 0
-    c = dwt_multilevel(np.ldexp(x, -s), wavelet, levels)
+    # every swt coefficient is a dwt coefficient of a shifted input, so the bound holds (ADR 0758)
+    c = (swt if stationary else dwt_multilevel)(np.ldexp(x, -s), wavelet, levels)
     if not isinstance(mode, str) or mode not in ("soft", "hard"):
         raise ValueError("mode must be 'soft' or 'hard'")
     m = np.sort(np.abs(c[-1]))
@@ -2095,7 +2098,7 @@ def wavelet_denoise(
     med = float(m[k // 2]) if k % 2 else (float(m[k // 2 - 1]) + float(m[k // 2])) / 2
     noise = _MAD_SCALE * med
     if threshold is None:
-        lam = noise * math.sqrt(2 * math.log(2 * c[-1].size))
+        lam = noise * math.sqrt(2 * math.log(x.size))
         given = None
     else:
         given = real(threshold, "threshold") + 0.0  # -0 reported as 0
@@ -2108,7 +2111,7 @@ def wavelet_denoise(
         keep = np.abs(d) > lam
         y[keep] = d[keep] - lam * np.sign(d[keep]) if mode == "soft" else d[keep]
         shrunk.append(y)
-    out = np.ldexp(idwt_multilevel(shrunk, wavelet), s)
+    out = np.ldexp((iswt if stationary else idwt_multilevel)(shrunk, wavelet), s)
     return WaveletDenoise(
         out, _ldexp_or_inf(lam, s) if given is None else given, _ldexp_or_inf(noise, s)
     )

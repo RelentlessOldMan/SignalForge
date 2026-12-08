@@ -4299,17 +4299,20 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   divisible by `2^(count − 1)`; an approximation past the doubles before the last level is
   `invalid_argument`. **(implemented)**
 - **Wavelet denoising** (`wavelet_denoise(samples, wavelet, levels, *, threshold=None,
-  mode="soft")`, C# `Dsp.WaveletDenoise`, [ADR 0744](adr/0744-wavelet-denoise.md)): result
+  mode="soft", stationary=False)`, C# `Dsp.WaveletDenoise`,
+  [ADR 0744](adr/0744-wavelet-denoise.md)): result
   `WaveletDenoise(samples, threshold, noise)`. `noise = κ·m`, `κ = 1.4826022185056018`, `m` the
   median of `|d_1|` about 0 (`(lo + hi)/2` for an even count); the threshold is given (finite,
   `≥ 0`, `−0` reported as 0) or `noise·√(2·ln N)`. Every detail coefficient is shrunk, the
   approximation kept: soft `0` where `|c| ≤ λ`, else `c − λ·sign(c)`; hard `0` where `|c| ≤ λ`,
-  else `c`; then `idwt_multilevel`. All of it on the samples scaled by `2^−s`, their largest
+  else `c`; then `idwt_multilevel`. With `stationary`, `swt` and `iswt` in place of the
+  multilevel pair, so `d_1` has `N` coefficients ([ADR 0758](adr/0758-stationary-denoise.md)).
+  All of it on the samples scaled by `2^−s`, their largest
   magnitude into `[2^960, 2^961)`, the samples, noise and a computed threshold scaled back by
   `2^s`, `inf` where past the doubles ([ADR 0745](adr/0745-wavelet-denoise-scaled.md),
   [ADR 0747](adr/0747-wavelet-denoise-top-960.md),
-  [ADR 0749](adr/0749-wavelet-denoise-scale-pinned.md)). Rules as `dwt_multilevel`, but no level is
-  refused for leaving the doubles; mode `"soft"` or `"hard"`. **(implemented)**
+  [ADR 0749](adr/0749-wavelet-denoise-scale-pinned.md)). Rules as `dwt_multilevel` (or `swt`), but
+  no level is refused for leaving the doubles; mode `"soft"` or `"hard"`. **(implemented)**
 - **De-esser** (`de_esser(samples, cutoff, q, threshold_db, ratio, attack, release,
   sample_rate)`, C# `Dsp.DeEsser`, [ADR 0286](adr/0286-de-esser.md)): `duck(samples, key,
   threshold_db, ratio, attack, release)` with `key = (1/q)·svf(samples, cutoff, q, fs,

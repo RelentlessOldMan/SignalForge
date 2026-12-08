@@ -356,21 +356,23 @@ public static partial class Dsp
     }
 
     /// <summary>Wavelet shrinkage: <see cref="DwtMultilevel"/>, every detail coefficient shrunk by the
-    /// threshold, the approximation kept, then <see cref="IdwtMultilevel"/>. The noise is
+    /// threshold, the approximation kept, then <see cref="IdwtMultilevel"/>; with <paramref name="stationary"/>,
+    /// <see cref="Swt"/> and <see cref="Iswt"/> instead, translation-invariant (ADR 0758). The noise is
     /// <c>κ·median(|d_1|)</c>, <c>κ = 1/Φ⁻¹(3/4)</c>; the threshold, unless given,
     /// <c>noise·√(2 ln N)</c>; all on the samples scaled by the power of 2 that puts their largest magnitude in
     /// <c>[2^960, 2^961)</c>,
     /// scaled back once; a denoised sample past the doubles is infinite (conventions: Wavelet denoising;
-    /// ADRs 0744, 0745, 0747 and 0749).</summary>
+    /// ADRs 0744, 0745, 0747, 0749 and 0758).</summary>
     /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
     /// <param name="wavelet">The wavelet.</param>
     /// <param name="levels">The number of levels, at least 1.</param>
     /// <param name="threshold">The threshold, finite and at least 0; null for the universal threshold.</param>
     /// <param name="mode">Soft or hard shrinkage.</param>
+    /// <param name="stationary">Whether to shrink the stationary wavelet transform rather than the decimated one.</param>
     /// <returns>The denoised samples, the threshold and the noise level.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static WaveletDenoise WaveletDenoise(ReadOnlySpan<double> samples, Wavelet wavelet, int levels,
-        double? threshold = null, ThresholdMode mode = ThresholdMode.Soft)
+        double? threshold = null, ThresholdMode mode = ThresholdMode.Soft, bool stationary = false)
     {
         WaveletFinite(samples, nameof(samples));
         // on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient, at most √N times
@@ -380,7 +382,9 @@ public static partial class Dsp
         foreach (double v in samples)
             top = Math.Max(top, Math.Abs(v));
         int s = top > 0 ? Math.ILogB(top) - DenoiseTop : 0;
-        double[][] c = DwtMultilevel(ScaleAll(samples.ToArray(), -s), wavelet, levels);
+        // every Swt coefficient is a Dwt coefficient of a shifted input, so the bound holds (ADR 0758)
+        double[] scaled = ScaleAll(samples.ToArray(), -s);
+        double[][] c = stationary ? Swt(scaled, wavelet, levels) : DwtMultilevel(scaled, wavelet, levels);
         if (mode is not (ThresholdMode.Soft or ThresholdMode.Hard))
             throw new ArgumentException("mode must be Soft or Hard", nameof(mode));
         double[] m = new double[c[^1].Length];
@@ -394,7 +398,7 @@ public static partial class Dsp
         double? given = null;
         if (threshold is null)
         {
-            lam = noise * Math.Sqrt(2 * Math.Log(2 * c[^1].Length));
+            lam = noise * Math.Sqrt(2 * Math.Log(samples.Length));
         }
         else
         {
@@ -413,7 +417,8 @@ public static partial class Dsp
                 c[i][j] = Math.Abs(v) <= lam ? 0 : mode == ThresholdMode.Soft ? v - (lam * Math.Sign(v)) : v;
             }
         }
-        return new WaveletDenoise(ScaleAll(IdwtMultilevel(c, wavelet), s), given ?? Math.ScaleB(lam, s), Math.ScaleB(noise, s));
+        double[] y = stationary ? Iswt(c, wavelet) : IdwtMultilevel(c, wavelet);
+        return new WaveletDenoise(ScaleAll(y, s), given ?? Math.ScaleB(lam, s), Math.ScaleB(noise, s));
     }
 
     private const int DenoiseTop = 960; // WaveletDenoise's scaled top exponent (ADR 0747)

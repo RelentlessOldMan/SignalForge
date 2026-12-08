@@ -1,6 +1,7 @@
 """Writes vectors/cases/wavelet_denoise.json, stdlib only.
 
-Wavelet denoising by the universal threshold (conventions: Wavelet denoising; ADR 0744). The
+Wavelet denoising by the universal threshold (conventions: Wavelet denoising; ADR 0744),
+decimated or with the stationary transform (ADR 0758). The
 taps come from sqrt(2) and sqrt(3) in decimal, and every level of the transform is
 taken exactly at that precision. kappa = 1/Phi^-1(3/4) comes from bisection on the normal
 distribution, Phi(z) = (1 + erf(z/sqrt2))/2 with erf from its Taylor series and pi from Machin's
@@ -112,10 +113,25 @@ def rounded(v, wavelet):
     return f
 
 
-def denoise(x, wavelet, levels, threshold, mode):
+def swt_forward(xs, wavelet, step):
+    # the stationary transform's level at this step (ADR 0757)
+    h, g = filters(wavelet)
+    n = len(xs)
+    return ([sum(f[j] * xs[(k + step * j) % n] for j in range(len(h))) for k in range(n)]
+            for f in (h, g))
+
+
+def swt_inverse(a, d, wavelet, step):
+    h, g = filters(wavelet)
+    n = len(a)
+    return [sum(h[j] / 2 * a[(k - step * j) % n] + g[j] / 2 * d[(k - step * j) % n]
+                for j in range(len(h))) for k in range(n)]
+
+
+def denoise(x, wavelet, levels, threshold, mode, stationary=False):
     a, ds = [Decimal(v) for v in x], []
-    for _ in range(levels):
-        a, d = forward(a, wavelet)
+    for level in range(levels):
+        a, d = swt_forward(a, wavelet, 1 << level) if stationary else forward(a, wavelet)
         ds.insert(0, d)
     m = sorted(abs(v) for v in ds[-1])
     k = len(m)
@@ -130,18 +146,24 @@ def denoise(x, wavelet, levels, threshold, mode):
             shrunk.append([0 if abs(v) <= lam else v - lam * (1 if v > 0 else -1) for v in d])
         else:
             shrunk.append([0 if abs(v) <= lam else v for v in d])
-    for d in shrunk:
-        a = inverse(a, [Decimal(v) for v in d], wavelet)
+    for i, d in enumerate(shrunk):
+        d = [Decimal(v) for v in d]
+        if stationary:
+            a = swt_inverse(a, d, wavelet, 1 << (levels - 1 - i))
+        else:
+            a = inverse(a, d, wavelet)
     return [rounded(v, wavelet) for v in a], float(lam) + 0.0, float(noise)  # -0 as 0
 
 
-def add(cid, x, wavelet, levels, why, threshold=None, mode=None, tol=TOL):
-    y, lam, noise = denoise(x, wavelet, levels, threshold, mode or "soft")
+def add(cid, x, wavelet, levels, why, threshold=None, mode=None, tol=TOL, stationary=False):
+    y, lam, noise = denoise(x, wavelet, levels, threshold, mode or "soft", stationary)
     args = {"samples": x, "wavelet": wavelet, "levels": levels}
     if threshold is not None:
         args["threshold"] = threshold
     if mode is not None:
         args["mode"] = mode
+    if stationary:
+        args["stationary"] = True
     cases.append({"id": f"wavelet_denoise.{cid}", "op": "wavelet_denoise", "args": args,
                   "expected": {"samples": y, "threshold": enc(lam), "noise": enc(noise)},
                   "tol": tol, "source": why})
@@ -238,6 +260,40 @@ add("largest_last", [1.0, 2.0, 0.0, 0.9 * BIG], "haar", 1,
     "A threshold of 0 with the largest magnitude last: the scale comes from every sample, the "
     "samples come back (ADR 0749); decimal", threshold=0.0, tol={"abs": 0.0, "rel": 1e-15})
 
+# translation-invariant denoising, the stationary transform shrunk (ADR 0758)
+add("stationary_haar_soft", STEP, "haar", 2,
+    "Stationary Haar, two levels, universal threshold, soft (ADR 0758): the noise from all 16 "
+    "finest details, the threshold noise sqrt(2 ln 16); decimal", stationary=True)
+add("stationary_db2_hard", STEP, "db2", 2,
+    "Stationary Daubechies 2, two levels, universal threshold, hard (a Haar case lands on an "
+    "exact tie between two doubles); decimal", mode="hard",
+    stationary=True)
+add("stationary_db2_soft", RAMP, "db2", 3,
+    "Stationary Daubechies 2, three levels of 32 samples, the last at step 4, universal "
+    "threshold, soft; decimal", stationary=True)
+add("stationary_db2_shifted", RAMP[3:] + RAMP[:3], "db2", 3,
+    "As stationary_db2_soft with the samples rotated by 3: the result is rotated by 3 too, "
+    "as the decimated denoiser's is not; decimal", stationary=True)
+add("stationary_given_threshold", RAMP, "db2", 2,
+    "Stationary Daubechies 2, two levels, the threshold given as 0.1, hard; decimal",
+    threshold=0.1, mode="hard", stationary=True)
+add("stationary_zero_threshold", STEP, "db2", 2,
+    "Stationary, a threshold of 0 shrinks nothing: the samples come back (to rounding); "
+    "decimal", threshold=0.0, stationary=True)
+add("stationary_huge_threshold", STEP, "haar", 2,
+    "Stationary Haar, a threshold above every detail keeps only a_2: each sample becomes the "
+    "mean of the 7 around it weighted 1, 2, 3, 4, 3, 2, 1 over 16; decimal", threshold=1e6,
+    stationary=True)
+add("stationary_near_the_largest", [-0.9 * BIG] * 64, "haar", 6,
+    "Stationary, a constant -0.9 BIG at six levels: a_6 = -7.2 BIG, so the scaled top needs "
+    "room below the largest double (ADR 0747); every detail 0, the samples come back",
+    tol={"abs": 0.0, "rel": 3e-15}, stationary=True)
+add("stationary_subnormal", SUBNORMAL, "db2", 1,
+    "Stationary Daubechies 2 of (3, 1, 7, 5, 13, 1, 1, 3) times 2^-1074, one level: shrunk on "
+    "the scaled samples (ADR 0745); decimal, rounded once to the subnormals (with Haar a sample "
+    "is an exact tie)",
+    tol={"abs": 0.0, "rel": 1e-15}, stationary=True)
+
 
 def err(cid, why, **args):
     base = {"samples": STEP[:8], "wavelet": "haar", "levels": 2}
@@ -258,12 +314,16 @@ err("minus_infinite_threshold", "the threshold must be finite", threshold="-inf"
 err("capital_mode", "mode is soft or hard, lower case", mode="Soft")
 err("empty", "samples must not be empty, as dwt_multilevel", samples=[])
 err("negative_levels", "levels must be at least 1, as dwt_multilevel", levels=-1)
+err("stationary_length", "8 samples are not divisible by 2^4, as swt", levels=4,
+    stationary=True)
+err("stationary_unknown_mode", "mode must be soft or hard, stationary too", mode="garrote",
+    stationary=True)
 
 doc = {
     "schema": 1,
     "suite": "wavelet_denoise",
-    "description": "Wavelet denoising by the universal threshold (conventions: Wavelet "
-                   "denoising; ADR 0744).",
+    "description": "Wavelet denoising by the universal threshold, decimated or stationary "
+                   "(conventions: Wavelet denoising; ADRs 0744 and 0758).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "wavelet_denoise.json"

@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>Wavelet denoising by the universal threshold (ADR 0744).</summary>
+/// <summary>Wavelet denoising by the universal threshold (ADR 0744), decimated or stationary (ADR 0758).</summary>
 public class WaveletDenoiseTests
 {
     private const double Kappa = 1.4826022185056018;
@@ -342,5 +342,70 @@ public class WaveletDenoiseTests
         double[] got = Dsp.WaveletDenoise(x, Wavelet.Haar, 1, 0).Samples;
         for (int i = 0; i < 4; i++)
             Assert.Equal(x[i], got[i], Math.Abs(x[i]) * 1e-15);
+    }
+    private static double[] Roll(double[] x, int k)
+    {
+        double[] y = new double[x.Length];
+        for (int i = 0; i < x.Length; i++)
+            y[(i + k) % x.Length] = x[i];
+        return y;
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar, 3, ThresholdMode.Soft)]
+    [InlineData(Wavelet.Db2, 2, ThresholdMode.Hard)]
+    [InlineData(Wavelet.Db6, 3, ThresholdMode.Soft)]
+    public void StationaryIsCycleSpinning(Wavelet wavelet, int levels, ThresholdMode mode)
+    {
+        // Coifman and Donoho: the average over all 2^levels rotations of the decimated denoiser,
+        // each rotated back, at one given threshold
+        double[] x = Noisy();
+        int shifts = 1 << levels;
+        double[] want = new double[x.Length];
+        for (int k = 0; k < shifts; k++)
+        {
+            double[] r = Roll(Dsp.WaveletDenoise(Roll(x, k), wavelet, levels, 0.15, mode).Samples, x.Length - k);
+            for (int i = 0; i < want.Length; i++)
+                want[i] += r[i] / shifts;
+        }
+        double[] got = Dsp.WaveletDenoise(x, wavelet, levels, 0.15, mode, stationary: true).Samples;
+        for (int i = 0; i < want.Length; i++)
+            Assert.True(Math.Abs(got[i] - want[i]) <= 1e-14, $"[{i}] {got[i]} != {want[i]}");
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db10)]
+    public void StationaryIsShiftInvariant(Wavelet wavelet)
+    {
+        // the decimated denoiser's result moves with an odd shift; the stationary one's exactly
+        double[] x = Noisy();
+        WaveletDenoise r = Dsp.WaveletDenoise(x, wavelet, 2, stationary: true);
+        WaveletDenoise s = Dsp.WaveletDenoise(Roll(x, 3), wavelet, 2, stationary: true);
+        Assert.Equal(Roll(r.Samples, 3), s.Samples);
+        Assert.Equal(r.Noise, s.Noise);
+        Assert.Equal(r.Threshold, s.Threshold);
+        double[] d = Roll(Dsp.WaveletDenoise(x, wavelet, 2).Samples, 3);
+        double[] e = Dsp.WaveletDenoise(Roll(x, 3), wavelet, 2).Samples;
+        Assert.True(d.Zip(e, (u, v) => Math.Abs(u - v)).Max() > 1e-3);
+    }
+
+    [Fact]
+    public void StationaryNoiseAndThresholdFromEveryFinestDetail()
+    {
+        double[] x = Noisy();
+        double[][] c = Dsp.Swt(x, Wavelet.Db2, 1);
+        double noise = Kappa * Median(c[1]);
+        WaveletDenoise r = Dsp.WaveletDenoise(x, Wavelet.Db2, 1, stationary: true);
+        Assert.Equal(noise, r.Noise, 1e-15);
+        Assert.Equal(noise * Math.Sqrt(2 * Math.Log(64)), r.Threshold, 1e-15);
+    }
+
+    [Fact]
+    public void StationaryFollowsTheSwtRules()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], Wavelet.Haar, 2, stationary: true));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise(Noisy(), Wavelet.Haar, 2, mode: (ThresholdMode)7, stationary: true));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise(Noisy(), (Wavelet)10, 2, stationary: true));
     }
 }

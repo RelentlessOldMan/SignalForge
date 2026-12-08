@@ -1,4 +1,4 @@
-"""Wavelet denoising by the universal threshold (ADR 0744)."""
+"""Wavelet denoising by the universal threshold (ADR 0744), decimated or stationary (ADR 0758)."""
 
 from __future__ import annotations
 
@@ -256,3 +256,66 @@ def test_the_scale_is_not_taken_without_the_last_sample() -> None:
     x = [1.0, 2.0, 0.0, 0.9 * BIG]
     r = sf.wavelet_denoise(x, "haar", 1, threshold=0.0)
     np.testing.assert_allclose(r.samples, x, rtol=1e-15, atol=0)
+
+
+# Stationary (translation-invariant) denoising (ADR 0758)
+
+
+@pytest.mark.parametrize("mode", ["soft", "hard"])
+@pytest.mark.parametrize(("wavelet", "levels"), [("haar", 3), ("db2", 2), ("db6", 3)])
+def test_stationary_is_cycle_spinning(wavelet: str, levels: int, mode: str) -> None:
+    # Coifman and Donoho: the average over all 2^levels rotations of the decimated denoiser,
+    # each rotated back, at one given threshold
+    shifts = 1 << levels
+    want = np.zeros(64)
+    for k in range(shifts):
+        r = sf.wavelet_denoise(np.roll(NOISY, k), wavelet, levels, threshold=0.15, mode=mode)
+        want += np.roll(r.samples, -k) / shifts
+    got = sf.wavelet_denoise(NOISY, wavelet, levels, threshold=0.15, mode=mode, stationary=True)
+    np.testing.assert_allclose(got.samples, want, rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2", "db10"])
+def test_stationary_is_shift_invariant(wavelet: str) -> None:
+    # the decimated denoiser's result moves with an odd shift; the stationary one's exactly
+    r = sf.wavelet_denoise(NOISY, wavelet, 2, stationary=True)
+    s = sf.wavelet_denoise(np.roll(NOISY, 3), wavelet, 2, stationary=True)
+    np.testing.assert_array_equal(s.samples, np.roll(r.samples, 3))
+    assert s.noise == r.noise and s.threshold == r.threshold
+    d = sf.wavelet_denoise(NOISY, wavelet, 2).samples
+    e = sf.wavelet_denoise(np.roll(NOISY, 3), wavelet, 2).samples
+    assert np.max(np.abs(e - np.roll(d, 3))) > 1e-3
+
+
+def test_stationary_noise_and_threshold_from_every_finest_detail() -> None:
+    _, d1 = sf.swt(NOISY, "db2", 1)
+    noise = KAPPA * float(np.median(np.abs(d1)))
+    r = sf.wavelet_denoise(NOISY, "db2", 1, stationary=True)
+    assert r.noise == pytest.approx(noise, rel=1e-15, abs=0)
+    assert r.threshold == pytest.approx(noise * math.sqrt(2 * math.log(64)), rel=1e-15, abs=0)
+    a, d = sf.swt(NOISY, "db2", 1)
+    want = sf.iswt([a, shrink(d, r.threshold, "soft")], "db2")
+    np.testing.assert_allclose(r.samples, want, rtol=0, atol=1e-15)
+
+
+def test_stationary_removes_more_noise_than_decimated() -> None:
+    # averaging over the shifts removes the decimated denoiser's shift artifacts
+    rng = np.random.default_rng(758)
+    t = np.arange(256)
+    clean = np.sin(2 * np.pi * t / 64) + np.where(t % 100 < 37, 1.0, 0.0)
+    worse = 0
+    for _ in range(10):
+        x = clean + 0.2 * rng.standard_normal(256)
+        e_dec = np.sum((sf.wavelet_denoise(x, "db4", 4).samples - clean) ** 2)
+        e_sta = np.sum((sf.wavelet_denoise(x, "db4", 4, stationary=True).samples - clean) ** 2)
+        worse += e_sta >= e_dec
+    assert worse == 0
+
+
+def test_stationary_follows_the_swt_rules() -> None:
+    with pytest.raises(ValueError, match="divisible"):
+        sf.wavelet_denoise([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], "haar", 2, stationary=True)
+    with pytest.raises(ValueError, match="mode"):
+        sf.wavelet_denoise(NOISY, "haar", 2, mode="garrote", stationary=True)
+    with pytest.raises(ValueError):
+        sf.wavelet_denoise(NOISY, "db11", 2, stationary=True)

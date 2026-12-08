@@ -14,8 +14,12 @@ Updated with every chunk of work. Dates are absolute.
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
-     periodic, one level (ADR 0736), multilevel (ADR 0741) and stationary (ADR 0757). Symlets
-     and Coiflets are not: symlets pick other zeros of the same factorization; Coiflets need
+     periodic, one level (ADR 0736), multilevel (ADR 0741) and stationary (ADR 0757), and
+     wavelet denoising decimated or stationary (ADR 0758). Symlets and Coiflets are not.
+     Symlets pick other zeros of the same factorization, but the published tables follow no
+     stated rule: sym4 is one of two time-reversed choices that tie in phase nonlinearity, and
+     sym8 is not the choice with the least nonlinearity (0.76 rad against 0.56), so a rule
+     implemented from the description would not give the taps users expect. Coiflets need
      another polynomial.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
@@ -6177,6 +6181,13 @@ Updated with every chunk of work. Dates are absolute.
   shift invariance and level 1 against `dwt` tested in both; mutants 13 of 13.
   Python 16604 passed, 2 skipped; .NET 13194 passed; conformance 9516/9516 in both. Version
   2026.12.8.12.
+- 2026-12-08: Translation-invariant wavelet denoising (ADR 0758): `wavelet_denoise(...,
+  stationary=True)` (C# `stationary: true`) shrinks the details of `swt` and inverts with
+  `iswt`, which equals Coifman and Donoho's cycle spinning; the noise from all `N` finest
+  details. 13 vectors against an exact stationary transform; cycle spinning to `10⁻¹⁴` and exact
+  shift invariance tested in both; mutants 6 of 6. Symlets examined and left out (Next).
+  Python 16627 passed, 2 skipped; .NET 13212 passed; conformance 9527/9527 in both. Version
+  2026.12.8.13.
 
 ## Not built
 
