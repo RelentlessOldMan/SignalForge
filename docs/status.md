@@ -4,12 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07; end gaps done
-   in ADR 0750, tiny `w/λ` in ADR 0751, the mean and `wmax = 1` in ADR 0752; the spread of
-   weights, the surviving mutants and the cost note in ADR 0753):
-   - Error precedence differs between the languages when the order or smoothing and the weights
-     are both bad.
-2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -17,7 +12,7 @@ Updated with every chunk of work. Dates are absolute.
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
    not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -50,7 +45,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6177,6 +6172,14 @@ Updated with every chunk of work. Dates are absolute.
   the old tests); `docs/testing.md` says why. No code change.
   Python 16378 passed, 2 skipped; .NET 13072 passed; conformance 9441/9441 in both. Version
   2026.12.8.7.
+- 2026-12-08: weighted Whittaker–Eilers cross-validation checks its arguments in the same order
+  in both languages, the last lead of the review of ADR 0746: C# checked the weights' length and
+  signs before the samples and their length, so a call with bad samples and bad weights named
+  the weights in C# and the samples in Python. Both now check order, smoothing, the samples, then
+  the weights. A test in each names the first bad argument (the C# one fails on the old code);
+  mutants 3 of 3. No change to any result.
+  Python 16379 passed, 2 skipped; .NET 13073 passed; conformance 9441/9441 in both. Version
+  2026.12.8.8.
 
 ## Not built
 

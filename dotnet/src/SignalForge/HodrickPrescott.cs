@@ -167,17 +167,8 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range, or the score exceeds the largest
     /// double.</exception>
     public static double WhittakerEilersCv(ReadOnlySpan<double> samples, double smoothing,
-        ReadOnlySpan<double> weights, int order = 2)
-    {
-        if (weights.Length != samples.Length)
-            throw new ArgumentException("weights must be as long as samples", nameof(weights));
-        foreach (double v in weights)
-        {
-            if (!(v >= 0) || !double.IsFinite(v))
-                throw new ArgumentOutOfRangeException(nameof(weights), "weights must be finite and at least 0");
-        }
-        return Cv(samples, smoothing, order, weights.ToArray());
-    }
+        ReadOnlySpan<double> weights, int order = 2) =>
+        Cv(samples, smoothing, order, weights.ToArray());
 
     private static double Cv(ReadOnlySpan<double> samples, double smoothing, int order, double[]? weights)
     {
@@ -185,22 +176,36 @@ public static partial class Dsp
         ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 6);
         if (!(smoothing > 0) || !double.IsFinite(smoothing))
             throw new ArgumentOutOfRangeException(nameof(smoothing), "smoothing must be finite and above 0");
-        double peak = 0;
-        for (int i = 0; i < samples.Length; i++)
+        foreach (double v in samples)
         {
-            if (!double.IsFinite(samples[i]))
+            if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
+        }
+        int n = samples.Length, d = order;
+        if (n <= d)
+            throw new ArgumentException("samples must be longer than order", nameof(samples));
+        // the weights checked last, as in Python, so both name the same bad argument first
+        if (weights is not null)
+        {
+            if (weights.Length != n)
+                throw new ArgumentException("weights must be as long as samples", nameof(weights));
+            foreach (double v in weights)
+            {
+                if (!(v >= 0) || !double.IsFinite(v))
+                    throw new ArgumentOutOfRangeException(nameof(weights), "weights must be finite and at least 0");
+            }
+            // each refit leaves one out and needs order weights above 0
+            if (weights.Count(v => v > 0) <= d)
+                throw new ArgumentException("more than order weights must be above 0", nameof(weights));
+        }
+        double peak = 0;
+        for (int i = 0; i < n; i++)
+        {
             // a gap's sample is unused (its scaled value, even infinite, is never read), so it does not set the scale
             // (ADR 0752)
             if (weights is null || weights[i] > 0)
                 peak = Math.Max(peak, Math.Abs(samples[i]));
         }
-        int n = samples.Length, d = order;
-        if (n <= d)
-            throw new ArgumentException("samples must be longer than order", nameof(samples));
-        // each refit leaves one out and needs order weights above 0
-        if (weights is not null && weights.Count(v => v > 0) <= d)
-            throw new ArgumentException("more than order weights must be above 0", nameof(weights));
         if (peak == 0)
             return 0.0;
         int e = Math.ILogB(peak) + 1;

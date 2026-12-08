@@ -182,6 +182,19 @@ public class WhittakerEilersCvTests
         Assert.Equal(want, Dsp.WhittakerEilersCv(x, lam, Enumerable.Repeat(w, 5).ToArray(), 2), want * 1e-14);
     }
 
+    [Fact]
+    public void TheWeightsAreCheckedLast()
+    {
+        // as in Python: order, smoothing, samples, then weights, so both name the same bad argument first
+        double[] x = [1.0, 2.0, 0.5, 3.0];
+        double[] shortW = [1.0, 1.0];
+        Assert.Equal("order", Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv(x, 1.0, shortW, 7)).ParamName);
+        Assert.Equal("smoothing", Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv(x, -1.0, shortW, 2)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.WhittakerEilersCv([1.0, double.NaN, 0.5, 3.0], 1.0, shortW, 2)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv(x, 1.0, [-1.0], 4)).ParamName);
+    }
+
     [Theory]
     [InlineData(2, 6, 1e10, 2.361758465658604)]
     [InlineData(4, 6, 1e6, 1.0418144140830017)]

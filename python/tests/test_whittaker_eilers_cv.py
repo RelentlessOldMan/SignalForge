@@ -207,6 +207,19 @@ def test_weights_far_below_the_smoothing(w: float, lam: float) -> None:
     assert got == pytest.approx(want, rel=1e-14, abs=0)
 
 
+def test_the_weights_are_checked_last() -> None:
+    # as in C#: order, smoothing, samples, then weights, so both name the same bad argument first
+    x = [1.0, 2.0, 0.5, 3.0]
+    with pytest.raises(ValueError, match="order"):
+        sf.whittaker_eilers_cv(x, 1.0, order=7, weights=[1.0, 1.0])
+    with pytest.raises(ValueError, match="smoothing"):
+        sf.whittaker_eilers_cv(x, -1.0, weights=[1.0, 1.0])
+    with pytest.raises(ValueError, match="samples must be finite"):
+        sf.whittaker_eilers_cv([1.0, math.nan, 0.5, 3.0], 1.0, weights=[1.0, 1.0])
+    with pytest.raises(ValueError, match="longer than order"):
+        sf.whittaker_eilers_cv(x, 1.0, order=4, weights=[-1.0])
+
+
 SPREAD_X = [0.3, -1.2, 0.8, 2.1, -0.4, 1.7, -2.2, 0.9, 0.1, -1.5, 1.1, -0.6, 0.5]
 
 
