@@ -11,11 +11,9 @@ Updated with every chunk of work. Dates are absolute.
      exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
      it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
      may stay a documented limitation.
-   - Speed, bit-identical (prototypes of 2026-12-07, before ADR 0737, matched on 2812 and 600
-     random cases): C# scalars for the `r`, `b` and row spans, the tricube's `t³` computed once
-     for the interior windows, offsets and weights once per window: C# up to 1.5 to 2.3 times
-     with the parts already taken (timed at low priority). Caching across passes costs `2kn`
-     doubles.
+   - Speed, bit-identical (prototypes of 2026-12-07, before ADR 0737): C# scalars for the `r`,
+     `b` and row spans, not tried since. Offsets and weights once per window and the interior
+     tricube are done (2026-12-07). Caching across passes costs `2kn` doubles.
 2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
@@ -6017,6 +6015,15 @@ Updated with every chunk of work. Dates are absolute.
   vector only) and 2 of 2 in C#.
   Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
   2026.12.7.19.
+- 2026-12-07: C# LOWESS takes a window's offsets and weights at positions once, for every solve
+  and the own-position rotation, and the tricube of an interior window at the indices once per
+  call; Python already did both. Bit-identical to Python on 1500 random cases. `N = 10⁵`, span
+  31, 3 passes, at low priority, old and new interleaved: at positions 0.69 to 0.57 s at degree 1
+  and 0.57 to 0.46 s at degree 2; uniform unchanged at degree 1 (0.52 s), 0.51 to 0.44 s at
+  degree 2. Mutants: an interior window taken everywhere, a scale of `k/2 + 1` and the own rows
+  at weight 1 are killed; `max(k/2, k − 1 − k/2)` equals `k/2` and was simplified to it.
+  Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
+  2026.12.7.20.
 
 ## Not built
 
