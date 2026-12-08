@@ -209,6 +209,18 @@ public class DwtTests
             () => Dsp.DwtMultilevel(samples, Wavelet.Haar, levels)).Message, StringComparison.Ordinal);
 
     [Fact]
+    public void MultilevelRoundsSubnormalLevelsOnce()
+    {
+        // haar of 7 ulps of the smallest subnormal, 3 levels: a_3 = 7/(2√2) = 2.47 ulps rounds to
+        // 2; rounding each level to the subnormals gives 4.95 → 5, 3.54 → 4, 2.83 → 3
+        double tiny = double.Epsilon;
+        Assert.Equal(2 * tiny, Dsp.DwtMultilevel([7 * tiny, 0, 0, 0, 0, 0, 0, 0], Wavelet.Haar, 3)[0][0]);
+        // the inverse likewise: each sample 7/(2√2) ulps
+        double[] x = Dsp.IdwtMultilevel([[7 * tiny], [0.0], [0.0, 0.0], [0.0, 0.0, 0.0, 0.0]], Wavelet.Haar);
+        Assert.Equal(Enumerable.Repeat(2 * tiny, 8), x);
+    }
+
+    [Fact]
     public void MultilevelReturnsAnIntermediateDetailPastTheDoubles()
     {
         // only an approximation feeds the next level, so only it is refused; d_1 is past the

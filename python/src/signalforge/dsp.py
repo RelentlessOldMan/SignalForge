@@ -1787,10 +1787,18 @@ def _past_the_doubles(values: NDArray[np.float64]) -> None:
         raise ValueError("an approximation before the last level is past the doubles")
 
 
+def _multilevel_exponent(*arrays: NDArray[np.float64]) -> int:
+    # the power of 2 that brings a largest magnitude below 1 up to [1, 2), so no level between
+    # rounds to the subnormals; exact both ways where nothing is subnormal (ADR 0743)
+    top = max(float(np.max(np.abs(a))) for a in arrays)
+    return min(math.frexp(top)[1] - 1, 0) if top > 0 else 0
+
+
 def dwt_multilevel(samples: ArrayLike, wavelet: str, levels: int) -> list[NDArray[np.float64]]:
     """``levels`` levels of the discrete wavelet transform, ``[a_L, d_L, d_{L-1}, ..., d_1]``,
-    coarsest first: ``(a_1, d_1) = dwt(samples)``, ``(a_l, d_l) = dwt(a_{l-1})`` (conventions:
-    Multilevel discrete wavelet transform; ADR 0741)."""
+    coarsest first: ``(a_1, d_1) = dwt(samples)``, ``(a_l, d_l) = dwt(a_{l-1})``, on samples
+    below 1 scaled by a power of 2 so no level rounds to the subnormals (conventions: Multilevel
+    discrete wavelet transform; ADRs 0741 and 0743)."""
     _wavelet_filters(wavelet)
     x = _mono(samples)
     if isinstance(levels, bool | np.bool_) or not isinstance(levels, int | np.integer):
@@ -1799,7 +1807,8 @@ def dwt_multilevel(samples: ArrayLike, wavelet: str, levels: int) -> list[NDArra
         raise ValueError("levels must be at least 1")
     if x.size == 0 or levels >= 63 or x.size % (1 << int(levels)):
         raise ValueError("samples must have a nonzero length divisible by 2^levels")
-    a = x
+    s = _multilevel_exponent(x)
+    a = np.ldexp(x, -s)
     details: list[NDArray[np.float64]] = []
     for level in range(int(levels)):
         if level:
@@ -1807,13 +1816,13 @@ def dwt_multilevel(samples: ArrayLike, wavelet: str, levels: int) -> list[NDArra
         t = dwt(a, wavelet)
         a = t.approximation
         details.insert(0, t.detail)
-    return [a, *details]
+    return [np.ldexp(v, s) for v in [a, *details]]
 
 
 def idwt_multilevel(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[np.float64]:
     """The samples whose ``dwt_multilevel`` is ``coefficients``: from ``a = coefficients[0]``,
-    ``a = idwt(a, d)`` for each later array ``d`` in turn (conventions: Multilevel discrete
-    wavelet transform; ADR 0741)."""
+    ``a = idwt(a, d)`` for each later array ``d`` in turn, scaled as ``dwt_multilevel``
+    (conventions: Multilevel discrete wavelet transform; ADRs 0741 and 0743)."""
     _wavelet_filters(wavelet)
     if isinstance(coefficients, str | bytes) or not isinstance(coefficients, Sequence | np.ndarray):
         raise ValueError("coefficients must be a sequence of arrays")
@@ -1824,12 +1833,13 @@ def idwt_multilevel(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[
         raise ValueError("the first two coefficient arrays must have the same nonzero length")
     if any(c[i].size != 2 * c[i - 1].size for i in range(2, len(c))):
         raise ValueError("each later coefficient array must be twice as long as the one before")
-    a = c[0]
+    s = _multilevel_exponent(*c)
+    a = np.ldexp(c[0], -s)
     for i, d in enumerate(c[1:]):
         if i:
             _past_the_doubles(a)
-        a = idwt(a, d, wavelet)
-    return a
+        a = idwt(a, np.ldexp(d, -s), wavelet)
+    return np.ldexp(a, s)
 
 
 def _eq_terms(

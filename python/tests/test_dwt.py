@@ -172,6 +172,16 @@ def test_multilevel_returns_an_intermediate_detail_past_the_doubles() -> None:
     assert list(d1) == [np.inf, np.inf]
 
 
+def test_multilevel_rounds_subnormal_levels_once() -> None:
+    # haar of 7 ulps of the smallest subnormal, 3 levels: a_3 = 7/(2 sqrt2) = 2.47 ulps rounds
+    # to 2; rounding each level to the subnormals gives 4.95 -> 5, 3.54 -> 4, 2.83 -> 3
+    tiny = 5e-324
+    assert sf.dwt_multilevel([7 * tiny] + [0.0] * 7, "haar", 3)[0][0] == 2 * tiny
+    # the inverse likewise: each sample 7/(2 sqrt2) ulps
+    x = sf.idwt_multilevel([[7 * tiny], [0.0], [0.0] * 2, [0.0] * 4], "haar")
+    assert list(x) == [2 * tiny] * 8
+
+
 def test_multilevel_rejects_empty_samples() -> None:
     with pytest.raises(ValueError, match="empty"):
         sf.dwt_multilevel([], "haar", 1)

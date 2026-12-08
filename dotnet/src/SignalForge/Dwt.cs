@@ -102,7 +102,8 @@ public static partial class Dsp
     /// <summary><paramref name="levels"/> levels of the discrete wavelet transform,
     /// <c>[a_L, d_L, d_{L−1}, …, d_1]</c>, coarsest first: <c>(a_1, d_1)</c> is
     /// <see cref="Dwt(ReadOnlySpan{double}, Wavelet)"/> of the samples and <c>(a_l, d_l)</c> that of
-    /// <c>a_{l−1}</c> (conventions: Multilevel discrete wavelet transform; ADR 0741).</summary>
+    /// <c>a_{l−1}</c>, on samples below 1 scaled by a power of 2 so no level rounds to the subnormals
+    /// (conventions: Multilevel discrete wavelet transform; ADRs 0741 and 0743).</summary>
     /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
     /// <param name="wavelet">The wavelet.</param>
     /// <param name="levels">The number of levels, at least 1.</param>
@@ -117,22 +118,24 @@ public static partial class Dsp
         if (samples.IsEmpty || levels >= 31 || samples.Length % (1 << levels) != 0)
             throw new ArgumentException("samples must have a nonzero length divisible by 2^levels", nameof(samples));
         double[][] c = new double[levels + 1][];
-        double[] a = samples.ToArray();
+        int s = MultilevelExponent([samples.ToArray()]);
+        double[] a = ScaleAll(samples.ToArray(), -s);
         for (int level = 0; level < levels; level++)
         {
             if (level > 0)
                 PastTheDoubles(a);
             Dwt t = Dwt(a, wavelet);
             a = t.Approximation;
-            c[levels - level] = t.Detail;
+            c[levels - level] = ScaleAll(t.Detail, s);
         }
-        c[0] = a;
+        c[0] = ScaleAll(a, s);
         return c;
     }
 
     /// <summary>The samples whose <see cref="DwtMultilevel"/> is <paramref name="coefficients"/>: from
-    /// <c>a = coefficients[0]</c>, <c>a = Idwt(a, d)</c> for each later array <c>d</c> in turn
-    /// (conventions: Multilevel discrete wavelet transform; ADR 0741).</summary>
+    /// <c>a = coefficients[0]</c>, <c>a = Idwt(a, d)</c> for each later array <c>d</c> in turn, scaled as
+    /// <see cref="DwtMultilevel"/> (conventions: Multilevel discrete wavelet transform; ADRs 0741 and
+    /// 0743).</summary>
     /// <param name="coefficients">At least two real, finite arrays, the first two of the same nonzero
     /// length and each later one twice the one before.</param>
     /// <param name="wavelet">The wavelet.</param>
@@ -158,14 +161,36 @@ public static partial class Dsp
             if ((long)coefficients[i].Length != 2L * coefficients[i - 1].Length)
                 throw new ArgumentException("each later coefficient array must be twice as long as the one before", nameof(coefficients));
         }
-        double[] a = coefficients[0];
+        int s = MultilevelExponent(coefficients);
+        double[] a = ScaleAll(coefficients[0], -s);
         for (int i = 1; i < coefficients.Count; i++)
         {
             if (i > 1)
                 PastTheDoubles(a);
-            a = Idwt(a, coefficients[i], wavelet);
+            a = Idwt(a, ScaleAll(coefficients[i], -s), wavelet);
         }
-        return a;
+        return ScaleAll(a, s);
+    }
+
+    private static int MultilevelExponent(IReadOnlyList<double[]> arrays)
+    {
+        // the power of 2 that brings a largest magnitude below 1 up to [1, 2), so no level between
+        // rounds to the subnormals; exact both ways where nothing is subnormal (ADR 0743)
+        double top = 0;
+        foreach (double[] v in arrays)
+        {
+            foreach (double x in v)
+                top = Math.Max(top, Math.Abs(x));
+        }
+        return top > 0 ? Math.Min(Math.ILogB(top), 0) : 0;
+    }
+
+    private static double[] ScaleAll(double[] values, int e)
+    {
+        double[] y = new double[values.Length];
+        for (int i = 0; i < y.Length; i++)
+            y[i] = Math.ScaleB(values[i], e);
+        return y;
     }
 
     private static void PastTheDoubles(double[] values)

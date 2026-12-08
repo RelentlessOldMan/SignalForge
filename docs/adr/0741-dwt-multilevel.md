@@ -1,6 +1,6 @@
 # ADR 0741: Multilevel discrete wavelet transform
 
-Status: accepted, 2026-12-07.
+Status: accepted, 2026-12-07; scaled once by ADR 0743.
 
 ## Context
 

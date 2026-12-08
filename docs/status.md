@@ -4,18 +4,10 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADR 0741** (review of 2026-12-07; 6000 random cases bit-identical in both
-   languages; confirm each with a probe, test first). Worst first:
-   - Intermediate levels in the subnormals round to that grid before the next level: haar of
-     `[3·5e-324, 0, 0, 0]`, 2 levels, gives `a_2 = 5e-324`, exact `1e-323` (rounded once).
-     Undocumented; no subnormal multilevel vector.
-   - Done 2026-12-07: the huge-`levels` guards tested (C# 3, 31, 32, 34, `int.MaxValue`;
-     Python 63, `2**63`, `10**30`, `uint64` max), the intermediate detail past the doubles
-     documented and tested (only approximations are refused), C# messages checked.
-2. **Review leads, ADR 0736** (review of 2026-12-07; minor):
+1. **Review leads, ADR 0736** (review of 2026-12-07; minor):
    - C# `Idwt`'s `2 * half` overflows past `2^30` coefficients, an `OverflowException` from
      the allocation rather than `ArgumentException` (not run; an 8 GB input).
-3. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
+2. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
    reviewer, both languages bit-identical; confirm with a probe, test first). Worst first:
    - Degree 2 whose curvature rests on a close cluster far from the sample (ADR 0737's
      limitation): after the passes a triple `6·10⁻¹⁵` apart, `0.23` from the sample, gives an
@@ -24,7 +16,7 @@ Updated with every chunk of work. Dates are absolute.
      may stay a documented limitation.
    - Speed: the C# prototypes are all taken (2026-12-07). Caching offsets and weights across
      passes would cost `2kn` doubles; not tried.
-4. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+3. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -32,7 +24,7 @@ Updated with every chunk of work. Dates are absolute.
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
    not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-5. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
+4. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
    - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
@@ -40,7 +32,7 @@ Updated with every chunk of work. Dates are absolute.
      only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
    - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
    - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-6. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
+5. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
    first). Worst first:
    - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
      times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
@@ -74,7 +66,7 @@ Updated with every chunk of work. Dates are absolute.
      agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
      bootstrap's random draws, which differ by language. If the probe is rerun, record which
      case and argument gave each NaN.
-7. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+6. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -107,7 +99,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-8. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+7. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6116,6 +6108,14 @@ Updated with every chunk of work. Dates are absolute.
   samples. Mutants 4 of 4 (the guards in both languages, the empty and length checks in C#).
   Python 16054 passed, 2 skipped; .NET 12846 passed; conformance 9327/9327 in both. Version
   2026.12.7.31.
+- **Multilevel wavelet transform scales once** (ADR 0743), from the review of ADR 0741: each
+  level rounded to the subnormals before the next read it (haar of `[7·2⁻¹⁰⁷⁴, 0, …]`, 3 levels,
+  gave `3·2⁻¹⁰⁷⁴` for the exact `2.47`); now both directions scale the input once so its largest
+  magnitude below 1 is in `[1, 2)`, and each output back, rounding once; bit-identical elsewhere.
+  Tests first; three subnormal vectors rounded once in decimal, kept off ties; mutants 4 of 4
+  (two exponent mutants equivalent). The review of ADR 0741 is done.
+  Python 16058 passed, 2 skipped; .NET 12850 passed; conformance 9330/9330 in both. Version
+  2026.12.7.32.
 
 ## Not built
 

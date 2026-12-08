@@ -4,8 +4,8 @@ Discrete wavelet transform, periodic, one level and multilevel (conventions: Dis
 transform; ADRs 0736 and 0741). The taps are formed from sqrt(2) and sqrt(3) in decimal at 40
 digits, the sums a_k = sum h_j x[(2k + j) mod N] and d_k = sum g_j x[(2k + j) mod N],
 g_j = (-1)^j h_{L-1-j}, taken at that precision, and the inverse likewise from
-x[(2k + j) mod N] += h_j a_k + g_j d_k, then rounded once to doubles. Multilevel cases carry the exact sums from level to level and
-round once at the end.
+x[(2k + j) mod N] += h_j a_k + g_j d_k, then rounded once to doubles. Multilevel cases carry
+the exact sums from level to level and round once at the end, subnormal ones too (ADR 0743).
 
 Run from the repo root: python vectors/generators/dwt.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -120,12 +120,25 @@ add_inverse("db2_inverse_overflow", [BIG, -0.5 * BIG], [BIG, -0.5 * BIG], "db2",
 X16 = X + [0.7, -0.4, 0.9, -1.2]
 
 
+TINY = Decimal(2) ** -1074
+
+
+def no_ties(values):
+    # a subnormal result rounds once onto multiples of 2^-1074: none may be near a tie, so the
+    # code's rounding of its scaled levels cannot flip it (ADR 0743)
+    for v in values:
+        if abs(v) < 2 * Decimal(2) ** -1022:
+            f = abs(v) / TINY % 1
+            assert abs(f - Decimal("0.5")) > Decimal("1e-6"), v
+
+
 def add_multi(cid, x, wavelet, levels, why, tol=TOL):
     # each level transforms the last level's exact approximation; rounded once at the end
     a, ds = [Decimal(v) for v in x], []
     for _ in range(levels):
         a, d = forward_exact(a, wavelet)
         ds.insert(0, d)
+    no_ties([v for c in [a] + ds for v in c])
     out = [[enc(float(v)) for v in c] for c in [a] + ds]
     cases.append({"id": f"dwt.{cid}", "op": "dwt_multilevel",
                   "args": {"samples": x, "wavelet": wavelet, "levels": levels},
@@ -136,6 +149,7 @@ def add_multi_inverse(cid, coefficients, wavelet, why, tol=TOL):
     a = [Decimal(v) for v in coefficients[0]]
     for d in coefficients[1:]:
         a = inverse_exact(a, [Decimal(v) for v in d], wavelet)
+    no_ties(a)
     cases.append({"id": f"dwt.{cid}", "op": "idwt_multilevel",
                   "args": {"coefficients": coefficients, "wavelet": wavelet},
                   "expected": [enc(float(v)) for v in a], "tol": tol, "source": why})
@@ -168,6 +182,19 @@ add_multi_inverse("multilevel_inverse_one_pair", [X[:6], X[6:]], "db2",
 add_multi_inverse("multilevel_inverse_last_level_overflow", [[BIG], [BIG]], "haar",
                   "Haar inverse of (BIG, BIG): x_0 = sqrt2 BIG is past the doubles, as one idwt "
                   "gives it, and x_1 = 0", {"abs": 0.0, "rel": 1e-15})
+
+SUB = [k * 5e-324 for k in (7, 3, -5, 11, 2, -8, 4, 6)]  # haar level 2 sums even, no ties
+add_multi("multilevel_subnormal_haar", SUB, "haar", 3,
+          "Haar, three levels of subnormal samples (multiples of 2^-1074): each coefficient the "
+          "exact transform rounded once to the subnormals, not level by level (ADR 0743); "
+          "decimal at 40 digits", {"abs": 0.0, "rel": 1e-15})
+add_multi("multilevel_subnormal_db2", SUB, "db2", 2,
+          "Daubechies 2, two levels of subnormal samples, rounded once (ADR 0743); decimal at 40 "
+          "digits", {"abs": 0.0, "rel": 1e-15})
+add_multi_inverse("multilevel_inverse_subnormal", [SUB[:1], SUB[1:2], SUB[2:4], SUB[4:]],
+                  "db2", "Daubechies 2 inverse of three levels of subnormal coefficients, each "
+                  "sample rounded once (ADR 0743); decimal at 40 digits",
+                  {"abs": 0.0, "rel": 1e-15})
 
 
 def err(cid, why, op="dwt", **args):
@@ -228,7 +255,7 @@ doc = {
     "schema": 1,
     "suite": "dwt",
     "description": "Discrete wavelet transform, periodic, one level and multilevel (conventions: "
-                   "Discrete wavelet transform; ADRs 0736 and 0741).",
+                   "Discrete wavelet transform; ADRs 0736, 0741 and 0743).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dwt.json"

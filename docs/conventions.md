@@ -4256,7 +4256,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `idwt_multilevel(coefficients, wavelet)`, C# `Dsp.DwtMultilevel` and `Dsp.IdwtMultilevel`,
   [ADR 0741](adr/0741-dwt-multilevel.md)): `[a_L, d_L, d_{L−1}, …, d_1]`, coarsest first, with
   `(a_1, d_1) = dwt(samples)` and `(a_l, d_l) = dwt(a_{l−1})`; the inverse applies `idwt` from
-  `coefficients[0]` with each later array in turn. Rules: integer `levels ≥ 1`; samples real,
+  `coefficients[0]` with each later array in turn. Both run on their input scaled once by
+  `2^−min(e, 0)`, `e` the exponent of the largest magnitude, and scale each output back, so no
+  level rounds to the subnormals ([ADR 0743](adr/0743-dwt-multilevel-scaled-once.md)); exact
+  where nothing is subnormal. Rules: integer `levels ≥ 1`; samples real,
   finite, a nonzero length divisible by `2^levels`; coefficients at least two real, finite
   arrays, the first two the same nonzero length, each later one twice the one before; an
   approximation past the doubles before the last level is `invalid_argument` (a detail is
