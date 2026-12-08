@@ -184,6 +184,18 @@ def test_gaps_at_the_ends_keep_the_digits(lo: int, hi: int) -> None:
     assert sf.whittaker_eilers_cv(x, 1e10, order=6, weights=w) == pytest.approx(want, rel=1e-10)
 
 
+@pytest.mark.parametrize("w", [1e-310, 5e-324, 1e-200])
+@pytest.mark.parametrize("lam", [1.0, 1e300])
+def test_weights_far_below_the_smoothing(w: float, lam: float) -> None:
+    # below w/lam = 2^-600 the trend is the weighted polynomial fit to far below rounding, so the
+    # smoothing is lowered to 2^600 w; left alone, R's rows 2^515 apart overflowed the recurrence
+    # and raised "singular in doubles" (review of ADR 0746, ADR 0751)
+    x = [1.0, 2.0, 0.5, 3.0, 1.5]
+    want = exact_weighted_score(x, [w] * 5, lam, 2)
+    got = sf.whittaker_eilers_cv(x, lam, order=2, weights=[w] * 5)
+    assert got == pytest.approx(want, rel=1e-14)
+
+
 def test_a_gap_is_not_scored_and_its_sample_is_unused() -> None:
     x = np.random.default_rng(8).normal(size=12)
     w = np.ones(12)

@@ -3052,6 +3052,11 @@ def whittaker_eilers_cv(
     y = np.ldexp(x, -e).tolist()
     diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
     if wt is not None:
+        # below w/lam = 2^-600 the trend is the weighted polynomial fit to far below rounding, and
+        # R's rows would lie too far apart for the recurrence (ADR 0751)
+        wmax = max(wt)
+        if wmax < math.ldexp(lam, -600):
+            lam = math.ldexp(wmax, 600)
         return _rms_score(_weighted_loo(y, wt, lam, d, diff), wt, e)
     band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
     # as whittaker_eilers: A = I/lam + Dd Dd^T for lam > 1, I + lam Dd Dd^T for lam <= 1, the

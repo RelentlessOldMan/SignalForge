@@ -149,6 +149,21 @@ public class WhittakerEilersCvTests
         Assert.Equal(want, Dsp.WhittakerEilersCv(x, 1e10, w, 6), want * 1e-10);
     }
 
+    [Theory]
+    [InlineData(1e-310, 1.0)]
+    [InlineData(5e-324, 1.0)]
+    [InlineData(5e-324, 1e300)]
+    [InlineData(1e-200, 1e300)]
+    public void WeightsFarBelowTheSmoothing(double w, double lam)
+    {
+        // below w/λ = 2^−600 the trend is the weighted polynomial fit to far below rounding, so λ is lowered to 2^600 w;
+        // left alone, R's rows 2^515 apart overflowed the recurrence and raised "singular in doubles" (review of ADR
+        // 0746, ADR 0751). Equal weights: the limit is the score at weights 1 and λ = 2^700
+        double[] x = [1.0, 2.0, 0.5, 3.0, 1.5];
+        double want = Dsp.WhittakerEilersCv(x, Math.ScaleB(1.0, 700), [1.0, 1.0, 1.0, 1.0, 1.0], 2);
+        Assert.Equal(want, Dsp.WhittakerEilersCv(x, lam, Enumerable.Repeat(w, 5).ToArray(), 2), want * 1e-14);
+    }
+
     [Fact]
     public void WeightedScalings()
     {

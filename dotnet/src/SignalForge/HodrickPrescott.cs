@@ -212,7 +212,14 @@ public static partial class Dsp
             band[j] = (j % 2 == 0 ? 1 : -1) * Binomial(2 * d, d + j);
         }
         if (weights is not null)
+        {
+            // below w/λ = 2^−600 the trend is the weighted polynomial fit to far below rounding, and R's rows would lie
+            // too far apart for the recurrence (ADR 0751)
+            double wmax = weights.Max();
+            if (wmax < Math.ScaleB(smoothing, -600))
+                smoothing = Math.ScaleB(wmax, 600);
             return RmsScore(WeightedLoo(y, weights, smoothing, d, diff), weights, e, nameof(samples));
+        }
         // as WhittakerEilers: A = I/λ + D_d D_dᵀ for λ > 1, I + λD_d D_dᵀ for λ ≤ 1, the cycle x − t = c·D_dᵀA⁻¹D_d y
         // and 1 − h_ii = c·(D_dᵀA⁻¹D_d)_ii with c = 1 or λ, so c cancels from each leave-one-out error
         // (D_dᵀz)_i / (D_dᵀZ D_d)_ii, Z = A⁻¹

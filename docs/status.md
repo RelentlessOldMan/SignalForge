@@ -5,11 +5,9 @@ Updated with every chunk of work. Dates are absolute.
 ## Next
 
 1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07; end gaps done
-   in ADR 0750):
+   in ADR 0750, tiny `w/λ` in ADR 0751):
    - Weights over many decades lose far more than ADR 0746 says: `5.7·10⁻²` at order 4 over
      `10^±6`, a factor of 7 at order 6 over `10^±8`, though the problem is well-conditioned.
-   - `w/λ` below about `10⁻³¹⁰` raises "singular in doubles" (`Ω_ii` overflows to NaN) where the
-     exact score is finite: `[1, 2, 0.5, 3, 1.5]`, weights `10⁻³¹⁰`, `λ = 1` (confirmed).
    - The final mean can underflow (terms `(w/max w)(e/max|e|)²` subnormal), `1.5·10⁻⁶` off.
    - Surviving mutants: `wmax = 1` (weights near `10³⁰⁸` then overflow); the `res == 0` guard;
      four error terms killed only by one hand vector.
@@ -6150,6 +6148,13 @@ Updated with every chunk of work. Dates are absolute.
   mutants 5 of 5.
   Python 16307 passed, 2 skipped; .NET 13053 passed; conformance 9433/9433 in both. Version
   2026.12.8.3.
+- 2026-12-08: weighted Whittaker–Eilers cross-validation lowers a smoothing above `2⁶⁰⁰` times the
+  largest weight to it (ADR 0751), from the review of ADR 0746: weights `10⁻³¹⁰` at `λ = 1` raised
+  "singular in doubles", as `R`'s two blocks lay `2^515` apart and the recurrence overflowed. The
+  trend there is the weighted polynomial fit, so the change is far below rounding. Tests first, 2
+  vectors, mutants 6 of 6.
+  Python 16315 passed, 2 skipped; .NET 13059 passed; conformance 9435/9435 in both. Version
+  2026.12.8.4.
 
 ## Not built
 
