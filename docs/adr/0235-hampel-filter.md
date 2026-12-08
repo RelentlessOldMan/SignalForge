@@ -1,6 +1,6 @@
 # ADR 0235: Hampel outlier filter
 
-Status: accepted, 2026-11-17. It builds on ADR 0234 (the running median filter).
+Status: accepted, 2026-11-17; κ amended by ADR 0742. It builds on ADR 0234 (the running median filter).
 
 ## Context
 
@@ -16,8 +16,9 @@ outliers, judged by a robust local scale estimate, and passes all the others thr
   `w = min(h, n, L − 1 − n)` and `h = (length − 1)/2`.
 - **The value.**
   - `m_n` is the median of the window. `MAD_n` is the median of `|x_j − m_n|` over the window.
-  - The scale is `σ_n = κ·MAD_n`, with `κ = 1/Φ⁻¹(3/4) = 1.482602218505602`. This makes `σ` a
-    consistent estimate of the standard deviation for Gaussian data.
+  - The scale is `σ_n = κ·MAD_n`, with `κ = 1/Φ⁻¹(3/4) = 1.4826022185056018`, the nearest
+    double (ADR 0742). This makes `σ` a consistent estimate of the standard deviation for
+    Gaussian data.
   - `y[n] = m_n` if `|x[n] − m_n| > (threshold·κ)·MAD_n`, and `y[n] = x[n]` otherwise. The test is
     strict.
   - With `MAD_n = 0`, any sample that differs from the median is replaced.

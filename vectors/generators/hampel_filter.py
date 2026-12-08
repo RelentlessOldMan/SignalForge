@@ -1,7 +1,8 @@
 """Writes vectors/cases/hampel_filter.json, stdlib only.
 
 Hampel filter (conventions: Hampel filter; ADR 0235). Medians and MADs are the middle elements
-of sorted windows (exact); kappa = 1 / inv_cdf(3/4) comes from statistics.NormalDist and is
+of sorted windows (exact); kappa = 1/Phi^-1(3/4) comes from bisection in decimal at 40 digits
+on Phi(z) = (1 + erf(z/sqrt2))/2, erf from its Taylor series and pi from Machin's formula, and is
 checked against the constant in the conventions. Threshold boundaries are kept far from
 equality.
 
@@ -12,10 +13,41 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 import json
 import pathlib
 import sys
-from statistics import NormalDist
+from decimal import Decimal, getcontext
 
-KAPPA = 1 / NormalDist().inv_cdf(0.75)
-assert KAPPA == 1.482602218505602
+getcontext().prec = 40
+
+
+def atan_inverse(m):
+    # atan(1/m) = sum (-1)^k / ((2k + 1) m^(2k + 1))
+    total, term, k = Decimal(0), Decimal(1) / m, 0
+    while abs(term) > Decimal(10) ** -45:
+        total += term / (2 * k + 1) * (-1 if k % 2 else 1)
+        term /= m * m
+        k += 1
+    return total
+
+
+PI = 16 * atan_inverse(5) - 4 * atan_inverse(239)
+
+
+def phi(z):
+    # (1 + erf(z/sqrt2))/2, erf(x) = 2/sqrt(pi) sum (-1)^n x^(2n + 1) / (n! (2n + 1))
+    x = z / Decimal(2).sqrt()
+    total, power, n = Decimal(0), x, 0
+    while abs(power) > Decimal(10) ** -45:
+        total += power / (2 * n + 1)
+        n += 1
+        power = -power * x * x / n
+    return (1 + 2 / PI.sqrt() * total) / 2
+
+
+lo, hi = Decimal(0), Decimal(1)
+for _ in range(150):
+    mid = (lo + hi) / 2
+    lo, hi = (mid, hi) if phi(mid) < Decimal(3) / 4 else (lo, mid)
+KAPPA = float(1 / ((lo + hi) / 2))  # 1.48260221850560186... rounded once (ADR 0742)
+assert KAPPA == 1.4826022185056018
 cases = []
 
 
@@ -59,6 +91,17 @@ assert y == [2.0] * 7
 add("low_threshold", [0.0, 1.0, 0.25, 2.0, 0.5, -1.0, 0.75, 3.0, 0.0], 5,
     "threshold 1 on mixed data", t=1.0)
 add("single_sample", [4.0], 3, "one sample: kept")
+
+# at the limit itself: median 0, MAD 1, threshold 1, so a deviation is replaced where it exceeds
+# 1/Phi^-1(3/4) = 1.48260221850560186..., decided here against the decimal value (ADR 0742)
+EXACT = 1 / ((lo + hi) / 2)
+for cid, dev in (("kappa_above", 1.482602218505602), ("kappa_below", 1.4826022185056018)):
+    cases.append({"id": f"hampel_filter.{cid}", "op": "hampel_filter",
+                  "args": {"samples": [-1.0, dev, 0.0], "length": 3, "threshold": 1.0},
+                  "expected": [-1.0, 0.0 if Decimal(dev) > EXACT else dev, 0.0],
+                  "tol": {"abs": 0.0, "rel": 0.0},
+                  "source": f"a deviation of {dev!r} against the limit 1.48260221850560186... "
+                            "(decimal): above it replaced by the median 0, below it kept"})
 
 
 def err(cid, why, **args):

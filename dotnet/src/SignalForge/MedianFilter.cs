@@ -35,7 +35,7 @@ public static partial class Dsp
         return y;
     }
 
-    private const double MadScale = 1.482602218505602;
+    private const double MadScale = 1.4826022185056018; // 1/Φ⁻¹(3/4) = 1.48260221850560186…, rounded to nearest
 
     /// <summary>Replaces each sample further than <paramref name="threshold"/> robust standard
     /// deviations (1.4826 MAD) from its window median by that median (conventions: Hampel filter;

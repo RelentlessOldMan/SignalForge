@@ -2707,7 +2707,7 @@ def median_filter(samples: ArrayLike, length: int) -> NDArray[np.float64]:
     return y
 
 
-_MAD_SCALE = 1.482602218505602
+_MAD_SCALE = 1.4826022185056018  # 1/Phi^-1(3/4) = 1.48260221850560186..., rounded to nearest
 
 
 def hampel_filter(samples: ArrayLike, length: int, threshold: float = 3.0) -> NDArray[np.float64]:

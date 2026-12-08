@@ -3886,8 +3886,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   [ADR 0235](adr/0235-hampel-filter.md)): the windows of the running median filter; `m_n` the
   window median, `MAD_n` the median of `|x_j − m_n|`; `y[n] = m_n` if
   `|x[n] − m_n| > (threshold·κ)·MAD_n` (strict), else `x[n]`, with `κ = 1/Φ⁻¹(3/4) =
-  1.482602218505602`. Odd `length ≥ 1`, finite `threshold ≥ 0`; samples real, finite, non-empty.
-  **(implemented)**
+  1.4826022185056018`, the nearest double (ADR 0742). Odd `length ≥ 1`, finite
+  `threshold ≥ 0`; samples real, finite, non-empty. **(implemented)**
 - **Hodrick–Prescott filter** (`hodrick_prescott(samples, smoothing)`, C# `Dsp.HodrickPrescott`,
   [ADR 0710](adr/0710-hodrick-prescott.md)): the trend `t` minimising
   `Σ (x[i] − t[i])² + λ Σ (t[i] − 2t[i+1] + t[i+2])²`, `λ = smoothing`, so
