@@ -49,3 +49,9 @@ lengths differ from a periodic transform's.
 - More wavelets (higher Daubechies orders, symlets, coiflets) need taps from a spectral
   factorization; they are not built. Neither are other extensions. Multilevel helpers came
   later (ADR 0741).
+- C# `Idwt` refuses more than `Array.MaxLength / 2` coefficients per array with
+  `ArgumentException`, before reading or allocating (amended 2026-12-07 from the review): `2·half`
+  wrapped past `int.MaxValue` and the allocation threw `OverflowException` after 16 GB of
+  scratch. The test passes a span longer than its one-element array, which only the guard's
+  place keeps from being read; so the test was not run before the fix, as it would read past the
+  array. Python's integers do not wrap.

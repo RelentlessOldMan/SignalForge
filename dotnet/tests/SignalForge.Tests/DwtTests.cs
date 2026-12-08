@@ -277,6 +277,20 @@ public class DwtTests
     }
 
     [Fact]
+    public void IdwtRejectsCoefficientsWhoseSamplesWouldNotFitInAnArray()
+    {
+        // 2·half would wrap past int.MaxValue; the guard refuses before reading a coefficient, so
+        // a span longer than its one-element array is never read past its end
+        double[] one = [1.0];
+        int half = (Array.MaxLength / 2) + 1;
+        var e = Assert.Throws<ArgumentException>(() => Dsp.Idwt(
+            System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref one[0], half),
+            System.Runtime.InteropServices.MemoryMarshal.CreateReadOnlySpan(ref one[0], half), Wavelet.Haar));
+        Assert.Equal("approximation", e.ParamName);
+        Assert.Contains("fit", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void IdwtMultilevelRejectsNullArrays()
     {
         Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel(null!, Wavelet.Haar));

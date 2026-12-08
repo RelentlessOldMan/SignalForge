@@ -92,6 +92,9 @@ public static partial class Dsp
             throw new ArgumentException("approximation must not be empty", nameof(approximation));
         if (detail.IsEmpty)
             throw new ArgumentException("detail must not be empty", nameof(detail));
+        // before anything reads or allocates: 2·half would wrap past int.MaxValue
+        if (approximation.Length > Array.MaxLength / 2)
+            throw new ArgumentException("approximation is too long: the samples would not fit in an array", nameof(approximation));
         WaveletFinite(approximation, nameof(approximation));
         WaveletFinite(detail, nameof(detail));
         if (approximation.Length != detail.Length)
