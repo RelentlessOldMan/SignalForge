@@ -4,16 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
-   reviewer, both languages bit-identical; confirm with a probe, test first). Worst first:
-   - Degree 2 whose curvature rests on a close cluster far from the sample (ADR 0737's
-     limitation): after the passes a triple `6·10⁻¹⁵` apart, `0.23` from the sample, gives an
-     exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
-     it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
-     may stay a documented limitation.
-   - Speed: the C# prototypes are all taken (2026-12-07). Caching offsets and weights across
-     passes would cost `2kn` doubles; not tried.
-2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -21,49 +12,7 @@ Updated with every chunk of work. Dates are absolute.
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
    not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
-   first). Worst first:
-   - LOWESS beyond the largest double: fixed (ADR 0729).
-   - Speed after ADR 0727: ADR 0727 corrected, and `hypot` dropped (ADR 0730), 1.8 times
-     faster in C#. C# is still 2.5 to 6 times the old weighted sums; blocking windows gained
-     only 10%. A cheaper stable solve (square-root-free rotations) is not tried.
-   - ADR 0724's bounds and ADR 0726's accuracy figures: corrected (2026-12-07).
-   - LOWESS parity: it was `hypot`; bit-identical since ADR 0730.
-4. **Review leads, ADRs 0607–0620** (review of 2026-11-26; confirm each with a probe, test
-   first). Worst first:
-   - Sample-rate probe recheck (2026-12-01), done: every op with a rate, its Hz arguments
-     times `2^k` and its seconds times `2^−k` (`k` = ±300, ±600), against the unscaled result
-     times `2^(jk)`, then the same cases in C# against Python. Clean after ADR 0662: the dBc/Hz
-     shift by `10·log10(2^k)`, and the C# differences are rounding residues (line-removal PSDs
-     of 1e-31, a carrier 4e-16·fs from 0).
-   - Phase and fuzz probes (2026-12-01), done: complex signals times `e^{0.7j}` flag only
-     phase-dependent ops (demappers, carrier and phase estimators, equalizers, IQ imbalance,
-     quantize) and one hand-made tie (`power_ccdf`). Every case's float arguments times
-     `1 ± 2%`, `30%` and `100%` (Python's result as expected, run in C#): no exception other
-     than `ValueError`, and only the bootstrap's random draws, a `gcc_phat` tie of residues and
-     the designs under "Not unique" below differ.
-   - Both languages: scale probes outside the measurement module (signal arguments times
-     2^±664 and 2^±996, real and complex): the clippers, gates,
-     folders, quantizer and slew limiter have absolute thresholds, so their flags are not
-     faults. Done: ADRs 0633, 0634 and 0636, and every function the measurement probes flagged.
-   - Argument-parity review of dsp and spectral (2026-11-30): the `f·(n/fs)` order is done.
-     A probe ran up to three vector cases of every op that takes `sample_rate` with the rate
-     and its Hz arguments times 2^−1062 and 2^(1023 − exponent of fs). Every remaining flag is
-     a genuine overflow (densities per Hz, times in seconds, group delays in seconds) or a
-     design in absolute Hz or seconds (weightings, mel, gammatone, room acoustics), not a bug.
-   - Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
-     unconfirmed (`n` against `n − 1` variance). Read either paper if it becomes available.
-   - 1e308 parity probe (2026-11-30; middle element of each array argument set to ±1e308):
-     `gcc_phat` at -1e308 is not a bug (`x` becomes a negative impulse, so every lag is 0 or
-     -1 and the largest is a tie between rounding residues). Neither is
-     `instantaneous_frequency` (where a huge impulse's analytic signal is exactly 0, the
-     phase comes from samples below the FFT's rounding), nor `power_frequency_offset` (one
-     huge symbol leaves `|W|²` flat to 2^-1200; uniform scaling to 2^±300 gives the right
-     offset). `ofdm_demodulate`'s NaN did not reproduce with one 1e308 sample: both languages
-     agree to rounding. The rest were rounding at 1e291 against values near 1e307, or the
-     bootstrap's random draws, which differ by language. If the probe is rerun, record which
-     case and argument gave each NaN.
-5. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -96,10 +45,10 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-6. **Review ADR 0744, wavelet denoising** (built 2026-12-07): the median and threshold near the
+3. **Review ADR 0744, wavelet denoising** (built 2026-12-07): the median and threshold near the
    doubles' edges, subnormal details, the vectors' margin check, C# against Python on the same
    inputs.
-7. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6130,6 +6079,11 @@ Updated with every chunk of work. Dates are absolute.
   could not be watched failing safely (it passes an oversized span over a one-element array).
   Python 16105 passed, 2 skipped; .NET 12888 passed; conformance 9349/9349 in both. Version
   2026.12.7.34.
+- **Next tidied** (2026-12-07): the ADR 0733–0735, 0724–0727 and 0607–0620 review items held
+  only finished leads and three open ones, now under Not built (LOWESS's far cluster, LOWESS
+  speed, Eberhardt's index unconfirmed). No code changed.
+  Python 16105 passed, 2 skipped; .NET 12888 passed; conformance 9349/9349 in both. Version
+  2026.12.7.35.
 
 ## Not built
 
@@ -6145,6 +6099,16 @@ Updated with every chunk of work. Dates are absolute.
   cells and 470 s for `os_cfar_2d` at train (1, 1000), where about 2000 edge counts each need
   one. A NumPy version of the GO/SO terms was 2.6 times faster at train 200 and slower at 50,
   and would make Python's result rest on NumPy's vectorized `log`; not done (2026-12-03).
+- LOWESS degree 2 whose curvature rests on a close cluster far from the sample
+  (ADR 0737's limitation): a triple `6·10⁻¹⁵` apart, `0.23` from the sample, has an exact fit of
+  `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves it 1%. Rows
+  centred on the cluster would be needed; the fit is a wild extrapolation (review of ADRs
+  0733–0735, 2026-12-07).
+- LOWESS speed: caching offsets and weights across passes (`2kn` doubles) and a
+  cheaper stable solve (square-root-free rotations) are not tried; C# is 2.5 to 6 times the old
+  weighted sums (reviews of ADRs 0724–0727 and 0733–0735).
+- Eberhardt's index (ADR 0620): the form in Eberhardt (1967) and Hines and Hines (1979) is
+  unconfirmed (`n` against `n − 1` variance); neither paper has been read.
 - `chirp` far past `fs`: its phase is not periodic in either end frequency alone, so it
   is not reduced by the exact remainder; wrong or NaN once `ν·n` loses its fraction (ADR 0668).
 
