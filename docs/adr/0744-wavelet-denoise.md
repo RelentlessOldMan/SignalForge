@@ -1,6 +1,6 @@
 # ADR 0744: Wavelet denoising by the universal threshold
 
-Status: accepted, 2026-12-07.
+Status: accepted, 2026-12-07; computed on scaled samples by ADR 0745.
 
 ## Context
 
@@ -19,22 +19,24 @@ the approximation is touched, so both languages need one rule.
   enum `ThresholdMode` (`Soft`, `Hard`); Python names them `"soft"` and `"hard"`.
 - **Noise.** `noise = κ·m`, `κ = 1/Φ⁻¹(3/4) = 1.4826022185056018` (the Hampel filter's, ADRs
   0235 and 0742), `m` the median of `|d_1|`, the finest detail's magnitudes, about 0: the middle
-  one, or `m = lo/2 + hi/2` of the two middle ones for an even count (halved first, so it
-  cannot overflow). Always reported, also when the threshold is given.
+  one, or the mean of the two middle ones for an even count (`(lo + hi)/2` on the scaled
+  coefficients since ADR 0745). Always reported, also when the threshold is given.
 - **Threshold.** Given: finite and at least 0. Otherwise `noise·√(2·ln N)`, `N` the number of
   samples, in that order of operations in both languages.
 - **Shrinkage.** Every detail coefficient, at every level; the approximation `a_L` is kept.
   Soft: `0` where `|c| ≤ λ`, else `c − λ·sign(c)` (as `dead_zone`, ADR 0246). Hard: `0` where
   `|c| ≤ λ`, else `c`. The samples are `idwt_multilevel` of the shrunk coefficients.
 - **Rules.** Those of `dwt_multilevel` (ADR 0741), and an unknown mode is an invalid argument.
+  Since ADR 0745 an intermediate level past the doubles is not refused.
 
 ## Consequences
 
 - **Limitation:** one threshold for every level, from the finest detail's noise. Level-dependent
   thresholds (SureShrink, BayesShrink) and translation-invariant (cycle-spinning) denoising are
   not built. The noise estimate assumes white Gaussian noise that dominates the finest detail.
-- `noise` and the threshold are `inf` where `κ·m` is past the doubles (finest details near the
-  largest double); every detail is then shrunk to 0.
+- `noise` and the threshold are reported `inf` where past the doubles; since ADR 0745 the
+  shrinkage uses their finite scaled values, and the threshold can be `inf` with the noise
+  finite.
 - Expected values: a stdlib generator computes the transform, the median, `κ` (from the normal
   distribution in `decimal`, by bisection on a series for `erf`), `√(2 ln N)`, the shrinkage and
   the inverse in `decimal` at 40 digits, independent of the code; each case checks that no

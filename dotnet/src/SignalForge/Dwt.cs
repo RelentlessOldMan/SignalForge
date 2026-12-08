@@ -31,7 +31,7 @@ public enum ThresholdMode
 /// <summary>Denoised samples, the threshold used and the noise level estimated from the finest
 /// detail (conventions: Wavelet denoising; ADR 0744).</summary>
 /// <param name="Samples">The denoised samples.</param>
-/// <param name="Threshold">The threshold the details were shrunk by.</param>
+/// <param name="Threshold">The threshold the details were shrunk by; infinite where past the doubles.</param>
 /// <param name="Noise">The noise level, <c>κ·median(|d_1|)</c>; infinite where past the doubles.</param>
 public sealed record WaveletDenoise(double[] Samples, double Threshold, double Noise);
 
@@ -217,19 +217,26 @@ public static partial class Dsp
     /// <summary>Wavelet shrinkage: <see cref="DwtMultilevel"/>, every detail coefficient shrunk by the
     /// threshold, the approximation kept, then <see cref="IdwtMultilevel"/>. The noise is
     /// <c>κ·median(|d_1|)</c>, <c>κ = 1/Φ⁻¹(3/4)</c>; the threshold, unless given,
-    /// <c>noise·√(2 ln N)</c> (conventions: Wavelet denoising; ADR 0744).</summary>
+    /// <c>noise·√(2 ln N)</c>; all on the samples scaled into <c>[1, 2)</c> by a power of 2, scaled
+    /// back once (conventions: Wavelet denoising; ADRs 0744 and 0745).</summary>
     /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
     /// <param name="wavelet">The wavelet.</param>
     /// <param name="levels">The number of levels, at least 1.</param>
     /// <param name="threshold">The threshold, finite and at least 0; null for the universal threshold.</param>
     /// <param name="mode">Soft or hard shrinkage.</param>
     /// <returns>The denoised samples, the threshold and the noise level.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last
-    /// level is past the doubles.</exception>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static WaveletDenoise WaveletDenoise(ReadOnlySpan<double> samples, Wavelet wavelet, int levels,
         double? threshold = null, ThresholdMode mode = ThresholdMode.Soft)
     {
-        double[][] c = DwtMultilevel(samples, wavelet, levels);
+        WaveletFinite(samples, nameof(samples));
+        // on the samples scaled so their largest magnitude is in [1, 2), so no detail, median or
+        // threshold rounds to the subnormals or leaves the doubles; scaled back once (ADR 0745)
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int s = top > 0 ? Math.ILogB(top) : 0;
+        double[][] c = DwtMultilevel(ScaleAll(samples.ToArray(), -s), wavelet, levels);
         if (mode is not (ThresholdMode.Soft or ThresholdMode.Hard))
             throw new ArgumentException("mode must be Soft or Hard", nameof(mode));
         double[] m = new double[c[^1].Length];
@@ -237,21 +244,22 @@ public static partial class Dsp
             m[i] = Math.Abs(c[^1][i]);
         Array.Sort(m);
         int k = m.Length;
-        // halved first, so two middle magnitudes above half the largest double don't overflow
-        double med = k % 2 == 1 ? m[k / 2] : (m[(k / 2) - 1] / 2) + (m[k / 2] / 2);
-        double noise = MadScale * med; // infinite where past the doubles
+        double med = k % 2 == 1 ? m[k / 2] : (m[(k / 2) - 1] + m[k / 2]) / 2;
+        double noise = MadScale * med;
         double lam;
+        double? given = null;
         if (threshold is null)
         {
             lam = noise * Math.Sqrt(2 * Math.Log(2 * c[^1].Length));
         }
         else
         {
-            lam = threshold.Value;
-            if (!double.IsFinite(lam))
+            given = threshold.Value + 0.0; // −0 reported as 0
+            if (!double.IsFinite(given.Value))
                 throw new ArgumentException("threshold must be a finite number", nameof(threshold));
-            if (lam < 0)
+            if (given < 0)
                 throw new ArgumentException("threshold must be at least 0", nameof(threshold));
+            lam = Math.ScaleB(given.Value, -s);
         }
         for (int i = 1; i < c.Length; i++)
         {
@@ -261,7 +269,7 @@ public static partial class Dsp
                 c[i][j] = Math.Abs(v) <= lam ? 0 : mode == ThresholdMode.Soft ? v - (lam * Math.Sign(v)) : v;
             }
         }
-        return new WaveletDenoise(IdwtMultilevel(c, wavelet), lam, noise);
+        return new WaveletDenoise(ScaleAll(IdwtMultilevel(c, wavelet), s), given ?? Math.ScaleB(lam, s), Math.ScaleB(noise, s));
     }
 
     private static void PastTheDoubles(double[] values)

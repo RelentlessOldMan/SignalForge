@@ -1,13 +1,16 @@
 """Writes vectors/cases/wavelet_denoise.json, stdlib only.
 
 Wavelet denoising by the universal threshold (conventions: Wavelet denoising; ADR 0744). The
-taps come from sqrt(2) and sqrt(3) in decimal at 40 digits, and every level of the transform is
+taps come from sqrt(2) and sqrt(3) in decimal, and every level of the transform is
 taken exactly at that precision. kappa = 1/Phi^-1(3/4) comes from bisection on the normal
 distribution, Phi(z) = (1 + erf(z/sqrt2))/2 with erf from its Taylor series and pi from Machin's
 formula; the noise is kappa times the median of |d_1|, the threshold noise * sqrt(2 ln N); the
 shrinkage and the inverse transform are exact, rounded once to doubles. Each case checks that
 no detail coefficient is within 1e-9 of the threshold relative to it, so the code's rounding
-cannot flip a decision.
+cannot flip a decision (the code computes on samples scaled into [1, 2), ADR 0745, so this holds
+in the subnormals too). Haar's averages of doubles can be exact ties between two doubles, which
+the 60-digit 1/sqrt2 * 1/sqrt2 misses by 1e-60: a value within 1e-45 of a tie is the tie,
+rounded half to even; Daubechies 2's irrational values are checked to be far from ties.
 
 Run from the repo root: python vectors/generators/wavelet_denoise.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -18,7 +21,8 @@ import pathlib
 import sys
 from decimal import Decimal, getcontext
 
-getcontext().prec = 40
+getcontext().prec = 60
+import math
 S2, S3 = Decimal(2).sqrt(), Decimal(3).sqrt()
 TAPS = {
     "haar": [1 / S2, 1 / S2],
@@ -92,6 +96,21 @@ def enc(v):
     return v if abs(v) != float("inf") else ("inf" if v > 0 else "-inf")
 
 
+def rounded(v, wavelet):
+    # once to a double, a tie half to even (see the module docstring)
+    f = float(v)
+    if not math.isfinite(f):
+        return f
+    for g in (math.nextafter(f, -math.inf), math.nextafter(f, math.inf)):
+        if not math.isfinite(g):
+            continue
+        tie = (Decimal(f) + Decimal(g)) / 2
+        if abs(v - tie) <= Decimal("1e-45") * max(abs(tie), Decimal(2) ** -1074):
+            assert wavelet == "haar", ("a Daubechies 2 value at a tie", v)
+            return float(tie)
+    return f
+
+
 def denoise(x, wavelet, levels, threshold, mode):
     a, ds = [Decimal(v) for v in x], []
     for _ in range(levels):
@@ -104,8 +123,6 @@ def denoise(x, wavelet, levels, threshold, mode):
     lam = Decimal(threshold) if threshold is not None else noise * (2 * Decimal(len(x)).ln()).sqrt()
     near = [v for d in ds for v in d if lam > 0 and abs(abs(v) - lam) <= lam * Decimal("1e-9")]
     assert not near, ("a coefficient is too near the threshold", near)
-    if lam == 0:
-        assert all(abs(v) > 0 or v == 0 for d in ds for v in d)
     shrunk = []
     for d in ds:
         if mode == "soft":
@@ -114,7 +131,7 @@ def denoise(x, wavelet, levels, threshold, mode):
             shrunk.append([0 if abs(v) <= lam else v for v in d])
     for d in shrunk:
         a = inverse(a, [Decimal(v) for v in d], wavelet)
-    return [float(v) for v in a], float(lam), float(noise)
+    return [rounded(v, wavelet) for v in a], float(lam) + 0.0, float(noise)  # -0 as 0
 
 
 def add(cid, x, wavelet, levels, why, threshold=None, mode=None, tol=TOL):
@@ -136,38 +153,54 @@ STEP = [(0.0 if i < 5 else 2.0) + WIGGLE[i] for i in range(16)]
 RAMP = [0.25 * i + WIGGLE[i % 16] * (1 if i < 16 else -1) for i in range(32)]
 
 add("haar_soft", STEP, "haar", 2,
-    "Haar, two levels, universal threshold, soft (ADR 0744): the step's detail at samples 4 and 5 "
-    "survives shrunk, the rest go to 0; decimal at 40 digits")
+    "Haar, two levels, universal threshold, soft (ADR 0744): the details at the step survive "
+    "shrunk (d_1 at samples 4 and 5, d_2 at samples 4 to 7), the rest go to 0; decimal")
 add("haar_hard", STEP, "haar", 2,
     "Haar, two levels, universal threshold, hard: the surviving details are kept whole; decimal "
     "at 40 digits", mode="hard")
 add("db2_soft", RAMP, "db2", 3,
     "Daubechies 2, three levels of 32 samples, universal threshold, soft; the wrap from 7.75 back "
-    "to 0 makes large details that survive; decimal at 40 digits")
+    "to 0 makes large details that survive; decimal")
 add("db2_hard", RAMP, "db2", 3,
-    "Daubechies 2, three levels of 32 samples, universal threshold, hard; decimal at 40 digits",
+    "Daubechies 2, three levels of 32 samples, universal threshold, hard; decimal",
     mode="hard")
 add("odd_count", STEP[:10], "db2", 1,
     "Daubechies 2, one level of 10 samples: d_1 has 5 coefficients, the median the middle one; "
-    "decimal at 40 digits")
+    "decimal")
 add("given_threshold", RAMP, "db2", 2,
     "Daubechies 2, two levels, the threshold given as 0.1, soft; the noise is still reported; "
-    "decimal at 40 digits", threshold=0.1)
+    "decimal", threshold=0.1)
 add("given_threshold_hard", STEP, "haar", 1,
-    "Haar, one level, the threshold given as 0.05, hard; decimal at 40 digits", threshold=0.05,
+    "Haar, one level, the threshold given as 0.05, hard; decimal", threshold=0.05,
     mode="hard")
 add("zero_threshold", STEP, "db2", 2,
-    "A threshold of 0 shrinks nothing: the samples come back (to rounding); decimal at 40 digits",
+    "A threshold of 0 shrinks nothing: the samples come back (to rounding); decimal",
     threshold=0.0)
 add("huge_threshold", STEP, "haar", 2,
     "A threshold above every detail keeps only a_2: each group of 4 samples becomes its mean; "
-    "decimal at 40 digits", threshold=1e6)
+    "decimal", threshold=1e6)
 add("constant", [1.5] * 8, "haar", 3,
     "A constant: every detail 0, so the noise and the threshold are 0 and the samples come back")
 add("noise_past_the_doubles", [0.6 * BIG, -0.6 * BIG] * 4, "haar", 1,
-    "Haar of +-0.6 BIG: every d_1 = 0.85 BIG, the noise 1.26 BIG is past the doubles (inf, ADR "
-    "0742), so every detail goes to 0 and with a_1 = 0 the samples are 0",
+    "Haar of +-0.6 BIG: every d_1 = 0.85 BIG, the noise 1.26 BIG and the threshold 2.57 BIG "
+    "are past the doubles (reported inf, ADR 0744), every detail goes to 0 and with a_1 = 0 the "
+    "samples are 0", tol={"abs": 0.0, "rel": 1e-15})
+add("detail_past_the_doubles", [BIG, -BIG], "haar", 1,
+    "Haar of +-BIG: d_1 = sqrt2 BIG is past the doubles, but shrunk by the given BIG it is "
+    "(sqrt2 - 1) BIG, so the samples are +-(1 - 1/sqrt2) BIG (ADR 0745); the noise is inf",
+    threshold=BIG, tol={"abs": 0.0, "rel": 1e-15})
+add("approximation_past_the_doubles", [0.9 * BIG] * 4, "haar", 2,
+    "A constant 0.9 BIG at two levels: a_1 = 1.27 BIG, which dwt_multilevel refuses, but the "
+    "denoiser works on the scaled samples (ADR 0745); every detail 0, the samples come back",
     tol={"abs": 0.0, "rel": 1e-15})
+SUBNORMAL = [k * 5e-324 for k in (3, 1, 7, 5, 13, 1, 1, 3)]
+add("subnormal", SUBNORMAL, "haar", 1,
+    "Haar of (3, 1, 7, 5, 13, 1, 1, 3) times 2^-1074: d_1 = (2, 2, 12, -2)/sqrt2 ulps, noise "
+    "2.10 ulps, threshold 4.28, so the 8.49 survives shrunk; rounding d_1 to the subnormals "
+    "first would give noise 0 (ADR 0745); decimal, rounded once to the subnormals",
+    tol={"abs": 0.0, "rel": 1e-15})
+add("negative_zero_threshold", STEP, "haar", 1,
+    "A threshold of -0 is 0: the samples come back, the threshold reported as 0", threshold=-0.0)
 
 
 def err(cid, why, **args):
@@ -185,6 +218,10 @@ err("zero_levels", "levels must be at least 1, as dwt_multilevel", levels=0)
 err("length", "8 samples are not divisible by 2^4, as dwt_multilevel", levels=4)
 err("unknown_wavelet", "only haar and db2", wavelet="db4")
 err("not_finite", "samples must be finite", samples=[1.0, "nan", 3.0, 4.0])
+err("minus_infinite_threshold", "the threshold must be finite", threshold="-inf")
+err("capital_mode", "mode is soft or hard, lower case", mode="Soft")
+err("empty", "samples must not be empty, as dwt_multilevel", samples=[])
+err("negative_levels", "levels must be at least 1, as dwt_multilevel", levels=-1)
 
 doc = {
     "schema": 1,

@@ -124,6 +124,86 @@ public class WaveletDenoiseTests
         Assert.Equal(new double[8], r.Samples);
     }
 
+    public static TheoryData<int, Wavelet, int> Scales()
+    {
+        var data = new TheoryData<int, Wavelet, int>();
+        foreach (int k in new[] { -1054, -1050, -1040, -1000, 1000, 1020 })
+        {
+            data.Add(k, Wavelet.Haar, 1);
+            data.Add(k, Wavelet.Haar, 3);
+            data.Add(k, Wavelet.Db2, 2);
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Scales))]
+    public void APowerOfTwoScalesExactly(int k, Wavelet wavelet, int levels)
+    {
+        // computed on the samples scaled into [1, 2) (ADR 0745), so 2^k times the samples gives
+        // 2^k times the result, rounded once; multiples of 2^-20 below 2, exact down to k = -1054
+        double[] n = Noisy();
+        double top = n.Max(Math.Abs);
+        double[] x = n.Select(v => Math.Round(v / top * 1.5 * (1 << 20)) / (1 << 20)).ToArray();
+        WaveletDenoise r = Dsp.WaveletDenoise(x, wavelet, levels);
+        WaveletDenoise s = Dsp.WaveletDenoise(x.Select(v => Math.ScaleB(v, k)).ToArray(), wavelet, levels);
+        Assert.Equal(r.Samples.Select(v => Math.ScaleB(v, k)), s.Samples);
+        Assert.Equal(Math.ScaleB(r.Noise, k), s.Noise);
+        Assert.Equal(Math.ScaleB(r.Threshold, k), s.Threshold);
+    }
+
+    [Fact]
+    public void SubnormalDetailsAreNotRoundedBeforeTheMedian()
+    {
+        // haar of (3, 1, 7, 5, 13, 1, 1, 3) ulps: d_1 = (2, 2, 12, −2)/√2; rounded to the subnormals
+        // each 1.41 is 1 and the halved median 1/2 + 1/2 is 0, so nothing was shrunk; exactly, the
+        // noise is 2.10 ulps and λ 4.28
+        double tiny = double.Epsilon;
+        double[] x = [3, 1, 7, 5, 13, 1, 1, 3];
+        WaveletDenoise r = Dsp.WaveletDenoise(x.Select(v => v * tiny).ToArray(), Wavelet.Haar, 1);
+        Assert.Equal(2 * tiny, r.Noise);
+        Assert.Equal(4 * tiny, r.Threshold);
+        Assert.Equal(Dsp.WaveletDenoise(x, Wavelet.Haar, 1).Samples.Select(v => Math.ScaleB(v, -1074)), r.Samples);
+        Assert.Equal(new double[] { 2, 2, 6, 6 }, r.Samples.Take(4).Select(v => v / tiny));
+    }
+
+    [Fact]
+    public void TheEvenMedianRoundsOnce()
+    {
+        // |d_1| = (0, 1, 1, 1) ulps of the smallest subnormal beside a top of 1: (1 + 1)/2 is 1 ulp,
+        // 1/2 + 1/2 would round each half to 0; the noise is κ ulps, 1 ulp
+        double t = double.Epsilon;
+        Assert.Equal(t, Dsp.WaveletDenoise([1, 1, 0, t, 0, t, 0, t], Wavelet.Haar, 1).Noise);
+    }
+
+    [Fact]
+    public void ADetailPastTheDoublesWithAGivenThreshold()
+    {
+        // d_1 = √2 BIG is past the doubles but shrunk by BIG it is not: ±(√2 − 1) BIG/√2
+        WaveletDenoise r = Dsp.WaveletDenoise([Big, -Big], Wavelet.Haar, 1, Big);
+        double w = (1 - (1 / Math.Sqrt(2))) * Big;
+        Assert.Equal(w, r.Samples[0], w * 1e-15);
+        Assert.Equal(-w, r.Samples[1], w * 1e-15);
+        Assert.Equal(double.PositiveInfinity, r.Noise);
+        Assert.Equal(Big, r.Threshold);
+    }
+
+    [Fact]
+    public void AnIntermediateApproximationPastTheDoublesIsNotRefused()
+    {
+        // DwtMultilevel refuses a_1 = 1.27 BIG; the denoiser works on the scaled samples
+        double b = 0.9 * Big;
+        WaveletDenoise r = Dsp.WaveletDenoise([b, b, b, b], Wavelet.Haar, 2);
+        foreach (double v in r.Samples)
+            Assert.Equal(b, v, b * 1e-15);
+        Assert.Equal(0, r.Noise);
+        Assert.Equal(0, r.Threshold);
+    }
+
+    [Fact]
+    public void ANegativeZeroThresholdIsReportedAsZero() =>
+        Assert.False(double.IsNegative(Dsp.WaveletDenoise(Noisy(), Wavelet.Haar, 2, -0.0).Threshold));
+
     [Theory]
     [InlineData(-1)]
     [InlineData(2)]

@@ -92,6 +92,63 @@ def test_noise_past_the_doubles_shrinks_every_detail() -> None:
     assert list(r.samples) == [0.0] * 8
 
 
+@pytest.mark.parametrize("k", [-1054, -1050, -1040, -1000, 1000, 1020])
+@pytest.mark.parametrize(("wavelet", "levels"), [("haar", 1), ("haar", 3), ("db2", 2)])
+def test_a_power_of_two_scales_exactly(k: int, wavelet: str, levels: int) -> None:
+    # computed on the samples scaled into [1, 2) (ADR 0745), so 2^k times the samples gives 2^k
+    # times the result, rounded once: decisions do not change in the subnormals or near the top
+    # multiples of 2^-20 below 2, so 2^k x is exact down to k = -1054
+    x = np.round(NOISY / np.max(np.abs(NOISY)) * 1.5 * 2**20) / 2**20
+    r = sf.wavelet_denoise(x, wavelet, levels)
+    s = sf.wavelet_denoise(np.ldexp(x, k), wavelet, levels)
+    np.testing.assert_array_equal(s.samples, np.ldexp(r.samples, k))
+    assert s.noise == math.ldexp(r.noise, k) and s.threshold == math.ldexp(r.threshold, k)
+
+
+def test_subnormal_details_are_not_rounded_before_the_median() -> None:
+    # haar of (3, 1, 7, 5, 13, 1, 1, 3) ulps: d_1 = (2, 2, 12, -2)/sqrt2 = 1.41, 1.41, 8.49, -1.41
+    # ulps; rounded to the subnormals each 1.41 is 1, and the halved median 1/2 + 1/2 is 0, so
+    # nothing was shrunk; exactly, the noise is 2.10 ulps and lambda 4.28
+    tiny = 5e-324
+    x = np.array([3.0, 1.0, 7.0, 5.0, 13.0, 1.0, 1.0, 3.0])
+    r = sf.wavelet_denoise(x * tiny, "haar", 1)
+    assert r.noise == 2 * tiny and r.threshold == 4 * tiny
+    want = np.ldexp(sf.wavelet_denoise(x, "haar", 1).samples, -1074)
+    np.testing.assert_array_equal(r.samples, want)
+    assert list(r.samples[:4] / tiny) == [2, 2, 6, 6]
+
+
+def test_the_even_median_rounds_once() -> None:
+    # |d_1| = (0, 1, 1, 1) ulps of the smallest subnormal beside a top of 1: (1 + 1)/2 is 1 ulp,
+    # 1/2 + 1/2 would round each half to 0; the noise is kappa ulps, 1 ulp
+    tiny = 5e-324
+    r = sf.wavelet_denoise([1.0, 1.0, 0.0, tiny, 0.0, tiny, 0.0, tiny], "haar", 1)
+    assert r.noise == tiny
+
+
+def test_a_detail_past_the_doubles_with_a_given_threshold() -> None:
+    # d_1 = sqrt2 BIG is past the doubles but shrunk by BIG it is not: the samples are
+    # +-(sqrt2 - 1) BIG/sqrt2
+    big = np.finfo(float).max
+    r = sf.wavelet_denoise([big, -big], "haar", 1, threshold=big)
+    w = (1 - 1 / math.sqrt(2)) * big
+    np.testing.assert_allclose(r.samples, [w, -w], rtol=1e-15)
+    assert r.noise == math.inf and r.threshold == big
+
+
+def test_an_intermediate_approximation_past_the_doubles_is_not_refused() -> None:
+    # dwt_multilevel refuses a_1 = 1.27 BIG; the denoiser works on the scaled samples
+    big = 0.9 * np.finfo(float).max
+    r = sf.wavelet_denoise([big] * 4, "haar", 2)
+    np.testing.assert_allclose(r.samples, [big] * 4, rtol=1e-15)
+    assert r.noise == 0 and r.threshold == 0
+
+
+def test_a_negative_zero_threshold_is_reported_as_zero() -> None:
+    r = sf.wavelet_denoise(NOISY, "haar", 2, threshold=-0.0)
+    assert math.copysign(1, r.threshold) == 1
+
+
 @pytest.mark.parametrize("mode", ["garrote", "Soft", None, 1])
 def test_rejects_an_unknown_mode(mode: object) -> None:
     with pytest.raises(ValueError, match="mode"):

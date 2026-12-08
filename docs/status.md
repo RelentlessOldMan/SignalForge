@@ -45,10 +45,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Review ADR 0744, wavelet denoising** (built 2026-12-07): the median and threshold near the
-   doubles' edges, subnormal details, the vectors' margin check, C# against Python on the same
-   inputs.
-4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6069,8 +6066,9 @@ Updated with every chunk of work. Dates are absolute.
   detail of `dwt_multilevel` by one threshold, soft or hard, keeps the approximation and
   inverts; the noise is `κ·median(|d_1|)` (the even-count median halved first, so it cannot
   overflow), the threshold `noise·√(2 ln N)` unless given. Found on the way: the Hampel filter's
-  `κ` was 1 ulp high (ADR 0742). Tests first; 19 vectors computed in decimal and kept off the
-  threshold; mutants 17 of 17.
+  `κ` was 1 ulp high (ADR 0742). Tests first; 11 value vectors computed in decimal and kept off
+  the threshold, 8 error vectors (corrected 2026-12-07; first written as 19 vectors); mutants
+  17 of 17.
   Python 16105 passed, 2 skipped; .NET 12887 passed; conformance 9349/9349 in both. Version
   2026.12.7.33.
 - **C# `Idwt` refuses arrays whose samples would not fit** (ADR 0736 amended), from its review:
@@ -6084,6 +6082,16 @@ Updated with every chunk of work. Dates are absolute.
   speed, Eberhardt's index unconfirmed). No code changed.
   Python 16105 passed, 2 skipped; .NET 12888 passed; conformance 9349/9349 in both. Version
   2026.12.7.35.
+- **Wavelet denoising computes on scaled samples** (ADR 0745), from the review of ADR 0744:
+  subnormal finest details were rounded before the median (haar of `(3, 0, 7, 0, 13, 0, 1, 0)`
+  ulps gave `λ = 8` ulps for the exact `10.7` and kept a detail 14% below it), and an infinite
+  detail with a given threshold was refused naming `coefficients`. Now the transform, median,
+  noise, threshold, shrinkage and inverse run on the samples scaled into `[1, 2)`, scaled back
+  once, so `2^k·x` gives `2^k` times the result to the bit; the even median is `(lo + hi)/2`;
+  `−0` is reported as 0; no intermediate level is refused. The generator settles Haar's exact
+  ties half to even (1 ulp off before). Tests first; 8 new vectors; mutants 12 of 12.
+  Python 16136 passed, 2 skipped; .NET 12919 passed; conformance 9357/9357 in both. Version
+  2026.12.7.36.
 
 ## Not built
 

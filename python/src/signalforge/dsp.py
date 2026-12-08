@@ -1863,28 +1863,46 @@ def wavelet_denoise(
     """Wavelet shrinkage: ``dwt_multilevel``, every detail coefficient shrunk by the threshold
     (``"soft"``: toward 0 by it, ``"hard"``: kept or 0), the approximation kept, then
     ``idwt_multilevel``. The noise is ``1.4826 median(|d_1|)``; the threshold, unless given,
-    ``noise sqrt(2 ln N)`` (conventions: Wavelet denoising; ADR 0744)."""
-    c = dwt_multilevel(samples, wavelet, levels)
+    ``noise sqrt(2 ln N)``; all on the samples scaled into [1, 2) by a power of 2, scaled back
+    once (conventions: Wavelet denoising; ADRs 0744 and 0745)."""
+    x = _mono(samples)
+    # on the samples scaled so their largest magnitude is in [1, 2), so no detail, median or
+    # threshold rounds to the subnormals or leaves the doubles; scaled back once (ADR 0745)
+    top = float(np.max(np.abs(x))) if x.size else 0.0
+    s = math.frexp(top)[1] - 1 if top > 0 else 0
+    c = dwt_multilevel(np.ldexp(x, -s), wavelet, levels)
     if not isinstance(mode, str) or mode not in ("soft", "hard"):
         raise ValueError("mode must be 'soft' or 'hard'")
     m = np.sort(np.abs(c[-1]))
     k = m.size
-    # halved first, so two middle magnitudes above half the largest double don't overflow
-    med = float(m[k // 2]) if k % 2 else float(m[k // 2 - 1]) / 2 + float(m[k // 2]) / 2
-    noise = _MAD_SCALE * med  # inf where past the doubles
+    med = float(m[k // 2]) if k % 2 else (float(m[k // 2 - 1]) + float(m[k // 2])) / 2
+    noise = _MAD_SCALE * med
     if threshold is None:
         lam = noise * math.sqrt(2 * math.log(2 * c[-1].size))
+        given = None
     else:
-        lam = real(threshold, "threshold")
-        if lam < 0:
+        given = real(threshold, "threshold") + 0.0  # -0 reported as 0
+        if given < 0:
             raise ValueError("threshold must be at least 0")
+        lam = _ldexp_or_inf(given, -s)
     shrunk = [c[0]]
     for d in c[1:]:
         y = np.zeros(d.size)
         keep = np.abs(d) > lam
         y[keep] = d[keep] - lam * np.sign(d[keep]) if mode == "soft" else d[keep]
         shrunk.append(y)
-    return WaveletDenoise(idwt_multilevel(shrunk, wavelet), lam, noise)
+    out = np.ldexp(idwt_multilevel(shrunk, wavelet), s)
+    return WaveletDenoise(
+        out, _ldexp_or_inf(lam, s) if given is None else given, _ldexp_or_inf(noise, s)
+    )
+
+
+def _ldexp_or_inf(v: float, e: int) -> float:
+    # math.ldexp raises where the result is past the doubles; here it is inf
+    try:
+        return math.ldexp(v, e)
+    except OverflowError:
+        return math.inf
 
 
 def _eq_terms(
