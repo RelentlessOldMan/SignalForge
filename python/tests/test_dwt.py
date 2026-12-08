@@ -155,6 +155,23 @@ def test_multilevel_rejects_a_length_not_divisible(x: list[float], levels: int) 
         sf.dwt_multilevel(x, "haar", levels)
 
 
+@pytest.mark.parametrize("levels", [63, 2**63, 10**30, np.uint64(2**64 - 1)])
+def test_multilevel_rejects_huge_levels(levels: int) -> None:
+    # without the guard 1 << levels raises OverflowError or MemoryError, not ValueError
+    with pytest.raises(ValueError, match="divisible by 2"):
+        sf.dwt_multilevel([1.0, 2.0, 3.0, 4.0], "haar", levels)
+
+
+def test_multilevel_returns_an_intermediate_detail_past_the_doubles() -> None:
+    # only an approximation feeds the next level, so only it is refused; d_1 is past the
+    # doubles, as one dwt gives it, and a_2, d_2 fit
+    big = np.finfo(float).max
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        a2, d2, d1 = sf.dwt_multilevel([big, -big, big, -big], "db2", 2)
+    assert np.isfinite(a2[0]) and np.isfinite(d2[0])
+    assert list(d1) == [np.inf, np.inf]
+
+
 def test_multilevel_rejects_empty_samples() -> None:
     with pytest.raises(ValueError, match="empty"):
         sf.dwt_multilevel([], "haar", 1)

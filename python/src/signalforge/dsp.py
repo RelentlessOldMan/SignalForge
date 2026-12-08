@@ -1784,7 +1784,7 @@ def idwt(approximation: ArrayLike, detail: ArrayLike, wavelet: str) -> NDArray[n
 
 def _past_the_doubles(values: NDArray[np.float64]) -> None:
     if not np.all(np.isfinite(values)):
-        raise ValueError("a level before the last is past the doubles")
+        raise ValueError("an approximation before the last level is past the doubles")
 
 
 def dwt_multilevel(samples: ArrayLike, wavelet: str, levels: int) -> list[NDArray[np.float64]]:

@@ -6,15 +6,12 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Review leads, ADR 0741** (review of 2026-12-07; 6000 random cases bit-identical in both
    languages; confirm each with a probe, test first). Worst first:
-   - The guard on huge `levels` is untested: C# shifts by `levels mod 32`, so without
-     `levels >= 31` a `levels` of `2^30 + 2` would pass the length check and allocate 8.6 GB;
-     Python without `levels >= 63` raises `OverflowError` or `MemoryError` for `10**30`, `2**63`.
-   - The conventions say a level past the doubles before the last is refused, but only the
-     approximation is checked: db2 of `[BIG, −BIG, BIG, −BIG]`, 2 levels, returns `d_1 = inf`.
    - Intermediate levels in the subnormals round to that grid before the next level: haar of
      `[3·5e-324, 0, 0, 0]`, 2 levels, gives `a_2 = 5e-324`, exact `1e-323` (rounded once).
      Undocumented; no subnormal multilevel vector.
-   - C# `MultilevelRejectsBadLevels` and `MultilevelRejectsBadSamples` don't check messages.
+   - Done 2026-12-07: the huge-`levels` guards tested (C# 3, 31, 32, 34, `int.MaxValue`;
+     Python 63, `2**63`, `10**30`, `uint64` max), the intermediate detail past the doubles
+     documented and tested (only approximations are refused), C# messages checked.
 2. **Review leads, ADR 0736** (review of 2026-12-07; minor):
    - C# `Idwt`'s `2 * half` overflows past `2^30` coefficients, an `OverflowException` from
      the allocation rather than `ArgumentException` (not run; an 8 GB input).
@@ -6111,6 +6108,14 @@ Updated with every chunk of work. Dates are absolute.
   computes `κ` in decimal.
   Python 16049 passed, 2 skipped; .NET 12842 passed; conformance 9327/9327 in both. Version
   2026.12.7.29.
+- **ADR 0741 review gaps** (2026-12-07): tests for the huge-`levels` guards (C# shifts by
+  `levels mod 32`, so without its guard 32 and 34 reached a later level's odd-length refusal;
+  Python without its guard raised `OverflowError`), and for an intermediate detail past the
+  doubles, which is returned as `inf` (only an approximation feeds the next level, so only it is
+  refused; the conventions, ADR 0741 and the message now say so). C# message checks for bad
+  samples. Mutants 4 of 4 (the guards in both languages, the empty and length checks in C#).
+  Python 16054 passed, 2 skipped; .NET 12846 passed; conformance 9327/9327 in both. Version
+  2026.12.7.31.
 
 ## Not built
 

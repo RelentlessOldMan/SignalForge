@@ -176,23 +176,48 @@ public class DwtTests
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
-    [InlineData(3)]
-    [InlineData(int.MaxValue)]
     public void MultilevelRejectsBadLevels(int levels) =>
-        Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel([1.0, 2.0, 3.0, 4.0], Wavelet.Haar, levels));
+        Assert.Equal("levels", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.DwtMultilevel([1.0, 2.0, 3.0, 4.0], Wavelet.Haar, levels)).ParamName);
 
-    public static TheoryData<double[], int> BadMultilevelSamples() => new()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(34)]
+    [InlineData(int.MaxValue)]
+    public void MultilevelRejectsHugeLevels(int levels)
     {
-        { [], 1 },
-        { [1.0, 2.0, 3.0], 1 },
-        { [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 3 },
-        { [1.0, double.NaN, 3.0, 4.0], 2 },
+        // a shift uses levels mod 32, so without the guard 1 << 32 is 1 and 1 << 34 is 4, and a
+        // later level refuses an odd length, less clearly
+        Assert.Contains("divisible by 2", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.DwtMultilevel([1.0, 2.0, 3.0, 4.0], Wavelet.Haar, levels)).Message, StringComparison.Ordinal);
+    }
+
+    public static TheoryData<double[], int, string> BadMultilevelSamples() => new()
+    {
+        { [], 1, "divisible by 2" },
+        { [1.0, 2.0, 3.0], 1, "divisible by 2" },
+        { [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 3, "divisible by 2" },
+        { [1.0, double.NaN, 3.0, 4.0], 2, "finite" },
     };
 
     [Theory]
     [MemberData(nameof(BadMultilevelSamples))]
-    public void MultilevelRejectsBadSamples(double[] samples, int levels) =>
-        Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel(samples, Wavelet.Haar, levels));
+    public void MultilevelRejectsBadSamples(double[] samples, int levels, string message) =>
+        Assert.Contains(message, Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.DwtMultilevel(samples, Wavelet.Haar, levels)).Message, StringComparison.Ordinal);
+
+    [Fact]
+    public void MultilevelReturnsAnIntermediateDetailPastTheDoubles()
+    {
+        // only an approximation feeds the next level, so only it is refused; d_1 is past the
+        // doubles, as one Dwt gives it, and a_2, d_2 fit
+        double big = double.MaxValue;
+        double[][] c = Dsp.DwtMultilevel([big, -big, big, -big], Wavelet.Db2, 2);
+        Assert.True(double.IsFinite(c[0][0]) && double.IsFinite(c[1][0]));
+        Assert.Equal([double.PositiveInfinity, double.PositiveInfinity], c[2]);
+    }
 
     [Fact]
     public void MultilevelRefusesAnIntermediateLevelPastTheDoubles()

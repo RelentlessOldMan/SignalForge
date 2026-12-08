@@ -107,7 +107,7 @@ public static partial class Dsp
     /// <param name="wavelet">The wavelet.</param>
     /// <param name="levels">The number of levels, at least 1.</param>
     /// <returns>The <c>levels + 1</c> coefficient arrays.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range, or a level before the last is
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level is
     /// past the doubles.</exception>
     public static double[][] DwtMultilevel(ReadOnlySpan<double> samples, Wavelet wavelet, int levels)
     {
@@ -137,7 +137,7 @@ public static partial class Dsp
     /// length and each later one twice the one before.</param>
     /// <param name="wavelet">The wavelet.</param>
     /// <returns>The samples, as many as the last array's length times 2.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range, or a level before the last is
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level is
     /// past the doubles.</exception>
     public static double[] IdwtMultilevel(IReadOnlyList<double[]> coefficients, Wavelet wavelet)
     {
@@ -173,7 +173,7 @@ public static partial class Dsp
         foreach (double v in values)
         {
             if (!double.IsFinite(v))
-                throw new ArgumentException("a level before the last is past the doubles", nameof(values));
+                throw new ArgumentException("an approximation before the last level is past the doubles", nameof(values));
         }
     }
 

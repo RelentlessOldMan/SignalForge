@@ -25,12 +25,15 @@ when a level leaves the doubles, so both languages agree.
   by `2^levels`; `coefficients` at least two real, finite arrays, the first two of the same
   nonzero length and each later one twice the one before. An unknown wavelet is an invalid
   argument, as in ADR 0736.
-- A level past the doubles before the last is `invalid_argument`: the next level would be
-  given infinities. The last level may be past the doubles, as one `dwt` or `idwt` may.
+- An approximation past the doubles before the last level is `invalid_argument`: the next
+  level would be given infinities. A detail is returned as it comes, `inf` where past the
+  doubles (db2 of `[BIG, −BIG, BIG, −BIG]`, 2 levels, gives `d_1 = [inf, inf]`; amended
+  2026-12-07 from the review), and the last level may be past the doubles, as one `dwt` or
+  `idwt` may.
 
 ## Consequences
 
-- **Limitation:** an intermediate level past the doubles is refused even where the exact
+- **Limitation:** an intermediate approximation past the doubles is refused even where the exact
   result fits. Forward, `a_l` grows up to `√2` per level for a smooth signal, so a constant
   near the largest double fails at the second level. Inverse, `idwt([BIG], [BIG])` is
   `1.41 BIG`, though a third array can bring the samples back within the doubles.

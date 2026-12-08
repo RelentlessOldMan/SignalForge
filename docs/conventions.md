@@ -4258,8 +4258,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `(a_1, d_1) = dwt(samples)` and `(a_l, d_l) = dwt(a_{l−1})`; the inverse applies `idwt` from
   `coefficients[0]` with each later array in turn. Rules: integer `levels ≥ 1`; samples real,
   finite, a nonzero length divisible by `2^levels`; coefficients at least two real, finite
-  arrays, the first two the same nonzero length, each later one twice the one before; a level
-  past the doubles before the last is `invalid_argument`. **(implemented)**
+  arrays, the first two the same nonzero length, each later one twice the one before; an
+  approximation past the doubles before the last level is `invalid_argument` (a detail is
+  returned, `inf` where past the doubles). **(implemented)**
 - **De-esser** (`de_esser(samples, cutoff, q, threshold_db, ratio, attack, release,
   sample_rate)`, C# `Dsp.DeEsser`, [ADR 0286](adr/0286-de-esser.md)): `duck(samples, key,
   threshold_db, ratio, attack, release)` with `key = (1/q)·svf(samples, cutoff, q, fs,
