@@ -12,6 +12,8 @@ public class WhittakerEilersTests
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(10)]
     public void KeepsPolynomialsBelowTheOrder(int order)
     {
         // D_d of a polynomial of degree d − 1 is 0, so integer samples come back exactly
@@ -72,7 +74,7 @@ public class WhittakerEilersTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(7)]
+    [InlineData(11)]
     public void RejectsBadOrder(int order) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => Dsp.WhittakerEilers([1.0, 2.0, 3.0], 1.0, order));
 

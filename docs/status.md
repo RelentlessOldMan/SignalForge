@@ -20,9 +20,7 @@ Updated with every chunk of work. Dates are absolute.
    at `n = 60`, order 3, `λ = 10¹⁴`; `4.5·10⁻⁶` against `7·10⁻⁶` at order 6, `λ = 10¹²`), and
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
-   not known. The seminormal trend itself is as accurate at orders 7 to 10 as at 6 (`n = 120`,
-   `λ = 10¹²`: `5·10⁻¹⁰` at 7 and 8, `3·10⁻⁹` at 10; `n = 400`, order 8: `1.1·10⁻⁹`), so ADR
-   0715's order limit could be lifted for the trend, not for the score.
+   not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
 3. **Review leads, ADRs 0724–0727** (review of 2026-12-07; confirm each with a probe, test
    first). Worst first:
    - LOWESS beyond the largest double: fixed (ADR 0729).
@@ -111,9 +109,10 @@ Updated with every chunk of work. Dates are absolute.
      (ADR 0736). Higher Daubechies orders need their taps from a spectral factorization.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
-   - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 6, uniform samples, with
-     weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723, 0724), and its
-     leave-one-out cross-validation score (ADR 0726). Cross-validation with weights is not.
+   - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 10 (ADR 0739), uniform
+     samples, with weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723,
+     0724), and its leave-one-out cross-validation score (ADR 0726). Cross-validation with
+     weights is not.
    - LOWESS and LOESS are built (ADRs 0713, 0727, 0728), local degree 0 to 2, with an integer
      span, on uniform samples or at positions (ADR 0733). A span as a fraction is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -6035,11 +6034,23 @@ Updated with every chunk of work. Dates are absolute.
   case, each of the four commits is bit-identical to Python at positions and uniform.
   Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
   2026.12.7.21.
+- 2026-12-07: the Whittaker–Eilers trend takes orders up to 10 (ADR 0739, amending ADR 0715);
+  the cross-validation score keeps 6. Measured against the generator's exact rational solve at
+  `λ` from `10⁻³` to `10¹²`: at `n = 120`, `λ = 10¹²`, order 10 is off by `5.8·10⁻⁹` of scale
+  unweighted and `2.4·10⁻⁸` weighted, against `1.7·10⁻⁹` and `3.0·10⁻¹⁰` at order 6; order 12
+  weighted is `5.9·10⁻⁷`, and from order 16 the `λ ≤ 1` path degrades. Only the check changed in
+  both languages. Tests first: orders 7 and 10 keep polynomials, orders 8 and 10 match the exact
+  solve, order 11 is refused. Vectors: `order_too_high` is now order 11; new exact cases at order
+  10 (`λ = 10³`, `λ = 0.5`, weighted with a gap) and order 7 at `n = 120`, `λ = 10⁸`. Mutants:
+  limits of 6, 9 and 11 are killed in both languages.
+  Python 15918 passed, 2 skipped; .NET 12776 passed; conformance 9295/9295 in both. Version
+  2026.12.7.22.
 
 ## Not built
 
-- Whittaker–Eilers orders above 6 (ADR 0715): the band of `D_dD_dᵀ` grows like `4^d`, and at
-  order 8 and `λ = 10⁸` the trend was off by `4·10⁻⁶`, so orders above 6 are refused.
+- Whittaker–Eilers trend orders above 10 (ADR 0739) and score orders above 6 (ADR 0715):
+  the trend's error at `λ = 10¹²`, `n = 120`, weighted, is `2.4·10⁻⁸` at order 10 and
+  `5.9·10⁻⁷` at 12, and the `λ ≤ 1` path reaches `1.6·10⁻⁷` at order 20.
 - Whittaker–Eilers and Hodrick–Prescott accuracy at large `λ` (ADR 0731): smaller since the
   seminormal solve, but the error still grows with `λ`, `n` and the order: `3.4·10⁻¹²` of scale
   at `n = 2000`, `λ = 10¹²`, order 2, and `2.3·10⁻¹⁰` at order 6, `n = 120`.

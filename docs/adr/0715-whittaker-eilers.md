@@ -1,7 +1,8 @@
 # ADR 0715: Whittaker–Eilers smoother
 
 Status: accepted, 2026-12-03. Amended by
-[ADR 0731](0731-whittaker-eilers-seminormal.md).
+[ADR 0731](0731-whittaker-eilers-seminormal.md) and
+[ADR 0739](0739-whittaker-eilers-order-ten.md), which lifts the trend's limit to order 10.
 
 ## Context
 

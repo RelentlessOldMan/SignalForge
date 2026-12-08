@@ -3907,7 +3907,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   [ADR 0720](adr/0720-whittaker-eilers-weights.md),
   [ADR 0721](adr/0721-whittaker-eilers-weights-qr.md),
   [ADR 0723](adr/0723-whittaker-eilers-weights-review.md),
-  [ADR 0724](adr/0724-whittaker-eilers-subnormal-ratios.md)): the trend `t` minimising
+  [ADR 0724](adr/0724-whittaker-eilers-subnormal-ratios.md),
+  [ADR 0739](adr/0739-whittaker-eilers-order-ten.md)): the trend `t` minimising
   `Σ (x[i] − t[i])² + λ Σ ((D_d t)[i])²`, `λ = smoothing`, `D_d` the `(n − d) × n` difference of
   order `d = order` with rows `(−1)^(d−j) C(d, j)`, `j = 0, …, d`; so `(I + λD_dᵀD_d)t = x`.
   `n ≤ d`, `λ = 0` or all-zero samples return the samples. Computed as the Hodrick–Prescott
@@ -3919,7 +3920,7 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   mantissas and exponents; both blocks times `2^k` so every entry of `S` is
   normal), by Givens rotations into a banded `R`, rows in the order `D_d` row
   `j` then `S` row `j`; a weight of 0 is a gap, its sample ignored. Rules: integer
-  `1 ≤ order ≤ 6`; finite `smoothing ≥ 0`; samples real, finite, non-empty; weights real,
+  `1 ≤ order ≤ 10`; finite `smoothing ≥ 0`; samples real, finite, non-empty; weights real,
   finite, `≥ 0`, one per sample, at least `d` above 0 unless `n ≤ d`, `λ = 0` or all samples
   are 0, which return the samples; `√(w/λ)` is `invalid_argument` when half the exponents'
   difference is above 1000 (from `2^1000.5` it may be, from `2^1001` it always is); a trend,

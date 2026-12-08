@@ -2801,10 +2801,10 @@ def whittaker_eilers(
     """Whittaker-Eilers smoother: the ``t`` minimising
     ``sum w (x - t)^2 + smoothing sum (Dd t)^2``, ``Dd`` the difference of order ``order`` and
     ``w`` the ``weights``, 1 if omitted and 0 for a gap (conventions: Whittaker-Eilers smoother;
-    ADRs 0715, 0720)."""
+    ADRs 0715, 0720, 0739)."""
     d = count(order, "order")
-    if not 1 <= d <= 6:
-        raise ValueError("order must be from 1 to 6")
+    if not 1 <= d <= 10:
+        raise ValueError("order must be from 1 to 10")
     lam = real(smoothing, "smoothing")
     if lam < 0:
         raise ValueError("smoothing must be at least 0")

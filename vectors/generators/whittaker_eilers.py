@@ -102,6 +102,12 @@ add("long_large_lam", wave, 1e12, 2, "n = 300, lam = 1e12: the cycle form's erro
     "and n, the rotations' much less (ADR 0731); exact solve", tol={"abs": 1e-11, "rel": 0.0})
 add("sixth_order_large_lam", wave[:120], 1e8, 6, "order 6, n = 120, lam = 1e8, exact solve; to "
     "1e-9: the rotations still lose about 4 digits here (ADR 0731)", tol={"abs": 1e-9, "rel": 0.0})
+add("tenth_order", wiggle, 1e3, 10, "order 10, the largest, exact solve (ADR 0739)",
+    tol={"abs": 1e-11, "rel": 0.0})
+add("tenth_order_small", mixed, 0.5, 10, "order 10, lam below 1, exact solve (ADR 0739)",
+    tol={"abs": 1e-14, "rel": 0.0})
+add("seventh_order_large_lam", wave[:120], 1e8, 7, "order 7, n = 120, lam = 1e8, exact solve "
+    "(ADR 0739)", tol={"abs": 1e-10, "rel": 0.0})
 add("long_huger_lam", wave, 1e14, 2, "n = 300, lam = 1e14: the I/sqrt(lam) rows still move the "
     "trend by about 5e-9 from the line (ADR 0731); exact solve", tol={"abs": 1e-11, "rel": 0.0})
 add("fourth_order_huge_lam", wave[:120], 1e13, 4, "order 4, n = 120, lam = 1e13: 3.5e-4 from the "
@@ -140,6 +146,8 @@ add_weighted("weighted_huge_lam", [1.0, 2.0, 0.5, 3.0, 2.5, 1.0], [1.0, 1.0] + [
 add_weighted("weighted_tiny_weights", [1.0, 2.0, 0.0, 3.0], [1e-200] * 4, 1.0, 1,
              "w = 1e-200 against lam = 1: W + lam D^T D is singular in doubles, the least-squares "
              "form is not; exact solve, within 1e-190 of the mean (ADR 0721)")
+add_weighted("weighted_tenth_order", mixed, [1.0, 1.0, 0.0, 2.0, 0.5, 1.0, 1.0, 0.25, 1.0, 1.0,
+             1.5, 1.0], 1e3, 10, "order 10, a gap and unequal weights, exact solve (ADR 0739)", tol={"abs": 1e-11, "rel": 0.0})
 add_weighted("weighted_order_four_large_lam", mixed, gappy, 1e12, 4, "order 4 at lam = 1e12 "
              "with gaps, exact solve (ADR 0721)", tol={"abs": 1e-11, "rel": 1e-10})
 tiny = [5e-324 * k for k in range(1, 7)]
@@ -164,7 +172,7 @@ def err(cid, why, **args):
 
 ok = [1.0, 2.0, 0.0, 3.0]
 err("order_zero", "order below 1", samples=ok, smoothing=1.0, order=0)
-err("order_too_high", "order above 6", samples=ok, smoothing=1.0, order=7)
+err("order_too_high", "order above 10 (ADR 0739)", samples=ok, smoothing=1.0, order=11)
 err("negative_smoothing", "smoothing below 0", samples=ok, smoothing=-1.0, order=1)
 err("inf_smoothing", "smoothing not finite", samples=ok, smoothing="inf", order=1)
 err("empty", "no samples", samples=[], smoothing=1.0, order=1)

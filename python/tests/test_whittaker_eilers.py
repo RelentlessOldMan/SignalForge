@@ -36,16 +36,18 @@ def exact(x: list[float], lam: float, d: int) -> list[float]:
     return [float(v) for v in t]
 
 
-@pytest.mark.parametrize("order", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("order", [1, 2, 3, 4, 5, 6, 8, 10])
 @pytest.mark.parametrize("lam", [1e-3, 0.75, 1.0, 1.5, 1e3])
 def test_matches_the_exact_solve(order: int, lam: float) -> None:
     rng = np.random.default_rng(715)
     x = list(rng.normal(size=25) + 0.1 * np.arange(25))
     got = sf.whittaker_eilers(x, lam, order=order)
-    np.testing.assert_allclose(got, exact(x, lam, order), rtol=0, atol=1e-14 * 10.0**order)
+    np.testing.assert_allclose(
+        got, exact(x, lam, order), rtol=0, atol=1e-14 * 10.0 ** min(order, 6)
+    )
 
 
-@pytest.mark.parametrize("order", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("order", [1, 2, 3, 4, 5, 6, 7, 10])
 def test_keeps_polynomials_below_the_order(order: int) -> None:
     # D_d of a polynomial of degree d - 1 is 0, so integer samples come back exactly
     k = np.arange(20.0)
@@ -91,7 +93,7 @@ def test_short_inputs_and_no_smoothing_come_back() -> None:
     ("samples", "lam", "order"),
     [
         ([1.0, 2.0, 3.0], 1.0, 0),
-        ([1.0, 2.0, 3.0], 1.0, 7),
+        ([1.0, 2.0, 3.0], 1.0, 11),
         ([1.0, 2.0, 3.0], 1.0, 2.5),
         ([1.0, 2.0, 3.0], 1.0, True),
         ([1.0, 2.0, 3.0], -1.0, 1),

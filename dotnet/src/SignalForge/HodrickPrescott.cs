@@ -14,10 +14,10 @@ public static partial class Dsp
 
     /// <summary>Whittaker–Eilers smoother: the <c>t</c> minimising <c>Σ (x − t)² + smoothing·Σ (D_d t)²</c>,
     /// <c>D_d</c> the difference of order <paramref name="order"/> (conventions: Whittaker–Eilers smoother;
-    /// ADR 0715).</summary>
+    /// ADRs 0715, 0739).</summary>
     /// <param name="samples">Finite samples, at least one.</param>
     /// <param name="smoothing">The weight λ of the differences, finite and at least 0.</param>
-    /// <param name="order">The order of the differences, from 1 to 6.</param>
+    /// <param name="order">The order of the differences, from 1 to 10.</param>
     /// <returns>The trend, one value per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] WhittakerEilers(ReadOnlySpan<double> samples, double smoothing, int order = 2) =>
@@ -25,12 +25,12 @@ public static partial class Dsp
 
     /// <summary>Weighted Whittaker–Eilers smoother: the <c>t</c> minimising
     /// <c>Σ w·(x − t)² + smoothing·Σ (D_d t)²</c>, a weight of 0 marking a gap (conventions: Whittaker–Eilers
-    /// smoother; ADR 0715, ADR 0720).</summary>
+    /// smoother; ADR 0715, ADR 0720, ADR 0739).</summary>
     /// <param name="samples">Finite samples, at least one; a gap's sample is ignored but must be finite.</param>
     /// <param name="smoothing">The weight λ of the differences, finite and at least 0.</param>
     /// <param name="weights">One finite weight at least 0 per sample; at least <paramref name="order"/> above 0 when
     /// there is a difference to smooth.</param>
-    /// <param name="order">The order of the differences, from 1 to 6.</param>
+    /// <param name="order">The order of the differences, from 1 to 10.</param>
     /// <returns>The trend, one value per sample, filled in across the gaps.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] WhittakerEilers(ReadOnlySpan<double> samples, double smoothing,
@@ -49,7 +49,7 @@ public static partial class Dsp
     private static double[] Smooth(ReadOnlySpan<double> samples, double smoothing, int order, double[]? weights)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(order, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 6);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 10);
         if (!(smoothing >= 0) || !double.IsFinite(smoothing))
             throw new ArgumentOutOfRangeException(nameof(smoothing), "smoothing must be finite and at least 0");
         if (samples.IsEmpty)
