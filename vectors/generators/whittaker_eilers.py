@@ -95,8 +95,8 @@ add("third_order_small", mixed, 0.125, 3, "order 3, lam below 1, exact solve")
 add("fourth_order", mixed, 1e4, 4, "order 4, exact solve")
 add("fifth_order", mixed[:10], 1e-6, 5, "order 5, small lam, exact solve")
 wiggle = [((-1) ** k) * (1.0 + k / 8) for k in range(24)]
-add("max_order", wiggle, 1e3, 6, "order 6, the largest, exact solve (ADRs 0715, 0731)",
-    tol={"abs": 1e-12, "rel": 0.0})
+add("max_order", wiggle, 1e3, 6,
+    "order 6, the largest before ADR 0739, exact solve (ADRs 0715, 0731)", tol={"abs": 1e-12, "rel": 0.0})
 wave = [abs(k % 60 - 30) / 16 + ((k * 37) % 11 - 5) / 8 for k in range(300)]
 add("long_large_lam", wave, 1e12, 2, "n = 300, lam = 1e12: the cycle form's error grows with lam "
     "and n, the rotations' much less (ADR 0731); exact solve", tol={"abs": 1e-11, "rel": 0.0})
@@ -200,7 +200,7 @@ err("trend_too_large", "the line through (0, 0) and (1, 1e308), to which lam/w =
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers",
        "description": "Whittaker-Eilers smoother (conventions: Whittaker-Eilers smoother; "
-                      "ADRs 0715, 0720, 0721, 0723, 0724, 0725, 0731).",
+                      "ADRs 0715, 0720, 0721, 0723, 0724, 0725, 0731, 0739).",
        "cases": cases}
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "whittaker_eilers.json"
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

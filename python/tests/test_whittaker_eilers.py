@@ -1,4 +1,4 @@
-"""Whittaker-Eilers smoother (ADR 0715)."""
+"""Whittaker-Eilers smoother (ADRs 0715 and 0739)."""
 
 from __future__ import annotations
 
@@ -139,7 +139,7 @@ def test_weighted_hand_example() -> None:
     np.testing.assert_allclose(t, [0.25, 0.5, 0.75], rtol=1e-15)
 
 
-@pytest.mark.parametrize("order", [1, 2, 3, 4])
+@pytest.mark.parametrize("order", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 @pytest.mark.parametrize("lam", [1e-3, 0.75, 1.0, 1.5, 1e3])
 def test_weighted_matches_the_exact_solve(order: int, lam: float) -> None:
     rng = np.random.default_rng(720)
@@ -148,6 +148,33 @@ def test_weighted_matches_the_exact_solve(order: int, lam: float) -> None:
     w[[3, 4, 11]] = 0.0
     t = sf.whittaker_eilers(x, lam, order=order, weights=w)
     np.testing.assert_allclose(t, exact_weighted(x, w.tolist(), lam, order), rtol=0, atol=1e-11)
+
+
+def sherman_morrison(x: list[float], w: list[float], lam: float, d: int) -> list[float]:
+    # n = d + 1: D_d is one row delta of signed binomials, so (W + lam delta delta^T) t = W x
+    # gives t = x - lam W^-1 delta (delta^T x) / (1 + lam delta^T W^-1 delta), in rationals
+    delta = [Fraction((-1) ** (d - k) * math.comb(d, k)) for k in range(d + 1)]
+    xs, ws, f = [Fraction(v) for v in x], [Fraction(v) for v in w], Fraction(lam)
+    dx = sum(c * v for c, v in zip(delta, xs, strict=True))
+    q = 1 + f * sum(c * c / v for c, v in zip(delta, ws, strict=True))
+    return [float(v - f * c / u * dx / q) for v, c, u in zip(xs, delta, ws, strict=True)]
+
+
+SM_X = [0.3, -0.7, 1.1, 0.4, -0.9, 0.2, 0.8, -0.6, 0.5, 1.3, -0.1]
+SM_W = [1.0, 0.5, 2.0, 0.25, 1.5, 3.0, 0.75, 1.25, 0.4, 2.5, 0.6]
+
+
+@pytest.mark.parametrize("order", [7, 8, 10])
+@pytest.mark.parametrize("lam", [0.5, 1.0, 1e3, 1e12])
+@pytest.mark.parametrize("weighted", [False, True])
+def test_one_more_sample_than_the_order_is_sherman_morrison(
+    order: int, lam: float, weighted: bool
+) -> None:
+    # a closed form for any order, independent of the solver (review of ADR 0739)
+    x = SM_X[: order + 1]
+    w = SM_W[: order + 1] if weighted else [1.0] * (order + 1)
+    t = sf.whittaker_eilers(x, lam, order=order, weights=w if weighted else None)
+    np.testing.assert_allclose(t, sherman_morrison(x, w, lam, order), rtol=0, atol=1e-13)
 
 
 def test_unit_weights_match_the_unweighted_smoother() -> None:

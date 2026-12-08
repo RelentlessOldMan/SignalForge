@@ -4,16 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADRs 0736 and 0739** (reviews of 2026-12-07; minor, worst first):
-   - ADR 0739's "order 10 at most about 10 times order 6's error" holds only inside its table:
-     with gaps at `n = 120`, `λ = 10¹⁴`, order 10 is `5.4·10⁻⁷` against `3.4·10⁻⁹` (160
-     times), the worst of 2340 exact cases `7.4·10⁻⁷` (order 9). Its "within `1.2·10⁻¹²` at
-     `λ ≤ 10³`" is true unweighted only; weighted reaches `6·10⁻¹⁰` at `n = 120`, `1.1·10⁻⁹`
-     at `n = 40`. Reword the ADR; no code change (both languages bit-identical on 1600 cases).
-   - Whittaker–Eilers coverage: C# has no exact-value test above order 6, and Python's
-     weighted exact solve covers orders 1 to 4; orders 5 to 10 weighted rest on one vector.
-   - Stale text: vector `max_order`'s source still says "order 6, the largest"; the
-     generator's suite description stops at ADR 0731.
+1. **Review leads, ADR 0736** (review of 2026-12-07; minor):
    - C# `Idwt`'s `2 * half` overflows past `2^30` coefficients, an `OverflowException` from
      the allocation rather than `ArgumentException` (not run; an 8 GB input).
 2. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
@@ -6093,6 +6084,15 @@ Updated with every chunk of work. Dates are absolute.
   length rules, which a later level would otherwise refuse less clearly.
   Python 15992 passed, 2 skipped; .NET 12831 passed; conformance 9325/9325 in both. Version
   2026.12.7.27.
+- 2026-12-07: Whittaker–Eilers review leads of ADR 0739: the ADR now says its "10 times order
+  6" holds only in its table (order 10 is 160 times order 6 with gaps at `λ = 10¹⁴`, worst of
+  2340 exact cases `7.4·10⁻⁷`) and that `1.2·10⁻¹²` at `λ ≤ 10³` is unweighted. New tests in both
+  languages at `n = d + 1`, where Sherman–Morrison gives the solve in closed form, orders 7, 8
+  and 10, weighted and not, `λ` to `10¹²`, within `10⁻¹³`; Python's weighted exact solve now
+  covers orders 1 to 10 (worst `8.3·10⁻¹³`). Vector `max_order`'s source and the suite's
+  description no longer stop at order 6 and ADR 0731.
+  Python 16046 passed, 2 skipped; .NET 12839 passed; conformance 9325/9325 in both. Version
+  2026.12.7.28.
 
 ## Not built
 

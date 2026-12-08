@@ -20,8 +20,9 @@ values of `λ` as a fraction of `max|x|`, all at `λ = 10¹²`:
 | 120 | unweighted | `1.7·10⁻⁹` | `2.1·10⁻⁹` | `5.8·10⁻⁹` | `1.2·10⁻⁸` |
 | 120 | weighted | `3.0·10⁻¹⁰` | `4.1·10⁻⁹` | `2.4·10⁻⁸` | `5.9·10⁻⁷` |
 
-At `n = 40`, unweighted, every order up to 12 stayed within `6·10⁻¹¹`. At `λ ≤ 10³` order 10 is
-within `1.2·10⁻¹²` at `n = 120`. Beyond 12 the `λ ≤ 1` path, which still forms `I + λD_dᵀD_d`,
+At `n = 40`, unweighted, every order up to 12 stayed within `6·10⁻¹¹`. At `λ ≤ 10³`, unweighted,
+order 10 is within `1.2·10⁻¹²` at `n = 120`; weighted it reaches `6·10⁻¹⁰` there and `1.1·10⁻⁹` at
+`n = 40` (review of this ADR). Beyond 12 the `λ ≤ 1` path, which still forms `I + λD_dᵀD_d`,
 degrades: at `λ = 1` and `n = 40` the error is `1.2·10⁻⁹` at order 16, `1.6·10⁻⁷` at 20 and
 `3·10⁻⁵` at 24. The weighted trend at `λ = 10¹²` reaches `2·10⁻⁶` at order 16.
 
@@ -29,7 +30,11 @@ degrades: at `λ = 1` and `n = 40` the error is `1.2·10⁻⁹` at order 16, `1.
 
 - The trend, `whittaker_eilers` (C# `Dsp.WhittakerEilers`), weighted or not, takes integer
   orders from 1 to 10. Order 10 is at most about 10 times order 6's error in the table, and order
-  12's weighted error is 20 times order 10's at `n = 120`.
+  12's weighted error is 20 times order 10's at `n = 120`. Outside the table the ratio is larger:
+  a review of 2340 cases against exact rationals (orders 7 to 10, `n` up to 200, `λ` up to
+  `10¹⁴`, five kinds of weights) found order 10 160 times order 6 with gaps at `n = 120` and
+  `λ = 10¹⁴` (`5.4·10⁻⁷` against `3.4·10⁻⁹`), and its worst case `7.4·10⁻⁷`, at order 9 there.
+  No case was worse than `10⁻⁶`, and both languages agreed to the bit on 1600 cases.
 - The cross-validation score, `whittaker_eilers_cv`, keeps the limit of 6. Its loss is in
   `1 − h_ii`, which cancels terms of `Z`'s size, and `‖Z‖` grows as `n^2d` (status, Next).
 - No code changes besides the check: nothing in either language was sized by the limit.

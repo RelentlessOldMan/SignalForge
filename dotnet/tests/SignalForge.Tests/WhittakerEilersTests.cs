@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>Whittaker–Eilers smoother (ADR 0715).</summary>
+/// <summary>Whittaker–Eilers smoother (ADRs 0715 and 0739).</summary>
 public class WhittakerEilersTests
 {
     [Theory]
@@ -25,6 +25,44 @@ public class WhittakerEilersTests
             return v;
         })];
         Assert.Equal(x, Dsp.WhittakerEilers(x, 1e6, order));
+    }
+
+    private static readonly double[] SmX = [0.3, -0.7, 1.1, 0.4, -0.9, 0.2, 0.8, -0.6, 0.5, 1.3, -0.1];
+    private static readonly double[] SmW = [1.0, 0.5, 2.0, 0.25, 1.5, 3.0, 0.75, 1.25, 0.4, 2.5, 0.6];
+
+    [Theory]
+    [InlineData(7, 0.5, false)]
+    [InlineData(7, 1e3, true)]
+    [InlineData(8, 1.0, true)]
+    [InlineData(10, 0.5, false)]
+    [InlineData(10, 0.5, true)]
+    [InlineData(10, 1e3, false)]
+    [InlineData(10, 1e12, false)]
+    [InlineData(10, 1e12, true)]
+    public void OneMoreSampleThanTheOrderIsShermanMorrison(int order, double smoothing, bool weighted)
+    {
+        // n = d + 1: D_d is one row δ of signed binomials, so (W + λδδᵀ)t = Wx gives
+        // t = x − λW⁻¹δ(δᵀx)/(1 + λδᵀW⁻¹δ), a closed form for any order (review of ADR 0739)
+        int n = order + 1;
+        double[] x = SmX[..n];
+        double[] w = weighted ? SmW[..n] : [.. Enumerable.Repeat(1.0, n)];
+        double[] delta = new double[n];
+        double c = 1;
+        for (int k = 0; k < n; k++)
+        {
+            delta[k] = (order - k) % 2 == 0 ? c : -c;
+            c = c * (order - k) / (k + 1);
+        }
+        double dx = 0, q = 0;
+        for (int k = 0; k < n; k++)
+        {
+            dx += delta[k] * x[k];
+            q += delta[k] * delta[k] / w[k];
+        }
+        q = 1 + (smoothing * q);
+        double[] got = weighted ? Dsp.WhittakerEilers(x, smoothing, w, order) : Dsp.WhittakerEilers(x, smoothing, order);
+        for (int k = 0; k < n; k++)
+            Assert.Equal(x[k] - (smoothing * delta[k] / w[k] * dx / q), got[k], 1e-13);
     }
 
     [Fact]
