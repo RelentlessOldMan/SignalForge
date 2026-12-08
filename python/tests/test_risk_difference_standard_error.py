@@ -21,7 +21,7 @@ def test_is_the_wald_error_and_ignores_complementing_the_truth() -> None:
         want = math.sqrt(p1 * (1 - p1) / n1 + p0 * (1 - p0) / n0)
         v = sf.risk_difference_standard_error(t, d)
         assert v == pytest.approx(want, rel=1e-13, abs=1e-15)
-        assert sf.risk_difference_standard_error(1 - t, d) == pytest.approx(v, rel=1e-15)
+        assert sf.risk_difference_standard_error(1 - t, d) == pytest.approx(v, rel=1e-15, abs=0)
 
 
 def test_rejects_a_decision_with_no_one() -> None:

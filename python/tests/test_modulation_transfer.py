@@ -16,4 +16,4 @@ def test_a_long_decay_matches_schroeders_continuous_form() -> None:
     ir = r ** np.arange(int(3 * fs))
     f = np.array([0.63, 2.0, 8.0])
     expected = 1 / np.sqrt(1 + (2 * math.pi * f * t60 / (6 * math.log(10))) ** 2)
-    assert sf.modulation_transfer(ir, fs, f) == pytest.approx(expected, rel=1e-3)
+    assert sf.modulation_transfer(ir, fs, f) == pytest.approx(expected, rel=1e-3, abs=0)

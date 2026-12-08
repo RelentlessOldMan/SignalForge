@@ -25,7 +25,7 @@ def test_the_all_passes_keep_the_comb_energy() -> None:
     x[0] = 1.0
     combs_only = sf.schroeder_reverb(x, COMBS, GAINS, [], 0.7, 1.0)
     full = sf.schroeder_reverb(x, COMBS, GAINS, [347, 113], 0.7, 1.0)
-    assert np.sum(full**2) == pytest.approx(np.sum(combs_only**2), rel=1e-6)
+    assert np.sum(full**2) == pytest.approx(np.sum(combs_only**2), rel=1e-6, abs=0)
 
 
 def test_rejects_complex_samples() -> None:

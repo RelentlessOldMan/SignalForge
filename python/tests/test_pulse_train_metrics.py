@@ -21,9 +21,9 @@ def test_hand_example() -> None:
 def test_levels_default_to_the_state_levels() -> None:
     # levels 0.005 and 0.995 put the mid level at 0.5, as with 0 and 1
     r = sf.pulse_train_metrics([0, 0, 1, 1, 0, 0, 1, 1, 0, 0], 2.0)
-    assert r.rising_edges.tolist() == pytest.approx([0.75, 2.75], rel=1e-15)
-    assert r.falling_edges.tolist() == pytest.approx([1.75, 3.75], rel=1e-15)
-    assert r.duty_cycle == pytest.approx(0.5, rel=1e-15)
+    assert r.rising_edges.tolist() == pytest.approx([0.75, 2.75], rel=1e-15, abs=0)
+    assert r.falling_edges.tolist() == pytest.approx([1.75, 3.75], rel=1e-15, abs=0)
+    assert r.duty_cycle == pytest.approx(0.5, rel=1e-15, abs=0)
 
 
 def test_hysteresis_ignores_chatter() -> None:
@@ -32,8 +32,8 @@ def test_hysteresis_ignores_chatter() -> None:
     x = [0.0, 0.6, 0.4, 0.6, 1.0, 1.0, 0.4, 0.6, 0.0]
     r = sf.pulse_train_metrics(x, 1.0, base_level=0.0, top_level=1.0)
     assert r.rising_edges.tolist() == [2.5]
-    assert r.falling_edges.tolist() == pytest.approx([7 + 1 / 6], rel=1e-15)
-    assert r.width == pytest.approx(7 + 1 / 6 - 2.5, rel=1e-15)
+    assert r.falling_edges.tolist() == pytest.approx([7 + 1 / 6], rel=1e-15, abs=0)
+    assert r.width == pytest.approx(7 + 1 / 6 - 2.5, rel=1e-15, abs=0)
     assert math.isnan(r.period)
     assert math.isnan(r.duty_cycle)
 
@@ -55,12 +55,12 @@ def test_negative_pulses() -> None:
 def test_on_the_low_level_is_not_below_it() -> None:
     # 0.1 is not below the low level, so the rebound and its fall at 3 + 1/6 are the edge
     r = sf.pulse_train_metrics([0.0, 1.0, 0.1, 0.6, 0.0], 1.0, base_level=0.0, top_level=1.0)
-    assert r.falling_edges.tolist() == pytest.approx([3 + 1 / 6], rel=1e-15)
+    assert r.falling_edges.tolist() == pytest.approx([3 + 1 / 6], rel=1e-15, abs=0)
 
 
 def test_on_the_high_level_has_reached_it() -> None:
     r = sf.pulse_train_metrics([0.0, 0.9, 0.5, 0.0], 1.0, base_level=0.0, top_level=1.0)
-    assert r.rising_edges.tolist() == pytest.approx([5 / 9], rel=1e-15)
+    assert r.rising_edges.tolist() == pytest.approx([5 / 9], rel=1e-15, abs=0)
     assert r.falling_edges.tolist() == [2.0]
 
 
@@ -74,9 +74,9 @@ def test_one_level_given() -> None:
     # the other is the state level, 0.005 or 0.995, so the mid level moves off 0.5
     x = [0, 0, 1, 1, 0, 0]
     base = sf.pulse_train_metrics(x, 1.0, base_level=0.0)
-    assert base.rising_edges.tolist() == pytest.approx([1.4975], rel=1e-15)
+    assert base.rising_edges.tolist() == pytest.approx([1.4975], rel=1e-15, abs=0)
     top = sf.pulse_train_metrics(x, 1.0, top_level=1.0)
-    assert top.rising_edges.tolist() == pytest.approx([1.5025], rel=1e-15)
+    assert top.rising_edges.tolist() == pytest.approx([1.5025], rel=1e-15, abs=0)
 
 
 def test_runts_are_not_pulses() -> None:

@@ -44,7 +44,7 @@ def test_depends_only_on_offset_over_rate() -> None:
     )
     assert base.frequency_offset_hz is not None and r.frequency_offset_hz is not None
     assert base.phase_offset is not None and r.phase_offset is not None
-    assert r.frequency_offset_hz / s == pytest.approx(base.frequency_offset_hz, rel=1e-12)
+    assert r.frequency_offset_hz / s == pytest.approx(base.frequency_offset_hz, rel=1e-12, abs=0)
     assert abs(r.phase_offset - base.phase_offset) < 1e-12
 
 
@@ -94,7 +94,7 @@ def test_noise_is_per_data_subcarrier() -> None:
     r = qpsk_link(_ofdm(num_symbols=U * 200, preamble_symbols=U * 200, eb_n0_db=eb))
     assert r.evm is not None
     n0 = 1 / (2 * 10 ** (eb / 10))
-    assert r.evm.rms**2 == pytest.approx(n0, rel=0.05)
+    assert r.evm.rms**2 == pytest.approx(n0, rel=0.05, abs=0)
 
 
 @pytest.mark.parametrize(

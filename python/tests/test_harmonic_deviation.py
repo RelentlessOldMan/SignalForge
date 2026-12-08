@@ -13,7 +13,7 @@ ORDERS = np.array([1, 2, 3, 4, 5, 9, 0])
 
 def test_scaling_heights_leaves_it_unchanged() -> None:
     a = sf.harmonic_deviation(HEIGHTS, ORDERS)
-    assert sf.harmonic_deviation(6.0 * HEIGHTS, ORDERS) == pytest.approx(a, rel=1e-12)
+    assert sf.harmonic_deviation(6.0 * HEIGHTS, ORDERS) == pytest.approx(a, rel=1e-12, abs=0)
 
 
 def test_linear_fall_deviates_only_at_the_ends() -> None:
@@ -21,4 +21,4 @@ def test_linear_fall_deviates_only_at_the_ends() -> None:
     # envelope is half a step off, so the deviation is (1/2 + 1/2) / 78.
     m = np.arange(1, 13)
     a = 13.0 - m
-    assert sf.harmonic_deviation(a**2, m) == pytest.approx(1 / 78, rel=1e-12)
+    assert sf.harmonic_deviation(a**2, m) == pytest.approx(1 / 78, rel=1e-12, abs=0)

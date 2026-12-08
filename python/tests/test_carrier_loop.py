@@ -66,10 +66,10 @@ def test_full_link_after_timing_recovery() -> None:
     r = sf.qpsk_carrier_tracking(timed.symbols[:nsym], ckp, cki)
     # the integrator settles on the offset per symbol
     slope = np.polyfit(np.arange(1000, nsym), r.phases[1000:], 1)[0]
-    assert slope == pytest.approx(2 * math.pi * offset * SPS, rel=0.05)
+    assert slope == pytest.approx(2 * math.pi * offset * SPS, rel=0.05, abs=0)
     ber = sf.bit_errors(bits[2000:], sf.qpsk_demap_hard(r.symbols[1000:])).rate
     # 14 000 bits, about 175 errors: 3 sigma is about 23 %; both loops' jitter costs a little
-    assert ber == pytest.approx(sf.qpsk_ber_theory(4.0), rel=0.3)
+    assert ber == pytest.approx(sf.qpsk_ber_theory(4.0), rel=0.3, abs=0)
 
 
 @pytest.mark.parametrize(

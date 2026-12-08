@@ -17,7 +17,7 @@ def test_flat_psd_reads_level_times_symbol_rate_wherever_the_bins_fall(
 ) -> None:
     # R/delta = 24 is whole, so the raised cosine's bin sum is exactly R (Poisson summation)
     r = acpr_rrc(F, np.full(F.size, 0.5), center, 3.0, alpha, [5.0, 9.5])
-    assert r.main_power == pytest.approx(1.5, rel=1e-12)
+    assert r.main_power == pytest.approx(1.5, rel=1e-12, abs=0)
     np.testing.assert_allclose(r.lower_power, 1.5, rtol=1e-12)
     np.testing.assert_allclose(r.upper_power, 1.5, rtol=1e-12)
     np.testing.assert_allclose(r.lower_dbc, 0.0, atol=1e-11)
@@ -40,7 +40,7 @@ def test_a_single_line_reads_the_squared_cosine_taper(alpha: float) -> None:
         if x >= edge:
             g = 0.0
         assert r.upper_power[0] == pytest.approx(2.0 * 0.125 * g, abs=1e-15)
-        assert r.main_power == pytest.approx(0.125, rel=1e-12)
+        assert r.main_power == pytest.approx(0.125, rel=1e-12, abs=0)
 
 
 def test_rrc_qpsk_keeps_one_minus_alpha_over_four_and_leaks_nothing_next_door() -> None:
@@ -52,7 +52,7 @@ def test_rrc_qpsk_keeps_one_minus_alpha_over_four_and_leaks_nothing_next_door() 
     s = welch_psd(x, float(sps), nperseg=1024, window="blackman_harris")
     total = float(np.sum(s.psd)) * (s.frequencies[1] - s.frequencies[0])
     r = acpr_rrc(s.frequencies, s.psd, 0.0, 1.0, alpha, [1.0 + alpha, 2.0])
-    assert r.main_power / total == pytest.approx(1 - alpha / 4, rel=0.01)
+    assert r.main_power / total == pytest.approx(1 - alpha / 4, rel=0.01, abs=0)
     assert np.all(r.lower_dbc < -40) and np.all(r.upper_dbc < -40)
 
 
@@ -61,7 +61,7 @@ def test_white_noise_reads_the_same_in_every_channel() -> None:
     n = (rng.standard_normal(1 << 18) + 1j * rng.standard_normal(1 << 18)) / math.sqrt(2)
     s = welch_psd(n, 8.0, nperseg=256)
     r = acpr_rrc(s.frequencies, s.psd, 0.0, 1.0, 0.22, [1.0, 2.0])
-    assert r.main_power == pytest.approx(1 / 8, rel=0.03)  # R N0, N0 = 1/fs
+    assert r.main_power == pytest.approx(1 / 8, rel=0.03, abs=0)  # R N0, N0 = 1/fs
     np.testing.assert_allclose(r.lower_dbc, 0.0, atol=0.3)
     np.testing.assert_allclose(r.upper_dbc, 0.0, atol=0.3)
 

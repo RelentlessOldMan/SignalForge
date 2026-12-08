@@ -16,7 +16,7 @@ def test_is_simple_matching_as_odds() -> None:
         t[0], d[0] = 1.0, 0.0
         v = sf.sokal_sneath_iii(t, d)
         s = sf.simple_matching_coefficient(t, d)
-        assert v == pytest.approx(s / (1 - s), rel=1e-14)
+        assert v == pytest.approx(s / (1 - s), rel=1e-14, abs=0)
         assert v == sf.sokal_sneath_iii(d, t)
 
 

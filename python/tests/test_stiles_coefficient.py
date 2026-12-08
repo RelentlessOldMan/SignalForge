@@ -27,7 +27,7 @@ def test_is_log10_of_yates_chi_square_over_n() -> None:
     tp, fn, fp, tn = 3, 2, 1, 3
     n = 9
     chi = n * (abs(tp * tn - fn * fp) - n / 2) ** 2 / (5 * 4 * 4 * 5)
-    assert sf.stiles_coefficient(t, d) == pytest.approx(math.log10(chi), rel=1e-14)
+    assert sf.stiles_coefficient(t, d) == pytest.approx(math.log10(chi), rel=1e-14, abs=0)
 
 
 def test_rejects_a_cross_difference_of_half_n() -> None:

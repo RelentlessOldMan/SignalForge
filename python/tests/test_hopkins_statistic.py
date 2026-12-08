@@ -15,9 +15,9 @@ def test_matches_the_definition() -> None:
         w = rng.uniform(0.0, 2.0, 30)
         got = sf.hopkins_statistic(u, w)
         su = float(np.sum(u**2))
-        assert got == pytest.approx(su / (su + float(np.sum(w**2))), rel=1e-14)
-        assert sf.hopkins_statistic(3.0 * u, 3.0 * w) == pytest.approx(got, rel=1e-14)
-        assert sf.hopkins_statistic(w, u) == pytest.approx(1.0 - got, rel=1e-13)
+        assert got == pytest.approx(su / (su + float(np.sum(w**2))), rel=1e-14, abs=0)
+        assert sf.hopkins_statistic(3.0 * u, 3.0 * w) == pytest.approx(got, rel=1e-14, abs=0)
+        assert sf.hopkins_statistic(w, u) == pytest.approx(1.0 - got, rel=1e-13, abs=0)
 
 
 def test_random_pattern_is_near_one_half() -> None:

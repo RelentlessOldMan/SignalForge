@@ -66,7 +66,9 @@ def test_at_least_the_one_frequency_chance() -> None:
 def test_shifting_the_times_changes_nothing() -> None:
     t = np.sort(RNG.uniform(0, 10, 25))
     a = sf.lomb_scargle_false_alarm_baluev(0.4, t, 1.5)
-    assert sf.lomb_scargle_false_alarm_baluev(0.4, t + 1e3, 1.5) == pytest.approx(a, rel=1e-9)
+    assert sf.lomb_scargle_false_alarm_baluev(0.4, t + 1e3, 1.5) == pytest.approx(
+        a, rel=1e-9, abs=0
+    )
 
 
 @pytest.mark.parametrize(
@@ -95,7 +97,7 @@ def test_level_inverts_the_probability(center: bool, z: float) -> None:
     t = np.sort(RNG.uniform(0, 20, 50))
     p = sf.lomb_scargle_false_alarm_baluev(z, t, 1.0, center=center)
     level = sf.lomb_scargle_false_alarm_level_baluev(p, t, 1.0, center=center)
-    assert level == pytest.approx(z, rel=1e-9)
+    assert level == pytest.approx(z, rel=1e-9, abs=0)
 
 
 def test_level_is_the_edge_of_the_probability() -> None:

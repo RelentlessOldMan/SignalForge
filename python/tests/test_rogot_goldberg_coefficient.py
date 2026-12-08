@@ -23,7 +23,7 @@ def test_is_unchanged_when_both_records_are_flipped() -> None:
     t = np.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0])
     d = np.array([1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0])
     flipped = sf.rogot_goldberg_coefficient(1 - t, 1 - d)
-    assert flipped == pytest.approx(sf.rogot_goldberg_coefficient(t, d), rel=1e-15)
+    assert flipped == pytest.approx(sf.rogot_goldberg_coefficient(t, d), rel=1e-15, abs=0)
 
 
 def test_rejects_records_both_all_zero() -> None:

@@ -77,7 +77,7 @@ def test_the_median_of_an_even_count_does_not_overflow() -> None:
     big = np.finfo(float).max
     u = 0.6 * big / math.sqrt(2)
     r = sf.wavelet_denoise([u, -u, -u, u], "haar", 1, threshold=0)
-    assert r.noise == pytest.approx(KAPPA * 0.6 * big, rel=1e-15)
+    assert r.noise == pytest.approx(KAPPA * 0.6 * big, rel=1e-15, abs=0)
 
 
 def test_the_median_of_an_odd_count_is_the_middle_one() -> None:

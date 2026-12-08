@@ -29,7 +29,7 @@ def test_petrosian_by_hand() -> None:
     # 0, 2, 1, 3: steps +, -, +: two changes.
     n = 4
     expected = math.log10(n) / (math.log10(n) + math.log10(n / (n + 0.8)))
-    assert sf.petrosian_dimension([0.0, 2.0, 1.0, 3.0]) == pytest.approx(expected, rel=1e-15)
+    assert sf.petrosian_dimension([0.0, 2.0, 1.0, 3.0]) == pytest.approx(expected, rel=1e-15, abs=0)
 
 
 def test_petrosian_rejects_two_samples() -> None:
@@ -43,4 +43,6 @@ def test_katz_past_the_squares_and_the_doubles(scale: int, samples: list[float])
     # D = log10 2 / (log10 2 + log10(2/3)) = log10 2 / log10(4/3), though 3a may be past the
     # doubles (ADR 0687)
     x = np.ldexp(np.array(samples), scale)
-    assert sf.katz_dimension(x) == pytest.approx(math.log10(2) / math.log10(4 / 3), rel=1e-14)
+    assert sf.katz_dimension(x) == pytest.approx(
+        math.log10(2) / math.log10(4 / 3), rel=1e-14, abs=0
+    )

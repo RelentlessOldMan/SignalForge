@@ -42,7 +42,7 @@ def test_a_complex_tone_never_exceeds_its_mean() -> None:
     x = 3 * np.exp(2j * np.pi * 0.123 * n)
     r = sf.power_ccdf(x, [0.01, 1.0, 3.0])
     np.testing.assert_array_equal(r.probabilities, 0)
-    assert r.mean_power == pytest.approx(9, rel=1e-12)
+    assert r.mean_power == pytest.approx(9, rel=1e-12, abs=0)
 
 
 def test_level_and_ccdf_are_inverses() -> None:

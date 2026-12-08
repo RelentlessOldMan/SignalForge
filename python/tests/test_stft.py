@@ -103,7 +103,7 @@ def test_a_window_edge_whose_square_underflows_keeps_the_least_squares_value() -
     rows = np.zeros((2, 16), dtype=np.complex128)
     rows[0, :] = 1e-300
     y = sf.istft(rows, 16, window="kaiser", beta=700.0)
-    assert y[0] == pytest.approx(1e-300 / w[0], rel=1e-12)
+    assert y[0] == pytest.approx(1e-300 / w[0], rel=1e-12, abs=0)
 
 
 @pytest.mark.parametrize(

@@ -19,7 +19,7 @@ def test_matches_the_definition() -> None:
         gamma = int(np.count_nonzero((x > 0) | (y > 0)))
         richness = int(np.count_nonzero(x > 0)) + int(np.count_nonzero(y > 0))
         got = sf.magurran_beta(x, y)
-        assert got == pytest.approx(richness * (1.0 - a / gamma), rel=1e-15)
+        assert got == pytest.approx(richness * (1.0 - a / gamma), rel=1e-15, abs=0)
         assert sf.magurran_beta(y, x) == got
 
 

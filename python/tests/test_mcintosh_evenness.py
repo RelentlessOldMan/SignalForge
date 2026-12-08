@@ -17,11 +17,11 @@ def test_matches_the_euclidean_length() -> None:
         total = float(np.sum(x))
         e = sf.mcintosh_evenness(x)
         want = (total - float(np.linalg.norm(x))) / (total - total / math.sqrt(n))
-        assert e == pytest.approx(want, rel=1e-12)
+        assert e == pytest.approx(want, rel=1e-12, abs=0)
         assert -1e-14 <= e <= 1 + 1e-14
-        assert sf.mcintosh_evenness(0.01 * x) == pytest.approx(e, rel=1e-11)
+        assert sf.mcintosh_evenness(0.01 * x) == pytest.approx(e, rel=1e-11, abs=0)
     assert sf.mcintosh_evenness([0.0, 7.0, 0.0]) == pytest.approx(0.0, abs=1e-15)
-    assert sf.mcintosh_evenness([0.3] * 16) == pytest.approx(1.0, rel=1e-13)
+    assert sf.mcintosh_evenness([0.3] * 16) == pytest.approx(1.0, rel=1e-13, abs=0)
 
 
 @pytest.mark.parametrize("bad", [[], [5.0], [1.0, -1.0], [0.0, 0.0], [1.0, np.inf], [[1.0, 2.0]]])

@@ -21,7 +21,7 @@ def pulse_train() -> np.ndarray:
 def test_pulse_train_is_found_at_its_period() -> None:
     p = sf.cepstrum_pitch(pulse_train(), FS, 80.0, 400.0)
     assert round(p.quefrency) == PERIOD
-    assert p.frequency == pytest.approx(FS / PERIOD, rel=2e-2)
+    assert p.frequency == pytest.approx(FS / PERIOD, rel=2e-2, abs=0)
     assert p.strength > 0
 
 

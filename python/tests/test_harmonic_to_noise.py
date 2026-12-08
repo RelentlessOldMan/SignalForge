@@ -14,8 +14,8 @@ PSD = 1.0 + np.cos(FREQS / 7.0) ** 2
 def test_scaling_psd_leaves_ratio_unchanged() -> None:
     a = sf.harmonic_to_noise(FREQS, PSD, 40.0, 5.0)
     b = sf.harmonic_to_noise(FREQS, 9.0 * PSD, 40.0, 5.0)
-    assert b.ratio == pytest.approx(a.ratio, rel=1e-12)
-    assert b.harmonic == pytest.approx(9.0 * a.harmonic, rel=1e-12)
+    assert b.ratio == pytest.approx(a.ratio, rel=1e-12, abs=0)
+    assert b.harmonic == pytest.approx(9.0 * a.harmonic, rel=1e-12, abs=0)
 
 
 def test_sine_in_white_noise() -> None:
@@ -28,4 +28,4 @@ def test_sine_in_white_noise() -> None:
     x = np.sin(2 * np.pi * f0 * t) + sigma * rng.standard_normal(n)
     psd = 2 * np.abs(np.fft.rfft(x)) ** 2 / n**2
     got = sf.harmonic_to_noise(np.fft.rfftfreq(n, 1 / fs), psd, f0, 0.0)
-    assert got.ratio == pytest.approx(0.5 / sigma**2, rel=0.1)
+    assert got.ratio == pytest.approx(0.5 / sigma**2, rel=0.1, abs=0)

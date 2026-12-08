@@ -28,11 +28,11 @@ def loo_score(x: list[float], lam: float, d: int) -> float:
 def test_hand_example() -> None:
     # x = (0, 1), d = 1, lam = 1: each sample left out is predicted by the other, so the
     # leave-one-out residuals are -1 and 1 and the score is 1
-    assert sf.whittaker_eilers_cv([0.0, 1.0], 1.0, order=1) == pytest.approx(1.0, rel=1e-15)
+    assert sf.whittaker_eilers_cv([0.0, 1.0], 1.0, order=1) == pytest.approx(1.0, rel=1e-15, abs=0)
     # x = (0, 3, 0): leaving out the middle the refit is (0, 0, 0), error 3; leaving out the
     # first, t0 = t1 and (3 - t1)^2 + t2^2 + (t2 - t1)^2 is least at t1 = 2, t2 = 1, error -2
     got = sf.whittaker_eilers_cv([0.0, 3.0, 0.0], 1.0, order=1)
-    assert got == pytest.approx(math.sqrt(17 / 3), rel=1e-15)
+    assert got == pytest.approx(math.sqrt(17 / 3), rel=1e-15, abs=0)
 
 
 @pytest.mark.parametrize("d", [1, 2, 3, 4])
@@ -40,7 +40,9 @@ def test_hand_example() -> None:
 def test_matches_exact_leave_one_out_refits(d: int, lam: float) -> None:
     rng = np.random.default_rng(726 + d)
     x = rng.normal(size=14).tolist()
-    assert sf.whittaker_eilers_cv(x, lam, order=d) == pytest.approx(loo_score(x, lam, d), rel=1e-10)
+    assert sf.whittaker_eilers_cv(x, lam, order=d) == pytest.approx(
+        loo_score(x, lam, d), rel=1e-10, abs=0
+    )
 
 
 @pytest.mark.parametrize("d", [1, 2, 3])
@@ -143,7 +145,7 @@ def test_weighted_hand_example() -> None:
     # Leaving out the first, t0 = t1 and 2(3 - t1)^2 + t2^2 + (t2 - t1)^2 is least at t2 = t1/2,
     # t1 = 12/5, error -12/5; the last is the mirror image. sqrt((2 144/25 + 2 9)/4) = sqrt(738)/10
     got = sf.whittaker_eilers_cv([0.0, 3.0, 0.0], 1.0, order=1, weights=[1.0, 2.0, 1.0])
-    assert got == pytest.approx(math.sqrt(738) / 10, rel=1e-15)
+    assert got == pytest.approx(math.sqrt(738) / 10, rel=1e-15, abs=0)
 
 
 @pytest.mark.parametrize("d", [1, 2, 3, 4, 6])
@@ -152,7 +154,7 @@ def test_weights_of_one_give_the_unweighted_score(d: int, lam: float) -> None:
     x = np.random.default_rng(746 + d).normal(size=20)
     want = sf.whittaker_eilers_cv(x, lam, order=d)
     got = sf.whittaker_eilers_cv(x, lam, order=d, weights=np.ones(20))
-    assert got == pytest.approx(want, rel=1e-11)
+    assert got == pytest.approx(want, rel=1e-11, abs=0)
 
 
 @pytest.mark.parametrize("d", [1, 2, 3, 4])
@@ -164,7 +166,7 @@ def test_weighted_matches_exact_leave_one_out_refits(d: int, lam: float) -> None
     w[3] = w[4] = w[9] = 0.0  # gaps
     want = exact_weighted_score(x, w, lam, d)
     got = sf.whittaker_eilers_cv(x, lam, order=d, weights=w)
-    assert got == pytest.approx(want, rel=1e-12)
+    assert got == pytest.approx(want, rel=1e-12, abs=0)
 
 
 @pytest.mark.parametrize("lam", [1e-12, 1e10])
@@ -175,7 +177,9 @@ def test_weighted_keeps_its_digits_at_order_six(lam: float) -> None:
     x = [math.sin(k / 3) + 0.3 * math.cos(1.7 * k) for k in range(16)]
     w = [1.0] * 16
     want = exact_weighted_score(x, w, lam, 6)
-    assert sf.whittaker_eilers_cv(x, lam, order=6, weights=w) == pytest.approx(want, rel=1e-11)
+    assert sf.whittaker_eilers_cv(x, lam, order=6, weights=w) == pytest.approx(
+        want, rel=1e-11, abs=0
+    )
 
 
 @pytest.mark.parametrize(("lo", "hi"), [(4, 11), (0, 11), (4, 20), (9, 16)])
@@ -186,7 +190,9 @@ def test_gaps_at_the_ends_keep_the_digits(lo: int, hi: int) -> None:
     x = [math.sin(k / 3) + 0.3 * math.cos(1.7 * k) for k in range(20)]
     w = [1.0 if lo <= k < hi else 0.0 for k in range(20)]
     want = exact_weighted_score(x, w, 1e10, 6)
-    assert sf.whittaker_eilers_cv(x, 1e10, order=6, weights=w) == pytest.approx(want, rel=1e-10)
+    assert sf.whittaker_eilers_cv(x, 1e10, order=6, weights=w) == pytest.approx(
+        want, rel=1e-10, abs=0
+    )
 
 
 @pytest.mark.parametrize("w", [1e-310, 5e-324, 1e-200])
@@ -198,7 +204,7 @@ def test_weights_far_below_the_smoothing(w: float, lam: float) -> None:
     x = [1.0, 2.0, 0.5, 3.0, 1.5]
     want = exact_weighted_score(x, [w] * 5, lam, 2)
     got = sf.whittaker_eilers_cv(x, lam, order=2, weights=[w] * 5)
-    assert got == pytest.approx(want, rel=1e-14)
+    assert got == pytest.approx(want, rel=1e-14, abs=0)
 
 
 SPREAD_X = [0.3, -1.2, 0.8, 2.1, -0.4, 1.7, -2.2, 0.9, 0.1, -1.5, 1.1, -0.6, 0.5]
@@ -250,7 +256,9 @@ def test_weights_near_the_largest_double() -> None:
     x = np.random.default_rng(11).normal(size=8).tolist()
     w = [1.7e308, 1.1e308, 1.7e308, 0.9e308, 1.7e308, 1.7e308, 1.3e308, 1.7e308]
     want = exact_weighted_score(x, w, 1.0, 2)
-    assert sf.whittaker_eilers_cv(x, 1.0, order=2, weights=w) == pytest.approx(want, rel=1e-13)
+    assert sf.whittaker_eilers_cv(x, 1.0, order=2, weights=w) == pytest.approx(
+        want, rel=1e-13, abs=0
+    )
 
 
 @pytest.mark.parametrize("seed", range(40))
@@ -282,7 +290,9 @@ def test_weighted_scalings() -> None:
     w = np.random.default_rng(10).uniform(0.5, 2.0, size=18)
     base = sf.whittaker_eilers_cv(x, 20.0, order=2, weights=w)
     # the weights and the smoothing times one factor leave the trend and the score alone
-    assert sf.whittaker_eilers_cv(x, 80.0, order=2, weights=4 * w) == pytest.approx(base, rel=1e-14)
+    assert sf.whittaker_eilers_cv(x, 80.0, order=2, weights=4 * w) == pytest.approx(
+        base, rel=1e-14, abs=0
+    )
     for k in (-1000, 1000):
         got = sf.whittaker_eilers_cv(np.ldexp(x, k), 20.0, order=2, weights=w)
         assert got == math.ldexp(base, k)
@@ -292,7 +302,7 @@ def test_exactly_one_more_weight_than_the_order() -> None:
     # each refit has order weights above 0 left: x = (1, 9, 4), w = (3, 0, 1), d = 1, so each of
     # the two scored samples is predicted by the other: errors -3 and 3, score 3
     got = sf.whittaker_eilers_cv([1.0, 9.0, 4.0], 2.0, order=1, weights=[3.0, 0.0, 1.0])
-    assert got == pytest.approx(3.0, rel=1e-15)
+    assert got == pytest.approx(3.0, rel=1e-15, abs=0)
 
 
 @pytest.mark.parametrize(

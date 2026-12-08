@@ -23,7 +23,7 @@ def test_uniform_noise_matches_its_closed_form() -> None:
     # SampEn tends to -ln(2r - r^2).
     x = np.random.default_rng(9).random(3000)
     r = 0.2
-    assert sf.sample_entropy(x, 2, r) == pytest.approx(-math.log(2 * r - r * r), rel=0.03)
+    assert sf.sample_entropy(x, 2, r) == pytest.approx(-math.log(2 * r - r * r), rel=0.03, abs=0)
 
 
 def test_rejects_a_complex_sample() -> None:

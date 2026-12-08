@@ -21,7 +21,7 @@ def test_is_symmetric_and_not_negative() -> None:
 
 def test_identical_records_give_n_times_the_corrected_share_squared() -> None:
     t = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    assert sf.fossum_coefficient(t, t) == pytest.approx(8 * (2.5 / 3) ** 2, rel=1e-15)
+    assert sf.fossum_coefficient(t, t) == pytest.approx(8 * (2.5 / 3) ** 2, rel=1e-15, abs=0)
 
 
 def test_rejects_a_record_with_no_one() -> None:

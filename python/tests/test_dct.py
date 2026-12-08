@@ -21,7 +21,7 @@ def test_orthonormal_matrix_is_orthogonal_and_keeps_energy() -> None:
     m = np.column_stack([sf.dct(e) for e in np.eye(n)])
     assert m @ m.T == pytest.approx(np.eye(n), abs=1e-12)
     x = np.random.default_rng(1).standard_normal(n)
-    assert np.sum(sf.dct(x) ** 2) == pytest.approx(np.sum(x**2), rel=1e-12)
+    assert np.sum(sf.dct(x) ** 2) == pytest.approx(np.sum(x**2), rel=1e-12, abs=0)
 
 
 def test_rejects_complex_and_two_dimensional() -> None:

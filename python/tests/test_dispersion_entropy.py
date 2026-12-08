@@ -19,7 +19,7 @@ def test_noise_is_near_one_and_a_sine_is_lower() -> None:
 def test_scale_and_offset_change_nothing() -> None:
     x = np.random.default_rng(38).standard_normal(400)
     assert sf.dispersion_entropy(4 * x + 7, 3, 4) == pytest.approx(
-        sf.dispersion_entropy(x, 3, 4), rel=1e-12
+        sf.dispersion_entropy(x, 3, 4), rel=1e-12, abs=0
     )
 
 

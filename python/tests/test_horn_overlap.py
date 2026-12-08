@@ -22,13 +22,15 @@ def test_matches_the_definition() -> None:
         sx, sy = np.sum(x), np.sum(y)
         den = (sx + sy) * np.log(sx + sy) - sx * np.log(sx) - sy * np.log(sy)
         want = (_xlnx(x + y) - _xlnx(x) - _xlnx(y)) / den
-        assert sf.horn_overlap(x, y) == pytest.approx(want, rel=1e-12)
-        assert sf.horn_overlap(y, x) == pytest.approx(want, rel=1e-15)
-        assert sf.horn_overlap(x * 1e5, y * 1e5) == pytest.approx(want, rel=1e-13)
+        assert sf.horn_overlap(x, y) == pytest.approx(want, rel=1e-12, abs=0)
+        assert sf.horn_overlap(y, x) == sf.horn_overlap(x, y)
+        assert sf.horn_overlap(x * 1e5, y * 1e5) == pytest.approx(want, rel=1e-13, abs=0)
 
 
 def test_bounds() -> None:
-    assert sf.horn_overlap([1.0, 2.0, 3.0], [3e-5, 6e-5, 9e-5]) == pytest.approx(1.0, rel=1e-14)
+    assert sf.horn_overlap([1.0, 2.0, 3.0], [3e-5, 6e-5, 9e-5]) == pytest.approx(
+        1.0, rel=1e-14, abs=0
+    )
     assert sf.horn_overlap([1.0, 0.0, 0.0], [0.0, 2.0, 5.0]) == 0.0
     assert 0.0 < sf.horn_overlap([1e6, 1.0], [1.0, 1e6]) < 1e-4
 

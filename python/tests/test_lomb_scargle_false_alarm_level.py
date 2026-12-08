@@ -15,7 +15,7 @@ def test_inverts_the_false_alarm_probability() -> None:
             z = sf.lomb_scargle_false_alarm_level(p, n, num_frequencies=m, center=center)
             back = sf.lomb_scargle_false_alarm(z, n, num_frequencies=m, center=center)
             # near z = 1 the forward function's 1 - z keeps only the digits left after rounding z
-            assert back == pytest.approx(p, rel=1e-9 if z < 1 - 1e-6 else 1e-3)
+            assert back == pytest.approx(p, rel=1e-9 if z < 1 - 1e-6 else 1e-3, abs=0)
 
 
 def test_falls_as_the_probability_rises() -> None:

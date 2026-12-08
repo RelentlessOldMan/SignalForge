@@ -15,7 +15,7 @@ def test_db_fit_recovers_a_gaussian(mu: float) -> None:
     psd = 3.0 * np.exp(-((K - mu) ** 2) / 8)
     got = sf.interpolate_peak(K, psd, round(mu))
     assert got.frequency == pytest.approx(mu, abs=1e-12)
-    assert got.height == pytest.approx(3.0, rel=1e-12)
+    assert got.height == pytest.approx(3.0, rel=1e-12, abs=0)
 
 
 @pytest.mark.parametrize("scale", ["db", "linear"])
@@ -24,7 +24,7 @@ def test_scaling_scales_the_height(scale: str) -> None:
     base = sf.interpolate_peak(K[:6], psd, 3, scale=scale)
     scaled = sf.interpolate_peak(K[:6], 7 * psd, 3, scale=scale)
     assert scaled.offset == pytest.approx(base.offset, abs=1e-12)
-    assert scaled.height == pytest.approx(7 * base.height, rel=1e-12)
+    assert scaled.height == pytest.approx(7 * base.height, rel=1e-12, abs=0)
 
 
 def test_hann_tone_between_bins() -> None:

@@ -11,7 +11,7 @@ import signalforge as sf
 def test_reversing_negates() -> None:
     x = np.round(np.random.default_rng(65).standard_normal(500) * 64) / 64
     assert sf.time_irreversibility(x[::-1], 2) == pytest.approx(
-        -sf.time_irreversibility(x, 2), rel=1e-12
+        -sf.time_irreversibility(x, 2), rel=1e-12, abs=0
     )
 
 

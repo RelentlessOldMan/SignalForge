@@ -20,7 +20,7 @@ def test_matches_the_definition() -> None:
         sigma = math.sqrt((4.0 - math.pi) / (4.0 * math.pi * rho * d.size))
         assert got == pytest.approx((float(np.mean(d)) - r_e) / sigma, rel=1e-12, abs=1e-12)
         assert got == pytest.approx(
-            (float(np.mean(d)) - r_e) / (0.26136 / math.sqrt(d.size * rho)), rel=1e-4
+            (float(np.mean(d)) - r_e) / (0.26136 / math.sqrt(d.size * rho)), rel=1e-4, abs=0
         )
 
 
@@ -41,7 +41,7 @@ def test_random_patterns_are_near_standard_normal() -> None:
 def test_special_cases() -> None:
     assert sf.clark_evans_z([0.5, 0.5], 1.0) == 0.0
     assert sf.clark_evans_z([0.25], 16.0) == pytest.approx(
-        math.sqrt(math.pi / (4.0 - math.pi)), rel=1e-15
+        math.sqrt(math.pi / (4.0 - math.pi)), rel=1e-15, abs=0
     )
 
 

@@ -25,7 +25,7 @@ def test_matches_the_binomials() -> None:
             assert e == pytest.approx(expected, rel=1e-12, abs=1e-12)
             assert last - 1e-12 <= e <= k + 1e-12
             last = e
-        assert sf.rarefied_richness(x, 1) == pytest.approx(1.0, rel=1e-14)
+        assert sf.rarefied_richness(x, 1) == pytest.approx(1.0, rel=1e-14, abs=0)
         assert sf.rarefied_richness(x, total) == k
 
 

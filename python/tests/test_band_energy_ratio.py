@@ -15,14 +15,14 @@ P = np.array([3.0, 1.0, 3.0, 2.0, 5.0, 0.5, 0.1, 4.0, 1.0, 0.2])
 
 def test_low_and_high_add_to_the_channel_power() -> None:
     got = sf.band_energy_ratio(F, P, 3.7, band=(0.25, 8.6))
-    assert got.low + got.high == pytest.approx(sf.channel_power(F, P, 0.25, 8.6), rel=1e-12)
+    assert got.low + got.high == pytest.approx(sf.channel_power(F, P, 0.25, 8.6), rel=1e-12, abs=0)
 
 
 def test_mirroring_inverts_the_ratio() -> None:
     there = sf.band_energy_ratio(F, P, 4.5)
     back = sf.band_energy_ratio(F, P[::-1], 4.5)
-    assert back.ratio == pytest.approx(1 / there.ratio, rel=1e-12)
-    assert back.ratio_db == pytest.approx(-there.ratio_db, rel=1e-12)
+    assert back.ratio == pytest.approx(1 / there.ratio, rel=1e-12, abs=0)
+    assert back.ratio_db == pytest.approx(-there.ratio_db, rel=1e-12, abs=0)
 
 
 def test_no_low_power_is_infinite() -> None:

@@ -17,7 +17,7 @@ def test_is_simple_matching_on_a_log_scale() -> None:
         d = (rng.random(25) < 0.6).astype(float)
         v = sf.consonni_todeschini_coefficient(t, d)
         s = sf.simple_matching_coefficient(t, d)
-        assert v == pytest.approx(math.log1p(25 * s) / math.log1p(25), rel=1e-14)
+        assert v == pytest.approx(math.log1p(25 * s) / math.log1p(25), rel=1e-14, abs=0)
         assert s <= v + 1e-15
         assert v == sf.consonni_todeschini_coefficient(d, t)
 

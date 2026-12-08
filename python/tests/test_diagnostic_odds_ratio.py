@@ -16,7 +16,7 @@ def test_is_the_ratio_of_the_likelihood_ratios() -> None:
     sensitivity = np.sum(t & d) / np.sum(t)
     specificity = np.sum(~t & ~d) / np.sum(~t)
     expected = (sensitivity / (1 - specificity)) / ((1 - sensitivity) / specificity)
-    assert sf.diagnostic_odds_ratio(truth, decision) == pytest.approx(expected, rel=1e-13)
+    assert sf.diagnostic_odds_ratio(truth, decision) == pytest.approx(expected, rel=1e-13, abs=0)
 
 
 def test_does_not_depend_on_how_common_the_positives_are() -> None:

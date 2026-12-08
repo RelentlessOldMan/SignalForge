@@ -12,7 +12,7 @@ def test_is_the_median_of_the_differences() -> None:
     rng = np.random.default_rng(149)
     x, y = rng.normal(0.4, 1.0, 50), rng.normal(0.0, 2.0, 35)
     expected = np.median(np.subtract.outer(x, y))
-    assert sf.hodges_lehmann(x, y) == pytest.approx(expected, rel=1e-14)
+    assert sf.hodges_lehmann(x, y) == pytest.approx(expected, rel=1e-14, abs=0)
 
 
 def test_is_antisymmetric_and_follows_a_shift() -> None:

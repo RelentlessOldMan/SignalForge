@@ -18,12 +18,12 @@ def test_matches_the_hill_numbers() -> None:
         n2 = 1 / float(np.sum(sh * sh))
         n1 = math.exp(float(-np.sum(sh * np.log(sh))))
         e = sf.hill_ratio_evenness(x)
-        assert e == pytest.approx(n2 / n1, rel=1e-12)
+        assert e == pytest.approx(n2 / n1, rel=1e-12, abs=0)
         hk = sf.hannah_kay_index(x, 2.0) / sf.hannah_kay_index(x, 1.0)
-        assert e == pytest.approx(hk, rel=1e-12)
+        assert e == pytest.approx(hk, rel=1e-12, abs=0)
         assert 0 < e <= 1 + 1e-14
-        assert sf.hill_ratio_evenness(np.append(x, 0.0)) == pytest.approx(e, rel=1e-12)
-    assert sf.hill_ratio_evenness([2.0] * 8) == pytest.approx(1.0, rel=1e-14)
+        assert sf.hill_ratio_evenness(np.append(x, 0.0)) == pytest.approx(e, rel=1e-12, abs=0)
+    assert sf.hill_ratio_evenness([2.0] * 8) == pytest.approx(1.0, rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize("bad", [[], [1.0, -1.0], [0.0, 0.0], [1.0, np.inf], [[1.0, 2.0]]])

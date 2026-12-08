@@ -19,8 +19,8 @@ def test_matches_the_definition() -> None:
         ly = float(np.sum(y * (y - 1)) / (y.sum() * (y.sum() - 1)))
         want = 2.0 * float(np.dot(x, y)) / ((lx + ly) * x.sum() * y.sum())
         got = sf.morisita_overlap(x, y)
-        assert got == pytest.approx(want, rel=1e-13)
-        assert sf.morisita_overlap(y, x) == pytest.approx(got, rel=1e-15)
+        assert got == pytest.approx(want, rel=1e-13, abs=0)
+        assert sf.morisita_overlap(y, x) == pytest.approx(got, rel=1e-15, abs=0)
         assert got >= 0.0
 
 

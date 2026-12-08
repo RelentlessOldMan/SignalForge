@@ -18,7 +18,7 @@ def test_matches_the_overlap() -> None:
         assert e == pytest.approx((o - 1 / n) / (1 - 1 / n), rel=1e-12, abs=1e-14)
         assert 0 <= e <= 1 + 1e-14
         assert sf.bulla_evenness(3.5 * x) == pytest.approx(e, rel=1e-12, abs=1e-14)
-    assert sf.bulla_evenness([2.0] * 8) == pytest.approx(1.0, rel=1e-15)
+    assert sf.bulla_evenness([2.0] * 8) == pytest.approx(1.0, rel=1e-15, abs=0)
     assert sf.bulla_evenness([0.0] * 7 + [3.0]) == 0.0
 
 

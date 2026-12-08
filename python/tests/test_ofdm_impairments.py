@@ -76,7 +76,7 @@ def test_a_long_preamble_keeps_its_phase() -> None:
         )
     )
     assert r.evm is not None
-    assert r.evm.rms**2 == pytest.approx(1 / (2 * 10), rel=0.05)
+    assert r.evm.rms**2 == pytest.approx(1 / (2 * 10), rel=0.05, abs=0)
 
 
 @pytest.mark.parametrize(

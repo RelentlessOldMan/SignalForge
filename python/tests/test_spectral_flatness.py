@@ -18,7 +18,7 @@ def test_two_level_closed_form(x: float, y: float, count: int) -> None:
     a = count / n
     want = x**a * y ** (1 - a) / (a * x + (1 - a) * y)
     r = sf.spectral_flatness(np.arange(n, dtype=np.float64), psd)
-    assert r.flatness == pytest.approx(want, rel=1e-12)
+    assert r.flatness == pytest.approx(want, rel=1e-12, abs=0)
     assert r.flatness_db == pytest.approx(10 * math.log10(want), abs=1e-10)
 
 
@@ -37,7 +37,7 @@ def test_white_noise_is_nearly_flat() -> None:
     x = rng.normal(size=1 << 16) + 1j * rng.normal(size=1 << 16)
     d = sf.welch_psd(x, 1.0, nperseg=x.size, window="rectangular")
     assert sf.spectral_flatness(d.frequencies, d.psd).flatness == pytest.approx(
-        math.exp(-0.5772156649), rel=1e-2
+        math.exp(-0.5772156649), rel=1e-2, abs=0
     )
 
 
@@ -47,8 +47,8 @@ def test_scaling_the_psd_leaves_the_flatness() -> None:
     p = rng.uniform(0.1, 2.0, size=64)
     a = sf.spectral_flatness(f, p, band=(10.3, 40.8))
     b = sf.spectral_flatness(f, 1e6 * p, band=(10.3, 40.8))
-    assert b.flatness == pytest.approx(a.flatness, rel=1e-12)
-    assert b.arithmetic_mean == pytest.approx(1e6 * a.arithmetic_mean, rel=1e-12)
+    assert b.flatness == pytest.approx(a.flatness, rel=1e-12, abs=0)
+    assert b.arithmetic_mean == pytest.approx(1e6 * a.arithmetic_mean, rel=1e-12, abs=0)
 
 
 def test_flatness_is_at_most_one() -> None:

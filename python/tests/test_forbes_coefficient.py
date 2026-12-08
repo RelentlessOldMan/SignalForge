@@ -13,7 +13,7 @@ def test_is_the_observed_over_the_expected_overlap() -> None:
     d = np.array([1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0])
     expected = np.sum(t) * np.sum(d) / t.size
     want = float(np.sum(t * d) / expected)
-    assert sf.forbes_coefficient(t, d) == pytest.approx(want, rel=1e-15)
+    assert sf.forbes_coefficient(t, d) == pytest.approx(want, rel=1e-15, abs=0)
 
 
 def test_is_symmetric() -> None:

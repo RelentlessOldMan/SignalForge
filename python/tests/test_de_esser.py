@@ -17,7 +17,7 @@ def test_sibilance_is_turned_down_and_a_low_tone_is_not() -> None:
     y_low = sf.de_esser(low, *args)
     y_hiss = sf.de_esser(hiss, *args)
     tail = slice(4800, None)
-    assert np.max(np.abs(y_low[tail])) == pytest.approx(0.5, rel=1e-3)
+    assert np.max(np.abs(y_low[tail])) == pytest.approx(0.5, rel=1e-3, abs=0)
     assert np.max(np.abs(y_hiss[tail])) < 0.2
 
 

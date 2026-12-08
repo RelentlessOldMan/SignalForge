@@ -16,8 +16,8 @@ def test_matches_the_definition() -> None:
         u = rng.uniform(0.0, 2.0, 30)
         rho = float(rng.uniform(0.1, 5.0))
         got = sf.pielou_nonrandomness(u, rho)
-        assert got == pytest.approx(math.pi * rho * float(np.mean(u**2)), rel=1e-14)
-        assert sf.pielou_nonrandomness(2.0 * u, rho / 4.0) == pytest.approx(got, rel=1e-14)
+        assert got == pytest.approx(math.pi * rho * float(np.mean(u**2)), rel=1e-14, abs=0)
+        assert sf.pielou_nonrandomness(2.0 * u, rho / 4.0) == pytest.approx(got, rel=1e-14, abs=0)
 
 
 def test_random_pattern_is_near_one() -> None:
@@ -33,8 +33,10 @@ def test_random_pattern_is_near_one() -> None:
 
 def test_special_cases() -> None:
     assert sf.pielou_nonrandomness([0.0, 0.0], 3.0) == 0.0
-    assert sf.pielou_nonrandomness([1.0], 1.0) == pytest.approx(math.pi, rel=1e-15)
-    assert sf.pielou_nonrandomness([1e200], 1e-300) == pytest.approx(math.pi * 1e100, rel=1e-14)
+    assert sf.pielou_nonrandomness([1.0], 1.0) == pytest.approx(math.pi, rel=1e-15, abs=0)
+    assert sf.pielou_nonrandomness([1e200], 1e-300) == pytest.approx(
+        math.pi * 1e100, rel=1e-14, abs=0
+    )
 
 
 @pytest.mark.parametrize(

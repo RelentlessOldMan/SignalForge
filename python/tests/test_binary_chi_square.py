@@ -16,7 +16,7 @@ def test_is_n_times_the_squared_matthews_correlation() -> None:
         t[:2] = [1.0, 0.0]
         d[:2] = [1.0, 0.0]
         v = sf.binary_chi_square(t, d)
-        assert v == pytest.approx(25 * sf.matthews_correlation(t, d) ** 2, rel=1e-13)
+        assert v == pytest.approx(25 * sf.matthews_correlation(t, d) ** 2, rel=1e-13, abs=0)
         assert v == sf.binary_chi_square(d, t)
         assert 0.0 <= v <= 25.0
 
@@ -29,7 +29,7 @@ def test_matches_the_expected_count_formula() -> None:
     )
     exp = np.outer(obs.sum(axis=1), obs.sum(axis=0)) / obs.sum()
     assert sf.binary_chi_square(t, d) == pytest.approx(
-        float(np.sum((obs - exp) ** 2 / exp)), rel=1e-13
+        float(np.sum((obs - exp) ** 2 / exp)), rel=1e-13, abs=0
     )
 
 

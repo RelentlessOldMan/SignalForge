@@ -16,7 +16,7 @@ def test_is_the_mean_of_the_jaccard_indices_of_the_ones_and_the_zeros() -> None:
         t[:2] = [1.0, 0.0]
         d[:2] = [1.0, 0.0]
         want = (sf.jaccard_index(t, d) + sf.jaccard_index(1 - t, 1 - d)) / 2
-        assert sf.hawkins_dotson_coefficient(t, d) == pytest.approx(want, rel=1e-15)
+        assert sf.hawkins_dotson_coefficient(t, d) == pytest.approx(want, rel=1e-15, abs=0)
 
 
 def test_is_unchanged_when_both_records_are_flipped() -> None:

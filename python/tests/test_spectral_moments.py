@@ -17,17 +17,17 @@ def test_rectangle_is_width_over_root_twelve(lo: int, hi: int) -> None:
     p = np.where((np.arange(100) >= lo) & (np.arange(100) <= hi), 3.0, 0.0)
     r = sf.spectral_moments(f, p)
     width = (hi - lo + 1) * 0.5
-    assert r.power == pytest.approx(3 * width, rel=1e-12)
-    assert r.centroid == pytest.approx((f[lo] + f[hi]) / 2, rel=1e-12)
-    assert r.rms_bandwidth == pytest.approx(width / math.sqrt(12), rel=1e-12)
+    assert r.power == pytest.approx(3 * width, rel=1e-12, abs=0)
+    assert r.centroid == pytest.approx((f[lo] + f[hi]) / 2, rel=1e-12, abs=0)
+    assert r.rms_bandwidth == pytest.approx(width / math.sqrt(12), rel=1e-12, abs=0)
 
 
 def test_cut_band_on_a_flat_psd() -> None:
     f = np.arange(64, dtype=np.float64)
     r = sf.spectral_moments(f, np.ones(64), band=(10.3, 40.8))
-    assert r.power == pytest.approx(30.5, rel=1e-12)
-    assert r.centroid == pytest.approx((10.3 + 40.8) / 2, rel=1e-12)
-    assert r.rms_bandwidth == pytest.approx(30.5 / math.sqrt(12), rel=1e-12)
+    assert r.power == pytest.approx(30.5, rel=1e-12, abs=0)
+    assert r.centroid == pytest.approx((10.3 + 40.8) / 2, rel=1e-12, abs=0)
+    assert r.rms_bandwidth == pytest.approx(30.5 / math.sqrt(12), rel=1e-12, abs=0)
 
 
 def test_gaussian_psd_gives_its_sigma() -> None:
@@ -38,7 +38,7 @@ def test_gaussian_psd_gives_its_sigma() -> None:
     assert r.centroid == pytest.approx(1.25, abs=1e-9)
     # the step density adds delta^2 / 12 to the variance
     delta = f[1] - f[0]
-    assert r.rms_bandwidth == pytest.approx(math.sqrt(sigma**2 + delta**2 / 12), rel=1e-9)
+    assert r.rms_bandwidth == pytest.approx(math.sqrt(sigma**2 + delta**2 / 12), rel=1e-9, abs=0)
 
 
 def test_shifting_the_axis_shifts_only_the_centroid() -> None:
@@ -48,8 +48,8 @@ def test_shifting_the_axis_shifts_only_the_centroid() -> None:
     a = sf.spectral_moments(f, p)
     b = sf.spectral_moments(f + 1e6, p)
     assert b.centroid - 1e6 == pytest.approx(a.centroid, abs=1e-8)
-    assert b.rms_bandwidth == pytest.approx(a.rms_bandwidth, rel=1e-9)
-    assert b.power == pytest.approx(a.power, rel=1e-12)
+    assert b.rms_bandwidth == pytest.approx(a.rms_bandwidth, rel=1e-9, abs=0)
+    assert b.power == pytest.approx(a.power, rel=1e-12, abs=0)
 
 
 def test_power_matches_channel_power() -> None:
@@ -58,7 +58,7 @@ def test_power_matches_channel_power() -> None:
     p = rng.uniform(0, 1, size=40)
     band = (3.7, 22.2)
     assert sf.spectral_moments(f, p, band=band).power == pytest.approx(
-        sf.channel_power(f, p, *band), rel=1e-12
+        sf.channel_power(f, p, *band), rel=1e-12, abs=0
     )
 
 

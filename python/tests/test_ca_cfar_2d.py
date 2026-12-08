@@ -36,10 +36,10 @@ def test_one_target_with_pfa_two_to_minus_eight() -> None:
     power[2, 2] = 9.0
     r = sf.ca_cfar_2d(power, (0, 0), (1, 1), 2.0**-8)
     assert r.thresholds.shape == (5, 5)
-    assert r.thresholds[2, 2] == pytest.approx(8.0, rel=1e-15)
-    assert r.thresholds[1, 1] == pytest.approx(16.0, rel=1e-15)  # the 9 is one of its eight
+    assert r.thresholds[2, 2] == pytest.approx(8.0, rel=1e-15, abs=0)
+    assert r.thresholds[1, 1] == pytest.approx(16.0, rel=1e-15, abs=0)  # the 9 is one of its eight
     # a corner has three: 2^(8/3) - 1 times 3
-    assert r.thresholds[0, 0] == pytest.approx((2 ** (8 / 3) - 1) * 3, rel=1e-15)
+    assert r.thresholds[0, 0] == pytest.approx((2 ** (8 / 3) - 1) * 3, rel=1e-15, abs=0)
     np.testing.assert_array_equal(r.detections, [[2, 2]])
     assert r.detections.dtype == np.int64
 

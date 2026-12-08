@@ -17,11 +17,11 @@ N = 200_000
 def test_gain_statistics(k: float) -> None:
     g = sf.rician_fading(np.ones(N), k, 1, seed=4)
     # unit mean power; the line-of-sight part is the mean; the scatter is circular
-    assert np.mean(np.abs(g) ** 2) == pytest.approx(1, rel=0.015)
+    assert np.mean(np.abs(g) ** 2) == pytest.approx(1, rel=0.015, abs=0)
     assert g.real.mean() == pytest.approx(math.sqrt(k / (k + 1)), abs=0.01)
     assert abs(g.imag.mean()) < 0.01
-    assert g.real.var() == pytest.approx(0.5 / (k + 1), rel=0.02)
-    assert g.imag.var() == pytest.approx(0.5 / (k + 1), rel=0.02)
+    assert g.real.var() == pytest.approx(0.5 / (k + 1), rel=0.02, abs=0)
+    assert g.imag.var() == pytest.approx(0.5 / (k + 1), rel=0.02, abs=0)
 
 
 def test_rayleigh_power_is_exponential() -> None:

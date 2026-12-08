@@ -21,9 +21,9 @@ def test_increments_have_the_linewidths_variance() -> None:
     phi = _phase(sf.phase_noise(np.ones(n, complex), linewidth, fs, seed=1))
     steps = np.diff(phi)
     assert np.mean(steps) == pytest.approx(0, abs=5 * math.sqrt(sigma2 / n))
-    assert np.var(steps) == pytest.approx(sigma2, rel=5 * math.sqrt(2 / n))
+    assert np.var(steps) == pytest.approx(sigma2, rel=5 * math.sqrt(2 / n), abs=0)
     lag = 25
-    assert np.var(phi[lag:] - phi[:-lag]) == pytest.approx(lag * sigma2, rel=0.05)
+    assert np.var(phi[lag:] - phi[:-lag]) == pytest.approx(lag * sigma2, rel=0.05, abs=0)
 
 
 @pytest.mark.parametrize("scale", [2.0**-1073, 2.0**1023])

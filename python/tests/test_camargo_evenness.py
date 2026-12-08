@@ -17,8 +17,8 @@ def test_matches_the_pairwise_gaps() -> None:
         e = sf.camargo_evenness(x)
         assert e == pytest.approx(1 - gaps / n, rel=1e-12, abs=1e-14)
         assert 1 / n - 1e-14 <= e <= 1 + 1e-14
-        assert sf.camargo_evenness(3.5 * x) == pytest.approx(e, rel=1e-12)
-        assert sf.camargo_evenness(x[::-1]) == pytest.approx(e, rel=1e-12)
+        assert sf.camargo_evenness(3.5 * x) == pytest.approx(e, rel=1e-12, abs=0)
+        assert sf.camargo_evenness(x[::-1]) == pytest.approx(e, rel=1e-12, abs=0)
     assert sf.camargo_evenness([2.0] * 8) == 1.0
 
 

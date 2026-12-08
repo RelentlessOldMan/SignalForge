@@ -17,7 +17,7 @@ def test_matches_the_definition() -> None:
     for q in [0.3, 0.8, 1.5, 2.0, 3.5]:
         for r in [-2.0, 0.0, 0.5, 2.5]:
             want = (float(np.sum(p**q)) ** ((1.0 - r) / (1.0 - q)) - 1.0) / (1.0 - r)
-            assert sf.sharma_mittal_diversity(x, q, r) == pytest.approx(want, rel=1e-12)
+            assert sf.sharma_mittal_diversity(x, q, r) == pytest.approx(want, rel=1e-12, abs=0)
 
 
 def test_special_cases() -> None:
@@ -25,12 +25,12 @@ def test_special_cases() -> None:
     for q in [0.0, 0.5, 1.0, 2.0, 6.0]:
         renyi = sf.renyi_diversity(x, q)
         assert sf.sharma_mittal_diversity(x, q, 1.0) == renyi
-        assert sf.sharma_mittal_diversity(x, q, 1.0 + 1e-9) == pytest.approx(renyi, rel=1e-8)
+        assert sf.sharma_mittal_diversity(x, q, 1.0 + 1e-9) == pytest.approx(renyi, rel=1e-8, abs=0)
         hill = sf.hill_number(x, q) - 1.0
-        assert sf.sharma_mittal_diversity(x, q, 0.0) == pytest.approx(hill, rel=1e-13)
+        assert sf.sharma_mittal_diversity(x, q, 0.0) == pytest.approx(hill, rel=1e-13, abs=0)
     for q in [0.0, 0.5, 2.0, 6.0]:
         tsallis = sf.tsallis_diversity(x, q)
-        assert sf.sharma_mittal_diversity(x, q, q) == pytest.approx(tsallis, rel=1e-13)
+        assert sf.sharma_mittal_diversity(x, q, q) == pytest.approx(tsallis, rel=1e-13, abs=0)
     assert math.isclose(sf.sharma_mittal_diversity([0.0, 5.0], 2.0, -4.0), 0.0, abs_tol=0.0)
 
 

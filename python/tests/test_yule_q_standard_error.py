@@ -18,7 +18,7 @@ def test_is_the_delta_method_error_of_yule_q() -> None:
         q = sf.yule_q(t, d)
         want = 0.5 * (1.0 - q * q) * sf.log_odds_ratio_standard_error(t, d)
         v = sf.yule_q_standard_error(t, d)
-        assert v == pytest.approx(want, rel=1e-13)
+        assert v == pytest.approx(want, rel=1e-13, abs=0)
         assert sf.yule_q_standard_error(d, t) == v
 
 

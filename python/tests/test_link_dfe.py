@@ -97,7 +97,7 @@ def test_feedback_beats_the_linear_equalizer_above_the_bound(mod: str, eb: float
     bound = {"qpsk": sf.qpsk_ber_theory, "qam16": sf.qam16_ber_theory}[mod](
         eb + 10 * math.log10(e_h)
     )
-    assert dfe.ber_theory == pytest.approx(bound, rel=1e-12)
+    assert dfe.ber_theory == pytest.approx(bound, rel=1e-12, abs=0)
     assert bound < dfe.bit_errors.rate < lms.bit_errors.rate / 10
 
 

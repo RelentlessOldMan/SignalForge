@@ -22,7 +22,7 @@ def test_is_small_for_independent_records() -> None:
 
 def test_is_one_for_a_linear_map() -> None:
     x = np.random.default_rng(87).standard_normal(50)
-    assert sf.distance_correlation(x, 3 - 2 * x) == pytest.approx(1.0, rel=1e-12)
+    assert sf.distance_correlation(x, 3 - 2 * x) == pytest.approx(1.0, rel=1e-12, abs=0)
 
 
 def test_rejects_a_constant_record() -> None:

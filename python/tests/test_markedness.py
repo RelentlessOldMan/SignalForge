@@ -20,7 +20,9 @@ def test_with_informedness_gives_the_matthews_correlation() -> None:
     truth = (rng.random(300) < 0.4).astype(float)
     decision = np.where(rng.random(300) < 0.8, truth, 1 - truth)
     mk, j = sf.markedness(truth, decision), sf.youden_j(truth, decision)
-    assert np.sqrt(mk * j) == pytest.approx(sf.matthews_correlation(truth, decision), rel=1e-13)
+    assert np.sqrt(mk * j) == pytest.approx(
+        sf.matthews_correlation(truth, decision), rel=1e-13, abs=0
+    )
 
 
 def test_rejects_a_decision_without_a_zero() -> None:

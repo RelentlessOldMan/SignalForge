@@ -34,16 +34,16 @@ def test_ties_go_outward() -> None:
 def test_odd_bins_leave_out_the_middle() -> None:
     # the three samples at 1.5 are in the middle bin, which is in neither half
     r = sf.state_levels([0.0, 1.5, 1.5, 1.5, 3.0], bins=3)
-    assert r.low == pytest.approx(0.5, rel=1e-15)
-    assert r.high == pytest.approx(2.5, rel=1e-15)
+    assert r.low == pytest.approx(0.5, rel=1e-15, abs=0)
+    assert r.high == pytest.approx(2.5, rel=1e-15, abs=0)
 
 
 def test_mirror_swaps_the_levels() -> None:
     # away from the bin edges, which are closed below and open above
     x = [0.0, 0.13, 0.15, 0.55, 0.83, 0.85, 0.94, 1.0]
     r, m = sf.state_levels(x, bins=10), sf.state_levels([-v for v in x], bins=10)
-    assert m.low == pytest.approx(-r.high, rel=1e-15)
-    assert m.high == pytest.approx(-r.low, rel=1e-15)
+    assert m.low == pytest.approx(-r.high, rel=1e-15, abs=0)
+    assert m.high == pytest.approx(-r.low, rel=1e-15, abs=0)
 
 
 def test_a_span_that_overflows_is_halved() -> None:
@@ -64,8 +64,8 @@ def test_mean_leaves_out_the_middle_bin() -> None:
     # bins 0.2 wide: 0 and 0.1 in bin 0, 0.3 in 1, 0.5 in the middle bin 2, 0.7 in 3, 0.95 and 1
     # in 4: c = (2 + 3)/30 and (7 + 18)/30
     r = sf.state_levels([0.0, 0.1, 0.3, 0.5, 0.7, 0.95, 1.0], bins=5, method="mean")
-    assert r.low == pytest.approx(1 / 6, rel=1e-15)
-    assert r.high == pytest.approx(5 / 6, rel=1e-15)
+    assert r.low == pytest.approx(1 / 6, rel=1e-15, abs=0)
+    assert r.high == pytest.approx(5 / 6, rel=1e-15, abs=0)
 
 
 def test_mean_of_one_bin_is_the_mode() -> None:
@@ -78,7 +78,7 @@ def test_mean_span_that_overflows() -> None:
     # bins of width big/2: -big in bin 0 twice and -big/4 in 1, c = 5/24, so -7/12 big; big in
     # bin 3
     r = sf.state_levels([-big, -big, -0.25 * big, big], bins=4, method="mean")
-    assert r.low == pytest.approx(-7 / 12 * big, rel=1e-15)
+    assert r.low == pytest.approx(-7 / 12 * big, rel=1e-15, abs=0)
     assert r.high == 0.75 * big
 
 

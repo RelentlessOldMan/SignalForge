@@ -119,9 +119,9 @@ def test_equiripple_errors_are_level_across_bands(n: int) -> None:
     h = fir_equiripple(n, [0, 0.1, 0.15, 0.5], [1, 0], 1)
     np.testing.assert_allclose(h, h[::-1], rtol=0, atol=1e-15)
     passband, stopband = _worst(h, 0, 0.1, 1), _worst(h, 0.15, 0.5, 0)
-    assert passband == pytest.approx(stopband, rel=0.02)
+    assert passband == pytest.approx(stopband, rel=0.02, abs=0)
     w = fir_equiripple(n, [0, 0.1, 0.15, 0.5], [1, 0], 1, weights=[1, 10])
-    assert _worst(w, 0, 0.1, 1) == pytest.approx(10 * _worst(w, 0.15, 0.5, 0), rel=0.02)
+    assert _worst(w, 0, 0.1, 1) == pytest.approx(10 * _worst(w, 0.15, 0.5, 0), rel=0.02, abs=0)
     assert _worst(w, 0.15, 0.5, 0) < stopband < _worst(w, 0, 0.1, 1)
     if n % 2 == 0:
         assert abs(float(np.sum(h * (-1.0) ** np.arange(n)))) < 1e-15  # type II: H(fs/2) = 0

@@ -17,8 +17,8 @@ def test_scaling_changes_nothing() -> None:
     want = sf.spectral_crest(F, p)
     for k in (1e-9, 3.0, 1e9):
         got = sf.spectral_crest(F, k * p)
-        assert got.crest == pytest.approx(want.crest, rel=1e-12)
-        assert got.crest_db == pytest.approx(want.crest_db, rel=1e-12)
+        assert got.crest == pytest.approx(want.crest, rel=1e-12, abs=0)
+        assert got.crest_db == pytest.approx(want.crest_db, rel=1e-12, abs=0)
 
 
 def test_tone_in_white_noise() -> None:
@@ -29,7 +29,7 @@ def test_tone_in_white_noise() -> None:
     p[200] = h
     got = sf.spectral_crest(np.arange(float(n)), p)
     assert got.peak == h
-    assert got.crest == pytest.approx(h * n / (n - 1 + h), rel=0.06)
+    assert got.crest == pytest.approx(h * n / (n - 1 + h), rel=0.06, abs=0)
 
 
 def test_crest_is_never_below_one() -> None:

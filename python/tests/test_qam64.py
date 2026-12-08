@@ -52,8 +52,8 @@ def test_ber_and_ser_match_monte_carlo() -> None:
     got = qam64_demap_hard(y)
     ber = np.mean(got != bits)
     ser = np.mean(np.any(got.reshape(n, 6) != bits.reshape(n, 6), axis=1))
-    assert ber == pytest.approx(qam64_ber_theory(eb), rel=0.05)
-    assert ser == pytest.approx(qam64_ser_theory(eb), rel=0.05)
+    assert ber == pytest.approx(qam64_ber_theory(eb), rel=0.05, abs=0)
+    assert ser == pytest.approx(qam64_ser_theory(eb), rel=0.05, abs=0)
 
 
 def test_theory_limits() -> None:

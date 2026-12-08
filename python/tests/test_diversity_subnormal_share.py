@@ -19,12 +19,14 @@ TINY = math.ldexp(1.0, -1074)
     ],
 )
 def test_tsallis_diversity_with_a_subnormal_share(order: float, want: float) -> None:
-    assert sf.tsallis_diversity([TINY, 1.0], order) == pytest.approx(want, rel=1e-12)
+    assert sf.tsallis_diversity([TINY, 1.0], order) == pytest.approx(want, rel=1e-12, abs=0)
 
 
 def test_tsallis_diversity_counts_every_subnormal_share() -> None:
     # q = 0: K - 1, each tiny share giving 1 - p = 1
-    assert sf.tsallis_diversity([TINY, 1.0, TINY, TINY], 0.0) == pytest.approx(3.0, rel=1e-15)
+    assert sf.tsallis_diversity([TINY, 1.0, TINY, TINY], 0.0) == pytest.approx(
+        3.0, rel=1e-15, abs=0
+    )
 
 
 @pytest.mark.parametrize(
@@ -36,9 +38,9 @@ def test_tsallis_diversity_counts_every_subnormal_share() -> None:
     ],
 )
 def test_patil_taillie_diversity_with_a_subnormal_share(beta: float, want: float) -> None:
-    assert sf.patil_taillie_diversity([TINY, 1.0], beta) == pytest.approx(want, rel=1e-12)
+    assert sf.patil_taillie_diversity([TINY, 1.0], beta) == pytest.approx(want, rel=1e-12, abs=0)
 
 
 def test_tsallis_evenness_with_a_subnormal_share() -> None:
     # q = 0: the diversity K - 1 = 1 over its maximum K - 1 = 1
-    assert sf.tsallis_evenness([TINY, 1.0], 0.0) == pytest.approx(1.0, rel=1e-15)
+    assert sf.tsallis_evenness([TINY, 1.0], 0.0) == pytest.approx(1.0, rel=1e-15, abs=0)

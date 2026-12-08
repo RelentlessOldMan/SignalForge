@@ -15,8 +15,8 @@ DB2 = np.array([1 + S3, 3 + S3, 3 - S3, 1 - S3]) / (4 * S2)
 
 def test_haar_by_hand() -> None:
     w = sf.dwt([1.0, 2.0, 3.0, 5.0], "haar")
-    assert w.approximation == pytest.approx([3 / S2, 8 / S2], rel=1e-15)
-    assert w.detail == pytest.approx([-1 / S2, -2 / S2], rel=1e-15)
+    assert w.approximation == pytest.approx([3 / S2, 8 / S2], rel=1e-15, abs=0)
+    assert w.detail == pytest.approx([-1 / S2, -2 / S2], rel=1e-15, abs=0)
 
 
 def test_db2_of_an_impulse_wraps() -> None:
@@ -39,7 +39,7 @@ def test_idwt_inverts_and_keeps_the_energy(wavelet: str, n: int) -> None:
     x = np.random.default_rng(n).normal(size=n)
     w = sf.dwt(x, wavelet)
     assert np.sum(w.approximation**2) + np.sum(w.detail**2) == pytest.approx(
-        np.sum(x**2), rel=1e-14
+        np.sum(x**2), rel=1e-14, abs=0
     )
     assert sf.idwt(w.approximation, w.detail, wavelet) == pytest.approx(x, rel=1e-14, abs=1e-14)
 
@@ -62,7 +62,7 @@ def test_a_partial_sum_past_the_doubles_does_not_overflow() -> None:
     with pytest.warns(RuntimeWarning, match="overflow"):
         w = sf.dwt([big, big, -big, big], "db2")
     want = big * float(DB2[0] + DB2[1] - DB2[2] + DB2[3])
-    assert w.approximation[0] == pytest.approx(want, rel=1e-15)
+    assert w.approximation[0] == pytest.approx(want, rel=1e-15, abs=0)
     assert w.detail[0] == -np.inf  # -1.67 big, really past the doubles
 
 
@@ -137,7 +137,9 @@ def test_multilevel_inverse_brings_the_samples_back(wavelet: str, levels: int) -
 
 def test_multilevel_keeps_energy() -> None:
     c = sf.dwt_multilevel(RNG_X, "db2", 4)
-    assert sum(float(np.sum(v**2)) for v in c) == pytest.approx(float(np.sum(RNG_X**2)), rel=1e-14)
+    assert sum(float(np.sum(v**2)) for v in c) == pytest.approx(
+        float(np.sum(RNG_X**2)), rel=1e-14, abs=0
+    )
 
 
 @pytest.mark.parametrize("levels", [0, -1, 1.0, 2.5, True, None, "2"])

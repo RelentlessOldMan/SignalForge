@@ -37,9 +37,11 @@ def test_high_snr_approximations() -> None:
     for db in (14.0, 18.0):
         es_n0 = 3 * 10 ** (db / 10)
         approx = 2 * _q(math.sqrt(2 * es_n0) * math.sin(math.pi / 8))
-        assert sf.psk8_ser_theory(db) == pytest.approx(approx, rel=1e-3)
-        assert sf.psk8_ber_theory(db) == pytest.approx(sf.psk8_ser_theory(db) / 3, rel=1e-3)
-        assert sf.qam16_ber_theory(db) == pytest.approx(sf.qam16_ser_theory(db) / 4, rel=1e-3)
+        assert sf.psk8_ser_theory(db) == pytest.approx(approx, rel=1e-3, abs=0)
+        assert sf.psk8_ber_theory(db) == pytest.approx(sf.psk8_ser_theory(db) / 3, rel=1e-3, abs=0)
+        assert sf.qam16_ber_theory(db) == pytest.approx(
+            sf.qam16_ser_theory(db) / 4, rel=1e-3, abs=0
+        )
 
 
 @pytest.mark.parametrize(
@@ -62,8 +64,8 @@ def test_monte_carlo(
     rx = sf.awgn(mapper(bits), eb_n0_db + 10 * math.log10(k), seed=12, signal_power=1.0)
     wrong = np.asarray(demapper(rx)) != bits
     # about 4000 to 5500 errors of each kind: 3 sigma is under 5 %
-    assert wrong.mean() == pytest.approx(ber(eb_n0_db), rel=0.06)
-    assert wrong.reshape(-1, k).any(axis=1).mean() == pytest.approx(ser(eb_n0_db), rel=0.06)
+    assert wrong.mean() == pytest.approx(ber(eb_n0_db), rel=0.06, abs=0)
+    assert wrong.reshape(-1, k).any(axis=1).mean() == pytest.approx(ser(eb_n0_db), rel=0.06, abs=0)
 
 
 def test_rayleigh_limits_and_asymptote() -> None:
@@ -73,7 +75,7 @@ def test_rayleigh_limits_and_asymptote() -> None:
         sf.qpsk_ber_rayleigh_theory(math.nan)
     for db in (30.0, 60.0, 120.0):
         g = 10 ** (db / 10)
-        assert sf.qpsk_ber_rayleigh_theory(db) == pytest.approx(1 / (4 * g), rel=2 / g)
+        assert sf.qpsk_ber_rayleigh_theory(db) == pytest.approx(1 / (4 * g), rel=2 / g, abs=0)
     curve = [sf.qpsk_ber_rayleigh_theory(db) for db in range(-10, 40, 2)]
     assert all(a > b for a, b in itertools.pairwise(curve))
     # fading costs: above the AWGN curve everywhere past 0 dB
@@ -89,4 +91,4 @@ def test_rayleigh_monte_carlo(eb_n0_db: float) -> None:
     rx = sf.awgn(g * symbols, es_n0_db, seed=5, signal_power=1.0)
     ber = sf.bit_errors(bits, sf.qpsk_demap_hard(rx * np.conj(g))).rate
     # 400 000 bits, two to a gain: the deep fades make it noisier than the error count says
-    assert ber == pytest.approx(sf.qpsk_ber_rayleigh_theory(eb_n0_db), rel=0.06)
+    assert ber == pytest.approx(sf.qpsk_ber_rayleigh_theory(eb_n0_db), rel=0.06, abs=0)

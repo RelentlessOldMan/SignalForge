@@ -21,7 +21,9 @@ def test_is_unchanged_by_scale_and_offset() -> None:
     x = np.random.default_rng(76).standard_normal(64)
     a = sf.buishand_range(x)
     b = sf.buishand_range(4.0 * x + 7.0)
-    assert b.q == pytest.approx(a.q, rel=1e-12) and b.r == pytest.approx(a.r, rel=1e-12)
+    assert b.q == pytest.approx(a.q, rel=1e-12, abs=0) and b.r == pytest.approx(
+        a.r, rel=1e-12, abs=0
+    )
 
 
 def test_rejects_a_constant_record() -> None:

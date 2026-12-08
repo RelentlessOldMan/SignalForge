@@ -14,7 +14,7 @@ def test_follows_from_the_simple_matching_coefficient() -> None:
         t = (rng.random(30) < 0.5).astype(float)
         d = (rng.random(30) < 0.5).astype(float)
         s = sf.simple_matching_coefficient(t, d)
-        assert sf.rogers_tanimoto_coefficient(t, d) == pytest.approx(s / (2 - s), rel=1e-14)
+        assert sf.rogers_tanimoto_coefficient(t, d) == pytest.approx(s / (2 - s), rel=1e-14, abs=0)
         assert sf.rogers_tanimoto_coefficient(t, d) <= s
 
 

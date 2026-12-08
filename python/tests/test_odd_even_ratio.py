@@ -15,13 +15,13 @@ ORDERS = np.array([1, 2, 3, 4, 0])
 
 def test_scaling_heights_leaves_it_unchanged() -> None:
     a = sf.odd_even_ratio(HEIGHTS, ORDERS)
-    assert sf.odd_even_ratio(6.0 * HEIGHTS, ORDERS) == pytest.approx(a, rel=1e-12)
+    assert sf.odd_even_ratio(6.0 * HEIGHTS, ORDERS) == pytest.approx(a, rel=1e-12, abs=0)
 
 
 def test_permuting_tones_leaves_it_unchanged() -> None:
     perm = [4, 2, 0, 3, 1]
     a = sf.odd_even_ratio(HEIGHTS, ORDERS)
-    assert sf.odd_even_ratio(HEIGHTS[perm], ORDERS[perm]) == pytest.approx(a, rel=1e-12)
+    assert sf.odd_even_ratio(HEIGHTS[perm], ORDERS[perm]) == pytest.approx(a, rel=1e-12, abs=0)
 
 
 def test_clipped_sine_is_odd_only() -> None:

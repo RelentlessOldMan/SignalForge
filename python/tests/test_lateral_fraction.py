@@ -15,7 +15,7 @@ def test_a_cosine_weighted_eight_gives_cos_squared() -> None:
     eight = 0.5 * ir
     eight[0] = 0.0
     expected = 0.25 * float(np.sum(ir[240:3840] ** 2)) / float(np.sum(ir[:3840] ** 2))
-    assert sf.lateral_fraction(ir, eight, 48000.0) == pytest.approx(expected, rel=1e-12)
+    assert sf.lateral_fraction(ir, eight, 48000.0) == pytest.approx(expected, rel=1e-12, abs=0)
 
 
 def test_complex_input_is_rejected() -> None:

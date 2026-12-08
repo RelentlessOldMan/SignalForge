@@ -14,7 +14,7 @@ def test_order_of_tones_does_not_matter() -> None:
     a = sf.harmonic_series(TONES, 3.0)
     perm = [3, 0, 4, 2, 1]
     b = sf.harmonic_series(TONES[perm], 3.0)
-    assert b.fundamental == pytest.approx(a.fundamental, rel=1e-12)
+    assert b.fundamental == pytest.approx(a.fundamental, rel=1e-12, abs=0)
     assert list(b.orders) == list(a.orders[perm])
     assert b.matched == a.matched == 4
 
@@ -22,7 +22,7 @@ def test_order_of_tones_does_not_matter() -> None:
 def test_scaling_scales_the_fundamental() -> None:
     a = sf.harmonic_series(TONES, 3.0)
     b = sf.harmonic_series(2.5 * TONES, 7.5)
-    assert b.fundamental == pytest.approx(2.5 * a.fundamental, rel=1e-12)
+    assert b.fundamental == pytest.approx(2.5 * a.fundamental, rel=1e-12, abs=0)
     assert list(b.orders) == list(a.orders)
 
 

@@ -54,6 +54,10 @@ Default when a case gives none: `abs = 1e-12, rel = 1e-12`. Rules of thumb:
   the 0 an underflow gives. Such a case uses `abs = 0` and a relative tolerance only, as the
   scale cases near 2^−1000 and the subnormal cases do. A case whose exact value is 0 keeps its
   `abs`, since rounding moves the result off 0.
+- The same holds in the Python unit tests: `pytest.approx` adds `abs = 1e-12` unless told
+  otherwise, so `approx(v, rel=1e-15)` checks a value near 1 only to `1e-12`, and a value below
+  `1e-12` not at all. Every `approx` that gives `rel` also gives `abs` (`abs=0` unless the test
+  means an absolute bound); `tests/test_approx_rule.py` enforces it.
 
 ## Random signals
 

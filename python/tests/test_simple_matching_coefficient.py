@@ -13,7 +13,7 @@ def test_is_one_minus_the_bit_error_ratio() -> None:
     bits = rng.integers(0, 2, 200).astype(float)
     rx = bits.copy()
     rx[[5, 40, 41, 150]] = 1.0 - rx[[5, 40, 41, 150]]
-    assert sf.simple_matching_coefficient(bits, rx) == pytest.approx(1 - 4 / 200, rel=1e-15)
+    assert sf.simple_matching_coefficient(bits, rx) == pytest.approx(1 - 4 / 200, rel=1e-15, abs=0)
 
 
 def test_is_symmetric() -> None:

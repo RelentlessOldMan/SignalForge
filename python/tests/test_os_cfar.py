@@ -33,7 +33,7 @@ def test_multiplier_gives_pfa_at_every_cell() -> None:
         big_n = min(n, train) + min(8 - n, train)
         k = -(-rank * big_n // (2 * train))
         p = math.prod((big_n - i) / (big_n - i + alpha) for i in range(k))
-        assert p == pytest.approx(pfa, rel=1e-14)
+        assert p == pytest.approx(pfa, rel=1e-14, abs=0)
 
 
 def test_false_alarm_rate_in_exponential_noise() -> None:

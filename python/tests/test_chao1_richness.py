@@ -17,7 +17,7 @@ def test_matches_the_counts() -> None:
         f1 = int(np.count_nonzero(x == 1))
         f2 = int(np.count_nonzero(x == 2))
         s = sf.chao1_richness(x)
-        assert s == pytest.approx(k + f1 * (f1 - 1) / (2 * (f2 + 1)), rel=1e-15)
+        assert s == pytest.approx(k + f1 * (f1 - 1) / (2 * (f2 + 1)), rel=1e-15, abs=0)
         assert s >= k
     assert sf.chao1_richness([4.0, 0.0, 3.0]) == 2.0
 

@@ -21,7 +21,7 @@ def test_its_product_with_markedness_is_mcc_squared() -> None:
     truth = (rng.random(300) < 0.4).astype(float)
     decision = np.where(rng.random(300) < 0.75, truth, 1 - truth)
     product = sf.youden_j(truth, decision) * sf.youden_j(decision, truth)
-    assert product == pytest.approx(sf.matthews_correlation(truth, decision) ** 2, rel=1e-12)
+    assert product == pytest.approx(sf.matthews_correlation(truth, decision) ** 2, rel=1e-12, abs=0)
 
 
 def test_rejects_a_missing_true_class() -> None:

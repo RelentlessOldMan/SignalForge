@@ -57,10 +57,10 @@ def test_white_noise_level_and_parseval() -> None:
     assert p.num_segments == 7
     assert p.enbw_hz == pytest.approx(8 / 4096 * fs)
     # one-sided density of white noise is 2 sigma^2 / fs
-    assert np.mean(p.psd[1:-1]) == pytest.approx(2 * sigma**2 / fs, rel=0.02)
+    assert np.mean(p.psd[1:-1]) == pytest.approx(2 * sigma**2 / fs, rel=0.02, abs=0)
     # unit-norm tapers: the total is the mean over tapers of sum v^2 x^2, near the mean square
     total = np.sum(p.psd) * p.bin_width - (p.psd[0] + p.psd[-1]) * p.bin_width / 2
-    assert total == pytest.approx(np.mean(x**2), rel=0.05)
+    assert total == pytest.approx(np.mean(x**2), rel=0.05, abs=0)
 
 
 def test_complex_two_sided_tone() -> None:
@@ -69,7 +69,7 @@ def test_complex_two_sided_tone() -> None:
     p = sf.multitaper_psd(x, fs, 3.0)
     assert not p.one_sided
     assert p.frequencies[np.argmax(p.psd)] == pytest.approx(125.0)
-    assert np.sum(p.psd) * p.bin_width == pytest.approx(4.0, rel=1e-12)
+    assert np.sum(p.psd) * p.bin_width == pytest.approx(4.0, rel=1e-12, abs=0)
     # nearly all of the tone's power A^2 lies within +-W of it (measured 0.996)
     band = np.abs(p.frequencies - 125.0) <= 3.0 / n * fs
     assert np.sum(p.psd[band]) * p.bin_width > 0.99 * 4.0
@@ -151,7 +151,7 @@ def test_adaptive_noise_level_and_one_taper() -> None:
     rng = np.random.default_rng(3)
     x = rng.standard_normal(4096)
     a = sf.multitaper_psd(x, 1.0, 4.0, adaptive=True, one_sided=False)
-    assert np.mean(a.psd) == pytest.approx(1.0, rel=0.02)
+    assert np.mean(a.psd) == pytest.approx(1.0, rel=0.02, abs=0)
     one = sf.multitaper_psd(x[:300], 1.0, 3.0, num_tapers=1)
     np.testing.assert_array_equal(
         sf.multitaper_psd(x[:300], 1.0, 3.0, num_tapers=1, adaptive=True).psd, one.psd

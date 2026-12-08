@@ -24,7 +24,7 @@ def test_filtered_bands_add_back_to_an_all_pass_of_the_input() -> None:
     x = rng.standard_normal(4000)
     lr = sf.linkwitz_riley(4, 0.1, 1.0)
     y = sf.IirFilter(lr.low).process(x) + sf.IirFilter(lr.high).process(x)
-    assert np.sum(y**2) == pytest.approx(np.sum(x**2), rel=0.02)
+    assert np.sum(y**2) == pytest.approx(np.sum(x**2), rel=0.02, abs=0)
 
 
 def test_rejects_odd_order() -> None:

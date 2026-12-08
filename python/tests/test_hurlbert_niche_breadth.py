@@ -18,12 +18,14 @@ def test_matches_the_definition() -> None:
         r = available / available.sum()
         want = 1.0 / float(np.sum(p * p / r))
         got = sf.hurlbert_niche_breadth(x, available)
-        assert got == pytest.approx(want, rel=1e-14)
+        assert got == pytest.approx(want, rel=1e-14, abs=0)
         least = float(r.min())
         assert sf.hurlbert_niche_breadth(x, available, standardized=True) == pytest.approx(
             (want - least) / (1.0 - least), rel=1e-13, abs=1e-15
         )
-        assert sf.hurlbert_niche_breadth(3.0 * x, 0.5 * available) == pytest.approx(got, rel=1e-14)
+        assert sf.hurlbert_niche_breadth(3.0 * x, 0.5 * available) == pytest.approx(
+            got, rel=1e-14, abs=0
+        )
         assert least * (1.0 - 1e-14) <= got <= 1.0
         assert sf.hurlbert_niche_breadth(available, available) == pytest.approx(1.0, abs=1e-14)
 

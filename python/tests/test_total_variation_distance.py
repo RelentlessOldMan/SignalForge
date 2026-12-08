@@ -19,7 +19,7 @@ def test_is_the_largest_event_difference() -> None:
         for r in range(9)
         for s in itertools.combinations(range(8), r)
     )
-    assert sf.total_variation_distance(p, q) == pytest.approx(best, rel=1e-13)
+    assert sf.total_variation_distance(p, q) == pytest.approx(best, rel=1e-13, abs=0)
 
 
 def test_is_bounded_by_the_hellinger_distance() -> None:

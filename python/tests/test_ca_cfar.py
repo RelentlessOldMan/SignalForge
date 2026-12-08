@@ -14,8 +14,8 @@ def test_one_target_with_pfa_one_sixteenth() -> None:
     # pfa = 1/16 and four training cells: 16^(1/4) - 1 = 1, so the threshold is the training sum
     power = [1.0, 1.0, 1.0, 1.0, 9.0, 1.0, 1.0, 1.0, 1.0]
     r = sf.ca_cfar(power, 0, 2, 1 / 16)
-    assert r.thresholds[4] == pytest.approx(4.0, rel=1e-15)
-    assert r.thresholds[2] == pytest.approx(12.0, rel=1e-15)
+    assert r.thresholds[4] == pytest.approx(4.0, rel=1e-15, abs=0)
+    assert r.thresholds[2] == pytest.approx(12.0, rel=1e-15, abs=0)
     np.testing.assert_array_equal(r.detections, [4])
     assert r.detections.dtype == np.int64
 
@@ -24,9 +24,9 @@ def test_ends_use_the_cells_inside_the_record() -> None:
     # cell 0 has only its right side, x[1] and x[2]: N = 2 and 16^(1/2) - 1 = 3
     power = [1.0, 2.0, 0.5, 1.0, 1.0]
     r = sf.ca_cfar(power, 0, 2, 1 / 16)
-    assert r.thresholds[0] == pytest.approx(3 * 2.5, rel=1e-15)
+    assert r.thresholds[0] == pytest.approx(3 * 2.5, rel=1e-15, abs=0)
     # cell 1 has x[0] on the left and x[2], x[3] on the right: N = 3
-    assert r.thresholds[1] == pytest.approx((16 ** (1 / 3) - 1) * 2.5, rel=1e-15)
+    assert r.thresholds[1] == pytest.approx((16 ** (1 / 3) - 1) * 2.5, rel=1e-15, abs=0)
 
 
 def test_guard_cells_keep_a_wide_target_out_of_its_own_training() -> None:

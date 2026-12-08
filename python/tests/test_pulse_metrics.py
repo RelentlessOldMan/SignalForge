@@ -28,9 +28,9 @@ def test_gaussian_pulse() -> None:
     t = np.arange(-0.5, 0.5, 1 / fs)
     r = sf.pulse_metrics(np.exp(-(t**2) / (2 * sigma**2)), fs, base_level=0.0, top_level=1.0)
     edge = sigma * (math.sqrt(2 * math.log(10)) - math.sqrt(2 * math.log(10 / 9)))
-    assert r.width == pytest.approx(2 * sigma * math.sqrt(2 * math.log(2)), rel=1e-6)
-    assert r.rise_time == pytest.approx(edge, rel=1e-5)
-    assert r.fall_time == pytest.approx(edge, rel=1e-5)
+    assert r.width == pytest.approx(2 * sigma * math.sqrt(2 * math.log(2)), rel=1e-6, abs=0)
+    assert r.rise_time == pytest.approx(edge, rel=1e-5, abs=0)
+    assert r.fall_time == pytest.approx(edge, rel=1e-5, abs=0)
 
 
 def test_negative_pulse_mirrors() -> None:

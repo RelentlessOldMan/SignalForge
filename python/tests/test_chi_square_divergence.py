@@ -13,7 +13,7 @@ def test_is_the_second_moment_of_the_ratio_less_one() -> None:
     p, q = rng.uniform(0.1, 1.0, 20), rng.uniform(0.1, 1.0, 20)
     pn, qn = p / p.sum(), q / q.sum()
     expected = np.sum(pn * pn / qn) - 1
-    assert sf.chi_square_divergence(p, q) == pytest.approx(expected, rel=1e-11)
+    assert sf.chi_square_divergence(p, q) == pytest.approx(expected, rel=1e-11, abs=0)
 
 
 def test_bounds_the_kl_divergence() -> None:

@@ -14,7 +14,7 @@ def test_matches_the_singletons() -> None:
         x = rng.integers(0, 4, n).astype(float)
         x[0] += 1.0
         c = sf.goods_coverage(x)
-        assert c == pytest.approx(1 - np.count_nonzero(x == 1) / float(np.sum(x)), rel=1e-15)
+        assert c == pytest.approx(1 - np.count_nonzero(x == 1) / float(np.sum(x)), rel=1e-15, abs=0)
         assert 0 <= c <= 1
     assert sf.goods_coverage([1.0, 1.0, 1.0]) == 0.0
     assert sf.goods_coverage([2.0, 3.0]) == 1.0

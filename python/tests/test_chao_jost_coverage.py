@@ -21,7 +21,7 @@ def test_matches_the_counts() -> None:
             assert c == 1.0
         else:
             a = (total - 1) * f1
-            assert c == pytest.approx(1 - f1 / total * a / (a + 2 * f2), rel=1e-14)
+            assert c == pytest.approx(1 - f1 / total * a / (a + 2 * f2), rel=1e-14, abs=0)
         assert 0 <= c <= 1
         assert c >= sf.goods_coverage(x) - 1e-15
 

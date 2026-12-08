@@ -14,13 +14,13 @@ B = np.array([1.0, 0.5, 2.0, 4.0, 1.0, 0.0, 2.0, 3.0, 0.1, 0.7])
 
 def test_swapping_the_frames_changes_nothing() -> None:
     want = sf.spectral_variation(F, A, B)
-    assert sf.spectral_variation(F, B, A) == pytest.approx(want, rel=1e-13)
+    assert sf.spectral_variation(F, B, A) == pytest.approx(want, rel=1e-13, abs=0)
 
 
 def test_scaling_a_frame_changes_nothing() -> None:
     want = sf.spectral_variation(F, A, B, band=(1.25, 8.0))
     got = sf.spectral_variation(F, 3e5 * A, 0.01 * B, band=(1.25, 8.0))
-    assert got == pytest.approx(want, rel=1e-12)
+    assert got == pytest.approx(want, rel=1e-12, abs=0)
 
 
 def test_random_frames_stay_in_range() -> None:

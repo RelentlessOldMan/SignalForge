@@ -16,19 +16,21 @@ def test_matches_the_definition_and_its_special_cases() -> None:
     p = x / np.sum(x)
     for b in [-0.7, -0.2, 0.3, 1.0, 2.5]:
         want = (1.0 - float(np.sum(p ** (b + 1.0)))) / b
-        assert sf.patil_taillie_diversity(x, b) == pytest.approx(want, rel=1e-12)
-    assert sf.patil_taillie_diversity(x, -1.0) == pytest.approx(11.0, rel=1e-14)
+        assert sf.patil_taillie_diversity(x, b) == pytest.approx(want, rel=1e-12, abs=0)
+    assert sf.patil_taillie_diversity(x, -1.0) == pytest.approx(11.0, rel=1e-14, abs=0)
     assert sf.patil_taillie_diversity(x, 0.0) == pytest.approx(
-        -float(np.sum(p * np.log(p))), rel=1e-14
+        -float(np.sum(p * np.log(p))), rel=1e-14, abs=0
     )
-    assert sf.patil_taillie_diversity(x, 1.0) == pytest.approx(sf.simpson_diversity(x), rel=1e-14)
+    assert sf.patil_taillie_diversity(x, 1.0) == pytest.approx(
+        sf.simpson_diversity(x), rel=1e-14, abs=0
+    )
 
 
 def test_is_continuous_at_zero() -> None:
     x = [2.0, 0.5, 3.25, 1.0]
     h = sf.patil_taillie_diversity(x, 0.0)
     for b in [-1e-9, 1e-9]:
-        assert sf.patil_taillie_diversity(x, b) == pytest.approx(h, rel=1e-8)
+        assert sf.patil_taillie_diversity(x, b) == pytest.approx(h, rel=1e-8, abs=0)
     assert sf.patil_taillie_diversity([0.0, 5.0], 2.0) == 0.0
     assert math.isfinite(sf.patil_taillie_diversity(x, 1e300))
 

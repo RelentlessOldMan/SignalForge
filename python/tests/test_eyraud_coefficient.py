@@ -21,7 +21,7 @@ def test_is_symmetric_and_changes_sign_when_a_record_is_flipped() -> None:
 
 def test_identical_records_give_n_squared_over_the_margins() -> None:
     t = [1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-    assert sf.eyraud_coefficient(t, t) == pytest.approx(64 / 15, rel=1e-15)
+    assert sf.eyraud_coefficient(t, t) == pytest.approx(64 / 15, rel=1e-15, abs=0)
 
 
 def test_rejects_a_constant_record() -> None:

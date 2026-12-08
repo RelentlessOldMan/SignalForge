@@ -17,7 +17,7 @@ def test_is_the_jaccard_index_as_odds() -> None:
         d[:2] = [1.0, 0.0]
         v = sf.kulczynski_i(t, d)
         j = sf.jaccard_index(t, d)
-        assert v == pytest.approx(j / (1 - j), rel=1e-14)
+        assert v == pytest.approx(j / (1 - j), rel=1e-14, abs=0)
         assert v == sf.kulczynski_i(d, t)
 
 

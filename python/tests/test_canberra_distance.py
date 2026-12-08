@@ -12,7 +12,7 @@ def test_ignores_a_common_scale() -> None:
     rng = np.random.default_rng(169)
     x, y = rng.normal(size=20), rng.normal(size=20)
     assert sf.canberra_distance(1e6 * x, 1e6 * y) == pytest.approx(
-        sf.canberra_distance(x, y), rel=1e-13
+        sf.canberra_distance(x, y), rel=1e-13, abs=0
     )
 
 

@@ -47,7 +47,7 @@ def test_group_delay_integrates_to_the_total_phase() -> None:
     ):
         tau = sf.sos_group_delay(sos, f, 1.0)
         total = np.sum((tau[1:] + tau[:-1]) / 2 * np.diff(f)) * 2 * math.pi
-        assert total == pytest.approx(2 * math.pi * turns, rel=1e-8)
+        assert total == pytest.approx(2 * math.pi * turns, rel=1e-8, abs=0)
 
 
 def test_an_allpass_keeps_a_signals_power() -> None:
@@ -56,7 +56,7 @@ def test_an_allpass_keeps_a_signals_power() -> None:
     y = sf.IirFilter(sf.allpass_second_order(0.2, 0.05, 1.0)).process(
         np.concatenate([x, np.zeros(4096)])
     )
-    assert np.sum(y**2) == pytest.approx(np.sum(x**2), rel=1e-9)
+    assert np.sum(y**2) == pytest.approx(np.sum(x**2), rel=1e-9, abs=0)
 
 
 @pytest.mark.parametrize(

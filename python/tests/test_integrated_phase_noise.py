@@ -29,7 +29,7 @@ def test_wiener_phase_noise_integrates_to_the_lorentzian() -> None:
     lo, hi = 10.5 * df, 200.5 * df  # edges between bins, so the whole bins are the band
     r = sf.integrated_phase_noise(x, fs, lo, hi, nperseg=seg)
     want = 2 * lorentzian_band(lo, hi, dv, fs) / r.carrier_power  # both sides
-    assert r.phase_rms**2 == pytest.approx(want, rel=0.05)
+    assert r.phase_rms**2 == pytest.approx(want, rel=0.05, abs=0)
     assert r.integrated_dbc == pytest.approx(10 * math.log10(want), abs=0.2)
 
 
@@ -39,8 +39,8 @@ def test_small_sine_modulation_is_m_over_root_two() -> None:
     t = np.arange(n)
     x = np.cos(2 * np.pi * kc * t / n + m * np.sin(2 * np.pi * km * t / n))
     r = sf.integrated_phase_noise(x, float(n), 20.5, 60.5)
-    assert r.phase_rms == pytest.approx(m / math.sqrt(2), rel=1e-6)
-    assert r.jitter_rms == pytest.approx(r.phase_rms / (2 * math.pi * kc), rel=1e-12)
+    assert r.phase_rms == pytest.approx(m / math.sqrt(2), rel=1e-6, abs=0)
+    assert r.jitter_rms == pytest.approx(r.phase_rms / (2 * math.pi * kc), rel=1e-12, abs=0)
     assert (r.f_lo, r.f_hi) == (20.5, 60.5)
 
 

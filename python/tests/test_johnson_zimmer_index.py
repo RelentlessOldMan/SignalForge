@@ -15,8 +15,8 @@ def test_matches_the_definition() -> None:
         x = u**2
         got = sf.johnson_zimmer_index(u)
         want = (u.size + 1) * float(np.sum(x**2)) / float(np.sum(x)) ** 2
-        assert got == pytest.approx(want, rel=1e-14)
-        assert sf.johnson_zimmer_index(7.0 * u) == pytest.approx(got, rel=1e-14)
+        assert got == pytest.approx(want, rel=1e-14, abs=0)
+        assert sf.johnson_zimmer_index(7.0 * u) == pytest.approx(got, rel=1e-14, abs=0)
         assert (u.size + 1) / u.size <= got <= u.size + 1
 
 
@@ -33,7 +33,7 @@ def test_special_cases() -> None:
     assert sf.johnson_zimmer_index([2.5]) == 2.0
     assert sf.johnson_zimmer_index([3.0, 3.0, 3.0]) == 4 / 3
     assert sf.johnson_zimmer_index([0.0, 0.0, 4.0]) == 4.0
-    assert sf.johnson_zimmer_index([1e300, 3e300]) == pytest.approx(2.46, rel=1e-15)
+    assert sf.johnson_zimmer_index([1e300, 3e300]) == pytest.approx(2.46, rel=1e-15, abs=0)
 
 
 def test_rounding_below_the_least_is_held_to_it() -> None:

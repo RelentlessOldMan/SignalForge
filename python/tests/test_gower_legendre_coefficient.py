@@ -15,7 +15,7 @@ def test_lies_between_simple_matching_and_one() -> None:
         d = (rng.random(25) < 0.6).astype(float)
         v = sf.gower_legendre_coefficient(t, d)
         s = sf.simple_matching_coefficient(t, d)
-        assert v == pytest.approx(2 * s / (1 + s), rel=1e-15)
+        assert v == pytest.approx(2 * s / (1 + s), rel=1e-15, abs=0)
         assert s <= v <= 1.0
 
 

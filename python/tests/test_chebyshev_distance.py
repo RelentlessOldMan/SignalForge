@@ -18,7 +18,7 @@ def test_is_the_limit_of_the_minkowski_distance() -> None:
     rng = np.random.default_rng(176)
     x, y = rng.normal(size=10), rng.normal(size=10)
     big = sf.minkowski_distance(x, y, 400.0)
-    assert big == pytest.approx(sf.chebyshev_distance(x, y), rel=0.01)
+    assert big == pytest.approx(sf.chebyshev_distance(x, y), rel=0.01, abs=0)
     assert sf.chebyshev_distance(x, y) <= big
 
 

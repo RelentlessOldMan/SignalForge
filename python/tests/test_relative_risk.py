@@ -18,7 +18,7 @@ def test_is_the_ratio_of_the_two_risks() -> None:
         exposed = float(np.sum(t * d)) / float(np.sum(d))
         unexposed = float(np.sum(t * (1 - d))) / float(np.sum(1 - d))
         v = sf.relative_risk(t, d)
-        assert v == pytest.approx(exposed / unexposed, rel=1e-14)
+        assert v == pytest.approx(exposed / unexposed, rel=1e-14, abs=0)
         assert v >= 0.0
 
 

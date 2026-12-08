@@ -24,7 +24,7 @@ def test_flipping_a_record_gives_one_minus_the_value() -> None:
     t = np.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0])
     d = np.array([1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
     v = sf.austin_colwell_coefficient(t, d)
-    assert sf.austin_colwell_coefficient(t, 1 - d) == pytest.approx(1 - v, rel=1e-14)
+    assert sf.austin_colwell_coefficient(t, 1 - d) == pytest.approx(1 - v, rel=1e-14, abs=0)
     assert sf.austin_colwell_coefficient(d, t) == v
 
 

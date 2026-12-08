@@ -14,7 +14,7 @@ def test_is_the_pooled_sum_of_squared_gaps() -> None:
     z = np.concatenate([x, y])[:, None]
     gaps = np.mean(x <= z, axis=1) - np.mean(y <= z, axis=1)
     expected = x.size * y.size / z.size**2 * np.sum(gaps**2)
-    assert sf.cramer_von_mises(x, y) == pytest.approx(expected, rel=1e-12)
+    assert sf.cramer_von_mises(x, y) == pytest.approx(expected, rel=1e-12, abs=0)
 
 
 def test_matches_the_rank_formula_without_ties() -> None:
@@ -28,7 +28,7 @@ def test_matches_the_rank_formula_without_ties() -> None:
         (ry - np.arange(1, ny + 1)) ** 2
     )
     expected = u / (nx * ny * n) - (4 * nx * ny - 1) / (6 * n)
-    assert sf.cramer_von_mises(x, y) == pytest.approx(expected, rel=1e-12)
+    assert sf.cramer_von_mises(x, y) == pytest.approx(expected, rel=1e-12, abs=0)
 
 
 def test_rejects_an_empty_sample() -> None:

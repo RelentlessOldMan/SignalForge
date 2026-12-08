@@ -27,7 +27,7 @@ def test_is_symmetric_and_at_most_either_entropy() -> None:
 def test_of_a_record_with_itself_is_its_entropy() -> None:
     t = np.array([1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0])
     h = -(0.25 * math.log(0.25) + 0.75 * math.log(0.75))
-    assert sf.binary_mutual_information(t, t) == pytest.approx(h, rel=1e-14)
+    assert sf.binary_mutual_information(t, t) == pytest.approx(h, rel=1e-14, abs=0)
 
 
 def test_rejects_records_of_different_lengths() -> None:

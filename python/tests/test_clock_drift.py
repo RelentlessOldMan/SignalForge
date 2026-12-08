@@ -49,9 +49,9 @@ def test_the_offset_reaches_ppm_end_at_the_last_sample() -> None:
     n_in, p0, p1 = 5000, -4e4, 8e4
     t = np.array(exact_positions(n_in, p0, p1))
     steps = np.diff(t)
-    assert steps[0] == pytest.approx(1 + p0 / 1e6, rel=1e-12)
+    assert steps[0] == pytest.approx(1 + p0 / 1e6, rel=1e-12, abs=0)
     slope = (p1 - p0) / 1e6 / (n_in - 1)
-    assert steps[-1] == pytest.approx(1 + p0 / 1e6 + slope * t[-2], rel=1e-12)
+    assert steps[-1] == pytest.approx(1 + p0 / 1e6 + slope * t[-2], rel=1e-12, abs=0)
     assert 1 + p1 / 1e6 - steps[-1] < slope * 2
     x = np.arange(n_in, dtype=np.complex128)
     assert sf.clock_drift(x, p0, p1).size == t.size

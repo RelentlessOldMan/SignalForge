@@ -20,7 +20,7 @@ def test_matches_the_delta_method_formula() -> None:
         tp, fn = float(np.sum(t * d)), float(np.sum(t * (1 - d)))
         fp, tn = float(np.sum((1 - t) * d)), float(np.sum((1 - t) * (1 - d)))
         want = math.sqrt(1 / tp - 1 / (tp + fp) + 1 / fn - 1 / (fn + tn))
-        assert sf.log_relative_risk_standard_error(t, d) == pytest.approx(want, rel=1e-13)
+        assert sf.log_relative_risk_standard_error(t, d) == pytest.approx(want, rel=1e-13, abs=0)
 
 
 def test_rejects_a_table_with_no_true_positive() -> None:

@@ -13,7 +13,7 @@ def test_is_close_to_the_usual_approximation() -> None:
     x, y = rng.normal(1.0, 1.0, 25), rng.normal(0.0, 1.0, 25)
     m = x.size + y.size - 2
     approx = (1 - 3 / (4 * m - 1)) * sf.cohen_d(x, y)
-    assert sf.hedges_g(x, y) == pytest.approx(approx, rel=1e-4)
+    assert sf.hedges_g(x, y) == pytest.approx(approx, rel=1e-4, abs=0)
 
 
 def test_shrinks_cohen_d() -> None:

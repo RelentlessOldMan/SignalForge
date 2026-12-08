@@ -14,7 +14,7 @@ def test_is_the_total_variation_for_equal_totals() -> None:
     y = rng.uniform(0.0, 1.0, 20)
     y *= x.sum() / y.sum()
     tv = sf.total_variation_distance(x, y)
-    assert sf.bray_curtis(x, y) == pytest.approx(tv, rel=1e-12)
+    assert sf.bray_curtis(x, y) == pytest.approx(tv, rel=1e-12, abs=0)
 
 
 def test_is_symmetric_and_bounded() -> None:

@@ -12,7 +12,7 @@ def test_is_the_mean_squared_error_of_the_forecast() -> None:
     rng = np.random.default_rng(121)
     p = rng.random(500)
     y = (rng.random(500) < p).astype(float)
-    assert sf.brier_score(y, p) == pytest.approx(np.mean((p - y) ** 2), rel=1e-13)
+    assert sf.brier_score(y, p) == pytest.approx(np.mean((p - y) ** 2), rel=1e-13, abs=0)
 
 
 def test_rewards_the_true_probability() -> None:

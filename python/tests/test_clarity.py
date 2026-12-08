@@ -14,7 +14,7 @@ def test_clarity_and_definition_agree() -> None:
     ir = np.random.default_rng(10).standard_normal(4000) * 0.999 ** np.arange(4000)
     d = sf.definition(ir, 8000.0)
     c50 = sf.clarity(ir, 8000.0, time=0.05)
-    assert c50 == pytest.approx(10 * math.log10(d / (1 - d)), rel=1e-12)
+    assert c50 == pytest.approx(10 * math.log10(d / (1 - d)), rel=1e-12, abs=0)
 
 
 def test_a_faster_decay_is_clearer() -> None:

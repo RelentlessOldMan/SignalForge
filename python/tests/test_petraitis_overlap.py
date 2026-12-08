@@ -21,17 +21,17 @@ def test_matches_the_definition() -> None:
         used = p > 0
         want = math.exp(float(np.sum(p[used] * np.log(q[used] / p[used]))))
         got = sf.petraitis_overlap(x, y)
-        assert got == pytest.approx(want, rel=1e-14)
-        assert sf.petraitis_overlap(3.0 * x, y) == pytest.approx(got, rel=1e-14)
+        assert got == pytest.approx(want, rel=1e-14, abs=0)
+        assert sf.petraitis_overlap(3.0 * x, y) == pytest.approx(got, rel=1e-14, abs=0)
         assert 0.0 < got <= 1.0
         assert sf.petraitis_overlap(x, x) == pytest.approx(1.0, abs=1e-15)
 
 
 def test_special_cases() -> None:
-    assert sf.petraitis_overlap([1.0, 0.0], [1.0, 1.0]) == pytest.approx(0.5, rel=1e-15)
+    assert sf.petraitis_overlap([1.0, 0.0], [1.0, 1.0]) == pytest.approx(0.5, rel=1e-15, abs=0)
     assert sf.petraitis_overlap([1.0, 1.0], [1.0, 0.0]) == 0.0
     assert sf.petraitis_overlap([1e308, 1e308], [1.0, 3.0]) == pytest.approx(
-        math.sqrt(0.75), rel=1e-15
+        math.sqrt(0.75), rel=1e-15, abs=0
     )
 
 

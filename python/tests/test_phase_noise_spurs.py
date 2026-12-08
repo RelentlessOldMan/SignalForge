@@ -35,7 +35,7 @@ def test_removal_recovers_the_integral_without_the_spur(seed: int) -> None:
     )
     # the spur adds its own power (-20 dBc) on top of the noise
     added = 10 ** (kept.integrated_dbc / 10) - 10 ** (base.integrated_dbc / 10)
-    assert added == pytest.approx(1e-2, rel=0.05)
+    assert added == pytest.approx(1e-2, rel=0.05, abs=0)
     assert gone.integrated_dbc == pytest.approx(base.integrated_dbc, abs=0.05)
 
 

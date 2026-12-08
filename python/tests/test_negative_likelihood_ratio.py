@@ -18,7 +18,7 @@ def test_is_the_false_negative_rate_over_the_true_negative_rate() -> None:
         fnr = float(np.sum(t * (1 - d))) / float(np.sum(t))
         tnr = float(np.sum((1 - t) * (1 - d))) / float(np.sum(1 - t))
         v = sf.negative_likelihood_ratio(t, d)
-        assert v == pytest.approx(fnr / tnr, rel=1e-14)
+        assert v == pytest.approx(fnr / tnr, rel=1e-14, abs=0)
         assert v >= 0.0
 
 

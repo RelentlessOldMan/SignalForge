@@ -33,7 +33,7 @@ def test_section_shape_and_filtering() -> None:
     sos = sf.low_shelf(100.0, 6.0, 1.0, 8000.0)
     assert sos.shape == (1, 6)
     y = sf.IirFilter(sos).process(np.ones(20000))
-    assert y[-1] == pytest.approx(10 ** (6 / 20), rel=1e-6)
+    assert y[-1] == pytest.approx(10 ** (6 / 20), rel=1e-6, abs=0)
 
 
 def test_rejects_frequency_at_nyquist() -> None:

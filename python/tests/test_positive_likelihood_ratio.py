@@ -18,7 +18,7 @@ def test_is_the_true_positive_rate_over_the_false_positive_rate() -> None:
         tpr = float(np.sum(t * d)) / float(np.sum(t))
         fpr = float(np.sum((1 - t) * d)) / float(np.sum(1 - t))
         v = sf.positive_likelihood_ratio(t, d)
-        assert v == pytest.approx(tpr / fpr, rel=1e-14)
+        assert v == pytest.approx(tpr / fpr, rel=1e-14, abs=0)
         assert v >= 0.0
 
 

@@ -16,8 +16,8 @@ def test_is_the_ratio_of_the_counts_and_swaps_to_its_reciprocal() -> None:
         t[0] = 1.0
         d[0] = 1.0
         v = sf.frequency_bias(t, d)
-        assert v == pytest.approx(float(np.sum(d)) / float(np.sum(t)), rel=1e-15)
-        assert sf.frequency_bias(d, t) == pytest.approx(1.0 / v, rel=1e-14)
+        assert v == pytest.approx(float(np.sum(d)) / float(np.sum(t)), rel=1e-15, abs=0)
+        assert sf.frequency_bias(d, t) == pytest.approx(1.0 / v, rel=1e-14, abs=0)
 
 
 def test_rejects_truth_with_no_one() -> None:

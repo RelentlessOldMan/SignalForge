@@ -30,4 +30,4 @@ def test_shape_and_peak_on_an_edge() -> None:
 def test_area_normalized_rows_have_unit_area() -> None:
     nfft = 1 << 16
     w = sf.mel_filterbank(10, nfft, FS, 300.0, 6000.0, area_normalized=True)
-    assert w.sum(axis=1) * FS / nfft == pytest.approx(1.0, rel=1e-3)
+    assert w.sum(axis=1) * FS / nfft == pytest.approx(1.0, rel=1e-3, abs=0)

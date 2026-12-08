@@ -35,7 +35,7 @@ def test_residual_is_orthogonal_to_the_columns() -> None:
 def test_real_samples_give_conjugate_pairs() -> None:
     x = np.cos(0.9 * np.arange(25) + 0.4) + 0.1 * np.random.default_rng(3).standard_normal(25)
     a = exponential_amplitudes(x, 1.0, [0.17, -0.17, 0.0])
-    assert a[1] == pytest.approx(np.conj(a[0]), rel=1e-12)
+    assert a[1] == pytest.approx(np.conj(a[0]), rel=1e-12, abs=0)
     assert abs(a[2].imag) < 1e-15
 
 

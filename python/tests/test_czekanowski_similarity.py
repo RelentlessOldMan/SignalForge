@@ -16,17 +16,19 @@ def test_matches_the_definition_on_shares() -> None:
         p = x / np.sum(x)
         q = y / np.sum(y)
         want = float(np.sum(np.minimum(p, q)))
-        assert sf.czekanowski_similarity(x, y) == pytest.approx(want, rel=1e-13)
-        assert sf.czekanowski_similarity(y, x) == pytest.approx(want, rel=1e-15)
+        assert sf.czekanowski_similarity(x, y) == pytest.approx(want, rel=1e-13, abs=0)
+        assert sf.czekanowski_similarity(y, x) == pytest.approx(want, rel=1e-15, abs=0)
         half_l1 = 1.0 - 0.5 * float(np.sum(np.abs(p - q)))
-        assert sf.czekanowski_similarity(x, y) == pytest.approx(half_l1, rel=1e-12)
+        assert sf.czekanowski_similarity(x, y) == pytest.approx(half_l1, rel=1e-12, abs=0)
 
 
 def test_bounds_and_scale() -> None:
     same = sf.czekanowski_similarity([1.0, 2.0, 3.0], [3e-200, 6e-200, 9e-200])
-    assert same == pytest.approx(1.0, rel=1e-15)
+    assert same == pytest.approx(1.0, rel=1e-15, abs=0)
     assert sf.czekanowski_similarity([1.0, 0.0, 0.0], [0.0, 2.0, 5.0]) == 0.0
-    assert sf.czekanowski_similarity([1e300, 1e300], [1.0, 1.0]) == pytest.approx(1.0, rel=1e-15)
+    assert sf.czekanowski_similarity([1e300, 1e300], [1.0, 1.0]) == pytest.approx(
+        1.0, rel=1e-15, abs=0
+    )
 
 
 @pytest.mark.parametrize(

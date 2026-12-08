@@ -15,10 +15,12 @@ ORDERS = np.array([1, 2, 3, 4, 0])
 def test_scaling_heights_leaves_it_unchanged() -> None:
     a = sf.harmonic_centroid(TONES, HEIGHTS, ORDERS)
     b = sf.harmonic_centroid(TONES, 6.0 * HEIGHTS, ORDERS)
-    assert (b.centroid, b.spread) == pytest.approx((a.centroid, a.spread), rel=1e-12)
+    assert (b.centroid, b.spread) == pytest.approx((a.centroid, a.spread), rel=1e-12, abs=0)
 
 
 def test_scaling_frequencies_scales_both() -> None:
     a = sf.harmonic_centroid(TONES, HEIGHTS, ORDERS)
     b = sf.harmonic_centroid(2.5 * TONES, HEIGHTS, ORDERS)
-    assert (b.centroid, b.spread) == pytest.approx((2.5 * a.centroid, 2.5 * a.spread), rel=1e-12)
+    assert (b.centroid, b.spread) == pytest.approx(
+        (2.5 * a.centroid, 2.5 * a.spread), rel=1e-12, abs=0
+    )

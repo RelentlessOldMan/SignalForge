@@ -16,7 +16,7 @@ def test_is_the_overlap_coefficient_scaled_by_the_count_ratio() -> None:
         t[0] = d[1] = 1.0
         nt, nd = np.sum(t), np.sum(d)
         want = sf.overlap_coefficient(t, d) * min(nt, nd) / max(nt, nd)
-        assert sf.braun_blanquet_coefficient(t, d) == pytest.approx(want, rel=1e-14)
+        assert sf.braun_blanquet_coefficient(t, d) == pytest.approx(want, rel=1e-14, abs=0)
         assert sf.braun_blanquet_coefficient(t, d) <= sf.ochiai_coefficient(t, d) + 1e-15
 
 

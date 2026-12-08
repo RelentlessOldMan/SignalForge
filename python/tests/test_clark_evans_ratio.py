@@ -16,8 +16,8 @@ def test_matches_the_definition() -> None:
         d = rng.uniform(0.0, 2.0, 30)
         rho = float(rng.uniform(0.1, 5.0))
         got = sf.clark_evans_ratio(d, rho)
-        assert got == pytest.approx(float(np.mean(d)) / (0.5 / math.sqrt(rho)), rel=1e-14)
-        assert sf.clark_evans_ratio(2.0 * d, rho / 4.0) == pytest.approx(got, rel=1e-14)
+        assert got == pytest.approx(float(np.mean(d)) / (0.5 / math.sqrt(rho)), rel=1e-14, abs=0)
+        assert sf.clark_evans_ratio(2.0 * d, rho / 4.0) == pytest.approx(got, rel=1e-14, abs=0)
 
 
 def test_random_pattern_is_near_one() -> None:

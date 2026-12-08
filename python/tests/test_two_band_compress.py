@@ -17,7 +17,7 @@ def test_loud_bass_does_not_turn_down_the_treble() -> None:
     tail = y[8000:]
     spectrum = np.abs(np.fft.rfft(tail)) / (tail.size / 2)
     assert spectrum[100] < 0.5
-    assert spectrum[3000] == pytest.approx(0.1, rel=0.05)
+    assert spectrum[3000] == pytest.approx(0.1, rel=0.05, abs=0)
 
 
 def test_matches_compress_of_the_bands() -> None:

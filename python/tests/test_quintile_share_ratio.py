@@ -19,7 +19,7 @@ def test_reads_the_lorenz_curve_joined_by_lines() -> None:
         assert v == pytest.approx(want, rel=1e-12, abs=1e-14)
         assert v >= 1 - 1e-14
         assert sf.quintile_share_ratio(3.5 * x) == pytest.approx(v, rel=1e-12, abs=1e-14)
-    assert sf.quintile_share_ratio([2.0] * 7) == pytest.approx(1.0, rel=1e-14)
+    assert sf.quintile_share_ratio([2.0] * 7) == pytest.approx(1.0, rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize(

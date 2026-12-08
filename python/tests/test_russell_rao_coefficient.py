@@ -22,7 +22,9 @@ def test_is_at_most_the_jaccard_and_simple_matching() -> None:
 def test_is_the_joint_rate() -> None:
     t = np.array([1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0])
     d = np.array([1.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0])
-    assert sf.russell_rao_coefficient(t, d) == pytest.approx(float(np.mean(t * d)), rel=1e-15)
+    assert sf.russell_rao_coefficient(t, d) == pytest.approx(
+        float(np.mean(t * d)), rel=1e-15, abs=0
+    )
 
 
 def test_rejects_a_value_other_than_zero_or_one() -> None:

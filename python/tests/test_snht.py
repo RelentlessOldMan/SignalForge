@@ -22,7 +22,7 @@ def test_matches_the_two_part_form() -> None:
     z = (x - x.mean()) / x.std()
     t = [k * z[:k].mean() ** 2 + (50 - k) * z[k:].mean() ** 2 for k in range(1, 50)]
     got = sf.snht(x)
-    assert got.statistic == pytest.approx(max(t), rel=1e-10)
+    assert got.statistic == pytest.approx(max(t), rel=1e-10, abs=0)
     assert got.index == int(np.argmax(t))
 
 

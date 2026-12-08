@@ -19,7 +19,7 @@ def test_depends_only_on_the_group_sizes() -> None:
         n1 = int(np.count_nonzero(d == 1))
         want = math.sqrt(1 / n1 + 1 / (25 - n1))
         v = sf.cohen_h_standard_error(t, d)
-        assert v == pytest.approx(want, rel=1e-15)
+        assert v == pytest.approx(want, rel=1e-15, abs=0)
         assert sf.cohen_h_standard_error(1 - t, d) == v
 
 

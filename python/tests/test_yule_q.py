@@ -14,7 +14,7 @@ def test_follows_from_the_odds_ratio() -> None:
     tp, fn = np.sum(t * d), np.sum(t * (1 - d))
     fp, tn = np.sum((1 - t) * d), np.sum((1 - t) * (1 - d))
     odds = tp * tn / (fn * fp)
-    assert sf.yule_q(t, d) == pytest.approx((odds - 1) / (odds + 1), rel=1e-14)
+    assert sf.yule_q(t, d) == pytest.approx((odds - 1) / (odds + 1), rel=1e-14, abs=0)
 
 
 def test_flipping_one_record_negates_it() -> None:

@@ -20,7 +20,7 @@ def test_matches_the_variance_of_the_logs() -> None:
         assert 0 < e <= 1
         assert sf.smith_wilson_evenness(3.5 * x) == pytest.approx(e, rel=1e-12, abs=1e-14)
     assert sf.smith_wilson_evenness([2.0] * 8) == 1.0
-    assert sf.smith_wilson_evenness([1.0, math.e**2]) == pytest.approx(0.5, rel=1e-14)
+    assert sf.smith_wilson_evenness([1.0, math.e**2]) == pytest.approx(0.5, rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize("bad", [[], [1.0, 0.0], [1.0, -1.0], [1.0, np.inf], [[1.0, 2.0]]])

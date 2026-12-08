@@ -27,7 +27,7 @@ def test_gains_at_the_cutoff() -> None:
     tail = slice(6000, None)
     bp = np.real(sf.svf(x, fc, q, fs, output="bandpass"))
     no = np.real(sf.svf(x, fc, q, fs, output="notch"))
-    assert np.max(np.abs(bp[tail])) == pytest.approx(q, rel=1e-6)
+    assert np.max(np.abs(bp[tail])) == pytest.approx(q, rel=1e-6, abs=0)
     assert np.max(np.abs(no[tail])) < 1e-6
 
 

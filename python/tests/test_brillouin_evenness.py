@@ -24,9 +24,9 @@ def test_matches_the_log_gamma() -> None:
         c, rem = divmod(sum(counts), len(counts))
         even = [c + 1] * rem + [c] * (len(counts) - rem)
         e = sf.brillouin_evenness(x)
-        assert e == pytest.approx(_ln_multinomial(counts) / _ln_multinomial(even), rel=1e-10)
+        assert e == pytest.approx(_ln_multinomial(counts) / _ln_multinomial(even), rel=1e-10, abs=0)
         assert 0 < e <= 1 + 1e-12
-    assert sf.brillouin_evenness([3.0, 0.0, 3.0, 3.0]) == pytest.approx(1.0, rel=1e-14)
+    assert sf.brillouin_evenness([3.0, 0.0, 3.0, 3.0]) == pytest.approx(1.0, rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize(

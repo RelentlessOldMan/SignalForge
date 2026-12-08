@@ -41,7 +41,7 @@ def test_the_two_sidebands_are_averaged() -> None:
     enbw = (a0**2 + (a1**2 + a2**2 + a3**2) / 2) / a0**2  # fs = n, so bins are 1 Hz
     r = sf.phase_noise_ssb(x, float(n), [float(k)])
     assert r.l_dbc_hz[0] == pytest.approx(10 * math.log10(b**2 / enbw / 2), abs=1e-9)
-    assert r.carrier_power == pytest.approx(1.0, rel=1e-12)
+    assert r.carrier_power == pytest.approx(1.0, rel=1e-12, abs=0)
 
 
 def test_small_phase_modulation_is_half_the_phase_spectrum() -> None:

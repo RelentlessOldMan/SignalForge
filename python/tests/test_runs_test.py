@@ -50,4 +50,4 @@ def test_values_far_below_the_largest_keep_their_side() -> None:
     t = 2.0**-80
     r = sf.runs_test([2.0**1000, -(2.0**1000), t, -t, t])
     assert r.runs == 5
-    assert r.z == pytest.approx(1.6 / math.sqrt(0.84), rel=1e-15)
+    assert r.z == pytest.approx(1.6 / math.sqrt(0.84), rel=1e-15, abs=0)

@@ -24,7 +24,7 @@ def test_quiet_noise_counts_for_little() -> None:
 def test_scale_changes_nothing() -> None:
     x = np.random.default_rng(42).standard_normal(300)
     assert sf.weighted_permutation_entropy(5 * x, 4) == pytest.approx(
-        sf.weighted_permutation_entropy(x, 4), rel=1e-12
+        sf.weighted_permutation_entropy(x, 4), rel=1e-12, abs=0
     )
 
 

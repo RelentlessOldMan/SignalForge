@@ -15,7 +15,7 @@ def test_takes_the_chance_hits_out_of_the_threat_score() -> None:
     chance = float(np.sum(t) * np.sum(d) / t.size)
     union = float(np.sum(np.maximum(t, d)))
     want = (tp - chance) / (union - chance)
-    assert sf.gilbert_skill_score(t, d) == pytest.approx(want, rel=1e-14)
+    assert sf.gilbert_skill_score(t, d) == pytest.approx(want, rel=1e-14, abs=0)
 
 
 def test_is_at_most_the_jaccard_index() -> None:

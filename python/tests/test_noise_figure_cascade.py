@@ -17,9 +17,9 @@ def test_noise_temperatures_add_through_the_gain() -> None:
     nf = [10 * math.log10(1 + t / 290) for t in te]
     r = sf.noise_figure_cascade(nf, g)
     want = te[0] + te[1] / 10**1.5 + te[2] / 10**2.3
-    assert r.noise_temperature == pytest.approx(want, rel=1e-12)
-    assert r.gain_db == pytest.approx(20.0, rel=1e-15)
-    assert r.contributions.sum() == pytest.approx(r.noise_factor, rel=1e-15)
+    assert r.noise_temperature == pytest.approx(want, rel=1e-12, abs=0)
+    assert r.gain_db == pytest.approx(20.0, rel=1e-15, abs=0)
+    assert r.contributions.sum() == pytest.approx(r.noise_factor, rel=1e-15, abs=0)
 
 
 def test_loss_in_front_adds_in_db_and_one_stage_is_itself() -> None:

@@ -19,4 +19,4 @@ def test_a_steady_tone_settles_to_its_mean_square() -> None:
 def test_one_time_constant_reaches_one_minus_one_over_e() -> None:
     fs, tau = 48000.0, 0.125
     y = sf.time_weighting(np.ones(int(tau * fs)), fs, tau)
-    assert y[-1] == pytest.approx(1 - np.exp(-1), rel=1e-12)
+    assert y[-1] == pytest.approx(1 - np.exp(-1), rel=1e-12, abs=0)

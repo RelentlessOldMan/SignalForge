@@ -108,7 +108,9 @@ def test_ber_theory_is_the_matched_filter_bound(
                 multipath_gains=gains,
             )
         )
-        assert r.ber_theory == pytest.approx(THEORY[mod](7.0 + 10 * math.log10(e_h)), rel=1e-12)
+        assert r.ber_theory == pytest.approx(
+            THEORY[mod](7.0 + 10 * math.log10(e_h)), rel=1e-12, abs=0
+        )
 
 
 def test_ber_theory_without_multipath_is_the_flat_theory() -> None:
@@ -136,7 +138,7 @@ def test_ber_between_the_bound_and_the_allowance(mod: str, eb: float) -> None:
     e_h = 1 + 0.13 + 0.01 + 2 * 0.3 * _rho(0.5, 0.35) - 2 * 0.1 * _rho(1.25, 0.35)
     e_h -= 2 * 0.3 * 0.1 * _rho(0.75, 0.35)
     low = THEORY[mod](eb + 10 * math.log10(e_h))
-    assert r.ber_theory == pytest.approx(low, rel=1e-12)
+    assert r.ber_theory == pytest.approx(low, rel=1e-12, abs=0)
     high = THEORY[mod](eb + 10 * math.log10(e_h) - ALLOWANCE_DB)
     n = r.bit_errors.compared
     sd = math.sqrt(high / n)

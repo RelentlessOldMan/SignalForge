@@ -15,7 +15,7 @@ def test_white_frequency_noise_falls_as_one_over_root_tau() -> None:
     a = sf.allan_deviation(y, 0.01, [1, 10, 100])
     assert np.allclose(a.taus, [0.01, 0.1, 1.0])
     for m, s in zip([1, 10, 100], a.deviations, strict=True):
-        assert s == pytest.approx(1e-9 / math.sqrt(m), rel=0.05)
+        assert s == pytest.approx(1e-9 / math.sqrt(m), rel=0.05, abs=0)
 
 
 def test_drift_gives_d_tau_over_root_two() -> None:

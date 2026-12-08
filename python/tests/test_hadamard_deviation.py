@@ -17,7 +17,7 @@ def test_drift_cancels_where_it_dominates_the_allan_deviation() -> None:
     a = sf.allan_deviation(y, 1.0, [100]).deviations[0]
     h = sf.hadamard_deviation(y, 1.0, [100]).deviations[0]
     assert a > 5e-9
-    assert h == pytest.approx(1e-9 / math.sqrt(100), rel=0.3)
+    assert h == pytest.approx(1e-9 / math.sqrt(100), rel=0.3, abs=0)
 
 
 def test_white_frequency_noise_matches_the_allan_variance() -> None:

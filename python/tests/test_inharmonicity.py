@@ -17,13 +17,13 @@ ORDERS = np.array([1, 2, 3, 4])
 def test_scaling_frequencies_and_fundamental_leaves_it_unchanged() -> None:
     a = sf.inharmonicity(TONES, HEIGHTS, 100.0, ORDERS)
     b = sf.inharmonicity(3.5 * TONES, HEIGHTS, 350.0, ORDERS)
-    assert b == pytest.approx(a, rel=1e-12)
+    assert b == pytest.approx(a, rel=1e-12, abs=0)
 
 
 def test_scaling_heights_leaves_it_unchanged() -> None:
     a = sf.inharmonicity(TONES, HEIGHTS, 100.0, ORDERS)
     b = sf.inharmonicity(TONES, 7.0 * HEIGHTS, 100.0, ORDERS)
-    assert b == pytest.approx(a, rel=1e-12)
+    assert b == pytest.approx(a, rel=1e-12, abs=0)
 
 
 def test_stiff_string_grows_with_stiffness() -> None:

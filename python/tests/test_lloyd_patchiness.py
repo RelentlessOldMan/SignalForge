@@ -14,7 +14,7 @@ def test_matches_the_definition() -> None:
         x = rng.integers(0, 9, 15).astype(float)
         x[0] = 1.0
         got = sf.lloyd_patchiness(x)
-        assert got == pytest.approx(sf.lloyd_mean_crowding(x) / float(np.mean(x)), rel=1e-13)
+        assert got == pytest.approx(sf.lloyd_mean_crowding(x) / float(np.mean(x)), rel=1e-13, abs=0)
         assert sf.lloyd_patchiness(x[::-1]) == pytest.approx(got, rel=1e-14, abs=1e-14)
         assert got >= 0.0
 

@@ -21,7 +21,7 @@ def test_tone_error_power_is_the_jitter_formula(f: float, rms: float) -> None:
     # E|e^{jag} - 1|^2 = 2(1 - e^{-a^2/2}), a = 2 pi f rms: the Gaussian characteristic function
     a = 2 * math.pi * f * rms
     want = 2 * (1 - math.exp(-a * a / 2))
-    assert got == pytest.approx(want, rel=0.05)
+    assert got == pytest.approx(want, rel=0.05, abs=0)
 
 
 def test_the_offsets_are_white_with_the_given_spread() -> None:
@@ -30,7 +30,7 @@ def test_the_offsets_are_white_with_the_given_spread() -> None:
     x = np.exp(2j * math.pi * f * np.arange(n))
     d = np.angle(sf.clock_jitter(x, rms, seed=4) / x)[16:-16] / (2 * math.pi * f)
     assert abs(d.mean()) < 4 * rms / math.sqrt(d.size)
-    assert d.std() == pytest.approx(rms, rel=0.03)
+    assert d.std() == pytest.approx(rms, rel=0.03, abs=0)
     assert abs(np.corrcoef(d[:-1], d[1:])[0, 1]) < 0.03
 
 

@@ -12,7 +12,7 @@ def test_group_powers_add_up_to_the_spectrum() -> None:
     m = measurements.tone_metrics(x, 256.0)
     d = spectral.welch_psd(x, 256.0, window="blackman_harris")
     total = m.signal_power + m.harmonic_power + m.noise_power + m.dc_power
-    assert total == pytest.approx(float(np.sum(d.psd)) * d.bin_width, rel=1e-12)
+    assert total == pytest.approx(float(np.sum(d.psd)) * d.bin_width, rel=1e-12, abs=0)
 
 
 def test_an_off_bin_tone_reads_its_power_and_frequency() -> None:
@@ -20,7 +20,7 @@ def test_an_off_bin_tone_reads_its_power_and_frequency() -> None:
     f = 100.3 * fs / n
     x = waveforms.tone(fs, n, f, amplitude=0.5, complex=False)
     m = measurements.tone_metrics(x, fs)
-    assert m.signal_power == pytest.approx(0.125, rel=1e-6)
+    assert m.signal_power == pytest.approx(0.125, rel=1e-6, abs=0)
     assert m.fundamental_frequency == pytest.approx(f, abs=0.01 * fs / n)
 
 

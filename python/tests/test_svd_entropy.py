@@ -24,7 +24,7 @@ def test_noise_is_close_to_one() -> None:
 
 def test_scale_changes_nothing() -> None:
     x = np.random.default_rng(40).standard_normal(300)
-    assert sf.svd_entropy(-3 * x, 4) == pytest.approx(sf.svd_entropy(x, 4), rel=1e-12)
+    assert sf.svd_entropy(-3 * x, 4) == pytest.approx(sf.svd_entropy(x, 4), rel=1e-12, abs=0)
 
 
 def test_rejects_zeros() -> None:

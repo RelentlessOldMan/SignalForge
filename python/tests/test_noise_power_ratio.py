@@ -53,7 +53,7 @@ def test_a_cubic_fills_the_notch_as_its_expansion_says(a3: float) -> None:
     loaded = [k for k in range(LO, HI + 1) if k not in inside]
     want = 10 * math.log10(np.mean(p[loaded]) / np.mean(p[list(inside)]))
     assert r.npr_db == pytest.approx(want, abs=1e-8)
-    assert r.loaded_density == pytest.approx(np.mean(p[loaded]), rel=1e-12)
+    assert r.loaded_density == pytest.approx(np.mean(p[loaded]), rel=1e-12, abs=0)
 
 
 def test_a_linear_load_leaves_the_notch_empty() -> None:
@@ -61,7 +61,7 @@ def test_a_linear_load_leaves_the_notch_empty() -> None:
     d = sf.welch_psd(x, N, window="rectangular")
     r = sf.noise_power_ratio(d.frequencies, d.psd, (99.5, 300.5), (194.5, 205.5), span=(0, N / 2))
     assert r.npr_db > 200  # rounding only
-    assert r.loaded_density == pytest.approx(0.5, rel=1e-12)  # each cosine's 1/2 over 1 Hz
+    assert r.loaded_density == pytest.approx(0.5, rel=1e-12, abs=0)  # each cosine's 1/2 over 1 Hz
 
 
 def test_npr_falls_2_db_per_db_of_drive() -> None:

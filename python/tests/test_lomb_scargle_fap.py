@@ -34,7 +34,7 @@ def test_many_frequencies_is_monotone_and_bounded() -> None:
 def test_tiny_single_probability_keeps_precision() -> None:
     p1 = 0.5**80
     assert sf.lomb_scargle_false_alarm(0.75, 83, num_frequencies=1000) == pytest.approx(
-        1000 * p1, rel=1e-12
+        1000 * p1, rel=1e-12, abs=0
     )
 
 

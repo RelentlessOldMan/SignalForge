@@ -17,7 +17,7 @@ def test_matches_the_definition_and_its_special_cases() -> None:
     p = x / np.sum(x)
     for q in [0.2, 0.7, 0.99, 1.01, 1.3, 2.0, 4.0]:
         want = float(np.sum(p**q)) ** (1.0 / (1.0 - q))
-        assert sf.hill_number(x, q) == pytest.approx(want, rel=1e-9)
+        assert sf.hill_number(x, q) == pytest.approx(want, rel=1e-9, abs=0)
     assert sf.hill_number(x, 0.0) == 12.0
     assert sf.hill_number(x, 1.0) == pytest.approx(math.exp(-float(np.sum(p * np.log(p)))))
     assert sf.hill_number(x, 2.0) == pytest.approx(1.0 / float(np.sum(p * p)))
@@ -27,12 +27,12 @@ def test_is_continuous_at_order_one() -> None:
     x = [2.0, 0.5, 3.25, 1.0]
     h = sf.hill_number(x, 1.0)
     for q in [1.0 - 1e-9, 1.0 + 1e-9]:
-        assert sf.hill_number(x, q) == pytest.approx(h, rel=1e-8)
+        assert sf.hill_number(x, q) == pytest.approx(h, rel=1e-8, abs=0)
 
 
 def test_large_orders_tend_to_the_largest_share() -> None:
     x = [1.0, 2.0, 5.0, 2.0]
-    assert sf.hill_number(x, 1e5) == pytest.approx(2.0, rel=1e-4)
+    assert sf.hill_number(x, 1e5) == pytest.approx(2.0, rel=1e-4, abs=0)
     assert math.isfinite(sf.hill_number(x, 1e300))
 
 

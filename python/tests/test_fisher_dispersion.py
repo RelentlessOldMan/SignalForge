@@ -24,7 +24,7 @@ def test_matches_the_definition() -> None:
 
 def test_poisson_counts_are_near_n_minus_one() -> None:
     x = np.random.default_rng(1).poisson(4.0, 20000).astype(float)
-    assert sf.fisher_dispersion(x) == pytest.approx(19999.0, rel=0.05)
+    assert sf.fisher_dispersion(x) == pytest.approx(19999.0, rel=0.05, abs=0)
 
 
 def test_special_cases() -> None:

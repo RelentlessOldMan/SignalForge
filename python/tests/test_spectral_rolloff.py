@@ -21,7 +21,7 @@ def test_scaling_changes_nothing() -> None:
     p = np.array([0.0, 1.0, 3.0, 2.0, 5.0, 0.5, 0.0, 4.0, 1.0, 0.0])
     want = sf.spectral_rolloff(F, p, 0.7)
     for k in (1e-9, 3.0, 1e9):
-        assert sf.spectral_rolloff(F, k * p, 0.7) == pytest.approx(want, rel=1e-12)
+        assert sf.spectral_rolloff(F, k * p, 0.7) == pytest.approx(want, rel=1e-12, abs=0)
 
 
 def test_rolloff_rises_with_the_fraction() -> None:

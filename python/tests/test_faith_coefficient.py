@@ -15,7 +15,7 @@ def test_is_the_mean_of_russell_rao_and_simple_matching() -> None:
         d = (rng.random(25) < 0.6).astype(float)
         v = sf.faith_coefficient(t, d)
         want = (np.mean(t * d) + sf.simple_matching_coefficient(t, d)) / 2
-        assert v == pytest.approx(want, rel=1e-15)
+        assert v == pytest.approx(want, rel=1e-15, abs=0)
         assert v == sf.faith_coefficient(d, t)
 
 

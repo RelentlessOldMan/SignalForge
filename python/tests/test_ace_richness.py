@@ -21,9 +21,9 @@ def test_matches_the_frequency_counts() -> None:
         g = max(s_rare / c * p / (n_rare * (n_rare - 1)) - 1, 0.0)
         expected = np.count_nonzero(x > 10) + s_rare / c + f[1] / c * g
         s = sf.ace_richness(x)
-        assert s == pytest.approx(expected, rel=1e-13)
+        assert s == pytest.approx(expected, rel=1e-13, abs=0)
         assert s >= np.count_nonzero(x) - 1e-12
-        assert sf.ace_richness(rng.permutation(x)) == pytest.approx(s, rel=1e-13)
+        assert sf.ace_richness(rng.permutation(x)) == pytest.approx(s, rel=1e-13, abs=0)
     assert sf.ace_richness([12.0, 40.0, 0.0]) == 2.0
 
 

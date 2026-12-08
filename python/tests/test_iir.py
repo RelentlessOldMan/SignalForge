@@ -53,7 +53,9 @@ def test_butterworth_magnitude_has_the_closed_form(design: Any, order: int, cuto
         expected = 1 / (1 + r ** (2 * order))
     got = np.abs(sos_response(sos, f, 48000.0)) ** 2
     assert np.allclose(got, expected, rtol=1e-9, atol=1e-12)
-    assert abs(sos_response(sos, [cutoff * 48000], 48000.0)[0]) ** 2 == pytest.approx(0.5, rel=1e-9)
+    assert abs(sos_response(sos, [cutoff * 48000], 48000.0)[0]) ** 2 == pytest.approx(
+        0.5, rel=1e-9, abs=0
+    )
 
 
 @pytest.mark.parametrize("design", DESIGNS)
@@ -185,7 +187,7 @@ def test_butterworth_band_magnitude_has_the_closed_form(
     got = np.abs(sos_response(sos, f, 1000.0)) ** 2
     assert np.allclose(got, expected, rtol=1e-9, atol=1e-11)
     edges = np.abs(sos_response(sos, [band[0] * 1000, band[1] * 1000], 1000.0)) ** 2
-    assert edges == pytest.approx([0.5, 0.5], rel=1e-9)
+    assert edges == pytest.approx([0.5, 0.5], rel=1e-9, abs=0)
 
 
 def test_butterworth_bandpass_passes_its_center_and_bandstop_nulls_it() -> None:
@@ -288,9 +290,9 @@ def test_chebyshev1_magnitude_has_the_closed_form(
     got = np.abs(sos_response(sos, f, 1000.0)) ** 2
     assert np.allclose(got, expected, rtol=1e-9, atol=1e-11)
     edge = abs(sos_response(sos, [cutoff * 1000], 1000.0)[0]) ** 2
-    assert edge == pytest.approx(1 / (1 + eps2), rel=1e-9)
+    assert edge == pytest.approx(1 / (1 + eps2), rel=1e-9, abs=0)
     end = abs(sos_response(sos, [500.0 if high else 0.0], 1000.0)[0])
-    assert end == pytest.approx(1.0 if order % 2 else 10 ** (-ripple / 20), rel=1e-12)
+    assert end == pytest.approx(1.0 if order % 2 else 10 ** (-ripple / 20), rel=1e-12, abs=0)
 
 
 @pytest.mark.parametrize("design", [chebyshev1_lowpass, chebyshev1_highpass])
@@ -339,9 +341,9 @@ def test_chebyshev2_magnitude_has_the_closed_form(
     stop = got[f > cutoff * 1000] if not high else got[f < cutoff * 1000]
     assert np.all(stop <= 10 ** (-atten / 10) * (1 + 1e-9) + 1e-15)
     edge = abs(sos_response(sos, [cutoff * 1000], 1000.0)[0]) ** 2
-    assert edge == pytest.approx(10 ** (-atten / 10), rel=1e-9)
+    assert edge == pytest.approx(10 ** (-atten / 10), rel=1e-9, abs=0)
     end = abs(sos_response(sos, [500.0 if high else 0.0], 1000.0)[0])
-    assert end == pytest.approx(1.0, rel=1e-12)
+    assert end == pytest.approx(1.0, rel=1e-12, abs=0)
 
 
 def test_chebyshev2_order_1_has_its_zero_at_the_far_end() -> None:
@@ -395,14 +397,14 @@ def test_designs_that_round_onto_the_unit_circle_are_rejected(make: Any) -> None
 
 def test_designs_near_the_limit_are_still_stable() -> None:
     for sos in (butterworth_lowpass(4, 1e-6, 1.0), chebyshev2_lowpass(4, 40.0, 1e-6, 1.0)):
-        assert abs(sos_response(sos, [0.0], 1.0)[0]) == pytest.approx(1.0, rel=1e-9)
+        assert abs(sos_response(sos, [0.0], 1.0)[0]) == pytest.approx(1.0, rel=1e-9, abs=0)
 
 
 def test_tiny_db_values_keep_their_digits() -> None:
     ripple = 1e-9
     sos = chebyshev1_lowpass(3, ripple, 100.0, 1000.0)
     edge = abs(sos_response(sos, [100.0], 1000.0)[0]) ** 2
-    assert 1 - edge == pytest.approx(math.expm1(ripple * math.log(10) / 10), rel=1e-5)
+    assert 1 - edge == pytest.approx(math.expm1(ripple * math.log(10) / 10), rel=1e-5, abs=0)
     sos2 = chebyshev2_lowpass(3, 1e-9, 100.0, 1000.0)
     assert all(abs(r[5]) < 1 and abs(r[4]) < 1 + r[5] for r in sos2)
 
@@ -450,7 +452,7 @@ def test_chebyshev_band_magnitude_has_the_closed_form(
     got = np.abs(sos_response(sos, f, 1000.0)) ** 2
     assert np.allclose(got, expected, rtol=1e-8, atol=1e-10)
     edges = np.abs(sos_response(sos, [band[0] * 1000, band[1] * 1000], 1000.0)) ** 2
-    assert edges == pytest.approx([1 / (1 + ratio)] * 2, rel=1e-8)
+    assert edges == pytest.approx([1 / (1 + ratio)] * 2, rel=1e-8, abs=0)
 
 
 def test_chebyshev_band_reference_gains() -> None:
@@ -460,12 +462,16 @@ def test_chebyshev_band_reference_gains() -> None:
     for order, want in [(3, 1.0), (4, 10 ** (-1 / 20))]:  # even type I: the ripple's low point
         bp = chebyshev1_bandpass(order, 1.0, 100.0, 200.0, 1000.0)
         bs = chebyshev1_bandstop(order, 1.0, 100.0, 200.0, 1000.0)
-        assert abs(sos_response(bp, [center], 1000.0)[0]) == pytest.approx(want, rel=1e-9)
-        assert np.abs(sos_response(bs, [0.0, 500.0], 1000.0)) == pytest.approx([want] * 2, rel=1e-9)
+        assert abs(sos_response(bp, [center], 1000.0)[0]) == pytest.approx(want, rel=1e-9, abs=0)
+        assert np.abs(sos_response(bs, [0.0, 500.0], 1000.0)) == pytest.approx(
+            [want] * 2, rel=1e-9, abs=0
+        )
     bp2 = chebyshev2_bandpass(4, 40.0, 100.0, 200.0, 1000.0)
     bs2 = chebyshev2_bandstop(4, 40.0, 100.0, 200.0, 1000.0)
-    assert abs(sos_response(bp2, [center], 1000.0)[0]) == pytest.approx(1.0, rel=1e-9)
-    assert np.abs(sos_response(bs2, [0.0, 500.0], 1000.0)) == pytest.approx([1.0, 1.0], rel=1e-9)
+    assert abs(sos_response(bp2, [center], 1000.0)[0]) == pytest.approx(1.0, rel=1e-9, abs=0)
+    assert np.abs(sos_response(bs2, [0.0, 500.0], 1000.0)) == pytest.approx(
+        [1.0, 1.0], rel=1e-9, abs=0
+    )
 
 
 @pytest.mark.parametrize("design", list(_BAND_CHEBYSHEVS.values()))
@@ -509,16 +515,16 @@ def test_elliptic_is_equiripple_in_both_bands(
     assert np.all(h2[passband] <= 1 + 1e-12) and np.all(h2[passband] >= pass_lo * (1 - 1e-12))
     assert h2[passband].max() == pytest.approx(1.0, abs=1e-6)
     edge = np.abs(sos_response(sos, [cutoff], 1.0)[0]) ** 2
-    assert edge == pytest.approx(pass_lo, rel=1e-10)
+    assert edge == pytest.approx(pass_lo, rel=1e-10, abs=0)
     # Stop band: from the first frequency (moving away from the pass band) at the stop level on.
     order_f = np.argsort(-f) if high else np.argsort(f)
     below = np.flatnonzero(h2[order_f] <= stop_hi * (1 + 1e-9))
     stop = order_f[below[0] :]
     assert np.all(h2[stop] <= stop_hi * (1 + 1e-6))
     if order > 1:
-        assert h2[stop].max() == pytest.approx(stop_hi, rel=1e-3)
+        assert h2[stop].max() == pytest.approx(stop_hi, rel=1e-3, abs=0)
     ref = np.abs(sos_response(sos, [0.5 if high else 0.0], 1.0)[0])
-    assert ref == pytest.approx(1.0 if order % 2 else 10 ** (-ripple / 20), rel=1e-12)
+    assert ref == pytest.approx(1.0 if order % 2 else 10 ** (-ripple / 20), rel=1e-12, abs=0)
 
 
 def test_elliptic_order_1_is_chebyshev1() -> None:
@@ -576,7 +582,7 @@ def test_elliptic_band_is_the_lowpass_through_the_band_map(
     got = np.abs(sos_response(sos, f * 1000, 1000.0)) ** 2
     assert np.allclose(got, want, rtol=1e-8, atol=1e-12)
     edges = np.abs(sos_response(sos, [band[0] * 1000, band[1] * 1000], 1000.0)) ** 2
-    assert edges == pytest.approx([10 ** (-ripple / 10)] * 2, rel=1e-8)
+    assert edges == pytest.approx([10 ** (-ripple / 10)] * 2, rel=1e-8, abs=0)
 
 
 def test_elliptic_band_reference_gains() -> None:
@@ -586,8 +592,10 @@ def test_elliptic_band_reference_gains() -> None:
     for order, want in [(3, 1.0), (4, 10 ** (-1 / 20))]:  # even: the ripple's low point
         bp = elliptic_bandpass(order, 1.0, 50.0, 100.0, 200.0, 1000.0)
         bs = elliptic_bandstop(order, 1.0, 50.0, 100.0, 200.0, 1000.0)
-        assert abs(sos_response(bp, [center], 1000.0)[0]) == pytest.approx(want, rel=1e-9)
-        assert np.abs(sos_response(bs, [0.0, 500.0], 1000.0)) == pytest.approx([want] * 2, rel=1e-9)
+        assert abs(sos_response(bp, [center], 1000.0)[0]) == pytest.approx(want, rel=1e-9, abs=0)
+        assert np.abs(sos_response(bs, [0.0, 500.0], 1000.0)) == pytest.approx(
+            [want] * 2, rel=1e-9, abs=0
+        )
         # The band-stop's center is the prototype's infinity: a zero (odd) or the stop level.
         null = abs(sos_response(bs, [center], 1000.0)[0])
         assert null == pytest.approx(0.0 if order % 2 else 10 ** (-50 / 20), abs=1e-12)
@@ -698,7 +706,7 @@ def test_bessel_order_2_delay_at_dc() -> None:
     k = math.tan(math.pi * 0.02)
     w0 = math.sqrt(3 * (math.sqrt(5) - 1) / 2)
     gd = _group_delay(bessel_lowpass(2, 0.02, 1.0), np.array([1e-5]))
-    assert gd[0] == pytest.approx(w0 / (2 * k), rel=1e-6)
+    assert gd[0] == pytest.approx(w0 / (2 * k), rel=1e-6, abs=0)
 
 
 @pytest.mark.parametrize("design", [bessel_lowpass, bessel_highpass])

@@ -12,7 +12,7 @@ def test_matches_the_bhattacharyya_coefficient_form() -> None:
     rng = np.random.default_rng(154)
     p, q = rng.uniform(0.0, 1.0, 20), rng.uniform(0.0, 1.0, 20)
     bc = np.sum(np.sqrt(p / p.sum() * q / q.sum()))
-    assert sf.hellinger_distance(p, q) == pytest.approx(np.sqrt(1 - bc), rel=1e-10)
+    assert sf.hellinger_distance(p, q) == pytest.approx(np.sqrt(1 - bc), rel=1e-10, abs=0)
 
 
 def test_is_symmetric_and_bounded() -> None:

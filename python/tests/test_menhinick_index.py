@@ -17,8 +17,8 @@ def test_matches_the_count_and_total() -> None:
         x[0] += 1.0
         d = sf.menhinick_index(x)
         want = np.count_nonzero(x) / math.sqrt(float(np.sum(x)))
-        assert d == pytest.approx(want, rel=1e-14)
-        assert sf.menhinick_index(4.0 * x) == pytest.approx(d / 2, rel=1e-14)
+        assert d == pytest.approx(want, rel=1e-14, abs=0)
+        assert sf.menhinick_index(4.0 * x) == pytest.approx(d / 2, rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize("bad", [[], [1.0, -1.0], [0.0, 0.0], [1.0, np.inf], [[1.0, 2.0]]])

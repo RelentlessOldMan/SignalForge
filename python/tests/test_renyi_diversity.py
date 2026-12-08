@@ -24,7 +24,7 @@ def test_is_continuous_at_order_one() -> None:
     x = [2.0, 0.5, 3.25, 1.0]
     h = sf.renyi_diversity(x, 1.0)
     for q in [1.0 - 1e-9, 1.0 + 1e-9]:
-        assert sf.renyi_diversity(x, q) == pytest.approx(h, rel=1e-8)
+        assert sf.renyi_diversity(x, q) == pytest.approx(h, rel=1e-8, abs=0)
     assert sf.renyi_diversity([0.0, 5.0], 3.0) == 0.0
 
 

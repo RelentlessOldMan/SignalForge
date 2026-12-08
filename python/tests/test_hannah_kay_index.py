@@ -20,12 +20,14 @@ def test_matches_the_power_sums_and_herfindahl() -> None:
                 want = float(np.exp(-np.sum(sh * np.log(sh))))
             else:
                 want = float(np.sum(sh**alpha) ** (1 / (1 - alpha)))
-            assert h == pytest.approx(want, rel=1e-12)
+            assert h == pytest.approx(want, rel=1e-12, abs=0)
             assert 1 - 1e-12 <= h <= prev
             prev = h + 1e-12
-        assert sf.hannah_kay_index(x, 2.0) == pytest.approx(1 / sf.herfindahl_index(x), rel=1e-12)
+        assert sf.hannah_kay_index(x, 2.0) == pytest.approx(
+            1 / sf.herfindahl_index(x), rel=1e-12, abs=0
+        )
         near = sf.hannah_kay_index(x, 1.0 + 1e-7)
-        assert near == pytest.approx(sf.hannah_kay_index(x, 1.0), rel=1e-5)
+        assert near == pytest.approx(sf.hannah_kay_index(x, 1.0), rel=1e-5, abs=0)
 
 
 @pytest.mark.parametrize(

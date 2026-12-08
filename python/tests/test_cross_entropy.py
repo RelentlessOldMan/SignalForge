@@ -14,7 +14,7 @@ def test_is_the_entropy_plus_the_kl_divergence() -> None:
     pn = p / p.sum()
     entropy = -np.sum(pn * np.log(pn))
     expected = entropy + sf.kl_divergence(p, q)
-    assert sf.cross_entropy(p, q) == pytest.approx(expected, rel=1e-12)
+    assert sf.cross_entropy(p, q) == pytest.approx(expected, rel=1e-12, abs=0)
 
 
 def test_is_least_when_q_is_p() -> None:

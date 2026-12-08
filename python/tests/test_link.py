@@ -153,8 +153,8 @@ def test_qpsk_llrs_through_the_receive_chain() -> None:
     n0 = 10 ** (-es_n0_db / 10)
     llr = qpsk_demap_llr(sampled, n0) * (1 - 2.0 * bits)
     # 200 000 LLRs: the standard errors are about 0.2 % and 0.3 %; the filter adds a little ISI
-    assert llr.mean() == pytest.approx(2 / n0, rel=0.015)
-    assert llr.var() == pytest.approx(4 / n0, rel=0.02)
+    assert llr.mean() == pytest.approx(2 / n0, rel=0.015, abs=0)
+    assert llr.var() == pytest.approx(4 / n0, rel=0.02, abs=0)
 
 
 def test_qpsk_ber_theory_limits() -> None:

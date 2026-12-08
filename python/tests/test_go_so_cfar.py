@@ -29,8 +29,8 @@ def test_smallest_of_with_pfa_one_half() -> None:
 def test_two_cells_a_side_by_hand() -> None:
     # p = q = 2: greatest-of 2 (4/(2+a)^2 - 4/(4+a)^2 - 16/(4+a)^3) = 5/144 at a = 4, and
     # smallest-of 2 (4/(4+a)^2 + 16/(4+a)^3) = 3/16 at a = 4
-    assert sf.go_cfar([1.0] * 9, 0, 2, 5 / 144).thresholds[4] == pytest.approx(4, rel=1e-14)
-    assert sf.so_cfar([1.0] * 9, 0, 2, 3 / 16).thresholds[4] == pytest.approx(4, rel=1e-14)
+    assert sf.go_cfar([1.0] * 9, 0, 2, 5 / 144).thresholds[4] == pytest.approx(4, rel=1e-14, abs=0)
+    assert sf.so_cfar([1.0] * 9, 0, 2, 3 / 16).thresholds[4] == pytest.approx(4, rel=1e-14, abs=0)
 
 
 def _probabilities(p: int, q: int, a: float) -> tuple[float, float]:
@@ -57,9 +57,9 @@ def test_multiplier_gives_pfa_at_every_cell(
     for n, alpha in enumerate(r.thresholds):
         p, q = min(max(n - 1, 0), train), min(max(9 - n, 0), train)
         if p == 0 or q == 0:
-            assert alpha == pytest.approx((p + q) * (pfa ** (-1 / (p + q)) - 1), rel=1e-14)
+            assert alpha == pytest.approx((p + q) * (pfa ** (-1 / (p + q)) - 1), rel=1e-14, abs=0)
         else:
-            assert _probabilities(p, q, alpha)[index] == pytest.approx(pfa, rel=1e-12)
+            assert _probabilities(p, q, alpha)[index] == pytest.approx(pfa, rel=1e-12, abs=0)
 
 
 @pytest.mark.parametrize("op", [sf.go_cfar, sf.so_cfar])

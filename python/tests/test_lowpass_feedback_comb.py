@@ -12,8 +12,8 @@ def test_the_peaks_at_dc_and_nyquist_follow_the_loop_gain() -> None:
     x = np.zeros(4096)
     x[0] = 1.0
     s = np.abs(np.fft.rfft(sf.lowpass_feedback_comb(x, 8, 0.5, 0.5)))
-    assert s[0] == pytest.approx(1 / (1 - 0.5), rel=1e-9)
-    assert s[-1] == pytest.approx(1 / (1 - 0.5 * 0.5 / 1.5), rel=1e-9)
+    assert s[0] == pytest.approx(1 / (1 - 0.5), rel=1e-9, abs=0)
+    assert s[-1] == pytest.approx(1 / (1 - 0.5 * 0.5 / 1.5), rel=1e-9, abs=0)
 
 
 def test_no_damping_is_the_feedback_comb() -> None:

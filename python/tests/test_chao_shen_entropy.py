@@ -28,7 +28,7 @@ def test_matches_the_estimate() -> None:
 def test_no_singletons_in_a_large_sample_is_near_the_plug_in() -> None:
     x = np.array([1000.0, 2000.0, 3000.0, 4000.0])
     p = x / np.sum(x)
-    assert sf.chao_shen_entropy(x) == pytest.approx(float(-np.sum(p * np.log(p))), rel=1e-14)
+    assert sf.chao_shen_entropy(x) == pytest.approx(float(-np.sum(p * np.log(p))), rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize("bad", [[], [0.0, 0.0], [1.0, -1.0], [1.5, 2.0], [1e7, 1.0], [np.nan]])

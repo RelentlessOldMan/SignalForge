@@ -15,7 +15,7 @@ def test_is_the_mean_precision_at_each_positive_without_ties() -> None:
     ranked = truth[np.argsort(-score)]
     hits = np.cumsum(ranked)
     expected = np.mean((hits / np.arange(1, ranked.size + 1))[ranked == 1])
-    assert sf.average_precision(truth, score) == pytest.approx(expected, rel=1e-13)
+    assert sf.average_precision(truth, score) == pytest.approx(expected, rel=1e-13, abs=0)
 
 
 def test_does_not_depend_on_the_order_of_ties() -> None:

@@ -21,7 +21,7 @@ def test_is_the_jaccard_index_without_shared_zeros() -> None:
     t = np.array([1.0, 1.0, 0.0, 1.0, 0.0, 1.0])
     d = np.array([1.0, 0.0, 1.0, 1.0, 1.0, 0.0])
     assert sf.baroni_urbani_buser_coefficient(t, d) == pytest.approx(
-        sf.jaccard_index(t, d), rel=1e-15
+        sf.jaccard_index(t, d), rel=1e-15, abs=0
     )
 
 

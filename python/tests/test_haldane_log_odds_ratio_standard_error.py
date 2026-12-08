@@ -19,8 +19,10 @@ def test_is_woolf_on_the_corrected_cells_and_ignores_complementing() -> None:
         fp, tn = np.sum((1 - t) * d) + 0.5, np.sum((1 - t) * (1 - d)) + 0.5
         v = sf.haldane_log_odds_ratio_standard_error(t, d)
         want = math.sqrt(float(1 / tp + 1 / fn + 1 / fp + 1 / tn))
-        assert v == pytest.approx(want, rel=1e-14)
-        assert sf.haldane_log_odds_ratio_standard_error(t, 1 - d) == pytest.approx(v, rel=1e-15)
+        assert v == pytest.approx(want, rel=1e-14, abs=0)
+        assert sf.haldane_log_odds_ratio_standard_error(t, 1 - d) == pytest.approx(
+            v, rel=1e-15, abs=0
+        )
 
 
 def test_rejects_records_of_different_lengths() -> None:

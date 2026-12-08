@@ -16,7 +16,7 @@ def test_solves_the_log_series() -> None:
         total = float(np.sum(x))
         k = np.count_nonzero(x)
         a = sf.fisher_alpha(x)
-        assert a * np.log1p(total / a) == pytest.approx(k, rel=1e-12)
+        assert a * np.log1p(total / a) == pytest.approx(k, rel=1e-12, abs=0)
         assert sf.fisher_alpha(rng.permutation(x)) == a
     assert sf.fisher_alpha([3.0, 1.0]) == sf.fisher_alpha([2.0, 0.0, 2.0])
 

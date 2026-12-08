@@ -23,15 +23,15 @@ def test_measures_a_simulated_device(te: float, tc: float, enr_db: float) -> Non
     )
     assert r.noise_temperature == pytest.approx(te, abs=1e-9 * th)
     assert r.noise_factor == pytest.approx(1 + te / 290, rel=1e-12, abs=1e-12)
-    assert r.y_factor == pytest.approx((th + te) / (tc + te), rel=1e-14)
+    assert r.y_factor == pytest.approx((th + te) / (tc + te), rel=1e-14, abs=0)
 
 
 def test_textbook_and_reduced_form() -> None:
     r = sf.noise_figure_y_factor(10.0, 1.0, 15.0)
-    assert r.noise_figure_db == pytest.approx(15 - 10 * math.log10(9), rel=1e-14)
+    assert r.noise_figure_db == pytest.approx(15 - 10 * math.log10(9), rel=1e-14, abs=0)
     for y in (1.5, 4.0, 30.0):
         assert sf.noise_figure_y_factor(y, 1.0, 12.0).noise_factor == pytest.approx(
-            10**1.2 / (y - 1), rel=1e-14
+            10**1.2 / (y - 1), rel=1e-14, abs=0
         )
     assert sf.noise_figure_y_factor(12.0, 1.0, 10.0).noise_figure_db < 0
 

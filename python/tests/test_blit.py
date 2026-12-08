@@ -15,7 +15,7 @@ def test_every_harmonic_below_nyquist_at_two_a_over_m() -> None:
     lines = np.zeros(4001, dtype=bool)
     lines[300:4000:300] = True
     assert np.allclose(2 * s[lines], 2 * 0.9 / 27, rtol=1e-9)
-    assert s[0] == pytest.approx(0.9 / 27, rel=1e-9)
+    assert s[0] == pytest.approx(0.9 / 27, rel=1e-9, abs=0)
     lines[0] = True
     assert np.max(s[~lines]) < 1e-12
 

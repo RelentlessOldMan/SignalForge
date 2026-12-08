@@ -85,7 +85,7 @@ def test_locks_to_a_fractional_offset_in_noise() -> None:
     got = sf.qpsk_demap_hard(r.symbols[400:nsym])
     ber = sf.bit_errors(bits[800 : 2 * nsym], got).rate
     # 11 200 bits, about 420 errors: 3 sigma is about 15 %; the loop's jitter costs a little
-    assert ber == pytest.approx(sf.qpsk_ber_theory(2.0), rel=0.2)
+    assert ber == pytest.approx(sf.qpsk_ber_theory(2.0), rel=0.2, abs=0)
 
 
 def test_drift_lag_follows_the_linear_model() -> None:
@@ -97,7 +97,7 @@ def test_drift_lag_follows_the_linear_model() -> None:
     truth = first + SPS * (1 + drift) * np.arange(nsym)
     proportional = sf.gardner_timing(y, SPS, kp, 0.0, start=first)
     lag = (proportional.positions[: nsym - 10] - truth[: nsym - 10])[300:].mean()
-    assert lag == pytest.approx(-SPS * drift / (kp * kd), rel=0.25)
+    assert lag == pytest.approx(-SPS * drift / (kp * kd), rel=0.25, abs=0)
     tracked = sf.gardner_timing(y, SPS, kp, ki, start=first)
     assert abs((tracked.positions[: nsym - 10] - truth[: nsym - 10])[300:].mean()) < 0.01
 
@@ -106,9 +106,11 @@ def test_pi_loop_gains_by_hand() -> None:
     kp, ki = sf.pi_loop_gains(0.01, 1 / math.sqrt(2), 1.0)
     theta = 0.01 / (1 / math.sqrt(2) + math.sqrt(2) / 4)
     d = 1 + math.sqrt(2) * theta + theta**2
-    assert kp == pytest.approx(2 * math.sqrt(2) * theta / d, rel=1e-14)
-    assert ki == pytest.approx(4 * theta**2 / d, rel=1e-14)
-    assert sf.pi_loop_gains(0.01, 1 / math.sqrt(2), 2.0)[0] == pytest.approx(kp / 2, rel=1e-15)
+    assert kp == pytest.approx(2 * math.sqrt(2) * theta / d, rel=1e-14, abs=0)
+    assert ki == pytest.approx(4 * theta**2 / d, rel=1e-14, abs=0)
+    assert sf.pi_loop_gains(0.01, 1 / math.sqrt(2), 2.0)[0] == pytest.approx(
+        kp / 2, rel=1e-15, abs=0
+    )
 
 
 @pytest.mark.parametrize(

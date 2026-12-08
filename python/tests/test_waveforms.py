@@ -87,7 +87,7 @@ def test_newman_phases_lower_the_crest_factor() -> None:
         x = waveforms.multitone(1024.0, 1024, f, phases=phases)
         return float(np.max(np.abs(x)) / np.sqrt(np.mean(np.abs(x) ** 2)))
 
-    assert crest(None) == pytest.approx(np.sqrt(k), rel=1e-12)  # all peak together at n = 0
+    assert crest(None) == pytest.approx(np.sqrt(k), rel=1e-12, abs=0)  # all peak together at n = 0
     assert crest(waveforms.newman_phases(k)) < 0.4 * crest(None)
 
 

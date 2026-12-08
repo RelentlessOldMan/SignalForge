@@ -41,7 +41,7 @@ def test_a_lone_weighted_sample_gives_its_value() -> None:
     # after the first fit the bisquare zeroes samples 0, 1 and 2, and sample 4 is at the tricube's
     # edge, so only sample 3 weighs in the first window and the fit there is its value
     x = [39.0, -57.0, 2.0, -3.0, -3.0, -3.0, -1.0, -1.0]
-    assert sf.lowess(x, 5, iterations=1)[0] == pytest.approx(-3.0, rel=1e-15)
+    assert sf.lowess(x, 5, iterations=1)[0] == pytest.approx(-3.0, rel=1e-15, abs=0)
 
 
 def test_span_two_and_zero_passes() -> None:
@@ -69,7 +69,7 @@ def test_degree_two_through_three_weighing_samples() -> None:
     # (-1, 0), (0, 1), (1, 0) gives 1, where a line gives the weighted mean
     # 1/(1 + 2 (343/512)) = 256/599
     y = sf.lowess([0.0, 0.0, 1.0, 0.0, 0.0], 5, iterations=0, degree=2)
-    assert y[2] == pytest.approx(1.0, rel=1e-15)
+    assert y[2] == pytest.approx(1.0, rel=1e-15, abs=0)
     assert sf.lowess([0.0, 0.0, 1.0, 0.0, 0.0], 5, iterations=0)[2] == pytest.approx(256 / 599)
 
 
@@ -202,7 +202,7 @@ def test_positions_hand_example() -> None:
         sf.lowess([0.0, 3.0, 0.0], 3, iterations=0, positions=p), [0, 3, 0], rtol=0, atol=1e-15
     )
     got = sf.lowess([0.0, 3.0, 0.0], 3, iterations=0, degree=0, positions=p)
-    assert got[0] == pytest.approx(52728 / 37259, rel=1e-15)
+    assert got[0] == pytest.approx(52728 / 37259, rel=1e-15, abs=0)
 
 
 def test_tied_positions_count_once() -> None:

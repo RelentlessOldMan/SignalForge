@@ -13,7 +13,7 @@ def test_is_the_mean_of_recall_and_precision() -> None:
     d = np.array([1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0])
     tp = float(np.sum(t * d))
     want = (tp / np.sum(t) + tp / np.sum(d)) / 2
-    assert sf.kulczynski_coefficient(t, d) == pytest.approx(want, rel=1e-15)
+    assert sf.kulczynski_coefficient(t, d) == pytest.approx(want, rel=1e-15, abs=0)
 
 
 def test_is_at_least_the_dice_coefficient() -> None:

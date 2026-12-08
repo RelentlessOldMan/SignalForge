@@ -29,7 +29,7 @@ def test_matches_the_triple_sum() -> None:
 def test_one_is_the_allan_deviation() -> None:
     y = np.random.default_rng(13).standard_normal(100)
     a = sf.allan_deviation(y, 0.5, [1]).deviations
-    assert sf.modified_allan_deviation(y, 0.5, [1]).deviations == pytest.approx(a, rel=1e-14)
+    assert sf.modified_allan_deviation(y, 0.5, [1]).deviations == pytest.approx(a, rel=1e-14, abs=0)
 
 
 def test_white_phase_noise_falls_faster_than_in_the_allan_deviation() -> None:

@@ -18,20 +18,22 @@ def _records(seed: int) -> tuple[np.ndarray, np.ndarray]:
 
 def test_is_the_jaccard_index_at_unit_weights() -> None:
     t, d = _records(180)
-    assert sf.tversky_index(t, d, 1.0, 1.0) == pytest.approx(sf.jaccard_index(t, d), rel=1e-15)
+    assert sf.tversky_index(t, d, 1.0, 1.0) == pytest.approx(
+        sf.jaccard_index(t, d), rel=1e-15, abs=0
+    )
 
 
 def test_is_the_f1_score_at_half_weights() -> None:
     t, d = _records(181)
     tp = float(np.sum((t == 1) & (d == 1)))
     dice = 2 * tp / (np.sum(t) + np.sum(d))
-    assert sf.tversky_index(t, d, 0.5, 0.5) == pytest.approx(dice, rel=1e-15)
+    assert sf.tversky_index(t, d, 0.5, 0.5) == pytest.approx(dice, rel=1e-15, abs=0)
 
 
 def test_swapping_records_swaps_weights() -> None:
     t, d = _records(182)
     assert sf.tversky_index(t, d, 0.2, 0.9) == pytest.approx(
-        sf.tversky_index(d, t, 0.9, 0.2), rel=1e-15
+        sf.tversky_index(d, t, 0.9, 0.2), rel=1e-15, abs=0
     )
 
 

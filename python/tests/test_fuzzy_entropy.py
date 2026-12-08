@@ -19,7 +19,9 @@ def test_an_offset_and_a_trend_change_nothing() -> None:
     # Each template's own mean is removed; a linear trend shifts every template the same way.
     x = np.random.default_rng(33).standard_normal(200)
     trend = x + 5.0 + 0.01 * np.arange(200)
-    assert sf.fuzzy_entropy(trend, 2, 0.3) == pytest.approx(sf.fuzzy_entropy(x, 2, 0.3), rel=1e-12)
+    assert sf.fuzzy_entropy(trend, 2, 0.3) == pytest.approx(
+        sf.fuzzy_entropy(x, 2, 0.3), rel=1e-12, abs=0
+    )
 
 
 def test_is_defined_where_sample_entropy_is_not() -> None:

@@ -15,8 +15,10 @@ def test_matches_the_definition() -> None:
     for _ in range(20):
         u = rng.uniform(0.0, 2.0, 30)
         got = sf.eberhardt_index(u)
-        assert got == pytest.approx(u.size * float(np.sum(u**2)) / float(np.sum(u)) ** 2, rel=1e-14)
-        assert sf.eberhardt_index(7.0 * u) == pytest.approx(got, rel=1e-14)
+        assert got == pytest.approx(
+            u.size * float(np.sum(u**2)) / float(np.sum(u)) ** 2, rel=1e-14, abs=0
+        )
+        assert sf.eberhardt_index(7.0 * u) == pytest.approx(got, rel=1e-14, abs=0)
         assert 1.0 <= got <= u.size
 
 
@@ -29,7 +31,7 @@ def test_rayleigh_distances_give_four_over_pi() -> None:
 def test_special_cases() -> None:
     assert sf.eberhardt_index([2.5]) == 1.0
     assert sf.eberhardt_index([0.0, 0.0, 4.0]) == 3.0
-    assert sf.eberhardt_index([1e300, 3e300]) == pytest.approx(1.25, rel=1e-15)
+    assert sf.eberhardt_index([1e300, 3e300]) == pytest.approx(1.25, rel=1e-15, abs=0)
 
 
 @pytest.mark.parametrize(

@@ -17,7 +17,7 @@ def test_noise_is_less_regular_than_a_sine() -> None:
 def test_scale_and_offset_change_nothing() -> None:
     x = np.random.default_rng(44).standard_normal(500)
     assert sf.increment_entropy(2 * x - 1, 3, 4) == pytest.approx(
-        sf.increment_entropy(x, 3, 4), rel=1e-12
+        sf.increment_entropy(x, 3, 4), rel=1e-12, abs=0
     )
 
 

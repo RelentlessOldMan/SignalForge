@@ -22,7 +22,7 @@ def test_peaks_at_a_tone_with_its_power(fb: bool) -> None:
     c = capon_spectrum(x, 1.0, fr, 8, forward_backward=fb)
     assert fr[np.argmax(c)] == pytest.approx(0.2)
     # |A|^2 + sigma^2/m, sigma^2 = 0.02
-    assert c[np.argmax(c)] == pytest.approx(a * a + 0.02 / 8, rel=0.01)
+    assert c[np.argmax(c)] == pytest.approx(a * a + 0.02 / 8, rel=0.01, abs=0)
 
 
 def test_even_for_real_samples() -> None:

@@ -81,9 +81,9 @@ def test_one_path_is_a_delay_and_a_gain(tap: int, gain: tuple[float, float]) -> 
 
 def test_ber_theory_is_the_mean_over_subcarriers() -> None:
     r = qpsk_link(_ofdm(eb_n0_db=7.0, multipath_delays=DELAYS, multipath_gains=GAINS))
-    assert r.ber_theory == pytest.approx(_theory(7.0), rel=1e-12)
+    assert r.ber_theory == pytest.approx(_theory(7.0), rel=1e-12, abs=0)
     flat = qpsk_link(_ofdm(eb_n0_db=7.0, multipath_delays=(4,), multipath_gains=((0.0, 1.0),)))
-    assert flat.ber_theory == pytest.approx(sf.qpsk_ber_theory(7.0), rel=1e-12)
+    assert flat.ber_theory == pytest.approx(sf.qpsk_ber_theory(7.0), rel=1e-12, abs=0)
 
 
 @pytest.mark.parametrize("eb", [4.0, 10.0])

@@ -37,11 +37,11 @@ def test_solves_the_toeplitz_system() -> None:
 def test_recovers_an_ar2_process() -> None:
     lev = sf.levinson(sf.autocorrelation(_ar2(100_000), 2), 2)
     np.testing.assert_allclose(lev.coefficients, [1.0, -0.75, 0.5], atol=0.02)
-    assert lev.error == pytest.approx(1.0, rel=0.03)
+    assert lev.error == pytest.approx(1.0, rel=0.03, abs=0)
 
 
 def test_error_is_the_residual_mean_square() -> None:
     x = _ar2(500)
     lev = sf.levinson(sf.autocorrelation(x, 4), 4)
     residual = np.convolve(x, lev.coefficients)
-    assert lev.error == pytest.approx(float(np.sum(residual**2)) / x.size, rel=1e-10)
+    assert lev.error == pytest.approx(float(np.sum(residual**2)) / x.size, rel=1e-10, abs=0)

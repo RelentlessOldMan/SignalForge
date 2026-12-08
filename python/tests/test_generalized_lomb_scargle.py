@@ -26,7 +26,7 @@ def test_matches_a_weighted_least_squares_fit() -> None:
         a = np.column_stack([np.cos(om * t), np.sin(om * t), np.ones_like(t)])
         coef = np.linalg.lstsq(a * np.sqrt(w)[:, None], y * np.sqrt(w), rcond=None)[0]
         chi = np.sum(w * (y - a @ coef) ** 2)
-        assert got == pytest.approx((chi0 - chi) / chi0, rel=1e-10)
+        assert got == pytest.approx((chi0 - chi) / chi0, rel=1e-10, abs=0)
 
 
 def test_equals_the_classic_form_on_even_samples_at_bins() -> None:

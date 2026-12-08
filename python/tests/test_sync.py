@@ -126,7 +126,7 @@ def test_fractional_timing_end_to_end(delay: float) -> None:
     theory = qpsk_ber_theory(4.0)
     ber = bit_errors(bits, qpsk_demap_hard(fixed[start : start + nsym * sps : sps])).rate
     # 100 000 bits, about 1250 errors: 3 sigma is about 8.5 %
-    assert ber == pytest.approx(theory, rel=0.1)
+    assert ber == pytest.approx(theory, rel=0.1, abs=0)
     if delay % 1 > 0.45:  # sampled half a sample or more off, it is clearly worse
         late = math.floor(first)
         late_bits = qpsk_demap_hard(rx[late : late + nsym * sps : sps])

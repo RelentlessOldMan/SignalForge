@@ -18,7 +18,7 @@ def test_reads_the_palma_ratio_joined_by_lines() -> None:
         v = sf.palma_ratio(x)
         assert v == pytest.approx(want, rel=1e-12, abs=1e-14)
         assert sf.palma_ratio(3.5 * x) == pytest.approx(v, rel=1e-12, abs=1e-14)
-    assert sf.palma_ratio([2.0] * 7) == pytest.approx(0.25, rel=1e-14)
+    assert sf.palma_ratio([2.0] * 7) == pytest.approx(0.25, rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize(

@@ -7,8 +7,6 @@ Updated with every chunk of work. Dates are absolute.
 1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07; end gaps done
    in ADR 0750, tiny `w/λ` in ADR 0751, the mean and `wmax = 1` in ADR 0752; the spread of
    weights, the surviving mutants and the cost note in ADR 0753):
-   - Sweep the tests for `pytest.approx` on values below `10⁻¹²` without `abs=0`: its default
-     absolute tolerance passes them vacuously (found in ADR 0752).
    - Error precedence differs between the languages when the order or smoothing and the weights
      are both bad.
 2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
@@ -6170,6 +6168,15 @@ Updated with every chunk of work. Dates are absolute.
   order 6 about twice as slow. Tests first, 3 vectors, mutants 13 of 13.
   Python 16377 passed, 2 skipped; .NET 13072 passed; conformance 9441/9441 in both. Version
   2026.12.8.6.
+- 2026-12-08: every `pytest.approx` that gives `rel` gives `abs` too (563 calls in 249 test
+  files, `abs=0`), from the lead found in ADR 0752: the default `abs = 1e-12` made nine tests of
+  values from `10⁻¹²` down to `2·10⁻³⁰⁰` vacuous, and 242 more of values near 1 checked `1e-12`
+  where they stated as little as `1e-15`. A run that recorded each approx found them; with
+  `abs=0` only one failed, `horn_overlap(y, x)` held to `1e-15` against a reference in doubles,
+  now the exact symmetry it meant. `tests/test_approx_rule.py` enforces the rule (it fails on
+  the old tests); `docs/testing.md` says why. No code change.
+  Python 16378 passed, 2 skipped; .NET 13072 passed; conformance 9441/9441 in both. Version
+  2026.12.8.7.
 
 ## Not built
 

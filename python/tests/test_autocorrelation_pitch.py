@@ -16,7 +16,7 @@ X = np.sin(2 * np.pi * F0 * np.arange(1200) / FS) + 0.4 * np.sin(
 
 def test_recovers_a_non_integer_period() -> None:
     p = sf.autocorrelation_pitch(X, FS, 80.0, 500.0)
-    assert p.frequency == pytest.approx(F0, rel=5e-3)
+    assert p.frequency == pytest.approx(F0, rel=5e-3, abs=0)
     assert p.voicing > 0.9
 
 

@@ -15,13 +15,13 @@ def test_follows_from_the_jaccard_index() -> None:
         d = (rng.random(30) < 0.5).astype(float)
         t[0] = 1.0
         j = sf.jaccard_index(t, d)
-        assert sf.sokal_sneath_coefficient(t, d) == pytest.approx(j / (2 - j), rel=1e-14)
+        assert sf.sokal_sneath_coefficient(t, d) == pytest.approx(j / (2 - j), rel=1e-14, abs=0)
 
 
 def test_is_the_tversky_index_at_two() -> None:
     t, d = [1.0, 1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 1.0, 1.0, 0.0]
     assert sf.sokal_sneath_coefficient(t, d) == pytest.approx(
-        sf.tversky_index(t, d, 2.0, 2.0), rel=1e-15
+        sf.tversky_index(t, d, 2.0, 2.0), rel=1e-15, abs=0
     )
 
 

@@ -51,7 +51,9 @@ def test_integrates_to_the_mean_power() -> None:
     rng = np.random.default_rng(3)
     x = rng.standard_normal(64)
     d = sf.blackman_tukey_psd(x, 8.0, 10, nfft=64)
-    assert float(np.sum(d.psd)) * d.bin_width == pytest.approx(float(np.mean(x * x)), rel=1e-12)
+    assert float(np.sum(d.psd)) * d.bin_width == pytest.approx(
+        float(np.mean(x * x)), rel=1e-12, abs=0
+    )
 
 
 def test_peaks_at_a_tone() -> None:

@@ -56,7 +56,7 @@ def test_psd_integrates_to_mean_power_for_noise() -> None:
     rng = np.random.default_rng(1)
     x = (rng.standard_normal(1 << 16) + 1j * rng.standard_normal(1 << 16)) * np.sqrt(0.5 * 3.0)
     p = spectral.welch_psd(x, 1e6, nperseg=1024)
-    assert np.sum(p.psd) * p.bin_width == pytest.approx(np.mean(np.abs(x) ** 2), rel=0.02)
+    assert np.sum(p.psd) * p.bin_width == pytest.approx(np.mean(np.abs(x) ** 2), rel=0.02, abs=0)
     assert p.num_segments == (x.size - 1024) // 512 + 1
     assert p.enbw_hz == pytest.approx(1.5 * 1e6 / 1024)
 
@@ -66,7 +66,7 @@ def test_one_sided_and_two_sided_agree_for_real_input() -> None:
     x = rng.standard_normal(4096)
     one = spectral.welch_psd(x, 100.0, nperseg=256)
     two = spectral.welch_psd(x, 100.0, nperseg=256, one_sided=False)
-    assert np.sum(one.psd) == pytest.approx(np.sum(two.psd), rel=1e-12)
+    assert np.sum(one.psd) == pytest.approx(np.sum(two.psd), rel=1e-12, abs=0)
 
 
 def test_complex_input_cannot_be_one_sided() -> None:
@@ -92,7 +92,7 @@ def test_one_sided_span_counts_dc_and_nyquist_in_full() -> None:
     assert p.span == (0.0, 32.0)
     mean_power = float(np.mean(x * x))
     total = spectral.channel_power(p.frequencies, p.psd, 0, 32, span=p.span)
-    assert total == pytest.approx(mean_power, rel=1e-12)
+    assert total == pytest.approx(mean_power, rel=1e-12, abs=0)
     assert spectral.channel_power(p.frequencies, p.psd, 0, 32) < mean_power
     obw = spectral.occupied_bandwidth(p.frequencies, p.psd, 1.0, span=p.span)
     assert (obw.lower, obw.upper) == (0.0, 32.0)
@@ -114,7 +114,7 @@ def test_welch_passes_beta_to_kaiser() -> None:
     x = np.arange(16.0)
     a = spectral.welch_psd(x, 1.0, window="kaiser", beta=6.0)
     w = spectral.window("kaiser", 16, beta=6.0)
-    assert a.enbw_hz == pytest.approx(spectral.window_stats(w).enbw_bins / 16, rel=1e-14)
+    assert a.enbw_hz == pytest.approx(spectral.window_stats(w).enbw_bins / 16, rel=1e-14, abs=0)
 
 
 @pytest.mark.parametrize("bad", [2.5, 4.0, -1])
@@ -197,7 +197,7 @@ def test_acpr_of_on_bin_tones() -> None:
     x = sum(a * np.exp(2j * np.pi * f * n / 64) for a, f in ((1, 8), (0.1, -2), (0.01, 18)))
     p = spectral.welch_psd(x, 64.0, window="rectangular")
     r = spectral.acpr(p.frequencies, p.psd, 8.0, 4.0, [10.0, 20.0])
-    assert r.main_power == pytest.approx(1.0, rel=1e-12)
+    assert r.main_power == pytest.approx(1.0, rel=1e-12, abs=0)
     assert r.lower_dbc[0] == pytest.approx(-20.0, abs=1e-9)
     assert r.upper_dbc[0] == pytest.approx(-40.0, abs=1e-9)
     assert r.lower_power[1] == pytest.approx(0.0, abs=1e-20)

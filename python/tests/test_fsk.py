@@ -61,12 +61,12 @@ def test_monte_carlo_matches_theory(order: int, db: float, symbols: int) -> None
     got = fsk_demod_noncoherent(y, order, sps, 1.0)
     ber = np.mean(got != bits)
     ser = np.mean(np.any((got != bits).reshape(-1, k), axis=1))
-    assert ber == pytest.approx(fsk_ber_theory(db, order), rel=0.15)
-    assert ser == pytest.approx(fsk_ser_theory(db, order), rel=0.15)
+    assert ber == pytest.approx(fsk_ber_theory(db, order), rel=0.15, abs=0)
+    assert ser == pytest.approx(fsk_ser_theory(db, order), rel=0.15, abs=0)
 
 
 def test_theory() -> None:
-    assert fsk_ber_theory(10.0) == pytest.approx(0.5 * math.exp(-5), rel=1e-14)
+    assert fsk_ber_theory(10.0) == pytest.approx(0.5 * math.exp(-5), rel=1e-14, abs=0)
     assert fsk_ser_theory(-math.inf, 16) == pytest.approx(15 / 16, abs=1e-13)
     assert fsk_ber_theory(math.inf, 8) == 0.0
     for order in (4, 8, 16):  # more tones need less Eb/N0 for the same bit error rate

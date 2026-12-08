@@ -45,7 +45,7 @@ def test_saleh_output_peaks_at_one_over_root_beta() -> None:
     out = np.abs(saleh_amplifier(r, *TWT))
     k = int(np.argmax(out))
     assert r[k] == pytest.approx(1 / math.sqrt(ba), abs=1e-4)
-    assert out[k] == pytest.approx(aa / (2 * math.sqrt(ba)), rel=1e-9)
+    assert out[k] == pytest.approx(aa / (2 * math.sqrt(ba)), rel=1e-9, abs=0)
 
 
 @pytest.mark.parametrize("p", [0.5, 1.0, 2.0, 5.0])
@@ -137,13 +137,13 @@ def test_ghorbani_power_law_overflows_only_as_the_formula_does() -> None:
     # output is not finite; at r = 1e-100 it is 2e-300
     y = ghorbani_amplifier([1e200, 1e-100], 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
     assert not np.isfinite(y[0])
-    assert y[1] == pytest.approx(2e-300, rel=1e-15)
+    assert y[1] == pytest.approx(2e-300, rel=1e-15, abs=0)
 
 
 def test_a_negative_linear_term_turns_a_large_drive_by_pi() -> None:
     # A(100) = 1/(100^-1 + 1) - 0.1·100 < 0: the output is opposite the input
     y = ghorbani_amplifier([100j], 1.0, 1.0, 1.0, -0.1, 0.0, 1.0, 0.0, 0.0)
-    assert y[0].imag == pytest.approx(1 / (0.01 + 1) - 10, rel=1e-15)
+    assert y[0].imag == pytest.approx(1 / (0.01 + 1) - 10, rel=1e-15, abs=0)
     assert y[0].real == 0
 
 

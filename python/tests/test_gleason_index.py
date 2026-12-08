@@ -17,9 +17,9 @@ def test_matches_the_count_and_total() -> None:
         x[0] += 2.0
         d = sf.gleason_index(x)
         log_total = math.log(float(np.sum(x)))
-        assert d == pytest.approx(np.count_nonzero(x) / log_total, rel=1e-14)
+        assert d == pytest.approx(np.count_nonzero(x) / log_total, rel=1e-14, abs=0)
         assert d > 0
-    assert sf.gleason_index([0.0, 7.0, 0.0]) == pytest.approx(1 / math.log(7.0), rel=1e-15)
+    assert sf.gleason_index([0.0, 7.0, 0.0]) == pytest.approx(1 / math.log(7.0), rel=1e-15, abs=0)
 
 
 @pytest.mark.parametrize(

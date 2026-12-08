@@ -411,4 +411,4 @@ def test_depends_only_on_offset_over_rate(kw: dict[str, Any]) -> None:
     assert r.frequency_offset_hz == base.frequency_offset_hz * s
     assert abs(r.phase_offset - base.phase_offset) < 1e-12
     assert base.evm is not None and r.evm is not None
-    assert r.evm.rms == pytest.approx(base.evm.rms, rel=1e-9)
+    assert r.evm.rms == pytest.approx(base.evm.rms, rel=1e-9, abs=0)

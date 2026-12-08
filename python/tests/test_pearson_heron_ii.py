@@ -23,7 +23,7 @@ def test_changes_sign_when_the_decision_is_flipped() -> None:
     t = np.array([1.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0])
     d = np.array([1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0])
     got = sf.pearson_heron_ii(t, 1 - d)
-    assert got == pytest.approx(-sf.pearson_heron_ii(t, d), rel=1e-14)
+    assert got == pytest.approx(-sf.pearson_heron_ii(t, d), rel=1e-14, abs=0)
 
 
 def test_rejects_a_table_with_both_products_zero() -> None:

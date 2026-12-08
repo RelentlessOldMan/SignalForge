@@ -17,8 +17,8 @@ def test_scaling_leaves_the_widths(rel: float) -> None:
     scaled = sf.peak_widths(F, 8 * P, rel_height=rel)
     assert base
     for a, b in zip(base, scaled, strict=True):
-        assert b.width == pytest.approx(a.width, rel=1e-12)
-        assert b.level == pytest.approx(8 * a.level, rel=1e-12)
+        assert b.width == pytest.approx(a.width, rel=1e-12, abs=0)
+        assert b.level == pytest.approx(8 * a.level, rel=1e-12, abs=0)
 
 
 def test_crossings_bracket_the_peak() -> None:

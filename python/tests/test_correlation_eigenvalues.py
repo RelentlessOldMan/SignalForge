@@ -24,7 +24,7 @@ def test_descending_and_sum_to_the_trace(complex_: bool, fb: bool) -> None:
     # trace R = sum over snapshots of |x_n|^2; forward-backward doubles it.
     snaps = np.lib.stride_tricks.sliding_window_view(x, m)
     trace = float(np.sum(np.abs(snaps) ** 2)) * (2 if fb else 1)
-    assert lam.sum() == pytest.approx(trace, rel=1e-12)
+    assert lam.sum() == pytest.approx(trace, rel=1e-12, abs=0)
     assert lam[-1] > 0
 
 
