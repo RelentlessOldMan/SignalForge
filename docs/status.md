@@ -4,13 +4,9 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADR 0736** (review of 2026-12-07, two angles; minor, worst first):
-   - Python `dsp.py`'s `wavelet must be a name` branch (a non-string wavelet) is reached by no
-     test or vector.
+1. **Review leads, ADR 0736** (review of 2026-12-07, two angles; minor):
    - C# `Idwt`'s `2 * half` overflows past `2^30` coefficients, an `OverflowException` from
      the allocation rather than `ArgumentException` (not run; an 8 GB input).
-   - `dwt.haar_hand`'s source says "by hand", but the generator sums it in `decimal` like the
-     rest; still independent of the code.
 2. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
    reviewer, both languages bit-identical; confirm with a probe, test first). Worst first:
    - Degree 2 whose curvature rests on a close cluster far from the sample (ADR 0737's
@@ -6070,6 +6066,13 @@ Updated with every chunk of work. Dates are absolute.
   languages (Python 4 of 5, C# 3 of 3); a threshold of 1021 is equivalent (ADR 0740).
   Python 15922 passed, 2 skipped; .NET 12780 passed; conformance 9299/9299 in both. Version
   2026.12.7.24.
+- 2026-12-07: DWT wavelet-name check tested, from the review of ADR 0736: no test reached
+  Python's `wavelet must be a name`; without it a 0-d array `np.array("haar")` was accepted, as
+  it equals `"haar"` elementwise. Now tested, with `None`, `2` and `b"haar"`; the mutant that
+  drops the check is killed. `dwt.haar_hand`'s source no longer says "by hand": the generator
+  sums it in `decimal`.
+  Python 15926 passed, 2 skipped; .NET 12780 passed; conformance 9299/9299 in both. Version
+  2026.12.7.25.
 
 ## Not built
 

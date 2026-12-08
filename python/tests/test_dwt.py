@@ -82,6 +82,13 @@ def test_rejects_an_unknown_wavelet() -> None:
         sf.idwt([1.0], [2.0], "Haar")
 
 
+@pytest.mark.parametrize("wavelet", [None, 2, b"haar", np.array("haar")])
+def test_rejects_a_wavelet_that_is_not_a_name(wavelet: object) -> None:
+    # a 0-d array equals "haar" elementwise, truthy, so only the name check refuses it
+    with pytest.raises(ValueError, match="name"):
+        sf.dwt([1.0, 2.0], wavelet)  # type: ignore[arg-type]
+
+
 @pytest.mark.parametrize(
     ("a", "d"),
     [

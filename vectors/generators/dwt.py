@@ -62,7 +62,8 @@ def add_inverse(cid, a, d, wavelet, why, tol=TOL):
 
 X = [0.3, -0.7, 1.1, 0.4, -0.9, 0.2, 0.8, -0.6, 0.5, 1.3, -0.1, 0.05]
 BIG = 1.7976931348623157e308
-add("haar_hand", [1.0, 2.0, 3.0, 5.0], "haar", "Haar by hand: (x0 + x1)/sqrt2, (x0 - x1)/sqrt2")
+add("haar_hand", [1.0, 2.0, 3.0, 5.0], "haar", "Haar: (x0 + x1)/sqrt2, (x0 - x1)/sqrt2, small enough to check by hand; "
+    "decimal at 40 digits")
 add("haar", X, "haar", "Haar, 12 samples, decimal at 40 digits")
 add("db2", X, "db2", "Daubechies 2, 12 samples, decimal at 40 digits; the last pair wraps")
 add("db2_impulse", [1.0] + [0.0] * 7, "db2",
