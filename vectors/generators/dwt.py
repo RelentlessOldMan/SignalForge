@@ -1,8 +1,8 @@
 """Writes vectors/cases/dwt.json, stdlib only.
 
 Discrete wavelet transform, periodic, one level and multilevel (conventions: Discrete wavelet
-transform; ADRs 0736, 0741 and 0756). The Haar and Daubechies 2 taps are formed from sqrt(2) and
-sqrt(3) in decimal at 40 digits; Daubechies 3 to 10 from the spectral factorization of
+transform; ADRs 0736, 0741 and 0756), and the stationary wavelet transform (ADR 0757). The
+Haar and Daubechies 2 taps are formed from sqrt(2) and sqrt(3) in decimal at 40 digits; Daubechies 3 to 10 from the spectral factorization of
 cos^2N(w/2) P(sin^2(w/2)), P(y) = sum_k<N C(N-1+k, k) y^k, its zeros inside the unit circle, at
 80 digits (ADR 0756). The sums a_k = sum h_j x[(2k + j) mod N] and d_k = sum g_j x[(2k + j) mod N],
 g_j = (-1)^j h_{L-1-j}, taken at that precision, and the inverse likewise from
@@ -310,6 +310,88 @@ add_multi_inverse("multilevel_inverse_subnormal", [SUB[:1], SUB[1:2], SUB[2:4], 
                   {"abs": 0.0, "rel": 1e-15})
 
 
+# Stationary wavelet transform (ADR 0757): level l at step s = 2^(l-1),
+# a_l[k] = sum h_j a_(l-1)[(k + s j) mod N], d_l likewise with g; the inverse
+# a_(l-1)[i] = sum (h_j/2) a_l[(i - s j) mod N] + (g_j/2) d_l[(i - s j) mod N]; exact sums carried
+# from level to level and rounded once
+def swt_exact(xs, wavelet, levels):
+    h, g = filters(wavelet)
+    n, a, ds = len(xs), xs, []
+    for level in range(levels):
+        s = 1 << level
+        a, d = ([sum(f[j] * a[(k + s * j) % n] for j in range(len(h))) for k in range(n)]
+                for f in (h, g))
+        ds.insert(0, d)
+    return [a] + ds
+
+
+def iswt_exact(c, wavelet):
+    h, g = filters(wavelet)
+    n, a = len(c[0]), c[0]
+    levels = len(c) - 1
+    for i, d in enumerate(c[1:]):
+        s = 1 << (levels - 1 - i)
+        a = [sum(h[j] / 2 * a[(k - s * j) % n] + g[j] / 2 * d[(k - s * j) % n]
+                 for j in range(len(h))) for k in range(n)]
+    return a
+
+
+def add_swt(cid, x, wavelet, levels, why, tol=TOL):
+    c = swt_exact([Decimal(v) for v in x], wavelet, levels)
+    no_ties([v for arr in c for v in arr])
+    cases.append({"id": f"dwt.{cid}", "op": "swt",
+                  "args": {"samples": x, "wavelet": wavelet, "levels": levels},
+                  "expected": [[enc(float(v)) for v in arr] for arr in c], "tol": tol,
+                  "source": why})
+
+
+def add_iswt(cid, coefficients, wavelet, why, tol=TOL):
+    a = iswt_exact([[Decimal(v) for v in arr] for arr in coefficients], wavelet)
+    no_ties(a)
+    cases.append({"id": f"dwt.{cid}", "op": "iswt",
+                  "args": {"coefficients": coefficients, "wavelet": wavelet},
+                  "expected": [enc(float(v)) for v in a], "tol": tol, "source": why})
+
+
+add_swt("swt_haar_hand", [1.0, 2.0, 3.0, 5.0], "haar", 1,
+        "Haar, one level: a_k = (x_k + x_(k+1))/sqrt2, d_k = (x_k - x_(k+1))/sqrt2, x_4 = x_0; "
+        "small enough to check by hand")
+add_swt("swt_db2", X, "db2", 2, "Daubechies 2, two levels of 12 samples, the second at step 2; "
+        "decimal at 40 digits")
+add_swt("swt_db4", X16, "db4", 3, "Daubechies 4, three levels of 16 samples, the last at step 4 "
+        "with 8 taps wrapping twice; decimal at 40 digits")
+add_swt("swt_db7", X16, "db7", 4, "Daubechies 7, four levels of 16 samples, the last at step 8 "
+        "with 14 taps; decimal at 40 digits")
+add_swt("swt_db10", X16, "db10", 2, "Daubechies 10, two levels of 16 samples; decimal at 40 "
+        "digits")
+add_swt("swt_haar_constant", [2.0] * 8, "haar", 3,
+        "Haar of a constant 2, three levels: a_3 = 2 sqrt2^3 = 4 sqrt2, every detail 0")
+add_swt("swt_subnormal", SUB, "db2", 2,
+        "Daubechies 2, two levels of subnormal samples: each coefficient the exact transform "
+        "rounded once (as ADR 0743); decimal at 40 digits", {"abs": 0.0, "rel": 1e-15})
+add_swt("swt_last_level_overflow", [0.6 * BIG] * 4, "haar", 2,
+        "Haar of 0.6 BIG, two levels: a_1 = 0.85 BIG fits, a_2 = 1.2 BIG is past the doubles",
+        {"abs": 0.0, "rel": 1e-15})
+add_swt("swt_db10_near_the_largest", [0.3 * BIG * v for v in X16], "db10", 1,
+        "Daubechies 10 of samples up to 0.39 BIG, one level: every coefficient fits; decimal at "
+        "40 digits; abs 1e293, about 4 ulps of sum|h| max|x|, for the coefficients that cancel",
+        {"abs": 1e293, "rel": 1e-15})
+add_iswt("iswt_haar_hand", [[3.0, 1.0], [1.0, -1.0]], "haar",
+         "Haar inverse, one level: x_i = (a_i + d_i + a_(i-1) - d_(i-1))/(2 sqrt2), by hand")
+add_iswt("iswt_db3", [X16[:8], X16[8:], X[:8]], "db3",
+         "Daubechies 3 inverse of two levels of 8, the first at step 2; decimal at 40 digits")
+add_iswt("iswt_db10", [[float(v) for v in arr] for arr in
+                       swt_exact([Decimal(v) for v in X16], "db10", 2)], "db10",
+         "Daubechies 10 inverse of swt_db10's coefficients, back to its samples to rounding; "
+         "decimal at 40 digits")
+add_iswt("iswt_subnormal", [SUB[:4], SUB[4:]], "db2",
+         "Daubechies 2 inverse of subnormal coefficients, each sample rounded once; decimal at "
+         "40 digits", {"abs": 0.0, "rel": 1e-15})
+add_iswt("iswt_last_level_overflow", [[BIG, BIG], [BIG, -BIG]], "haar",
+         "Haar inverse at the largest double: x_0 = 4 BIG/(2 sqrt2) = sqrt2 BIG is past the "
+         "doubles, x_1 = 0", {"abs": 0.0, "rel": 1e-15})
+
+
 def err(cid, why, op="dwt", **args):
     base = ({"samples": [1.0, 2.0], "wavelet": "haar"} if op == "dwt"
             else {"approximation": [1.0], "detail": [2.0], "wavelet": "haar"})
@@ -365,11 +447,45 @@ err_multi("multilevel_inverse_intermediate_overflow",
           "Haar inverse of (BIG, BIG) gives sqrt2 BIG, past the doubles, before the last level "
           "(ADR 0741)", op="idwt_multilevel", coefficients=[[BIG], [BIG], [0.0, 0.0]])
 
+
+def err_swt(cid, why, op="swt", **args):
+    base = ({"samples": [1.0, 2.0, 3.0, 4.0], "wavelet": "haar", "levels": 2} if op == "swt"
+            else {"coefficients": [[1.0, 2.0], [3.0, 4.0]], "wavelet": "haar"})
+    base.update(args)
+    cases.append({"id": f"dwt.{cid}", "op": op, "args": base, "error": "invalid_argument",
+                  "source": why})
+
+
+err_swt("swt_zero_levels", "levels must be at least 1", levels=0)
+err_swt("swt_too_many_levels", "4 samples hold two levels, not three", levels=3)
+err_swt("swt_length", "12 samples are not divisible by 2^3", samples=X, levels=3)
+err_swt("swt_empty", "samples must not be empty", samples=[])
+err_swt("swt_unknown_wavelet", "only haar and db2 to db10", wavelet="db11")
+err_swt("swt_not_finite", "samples must be finite", samples=[1.0, "inf", 3.0, 4.0])
+err_swt("swt_intermediate_overflow",
+        "Haar of 0.9 BIG: a_1 = 1.27 BIG is past the doubles before the last level",
+        samples=[0.9 * BIG] * 4)
+err_swt("iswt_one_array", "coefficients need at least two arrays", op="iswt",
+        coefficients=[[1.0, 2.0]])
+err_swt("iswt_lengths", "the arrays must be as long as each other", op="iswt",
+        coefficients=[[1.0, 2.0], [3.0, 4.0, 5.0, 6.0]])
+err_swt("iswt_divisible", "two levels need a length divisible by 4", op="iswt",
+        coefficients=[[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]])
+err_swt("iswt_empty", "the arrays must not be empty", op="iswt", coefficients=[[], []])
+err_swt("iswt_not_finite", "coefficients must be finite", op="iswt",
+        coefficients=[[1.0, "nan"], [3.0, 4.0]])
+err_swt("iswt_unknown_wavelet", "only haar and db2 to db10", op="iswt", wavelet="db1")
+err_swt("iswt_intermediate_overflow",
+        "Haar inverse: the first level gives a_1[0] = 4 BIG/(2 sqrt2) = sqrt2 BIG, past the "
+        "doubles before the last level", op="iswt",
+        coefficients=[[BIG] * 4, [BIG, BIG, -BIG, -BIG], [0.0] * 4])
+
 doc = {
     "schema": 1,
     "suite": "dwt",
-    "description": "Discrete wavelet transform, periodic, one level and multilevel (conventions: "
-                   "Discrete wavelet transform; ADRs 0736, 0741, 0743 and 0756).",
+    "description": "Discrete wavelet transform, periodic, one level and multilevel, and the "
+                   "stationary wavelet transform (conventions: Discrete wavelet transform, "
+                   "Stationary wavelet transform; ADRs 0736, 0741, 0743, 0756 and 0757).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dwt.json"

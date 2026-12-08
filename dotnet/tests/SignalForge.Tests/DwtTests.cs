@@ -2,7 +2,8 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741).</summary>
+/// <summary>Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741), and the
+/// stationary wavelet transform (ADR 0757).</summary>
 public class DwtTests
 {
     private static readonly double S2 = Math.Sqrt(2.0);
@@ -336,5 +337,151 @@ public class DwtTests
     {
         Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel([1.0, 2.0], (Wavelet)10, 1));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel([[1.0], [2.0]], (Wavelet)10));
+    }
+    private static double[] SwtSamples()
+    {
+        var rng = new Random(757);
+        double[] x = new double[64];
+        for (int i = 0; i < x.Length; i++)
+            x[i] = (2 * rng.NextDouble()) - 1;
+        return x;
+    }
+
+    private static double[] Roll(double[] x, int k)
+    {
+        double[] y = new double[x.Length];
+        for (int i = 0; i < x.Length; i++)
+            y[(i + k) % x.Length] = x[i];
+        return y;
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar, 1)]
+    [InlineData(Wavelet.Db2, 2)]
+    [InlineData(Wavelet.Db5, 4)]
+    [InlineData(Wavelet.Db10, 3)]
+    public void IswtInvertsSwt(Wavelet wavelet, int levels)
+    {
+        double[] x = SwtSamples();
+        double[][] c = Dsp.Swt(x, wavelet, levels);
+        Assert.Equal(levels + 1, c.Length);
+        Assert.All(c, v => Assert.Equal(x.Length, v.Length));
+        Near(x, Dsp.Iswt(c, wavelet), 1e-14);
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db4)]
+    [InlineData(Wavelet.Db10)]
+    public void SwtKeepsTheWeightedEnergy(Wavelet wavelet)
+    {
+        // each level doubles the energy, |a_l|^2 + |d_l|^2 = 2 |a_(l-1)|^2, as H^T H + G^T G = 2I
+        double[] x = SwtSamples();
+        double[][] c = Dsp.Swt(x, wavelet, 3);
+        double e = c[0].Sum(v => v * v) / 8;
+        for (int i = 1; i < c.Length; i++)
+            e += c[i].Sum(v => v * v) / Math.Pow(2, 4 - i);
+        double want = x.Sum(v => v * v);
+        Assert.True(Math.Abs(e - want) <= 1e-14 * want, $"{e} != {want}");
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db7)]
+    public void SwtIsShiftInvariant(Wavelet wavelet)
+    {
+        // every coefficient is the same sum in the same order, so a shift moves them exactly
+        double[] x = SwtSamples();
+        double[][] c = Dsp.Swt(x, wavelet, 3);
+        double[][] r = Dsp.Swt(Roll(x, 5), wavelet, 3);
+        for (int i = 0; i < c.Length; i++)
+            Assert.Equal(Roll(c[i], 5), r[i]);
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db2)]
+    [InlineData(Wavelet.Db10)]
+    public void SwtFirstLevelAtEvenIndicesIsDwt(Wavelet wavelet)
+    {
+        double[] x = SwtSamples();
+        double[][] c = Dsp.Swt(x, wavelet, 1);
+        Dwt w = Dsp.Dwt(x, wavelet);
+        Near(w.Approximation, [.. c[0].Where((_, i) => i % 2 == 0)], 1e-15);
+        Near(w.Detail, [.. c[1].Where((_, i) => i % 2 == 0)], 1e-15);
+    }
+
+    [Fact]
+    public void SwtSecondLevelUsesStepTwo()
+    {
+        // haar at step 2: a_2[k] = (a_1[k] + a_1[k+2])/sqrt2, with a_1[k] = (x_k + x_(k+1))/sqrt2
+        double[][] c = Dsp.Swt([1.0, 2.0, 4.0, 8.0], Wavelet.Haar, 2);
+        Near([7.5, 7.5, 7.5, 7.5], c[0], 1e-15);
+        Near([-4.5, -1.5, 4.5, 1.5], c[1], 1e-15);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(3)]
+    [InlineData(31)]
+    [InlineData(int.MaxValue)]
+    public void SwtRejectsBadLevels(int levels) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt([1.0, 2.0, 3.0, 4.0], Wavelet.Haar, levels));
+
+    [Fact]
+    public void SwtRejectsBadSamples()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt([], Wavelet.Haar, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt([1.0, 2.0, 3.0], Wavelet.Haar, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt([1.0, double.NaN, 3.0, 4.0], Wavelet.Haar, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt([1.0, 2.0], (Wavelet)10, 1));
+    }
+
+    public static TheoryData<double[][]> BadSwtCoefficients =>
+    [
+        [],
+        [[1.0, 2.0]],
+        [[1.0, 2.0], [3.0]],
+        [[], []],
+        [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]],
+        [[1.0, double.NaN], [3.0, 4.0]],
+    ];
+
+    [Theory]
+    [MemberData(nameof(BadSwtCoefficients))]
+    public void IswtRejectsBadCoefficients(double[][] c) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt(c, Wavelet.Haar));
+
+    [Fact]
+    public void IswtRejectsNullsAndAnUnknownWavelet()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt(null!, Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt([[1.0, 2.0], null!], Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt([[1.0, 2.0], [3.0, 4.0]], (Wavelet)10));
+    }
+
+    [Fact]
+    public void SwtRefusesAnIntermediateLevelPastTheDoubles()
+    {
+        double big = 0.9 * double.MaxValue;
+        Assert.Contains("past the doubles", Assert.Throws<ArgumentException>(
+            () => Dsp.Swt([big, big, big, big], Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+        // at step 2, x_0 = (a_0 + a_2 + d_0 - d_2)/(2 sqrt2) = 4 big/(2 sqrt2)
+        Assert.Contains("past the doubles", Assert.Throws<ArgumentException>(
+            () => Dsp.Iswt([[big, big, big, big], [big, big, -big, -big], [0.0, 0.0, 0.0, 0.0]], Wavelet.Haar)).Message,
+            StringComparison.Ordinal);
+        Assert.Equal(double.PositiveInfinity, Dsp.Swt([big, big, big, big], Wavelet.Haar, 1)[0][0]);
+    }
+
+    [Fact]
+    public void SwtRoundsSubnormalLevelsOnce()
+    {
+        // haar of 7 ulps of the smallest subnormal at sample 0, 3 levels: a_3[0] = 7/(2 sqrt2) = 2.47
+        // ulps rounds to 2 (each level rounded would give 5, 4, 3)
+        double tiny = double.Epsilon;
+        double[] x = new double[8];
+        x[0] = 7 * tiny;
+        Assert.Equal(2 * tiny, Dsp.Swt(x, Wavelet.Haar, 3)[0][0]);
     }
 }

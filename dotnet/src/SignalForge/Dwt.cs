@@ -217,6 +217,123 @@ public static partial class Dsp
         return ScaleAll(a, s);
     }
 
+    /// <summary><paramref name="levels"/> levels of the stationary (undecimated) wavelet transform, periodic,
+    /// <c>[a_L, d_L, d_{L−1}, …, d_1]</c>, each as long as the samples: <c>a_0</c> the samples, level <c>l</c>
+    /// <c>a_l[k] = Σ h_j a_{l−1}[(k + 2^(l−1) j) mod N]</c> and <c>d_l</c> likewise with <c>g</c>, scaled as
+    /// <see cref="DwtMultilevel"/> (conventions: Stationary wavelet transform; ADR 0757).</summary>
+    /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <param name="levels">The number of levels, at least 1.</param>
+    /// <returns>The <c>levels + 1</c> coefficient arrays, each as long as the samples.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level is
+    /// past the doubles.</exception>
+    public static double[][] Swt(ReadOnlySpan<double> samples, Wavelet wavelet, int levels)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        WaveletFinite(samples, nameof(samples));
+        ArgumentOutOfRangeException.ThrowIfLessThan(levels, 1);
+        if (samples.IsEmpty || levels >= 31 || samples.Length % (1 << levels) != 0)
+            throw new ArgumentException("samples must have a nonzero length divisible by 2^levels", nameof(samples));
+        double[][] c = new double[levels + 1][];
+        int s = MultilevelExponent([samples.ToArray()]);
+        double[] a = ScaleAll(samples.ToArray(), -s);
+        for (int level = 0; level < levels; level++)
+        {
+            if (level > 0)
+                PastTheDoubles(a);
+            (a, double[] d) = SwtStep(a, h, g, 1 << level);
+            c[levels - level] = ScaleAll(d, s);
+        }
+        c[0] = ScaleAll(a, s);
+        return c;
+    }
+
+    /// <summary>The samples whose <see cref="Swt"/> is <paramref name="coefficients"/>: from
+    /// <c>a = coefficients[0]</c>, for each later array <c>d</c> at level <c>l</c> (the first <c>L</c>, the last 1),
+    /// <c>a[i] = Σ (h_j/2) a[(i − 2^(l−1) j) mod N] + (g_j/2) d[(i − 2^(l−1) j) mod N]</c>, scaled as
+    /// <see cref="IdwtMultilevel"/> (conventions: Stationary wavelet transform; ADR 0757).</summary>
+    /// <param name="coefficients">At least two real, finite arrays of the same nonzero length, divisible by
+    /// <c>2^L</c> for <c>L</c> one less than their count.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The samples, as many as each array's length.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level is
+    /// past the doubles.</exception>
+    public static double[] Iswt(IReadOnlyList<double[]> coefficients, Wavelet wavelet)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        ArgumentNullException.ThrowIfNull(coefficients);
+        if (coefficients.Count < 2)
+            throw new ArgumentException("coefficients must hold at least two arrays", nameof(coefficients));
+        for (int i = 0; i < coefficients.Count; i++)
+        {
+            if (coefficients[i] is null)
+                throw new ArgumentNullException(nameof(coefficients), "coefficients must not hold null");
+            WaveletFinite(coefficients[i], nameof(coefficients));
+        }
+        int n = coefficients[0].Length;
+        for (int i = 0; i < coefficients.Count; i++)
+        {
+            if (n == 0 || coefficients[i].Length != n)
+                throw new ArgumentException("the coefficient arrays must have the same nonzero length", nameof(coefficients));
+        }
+        int levels = coefficients.Count - 1;
+        if (levels >= 31 || n % (1 << levels) != 0)
+            throw new ArgumentException("the arrays' length must be divisible by 2^levels", nameof(coefficients));
+        int s = MultilevelExponent(coefficients);
+        double[] a = ScaleAll(coefficients[0], -s);
+        for (int i = 1; i < coefficients.Count; i++)
+        {
+            if (i > 1)
+                PastTheDoubles(a);
+            a = IswtStep(a, ScaleAll(coefficients[i], -s), h, g, 1 << (levels - i));
+        }
+        return ScaleAll(a, s);
+    }
+
+    private static (double[] A, double[] D) SwtStep(double[] x, double[] h, double[] g, int step)
+    {
+        // a_k = sum h_j x[(k + step j) mod N], d_k likewise with g, scaled as Dwt (ADRs 0740, 0757)
+        int n = x.Length;
+        int e = WaveletExponent(x, []);
+        double[] xs = ScaleAll(x, -e);
+        double[] a = new double[n];
+        double[] d = new double[n];
+        for (int j = 0; j < h.Length; j++)
+        {
+            int shift = (int)((long)step * j % n);
+            for (int k = 0; k < n; k++)
+            {
+                double v = xs[(k + shift) % n];
+                a[k] += h[j] * v;
+                d[k] += g[j] * v;
+            }
+        }
+        return (ScaleAll(a, e), ScaleAll(d, e));
+    }
+
+    private static double[] IswtStep(double[] a, double[] d, double[] h, double[] g, int step)
+    {
+        // the transpose with every tap halved: x_i = sum (h_j/2) a[(i - step j) mod N]
+        // + (g_j/2) d[(i - step j) mod N]; the halved taps are exact, and their sum |h|/2 + |g|/2 is
+        // sum |h|, so Dwt's scaling bounds the partial sums as in Idwt (ADR 0757)
+        int n = a.Length;
+        int e = WaveletExponent(a, d);
+        double[] sa = ScaleAll(a, -e);
+        double[] sd = ScaleAll(d, -e);
+        double[] y = new double[n];
+        for (int j = 0; j < h.Length; j++)
+        {
+            int back = n - (int)((long)step * j % n);
+            double hj = 0.5 * h[j], gj = 0.5 * g[j];
+            for (int k = 0; k < n; k++)
+            {
+                int i = (k + back) % n;
+                y[k] += (hj * sa[i]) + (gj * sd[i]);
+            }
+        }
+        return ScaleAll(y, e);
+    }
+
     private static int MultilevelExponent(IReadOnlyList<double[]> arrays)
     {
         // the power of 2 that brings a largest magnitude below 1 up to [1, 2), so no level between

@@ -4287,6 +4287,17 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   arrays, the first two the same nonzero length, each later one twice the one before; an
   approximation past the doubles before the last level is `invalid_argument` (a detail is
   returned, `inf` where past the doubles). **(implemented)**
+- **Stationary wavelet transform** (`swt(samples, wavelet, levels)` and
+  `iswt(coefficients, wavelet)`, C# `Dsp.Swt` and `Dsp.Iswt`,
+  [ADR 0757](adr/0757-stationary-wavelet-transform.md)): `[a_L, d_L, …, d_1]`, each as long as
+  the samples; with `a_0` the samples and the step `s = 2^(l−1)`, level `l` is
+  `a_l[k] = Σ_j h_j a_{l−1}[(k + s j) mod N]` and `d_l` likewise with `g`, `j` ascending. The
+  inverse from the coarsest level is
+  `a_{l−1}[i] = Σ_j (h_j/2) a_l[(i − s j) mod N] + (g_j/2) d_l[(i − s j) mod N]`. Scaled as the
+  multilevel pair. Rules: integer `levels ≥ 1`; samples real, finite, a nonzero length divisible
+  by `2^levels`; coefficients at least two real, finite arrays of the same nonzero length,
+  divisible by `2^(count − 1)`; an approximation past the doubles before the last level is
+  `invalid_argument`. **(implemented)**
 - **Wavelet denoising** (`wavelet_denoise(samples, wavelet, levels, *, threshold=None,
   mode="soft")`, C# `Dsp.WaveletDenoise`, [ADR 0744](adr/0744-wavelet-denoise.md)): result
   `WaveletDenoise(samples, threshold, noise)`. `noise = κ·m`, `κ = 1.4826022185056018`, `m` the

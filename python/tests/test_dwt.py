@@ -1,4 +1,5 @@
-"""Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741)."""
+"""Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741), and the
+stationary wavelet transform (ADR 0757)."""
 
 from __future__ import annotations
 
@@ -254,3 +255,97 @@ def test_multilevel_rejects_an_unknown_wavelet() -> None:
         sf.dwt_multilevel([1.0, 2.0], "db11", 1)
     with pytest.raises(ValueError):
         sf.idwt_multilevel([[1.0], [2.0]], "db11")
+
+
+# Stationary wavelet transform (ADR 0757)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+@pytest.mark.parametrize("levels", [1, 2, 4])
+def test_iswt_inverts_swt(wavelet: str, levels: int) -> None:
+    c = sf.swt(RNG_X, wavelet, levels)
+    assert len(c) == levels + 1 and all(v.size == RNG_X.size for v in c)
+    np.testing.assert_allclose(sf.iswt(c, wavelet), RNG_X, rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_swt_keeps_the_weighted_energy(wavelet: str) -> None:
+    # each level doubles the energy, |a_l|^2 + |d_l|^2 = 2 |a_(l-1)|^2, as H^T H + G^T G = 2I
+    c = sf.swt(RNG_X, wavelet, 3)
+    e = float(np.sum(c[0] ** 2)) / 8 + sum(
+        float(np.sum(d**2)) / 2 ** (3 - i) for i, d in enumerate(c[1:])
+    )
+    assert e == pytest.approx(float(np.sum(RNG_X**2)), rel=1e-14, abs=0)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2", "db7"])
+def test_swt_is_shift_invariant(wavelet: str) -> None:
+    # every coefficient is the same sum in the same order, so a shift moves them exactly
+    c = sf.swt(RNG_X, wavelet, 3)
+    for got, want in zip(sf.swt(np.roll(RNG_X, 5), wavelet, 3), c, strict=True):
+        np.testing.assert_array_equal(got, np.roll(want, 5))
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2", "db10"])
+def test_swt_first_level_at_even_indices_is_dwt(wavelet: str) -> None:
+    a, d = sf.swt(RNG_X, wavelet, 1)
+    w = sf.dwt(RNG_X, wavelet)
+    np.testing.assert_allclose(a[::2], w.approximation, rtol=0, atol=1e-15)
+    np.testing.assert_allclose(d[::2], w.detail, rtol=0, atol=1e-15)
+
+
+def test_swt_second_level_uses_step_two() -> None:
+    # haar at step 2: a_2[k] = (a_1[k] + a_1[k+2])/sqrt2, with a_1[k] = (x_k + x_(k+1))/sqrt2
+    x = np.array([1.0, 2.0, 4.0, 8.0])
+    a2, d2, _ = sf.swt(x, "haar", 2)
+    assert a2 == pytest.approx([15 / 2, 15 / 2, 15 / 2, 15 / 2], rel=1e-15, abs=0)
+    assert d2 == pytest.approx(
+        [(3 - 12) / 2, (6 - 9) / 2, (12 - 3) / 2, (9 - 6) / 2], rel=1e-15, abs=0
+    )
+
+
+@pytest.mark.parametrize("levels", [0, -1, 1.0, True, None, "2", 63, 2**63])
+def test_swt_rejects_bad_levels(levels: object) -> None:
+    with pytest.raises(ValueError, match="levels"):
+        sf.swt([1.0, 2.0, 3.0, 4.0], "haar", levels)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("x", [[], [1.0, 2.0, 3.0], [1.0, np.nan, 3.0, 4.0], [1j, 2.0, 3.0, 4.0]])
+def test_swt_rejects_bad_samples(x: list[complex]) -> None:
+    with pytest.raises(ValueError):
+        sf.swt(x, "haar", 2)
+
+
+@pytest.mark.parametrize(
+    "c",
+    [
+        [],
+        [[1.0, 2.0]],
+        [[1.0, 2.0], [3.0]],
+        [[], []],
+        [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]],
+        [[1.0, np.nan], [3.0, 4.0]],
+        "ab",
+    ],
+)
+def test_iswt_rejects_bad_coefficients(c: list[list[float]]) -> None:
+    with pytest.raises(ValueError):
+        sf.iswt(c, "haar")
+
+
+def test_swt_refuses_an_intermediate_level_past_the_doubles() -> None:
+    big = 0.9 * np.finfo(float).max
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.swt([big] * 4, "haar", 2)
+    with pytest.raises(ValueError, match="past the doubles"):
+        # at step 2, x_0 = (a_0 + a_2 + d_0 - d_2)/(2 sqrt2) = 4 big/(2 sqrt2)
+        sf.iswt([[big] * 4, [big, big, -big, -big], [0.0] * 4], "haar")
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        assert sf.swt([big] * 4, "haar", 1)[0][0] == np.inf
+
+
+def test_swt_rounds_subnormal_levels_once() -> None:
+    # haar of 7 ulps of the smallest subnormal at sample 0, 3 levels: a_3[0] = 7/(2 sqrt2) = 2.47
+    # ulps rounds to 2 (each level rounded would give 5, 4, 3)
+    tiny = 5e-324
+    assert sf.swt([7 * tiny] + [0.0] * 7, "haar", 3)[0][0] == 2 * tiny

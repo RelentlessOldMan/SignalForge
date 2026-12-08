@@ -989,6 +989,8 @@ public static class Conformance
             "idwt" => Bind((Reals(a.Get("approximation")), Reals(a.Get("detail")), WaveletName(a.Get("wavelet"))), t => Dsp.Idwt(t.Item1, t.Item2, t.Item3)),
             "dwt_multilevel" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels")), t => Dsp.DwtMultilevel(t.Item1, t.Item2, t.Item3)),
             "idwt_multilevel" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet"))), t => Dsp.IdwtMultilevel(t.Item1, t.Item2)),
+            "swt" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels")), t => Dsp.Swt(t.Item1, t.Item2, t.Item3)),
+            "iswt" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet"))), t => Dsp.Iswt(t.Item1, t.Item2)),
             "wavelet_denoise" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), a.Has("threshold") ? a.D("threshold") : (double?)null, DenoiseMode(a)),
                 t => Dsp.WaveletDenoise(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "crossover_split" => Bind((Reals(a.Get("samples")), a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.CrossoverSplit(t.Item1, t.Item2, t.Item3, t.Item4)),

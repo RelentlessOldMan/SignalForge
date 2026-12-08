@@ -1971,6 +1971,91 @@ def idwt_multilevel(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[
     return np.ldexp(a, s)
 
 
+def _swt_step(
+    x: NDArray[np.float64], h: list[float], g: list[float], step: int
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    # a_k = sum h_j x[(k + step j) mod N], d_k likewise with g, scaled as dwt (ADRs 0740, 0757)
+    n = x.size
+    e = _wavelet_exponent(x)
+    xs = np.ldexp(x, -e)
+    k = np.arange(n)
+    a = np.zeros(n)
+    d = np.zeros(n)
+    for j in range(len(h)):
+        v = xs[(k + step * j) % n]
+        a = a + h[j] * v
+        d = d + g[j] * v
+    return np.ldexp(a, e), np.ldexp(d, e)
+
+
+def _iswt_step(
+    a: NDArray[np.float64], d: NDArray[np.float64], h: list[float], g: list[float], step: int
+) -> NDArray[np.float64]:
+    # the transpose with every tap halved: x_i = sum (h_j/2) a[(i - step j) mod N]
+    # + (g_j/2) d[(i - step j) mod N]; the halved taps are exact, and their sum |h|/2 + |g|/2 is
+    # sum |h|, so dwt's scaling bounds the partial sums as in idwt (ADR 0757)
+    n = a.size
+    e = _wavelet_exponent(a, d)
+    a = np.ldexp(a, -e)
+    d = np.ldexp(d, -e)
+    k = np.arange(n)
+    y = np.zeros(n)
+    for j in range(len(h)):
+        i = (k - step * j) % n
+        y = y + (0.5 * h[j] * a[i] + 0.5 * g[j] * d[i])
+    return np.ldexp(y, e)
+
+
+def swt(samples: ArrayLike, wavelet: str, levels: int) -> list[NDArray[np.float64]]:
+    """``levels`` levels of the stationary (undecimated) wavelet transform, periodic,
+    ``[a_L, d_L, d_{L-1}, ..., d_1]``, each as long as the samples: ``a_0`` the samples, level
+    ``l`` ``a_l[k] = sum h_j a_{l-1}[(k + 2^(l-1) j) mod N]`` and ``d_l`` likewise with ``g``,
+    scaled as ``dwt_multilevel`` (conventions: Stationary wavelet transform; ADR 0757)."""
+    h, g = _wavelet_filters(wavelet)
+    x = _mono(samples)
+    if isinstance(levels, bool | np.bool_) or not isinstance(levels, int | np.integer):
+        raise ValueError("levels must be an integer")
+    if levels < 1:
+        raise ValueError("levels must be at least 1")
+    if x.size == 0 or levels >= 63 or x.size % (1 << int(levels)):
+        raise ValueError("samples must have a nonzero length divisible by 2^levels")
+    s = _multilevel_exponent(x)
+    a = np.ldexp(x, -s)
+    details: list[NDArray[np.float64]] = []
+    for level in range(int(levels)):
+        if level:
+            _past_the_doubles(a)
+        a, d = _swt_step(a, h, g, 1 << level)
+        details.insert(0, d)
+    return [np.ldexp(v, s) for v in [a, *details]]
+
+
+def iswt(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[np.float64]:
+    """The samples whose ``swt`` is ``coefficients``: from ``a = coefficients[0]``, for each later
+    array ``d`` at level ``l`` (the first ``L``, the last 1), ``a[i] = sum (h_j/2)
+    a[(i - 2^(l-1) j) mod N] + (g_j/2) d[(i - 2^(l-1) j) mod N]``, scaled as ``idwt_multilevel``
+    (conventions: Stationary wavelet transform; ADR 0757)."""
+    h, g = _wavelet_filters(wavelet)
+    if isinstance(coefficients, str | bytes) or not isinstance(coefficients, Sequence | np.ndarray):
+        raise ValueError("coefficients must be a sequence of arrays")
+    c = [_coefficients(v, "coefficients") for v in coefficients]
+    if len(c) < 2:
+        raise ValueError("coefficients must hold at least two arrays")
+    n = c[0].size
+    if n == 0 or any(v.size != n for v in c):
+        raise ValueError("the coefficient arrays must have the same nonzero length")
+    levels = len(c) - 1
+    if levels >= 63 or n % (1 << levels):
+        raise ValueError("the arrays' length must be divisible by 2^levels")
+    s = _multilevel_exponent(*c)
+    a = np.ldexp(c[0], -s)
+    for i, d in enumerate(c[1:]):
+        if i:
+            _past_the_doubles(a)
+        a = _iswt_step(a, np.ldexp(d, -s), h, g, 1 << (levels - 1 - i))
+    return np.ldexp(a, s)
+
+
 @dataclass(frozen=True, eq=False)
 class WaveletDenoise:
     """Denoised samples, the threshold used and the noise level estimated from the finest

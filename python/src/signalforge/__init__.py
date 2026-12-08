@@ -123,6 +123,7 @@ from .dsp import (
     idwt,
     idwt_multilevel,
     interpolate,
+    iswt,
     itakura_saito,
     kaiser_parameters,
     karplus_strong,
@@ -194,6 +195,7 @@ from .dsp import (
     stereo_width,
     stutter,
     svf,
+    swt,
     tape_stop,
     thiran_allpass,
     tilt_eq,
@@ -851,7 +853,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.11"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.12"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1280,6 +1282,7 @@ __all__ = [
     "iq_image_rejection_db",
     "iq_imbalance",
     "istft",
+    "iswt",
     "itakura_saito",
     "ivlev_electivity",
     "jaccard_index",
@@ -1613,6 +1616,7 @@ __all__ = [
     "supersaw",
     "svd_entropy",
     "svf",
+    "swt",
     "symmetric_extremal_dependence_index",
     "tape_stop",
     "tarwid_coefficient",

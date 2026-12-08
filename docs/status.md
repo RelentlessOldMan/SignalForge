@@ -14,8 +14,9 @@ Updated with every chunk of work. Dates are absolute.
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
-     periodic, one level (ADR 0736) and multilevel (ADR 0741). Symlets and Coiflets are not:
-     symlets pick other zeros of the same factorization; Coiflets need another polynomial.
+     periodic, one level (ADR 0736), multilevel (ADR 0741) and stationary (ADR 0757). Symlets
+     and Coiflets are not: symlets pick other zeros of the same factorization; Coiflets need
+     another polynomial.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 10 (ADR 0739), uniform
@@ -6169,13 +6170,20 @@ Updated with every chunk of work. Dates are absolute.
   scaling tests in both languages; mutants 7 of 7.
   Python 16508 passed, 2 skipped; .NET 13138 passed; conformance 9488/9488 in both. Version
   2026.12.8.11.
+- 2026-12-08: Stationary wavelet transform (ADR 0757): `swt` and `iswt` (C# `Dsp.Swt`,
+  `Dsp.Iswt`), every coefficient kept at every level, the taps spread `2^(l−1)` apart; the
+  inverse is the transpose with halved taps, exact since `HᵀH + GᵀG = 2I`, scaled as the
+  multilevel pair. 28 vectors against exact `decimal` sums; inversion, weighted energy, exact
+  shift invariance and level 1 against `dwt` tested in both; mutants 13 of 13.
+  Python 16604 passed, 2 skipped; .NET 13194 passed; conformance 9516/9516 in both. Version
+  2026.12.8.12.
 
 ## Not built
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to
   even (`[0, 4.68·10⁻³²¹]`, hard, threshold `BIG`: 473 units of `2^−1074` for 473.5), from three
   roundings through `1/√2`; no vector has such a pair (review of ADR 0747, ADR 0749).
-- Whittaker–Eilers trend orders above 10 (ADR 0739) and score orders above 6 (ADR 0715):
+- Whittaker–Eilers trend and score orders above 10 (ADRs 0739, 0755):
   the trend's error at `λ = 10¹²`, `n = 120`, weighted, is `2.4·10⁻⁸` at order 10 and
   `5.9·10⁻⁷` at 12, and the `λ ≤ 1` path reaches `1.6·10⁻⁷` at order 20.
 - Whittaker–Eilers and Hodrick–Prescott accuracy at large `λ` (ADR 0731): smaller since the
