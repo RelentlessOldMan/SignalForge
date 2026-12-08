@@ -150,6 +150,23 @@ def test_a_fit_just_past_the_rounding_raises() -> None:
         sf.lowess([1.7976931348618507e308] + [big] * 6, 6, iterations=0, degree=2)
 
 
+@pytest.mark.parametrize(
+    ("drop", "past"), [(1.797693134822399e308, False), (1.7976931347601287e308, True)]
+)
+def test_the_rounding_grows_with_the_span(drop: float, past: bool) -> None:
+    # span 200, degree 1, no pass, 199 samples at M and the 101st lowered: the line at the first
+    # is past M by 4.7e-14 of it at the first value and 1.2e-13 at the second, either side of
+    # the span's rounding (2^-46 + 200 * 2^-52 = 5.9e-14), from the exact generator (ADR 0734)
+    big = 1.7976931348623157e308
+    x = [big] * 200
+    x[100] = drop
+    if past:
+        with pytest.raises(ValueError, match="exceeds the largest double"):
+            sf.lowess(x, 200, iterations=0, degree=1)
+    else:
+        assert sf.lowess(x, 200, iterations=0, degree=1)[0] == big
+
+
 def test_a_fit_beyond_the_doubles_raises() -> None:
     # the exact fit at 0 of (1, 1, -1, 1e308/M) times s*M, span 4, no pass, is 1.2395 s M, from the
     # exact generator: 0.9916 M at s = 0.8 comes back, 1.004 M at s = 0.81 raises
@@ -246,6 +263,13 @@ def test_positions_spanning_the_doubles() -> None:
     x = [1.0, 2.0, 3.0, 4.0, 5.0]
     for span in (4, 5):
         np.testing.assert_allclose(sf.lowess(x, span, positions=p), x, rtol=1e-14)
+
+
+def test_only_a_window_that_overflows_is_at_half_scale() -> None:
+    # halving 5e-324 rounds it to 0, so a window at half scale would join 0 and 5e-324; span 2
+    # at degree 0 weighs one position each, so the fit is each sample (ADR 0733). Exact generator
+    got = sf.lowess([1, 2, 4, 8], 2, degree=0, positions=[0, 5e-324, 1e-323, 1.5e-323])
+    np.testing.assert_array_equal(got, [1, 2, 4, 8])
 
 
 @pytest.mark.parametrize("gap", [1e-6, 1e-12, 1e-20, 1e-200])

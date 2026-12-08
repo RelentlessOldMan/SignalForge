@@ -32,5 +32,8 @@ and at `k = 8000` it is 34 times the overshoot measured.
 - A fit whose exact value is past `M` by less than the tolerance returns `M`; at span 8000
   that is up to `1.8·10⁻¹²` of it. That is the same rounding the computed fit carries anywhere.
 - Mutants, in each language: the `k` term dropped (ADR 0732's rule) and the base loosened to
-  `2⁻⁴⁴`; both killed. A larger coefficient on `k` was not tried: at span 6 it adds little to
-  the base, and at long spans no case of known exact fit sits near the tolerance.
+  `2⁻⁴⁴`; both killed. A larger coefficient on `k`, `k·2⁻⁵⁰`, survived until 2026-12-07, when
+  the review of ADRs 0733–0735 led to a case at span 200: 199 samples at `M` and the 101st
+  lowered, degree 1, no pass, whose exact line at the first is past `M` by `4.7·10⁻¹⁴` of it
+  (returns `M`) or `1.2·10⁻¹³` (raises), either side of `5.9·10⁻¹⁴`. Tests in both languages
+  and the vector `just_past_the_rounding_long` kill it.

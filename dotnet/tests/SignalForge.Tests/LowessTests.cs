@@ -156,6 +156,27 @@ public class LowessTests
         Assert.Contains("exceeds the largest double", e.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(1.797693134822399e308, false)]
+    [InlineData(1.7976931347601287e308, true)]
+    public void TheRoundingGrowsWithTheSpan(double drop, bool past)
+    {
+        // span 200, degree 1, no pass, 199 samples at M and the 101st lowered: the line at the first is past M by
+        // 4.7e-14 of it at the first value and 1.2e-13 at the second, either side of the span's rounding
+        // (2⁻⁴⁶ + 200 · 2⁻⁵² = 5.9e-14), from the exact generator (ADR 0734)
+        double[] x = [.. Enumerable.Repeat(double.MaxValue, 200)];
+        x[100] = drop;
+        if (past)
+        {
+            var e = Assert.Throws<ArgumentException>(() => Dsp.Lowess(x, 200, 0, 1));
+            Assert.Contains("exceeds the largest double", e.Message, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Equal(double.MaxValue, Dsp.Lowess(x, 200, 0, 1)[0]);
+        }
+    }
+
     [Fact]
     public void AFitBeyondTheDoublesThrows()
     {
@@ -288,6 +309,14 @@ public class LowessTests
             for (int j = 0; j < 5; j++)
                 Assert.Equal(j + 1.0, line[j], 1e-14 * (j + 1));
         }
+    }
+
+    [Fact]
+    public void OnlyAWindowThatOverflowsIsAtHalfScale()
+    {
+        // halving 5e-324 rounds it to 0, so a window at half scale would join 0 and 5e-324; span 2 at degree 0 weighs
+        // one position each, so the fit is each sample (ADR 0733). Exact generator
+        Assert.Equal([1, 2, 4, 8], Dsp.Lowess([1, 2, 4, 8], [0, 5e-324, 1e-323, 1.5e-323], 2, degree: 0));
     }
 
     [Fact]

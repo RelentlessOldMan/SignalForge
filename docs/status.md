@@ -11,8 +11,6 @@ Updated with every chunk of work. Dates are absolute.
      exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
      it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
      may stay a documented limitation.
-   - Test gaps (Python mutants that survive): half scale for every window (odd subnormal
-     positions `[0, 5e-324, 1e-323, 1.5e-323]` would kill it); ADR 0734's `k·2^−52` as `2^−50`.
    - Docs: ADR 0735's speed "as before" against ADR 0733's 1.3 s at degree 2; the ADR 0733
      status entry's "18 vectors" are 15 and three bad arguments; the docstring, the C# summary
      and the conventions heading cite ADR 0733 but not 0734 or 0735;
@@ -5991,6 +5989,15 @@ Updated with every chunk of work. Dates are absolute.
   search that kills mutants; mutants 4 of 4 in each language.
   Python 15888 passed, 2 skipped; .NET 12758 passed; conformance 9283/9283 in both. Version
   2026.12.7.15.
+- 2026-12-07: LOWESS test gaps from the review of ADRs 0733–0735, no code change. Half scale
+  taken for every window survived: positions `[0, 5e-324, 1e-323, 1.5e-323]`, span 2, degree 0
+  now pin each sample, where halving joins 0 and `5e-324` (vector
+  `positions_subnormal_not_halved`). ADR 0734's `k·2⁻⁵²` as `k·2⁻⁵⁰` survived: span 200,
+  degree 1, a sample lowered among 199 at `M`, exact line `4.7·10⁻¹⁴` past `M` (returns `M`)
+  and `1.2·10⁻¹³` (raises), either side of `5.9·10⁻¹⁴` (vector `just_past_the_rounding_long`).
+  Exact values from the generator; both mutants killed in both languages.
+  Python 15893 passed, 2 skipped; .NET 12763 passed; conformance 9285/9285 in both. Version
+  2026.12.7.16.
 
 ## Not built
 
