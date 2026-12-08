@@ -4,7 +4,16 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review leads, ADR 0736** (review of 2026-12-07, two angles; minor):
+1. **Review leads, ADRs 0736 and 0739** (reviews of 2026-12-07; minor, worst first):
+   - ADR 0739's "order 10 at most about 10 times order 6's error" holds only inside its table:
+     with gaps at `n = 120`, `λ = 10¹⁴`, order 10 is `5.4·10⁻⁷` against `3.4·10⁻⁹` (160
+     times), the worst of 2340 exact cases `7.4·10⁻⁷` (order 9). Its "within `1.2·10⁻¹²` at
+     `λ ≤ 10³`" is true unweighted only; weighted reaches `6·10⁻¹⁰` at `n = 120`, `1.1·10⁻⁹`
+     at `n = 40`. Reword the ADR; no code change (both languages bit-identical on 1600 cases).
+   - Whittaker–Eilers coverage: C# has no exact-value test above order 6, and Python's
+     weighted exact solve covers orders 1 to 4; orders 5 to 10 weighted rest on one vector.
+   - Stale text: vector `max_order`'s source still says "order 6, the largest"; the
+     generator's suite description stops at ADR 0731.
    - C# `Idwt`'s `2 * half` overflows past `2^30` coefficients, an `OverflowException` from
      the allocation rather than `ArgumentException` (not run; an 8 GB input).
 2. **Review leads, ADRs 0733–0735** (review of 2026-12-07, three angles; each probed by the
@@ -108,8 +117,9 @@ Updated with every chunk of work. Dates are absolute.
      0699, 0700), and 2-D cell-averaging and ordered-statistic CFAR (ADRs 0704, 0705). 2-D
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
-   - The discrete wavelet transform is built for Haar and Daubechies 2, one level, periodic
-     (ADR 0736). Higher Daubechies orders need their taps from a spectral factorization.
+   - The discrete wavelet transform is built for Haar and Daubechies 2, periodic, one level
+     (ADR 0736) and multilevel (ADR 0741). Higher Daubechies orders need their taps from a
+     spectral factorization.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 10 (ADR 0739), uniform
@@ -6073,6 +6083,16 @@ Updated with every chunk of work. Dates are absolute.
   sums it in `decimal`.
   Python 15926 passed, 2 skipped; .NET 12780 passed; conformance 9299/9299 in both. Version
   2026.12.7.25.
+- 2026-12-07: Multilevel discrete wavelet transform (ADR 0741): `dwt_multilevel(samples,
+  wavelet, levels)` returns `[a_L, d_L, …, d_1]`, coarsest first, and
+  `idwt_multilevel(coefficients, wavelet)` inverts it (C# `Dsp.DwtMultilevel`, returning
+  `double[][]`, and `Dsp.IdwtMultilevel`). Each level is `dwt` or `idwt` exactly; a level past
+  the doubles before the last is refused, the last may be `±inf` as one level's may
+  (limitation in the ADR). Tests first; 26 vectors computed in `decimal` carried from level to
+  level and rounded once. Mutants: Python 8 of 8, C# 8 of 8, after message checks for the
+  length rules, which a later level would otherwise refuse less clearly.
+  Python 15992 passed, 2 skipped; .NET 12831 passed; conformance 9325/9325 in both. Version
+  2026.12.7.27.
 
 ## Not built
 

@@ -2,7 +2,7 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>Discrete wavelet transform, one level, periodic (ADR 0736).</summary>
+/// <summary>Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741).</summary>
 public class DwtTests
 {
     private static readonly double S2 = Math.Sqrt(2.0);
@@ -128,4 +128,128 @@ public class DwtTests
     [MemberData(nameof(BadCoefficients))]
     public void IdwtRejectsBadCoefficients(double[] a, double[] d) =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.Idwt(a, d, Wavelet.Haar));
+
+    private static double[] Samples64()
+    {
+        var rng = new Random(741);
+        return [.. Enumerable.Range(0, 64).Select(_ => (rng.NextDouble() * 2) - 1)];
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar, 1)]
+    [InlineData(Wavelet.Haar, 3)]
+    [InlineData(Wavelet.Db2, 2)]
+    [InlineData(Wavelet.Db2, 6)]
+    public void MultilevelIsDwtLevelByLevel(Wavelet wavelet, int levels)
+    {
+        double[] x = Samples64();
+        double[][] got = Dsp.DwtMultilevel(x, wavelet, levels);
+        Assert.Equal(levels + 1, got.Length);
+        double[] a = x;
+        var want = new List<double[]>();
+        for (int l = 0; l < levels; l++)
+        {
+            Dwt t = Dsp.Dwt(a, wavelet);
+            a = t.Approximation;
+            want.Insert(0, t.Detail);
+        }
+        want.Insert(0, a);
+        for (int i = 0; i < got.Length; i++)
+            Assert.Equal(want[i], got[i]); // each level is Dwt exactly
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar, 1)]
+    [InlineData(Wavelet.Db2, 6)]
+    public void MultilevelInverseBringsTheSamplesBack(Wavelet wavelet, int levels)
+    {
+        double[] x = Samples64();
+        double[][] c = Dsp.DwtMultilevel(x, wavelet, levels);
+        double[] y = Dsp.IdwtMultilevel(c, wavelet);
+        Near(x, y, 1e-14);
+        double[] a = c[0];
+        for (int i = 1; i < c.Length; i++)
+            a = Dsp.Idwt(a, c[i], wavelet);
+        Assert.Equal(a, y); // each step is Idwt exactly
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(3)]
+    [InlineData(int.MaxValue)]
+    public void MultilevelRejectsBadLevels(int levels) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel([1.0, 2.0, 3.0, 4.0], Wavelet.Haar, levels));
+
+    public static TheoryData<double[], int> BadMultilevelSamples() => new()
+    {
+        { [], 1 },
+        { [1.0, 2.0, 3.0], 1 },
+        { [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 3 },
+        { [1.0, double.NaN, 3.0, 4.0], 2 },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadMultilevelSamples))]
+    public void MultilevelRejectsBadSamples(double[] samples, int levels) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel(samples, Wavelet.Haar, levels));
+
+    [Fact]
+    public void MultilevelRefusesAnIntermediateLevelPastTheDoubles()
+    {
+        double big = 0.9 * double.MaxValue;
+        // without the check the next level would refuse infinite samples, less clearly
+        Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.DwtMultilevel([big, big, big, big], Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+        Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.IdwtMultilevel([[big], [big], [0.0, 0.0]], Wavelet.Haar)).Message, StringComparison.Ordinal);
+        // the last level may be past the doubles, as one Dwt or Idwt may
+        Assert.Equal(double.PositiveInfinity, Dsp.DwtMultilevel([big, big, big, big], Wavelet.Haar, 1)[0][0]);
+        Assert.Equal(double.PositiveInfinity, Dsp.IdwtMultilevel([[big], [big]], Wavelet.Haar)[0]);
+    }
+
+    public static TheoryData<double[][]> BadMultilevelCoefficients() =>
+    [
+        [],
+        [[1.0]],
+        [[1.0], [2.0, 3.0]],
+        [[1.0], [2.0], [3.0, 4.0, 5.0]],
+        [[1.0], [2.0], [3.0, 4.0], [5.0, 6.0]],
+        [[], []],
+        [[1.0], [2.0], [3.0, double.NaN]],
+    ];
+
+    [Theory]
+    [MemberData(nameof(BadMultilevelCoefficients))]
+    public void IdwtMultilevelRejectsBadCoefficients(double[][] c) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel(c, Wavelet.Haar));
+
+    [Fact]
+    public void MultilevelNamesTheBadLength()
+    {
+        // without these checks a later level would refuse the lengths, but not say which
+        Assert.Contains("divisible by 2", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.DwtMultilevel([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], Wavelet.Haar, 3)).Message, StringComparison.Ordinal);
+        Assert.Contains("first two", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.IdwtMultilevel([[1.0], [2.0, 3.0], [4.0, 5.0, 6.0, 7.0]], Wavelet.Haar)).Message, StringComparison.Ordinal);
+        // one array would otherwise fail on the indexer's ArgumentOutOfRangeException
+        Assert.Contains("at least two", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.IdwtMultilevel([[1.0]], Wavelet.Haar)).Message, StringComparison.Ordinal);
+        Assert.Contains("twice", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.IdwtMultilevel([[1.0], [2.0], [3.0, 4.0], [5.0, 6.0]], Wavelet.Haar)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void IdwtMultilevelRejectsNullArrays()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel(null!, Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel([[1.0], null!], Wavelet.Haar));
+    }
+
+    [Fact]
+    public void MultilevelRejectsAnUnknownWavelet()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel([1.0, 2.0], (Wavelet)7, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel([[1.0], [2.0]], (Wavelet)7));
+    }
 }

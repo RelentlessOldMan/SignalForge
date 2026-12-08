@@ -93,6 +93,7 @@ from .dsp import (
     decimate,
     duck,
     dwt,
+    dwt_multilevel,
     elliptic_bandpass,
     elliptic_bandstop,
     elliptic_highpass,
@@ -119,6 +120,7 @@ from .dsp import (
     high_shelf,
     hodrick_prescott,
     idwt,
+    idwt_multilevel,
     interpolate,
     itakura_saito,
     kaiser_parameters,
@@ -846,7 +848,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.7.25"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.7.27"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1133,6 +1135,7 @@ __all__ = [
     "dpw_sawtooth",
     "duck",
     "dwt",
+    "dwt_multilevel",
     "early_decay_time",
     "eberhardt_index",
     "eigenvector_pseudospectrum",
@@ -1262,6 +1265,7 @@ __all__ = [
     "icc_consistency",
     "idct",
     "idwt",
+    "idwt_multilevel",
     "ifft",
     "increment_entropy",
     "inharmonicity",

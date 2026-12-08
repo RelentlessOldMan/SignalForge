@@ -1782,6 +1782,56 @@ def idwt(approximation: ArrayLike, detail: ArrayLike, wavelet: str) -> NDArray[n
     return np.ldexp(y, e)
 
 
+def _past_the_doubles(values: NDArray[np.float64]) -> None:
+    if not np.all(np.isfinite(values)):
+        raise ValueError("a level before the last is past the doubles")
+
+
+def dwt_multilevel(samples: ArrayLike, wavelet: str, levels: int) -> list[NDArray[np.float64]]:
+    """``levels`` levels of the discrete wavelet transform, ``[a_L, d_L, d_{L-1}, ..., d_1]``,
+    coarsest first: ``(a_1, d_1) = dwt(samples)``, ``(a_l, d_l) = dwt(a_{l-1})`` (conventions:
+    Multilevel discrete wavelet transform; ADR 0741)."""
+    _wavelet_filters(wavelet)
+    x = _mono(samples)
+    if isinstance(levels, bool | np.bool_) or not isinstance(levels, int | np.integer):
+        raise ValueError("levels must be an integer")
+    if levels < 1:
+        raise ValueError("levels must be at least 1")
+    if x.size == 0 or levels >= 63 or x.size % (1 << int(levels)):
+        raise ValueError("samples must have a nonzero length divisible by 2^levels")
+    a = x
+    details: list[NDArray[np.float64]] = []
+    for level in range(int(levels)):
+        if level:
+            _past_the_doubles(a)
+        t = dwt(a, wavelet)
+        a = t.approximation
+        details.insert(0, t.detail)
+    return [a, *details]
+
+
+def idwt_multilevel(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[np.float64]:
+    """The samples whose ``dwt_multilevel`` is ``coefficients``: from ``a = coefficients[0]``,
+    ``a = idwt(a, d)`` for each later array ``d`` in turn (conventions: Multilevel discrete
+    wavelet transform; ADR 0741)."""
+    _wavelet_filters(wavelet)
+    if isinstance(coefficients, str | bytes) or not isinstance(coefficients, Sequence | np.ndarray):
+        raise ValueError("coefficients must be a sequence of arrays")
+    c = [_coefficients(v, "coefficients") for v in coefficients]
+    if len(c) < 2:
+        raise ValueError("coefficients must hold at least two arrays")
+    if c[0].size == 0 or c[1].size != c[0].size:
+        raise ValueError("the first two coefficient arrays must have the same nonzero length")
+    if any(c[i].size != 2 * c[i - 1].size for i in range(2, len(c))):
+        raise ValueError("each later coefficient array must be twice as long as the one before")
+    a = c[0]
+    for i, d in enumerate(c[1:]):
+        if i:
+            _past_the_doubles(a)
+        a = idwt(a, d, wavelet)
+    return a
+
+
 def _eq_terms(
     frequency: float, gain_db: float, q: float, sample_rate: float
 ) -> tuple[float, float, float, float]:

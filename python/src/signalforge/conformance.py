@@ -678,6 +678,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "crossover_split": dsp.crossover_split,
     "dwt": dsp.dwt,
     "idwt": dsp.idwt,
+    "dwt_multilevel": dsp.dwt_multilevel,
+    "idwt_multilevel": dsp.idwt_multilevel,
     "chebyshev1_lowpass": dsp.chebyshev1_lowpass,
     "chebyshev1_highpass": dsp.chebyshev1_highpass,
     "chebyshev2_lowpass": dsp.chebyshev2_lowpass,

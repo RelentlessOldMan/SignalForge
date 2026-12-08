@@ -99,6 +99,84 @@ public static partial class Dsp
         return y;
     }
 
+    /// <summary><paramref name="levels"/> levels of the discrete wavelet transform,
+    /// <c>[a_L, d_L, d_{L−1}, …, d_1]</c>, coarsest first: <c>(a_1, d_1)</c> is
+    /// <see cref="Dwt(ReadOnlySpan{double}, Wavelet)"/> of the samples and <c>(a_l, d_l)</c> that of
+    /// <c>a_{l−1}</c> (conventions: Multilevel discrete wavelet transform; ADR 0741).</summary>
+    /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <param name="levels">The number of levels, at least 1.</param>
+    /// <returns>The <c>levels + 1</c> coefficient arrays.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a level before the last is
+    /// past the doubles.</exception>
+    public static double[][] DwtMultilevel(ReadOnlySpan<double> samples, Wavelet wavelet, int levels)
+    {
+        WaveletFilters(wavelet);
+        WaveletFinite(samples, nameof(samples));
+        ArgumentOutOfRangeException.ThrowIfLessThan(levels, 1);
+        if (samples.IsEmpty || levels >= 31 || samples.Length % (1 << levels) != 0)
+            throw new ArgumentException("samples must have a nonzero length divisible by 2^levels", nameof(samples));
+        double[][] c = new double[levels + 1][];
+        double[] a = samples.ToArray();
+        for (int level = 0; level < levels; level++)
+        {
+            if (level > 0)
+                PastTheDoubles(a);
+            Dwt t = Dwt(a, wavelet);
+            a = t.Approximation;
+            c[levels - level] = t.Detail;
+        }
+        c[0] = a;
+        return c;
+    }
+
+    /// <summary>The samples whose <see cref="DwtMultilevel"/> is <paramref name="coefficients"/>: from
+    /// <c>a = coefficients[0]</c>, <c>a = Idwt(a, d)</c> for each later array <c>d</c> in turn
+    /// (conventions: Multilevel discrete wavelet transform; ADR 0741).</summary>
+    /// <param name="coefficients">At least two real, finite arrays, the first two of the same nonzero
+    /// length and each later one twice the one before.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The samples, as many as the last array's length times 2.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a level before the last is
+    /// past the doubles.</exception>
+    public static double[] IdwtMultilevel(IReadOnlyList<double[]> coefficients, Wavelet wavelet)
+    {
+        WaveletFilters(wavelet);
+        ArgumentNullException.ThrowIfNull(coefficients);
+        if (coefficients.Count < 2)
+            throw new ArgumentException("coefficients must hold at least two arrays", nameof(coefficients));
+        for (int i = 0; i < coefficients.Count; i++)
+        {
+            if (coefficients[i] is null)
+                throw new ArgumentNullException(nameof(coefficients), "coefficients must not hold null");
+            WaveletFinite(coefficients[i], nameof(coefficients));
+        }
+        if (coefficients[0].Length == 0 || coefficients[1].Length != coefficients[0].Length)
+            throw new ArgumentException("the first two coefficient arrays must have the same nonzero length", nameof(coefficients));
+        for (int i = 2; i < coefficients.Count; i++)
+        {
+            if ((long)coefficients[i].Length != 2L * coefficients[i - 1].Length)
+                throw new ArgumentException("each later coefficient array must be twice as long as the one before", nameof(coefficients));
+        }
+        double[] a = coefficients[0];
+        for (int i = 1; i < coefficients.Count; i++)
+        {
+            if (i > 1)
+                PastTheDoubles(a);
+            a = Idwt(a, coefficients[i], wavelet);
+        }
+        return a;
+    }
+
+    private static void PastTheDoubles(double[] values)
+    {
+        foreach (double v in values)
+        {
+            if (!double.IsFinite(v))
+                throw new ArgumentException("a level before the last is past the doubles", nameof(values));
+        }
+    }
+
     private static (double[] H, double[] G) WaveletFilters(Wavelet wavelet)
     {
         // the orthonormal scaling filter h and the wavelet filter g_j = (-1)^j h_{L-1-j}

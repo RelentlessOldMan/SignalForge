@@ -1,7 +1,8 @@
 # ADR 0736: Discrete wavelet transform, one level, periodic
 
 Status: accepted, 2026-12-07. Amended by [ADR 0740](0740-dwt-scaling-only-where-needed.md),
-which scales only where a sum could leave the doubles.
+which scales only where a sum could leave the doubles. Multilevel helpers are added by
+[ADR 0741](0741-dwt-multilevel.md).
 
 ## Context
 
@@ -46,4 +47,5 @@ lengths differ from a periodic transform's.
   survived at first, NumPy broadcasting `[1]` against `[1, 2]` into an error by luck; a
   longer approximation now tests it.
 - More wavelets (higher Daubechies orders, symlets, coiflets) need taps from a spectral
-  factorization; they are not built. Neither are other extensions, nor multilevel helpers.
+  factorization; they are not built. Neither are other extensions. Multilevel helpers came
+  later (ADR 0741).

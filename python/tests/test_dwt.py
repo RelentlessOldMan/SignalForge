@@ -1,4 +1,4 @@
-"""Discrete wavelet transform, one level, periodic (ADR 0736)."""
+"""Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741)."""
 
 from __future__ import annotations
 
@@ -103,3 +103,111 @@ def test_rejects_a_wavelet_that_is_not_a_name(wavelet: object) -> None:
 def test_idwt_rejects_bad_coefficients(a: list[complex], d: list[complex]) -> None:
     with pytest.raises(ValueError):
         sf.idwt(a, d, "haar")
+
+
+RNG_X = np.random.default_rng(741).standard_normal(64)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2"])
+@pytest.mark.parametrize("levels", [1, 2, 3, 6])
+def test_multilevel_is_dwt_level_by_level(wavelet: str, levels: int) -> None:
+    out = sf.dwt_multilevel(RNG_X, wavelet, levels)
+    assert len(out) == levels + 1
+    a = RNG_X
+    ds: list[np.ndarray] = []
+    for _ in range(levels):
+        t = sf.dwt(a, wavelet)
+        a = t.approximation
+        ds.insert(0, t.detail)
+    for got, want in zip(out, [a, *ds], strict=True):
+        np.testing.assert_array_equal(got, want)  # each level is dwt exactly
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2"])
+@pytest.mark.parametrize("levels", [1, 2, 6])
+def test_multilevel_inverse_brings_the_samples_back(wavelet: str, levels: int) -> None:
+    c = sf.dwt_multilevel(RNG_X, wavelet, levels)
+    np.testing.assert_allclose(sf.idwt_multilevel(c, wavelet), RNG_X, rtol=0, atol=1e-14)
+    # each step is idwt exactly
+    a = c[0]
+    for d in c[1:]:
+        a = sf.idwt(a, d, wavelet)
+    np.testing.assert_array_equal(sf.idwt_multilevel(c, wavelet), a)
+
+
+def test_multilevel_keeps_energy() -> None:
+    c = sf.dwt_multilevel(RNG_X, "db2", 4)
+    assert sum(float(np.sum(v**2)) for v in c) == pytest.approx(float(np.sum(RNG_X**2)), rel=1e-14)
+
+
+@pytest.mark.parametrize("levels", [0, -1, 1.0, 2.5, True, None, "2"])
+def test_multilevel_rejects_bad_levels(levels: object) -> None:
+    with pytest.raises(ValueError, match="levels"):
+        sf.dwt_multilevel([1.0, 2.0, 3.0, 4.0], "haar", levels)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("x", "levels"), [([1.0, 2.0], 2), (list(range(12)), 3), ([1.0, 2.0, 3.0], 1)]
+)
+def test_multilevel_rejects_a_length_not_divisible(x: list[float], levels: int) -> None:
+    # without its own check a later level's dwt would refuse an odd length, less clearly
+    with pytest.raises(ValueError, match="divisible by 2"):
+        sf.dwt_multilevel(x, "haar", levels)
+
+
+def test_multilevel_rejects_empty_samples() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        sf.dwt_multilevel([], "haar", 1)
+
+
+def test_multilevel_refuses_an_intermediate_level_past_the_doubles() -> None:
+    big = 0.9 * np.finfo(float).max
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.dwt_multilevel([big] * 4, "haar", 2)
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.idwt_multilevel([[big], [big], [0.0, 0.0]], "haar")
+    # the last level may be past the doubles, as one dwt or idwt may
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        assert sf.dwt_multilevel([big] * 4, "haar", 1)[0][0] == np.inf
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        assert sf.idwt_multilevel([[big], [big]], "haar")[0] == np.inf
+
+
+@pytest.mark.parametrize(
+    "c",
+    [
+        [],
+        [[1.0]],
+        [[1.0], [2.0, 3.0]],
+        [[1.0], [2.0], [3.0, 4.0, 5.0]],
+        [[1.0], [2.0], [3.0, 4.0], [5.0, 6.0]],
+        [[], []],
+        [[1.0], [2.0], [3.0, np.nan]],
+        [[1.0], [2.0], [3.0, 1j]],
+        [[[1.0]], [[2.0]]],
+    ],
+)
+def test_idwt_multilevel_rejects_bad_coefficients(c: list[list[complex]]) -> None:
+    with pytest.raises(ValueError):
+        sf.idwt_multilevel(c, "haar")
+
+
+@pytest.mark.parametrize(
+    ("c", "message"),
+    [
+        ([[1.0], [2.0, 3.0], [4.0, 5.0, 6.0, 7.0]], "first two"),
+        ([[1.0], [2.0], [3.0, 4.0, 5.0]], "twice"),
+        ([[1.0], [2.0], [3.0, 4.0], [5.0, 6.0]], "twice"),
+    ],
+)
+def test_idwt_multilevel_names_the_bad_length(c: list[list[float]], message: str) -> None:
+    # without these checks idwt would refuse the lengths, but not say which array
+    with pytest.raises(ValueError, match=message):
+        sf.idwt_multilevel(c, "haar")
+
+
+def test_multilevel_rejects_an_unknown_wavelet() -> None:
+    with pytest.raises(ValueError):
+        sf.dwt_multilevel([1.0, 2.0], "db3", 1)
+    with pytest.raises(ValueError):
+        sf.idwt_multilevel([[1.0], [2.0]], "db3")

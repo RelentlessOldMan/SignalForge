@@ -987,6 +987,8 @@ public static class Conformance
             "butterworth_lowpass" => Bind((a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.ButterworthLowpass(t.Item1, t.Item2, t.Item3)),
             "dwt" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet"))), t => Dsp.Dwt(t.Item1, t.Item2)),
             "idwt" => Bind((Reals(a.Get("approximation")), Reals(a.Get("detail")), WaveletName(a.Get("wavelet"))), t => Dsp.Idwt(t.Item1, t.Item2, t.Item3)),
+            "dwt_multilevel" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels")), t => Dsp.DwtMultilevel(t.Item1, t.Item2, t.Item3)),
+            "idwt_multilevel" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet"))), t => Dsp.IdwtMultilevel(t.Item1, t.Item2)),
             "crossover_split" => Bind((Reals(a.Get("samples")), a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.CrossoverSplit(t.Item1, t.Item2, t.Item3, t.Item4)),
             "linkwitz_riley" => Bind((a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.LinkwitzRiley(t.Item1, t.Item2, t.Item3)),
             "butterworth_highpass" => Bind((a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.ButterworthHighpass(t.Item1, t.Item2, t.Item3)),

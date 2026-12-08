@@ -1,10 +1,11 @@
 """Writes vectors/cases/dwt.json, stdlib only.
 
-Discrete wavelet transform, one level, periodic (conventions: Discrete wavelet transform;
-ADR 0736). The taps are formed from sqrt(2) and sqrt(3) in decimal at 40 digits, the sums
-a_k = sum h_j x[(2k + j) mod N] and d_k = sum g_j x[(2k + j) mod N], g_j = (-1)^j h_{L-1-j},
-taken at that precision, and the inverse likewise from x[(2k + j) mod N] += h_j a_k + g_j d_k,
-then rounded once to doubles.
+Discrete wavelet transform, periodic, one level and multilevel (conventions: Discrete wavelet
+transform; ADRs 0736 and 0741). The taps are formed from sqrt(2) and sqrt(3) in decimal at 40
+digits, the sums a_k = sum h_j x[(2k + j) mod N] and d_k = sum g_j x[(2k + j) mod N],
+g_j = (-1)^j h_{L-1-j}, taken at that precision, and the inverse likewise from
+x[(2k + j) mod N] += h_j a_k + g_j d_k, then rounded once to doubles. Multilevel cases carry the exact sums from level to level and
+round once at the end.
 
 Run from the repo root: python vectors/generators/dwt.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -30,22 +31,37 @@ def filters(wavelet):
     return h, [h[-1 - j] if j % 2 == 0 else -h[-1 - j] for j in range(len(h))]
 
 
-def forward(x, wavelet):
+def forward_exact(xs, wavelet):
     h, g = filters(wavelet)
-    n, xs = len(x), [Decimal(v) for v in x]
+    n = len(xs)
     a = [sum(h[j] * xs[(2 * k + j) % n] for j in range(len(h))) for k in range(n // 2)]
     d = [sum(g[j] * xs[(2 * k + j) % n] for j in range(len(h))) for k in range(n // 2)]
-    return [float(v) for v in a], [float(v) for v in d]
+    return a, d
 
 
-def inverse(a, d, wavelet):
+def inverse_exact(a, d, wavelet):
     h, g = filters(wavelet)
     n = 2 * len(a)
     y = [Decimal(0)] * n
     for k in range(len(a)):
         for j in range(len(h)):
-            y[(2 * k + j) % n] += h[j] * Decimal(a[k]) + g[j] * Decimal(d[k])
+            y[(2 * k + j) % n] += h[j] * a[k] + g[j] * d[k]
+    return y
+
+
+def forward(x, wavelet):
+    a, d = forward_exact([Decimal(v) for v in x], wavelet)
+    return [float(v) for v in a], [float(v) for v in d]
+
+
+def inverse(a, d, wavelet):
+    y = inverse_exact([Decimal(v) for v in a], [Decimal(v) for v in d], wavelet)
     return [float(v) for v in y]
+
+
+def enc(v):
+    # a double past the largest is written as the vectors' "inf"
+    return v if abs(v) != float("inf") else ("inf" if v > 0 else "-inf")
 
 
 def add(cid, x, wavelet, why, tol=TOL):
@@ -101,6 +117,58 @@ add_inverse("db2_inverse_overflow", [BIG, -0.5 * BIG], [BIG, -0.5 * BIG], "db2",
             "doubles, and the result fits (0.92 BIG); decimal at 40 digits",
             {"abs": 0.0, "rel": 1e-15})
 
+X16 = X + [0.7, -0.4, 0.9, -1.2]
+
+
+def add_multi(cid, x, wavelet, levels, why, tol=TOL):
+    # each level transforms the last level's exact approximation; rounded once at the end
+    a, ds = [Decimal(v) for v in x], []
+    for _ in range(levels):
+        a, d = forward_exact(a, wavelet)
+        ds.insert(0, d)
+    out = [[enc(float(v)) for v in c] for c in [a] + ds]
+    cases.append({"id": f"dwt.{cid}", "op": "dwt_multilevel",
+                  "args": {"samples": x, "wavelet": wavelet, "levels": levels},
+                  "expected": out, "tol": tol, "source": why})
+
+
+def add_multi_inverse(cid, coefficients, wavelet, why, tol=TOL):
+    a = [Decimal(v) for v in coefficients[0]]
+    for d in coefficients[1:]:
+        a = inverse_exact(a, [Decimal(v) for v in d], wavelet)
+    cases.append({"id": f"dwt.{cid}", "op": "idwt_multilevel",
+                  "args": {"coefficients": coefficients, "wavelet": wavelet},
+                  "expected": [enc(float(v)) for v in a], "tol": tol, "source": why})
+
+
+add_multi("multilevel_haar", X16, "haar", 2,
+          "Haar, two levels of 16 samples (ADR 0741): exact sums carried level to level, "
+          "decimal at 40 digits")
+add_multi("multilevel_db2", X16, "db2", 3,
+          "Daubechies 2, three levels of 16 samples, the last on 4 approximations wrapping; "
+          "decimal at 40 digits")
+add_multi("multilevel_db2_full", X[:8], "db2", 3,
+          "Daubechies 2, three levels of 8 samples down to one approximation, the last level "
+          "wrapping twice; decimal at 40 digits")
+add_multi("multilevel_one_level", X, "db2", 1,
+          "One level is dwt: [a_1, d_1] of dwt.db2's samples; decimal at 40 digits")
+add_multi("multilevel_haar_constant", [2.0] * 8, "haar", 3,
+          "Haar of a constant 2, three levels: a_3 = 2 * 8 / sqrt8 = 4 sqrt2, every detail 0")
+add_multi("multilevel_last_level_overflow", [0.6 * BIG] * 4, "haar", 2,
+          "Haar of 0.6 BIG, two levels: a_1 = 0.85 BIG fits, a_2 = 1.2 BIG is past the doubles, "
+          "as one dwt gives it", {"abs": 0.0, "rel": 1e-15})
+add_multi_inverse("multilevel_inverse_db2", [X16[:2], X16[2:4], X16[4:8], X16[8:]], "db2",
+                  "Daubechies 2 inverse of three levels: exact sums carried level to level, "
+                  "decimal at 40 digits")
+add_multi_inverse("multilevel_inverse_haar", [[3.0], [-1.0], [1.0, 2.0]], "haar",
+                  "Haar inverse of two levels: a_1 = (sqrt2, 2 sqrt2), then x by hand from "
+                  "a_1 and d_1; decimal at 40 digits")
+add_multi_inverse("multilevel_inverse_one_pair", [X[:6], X[6:]], "db2",
+                  "One pair is idwt: dwt.db2_inverse's samples; decimal at 40 digits")
+add_multi_inverse("multilevel_inverse_last_level_overflow", [[BIG], [BIG]], "haar",
+                  "Haar inverse of (BIG, BIG): x_0 = sqrt2 BIG is past the doubles, as one idwt "
+                  "gives it, and x_1 = 0", {"abs": 0.0, "rel": 1e-15})
+
 
 def err(cid, why, op="dwt", **args):
     base = ({"samples": [1.0, 2.0], "wavelet": "haar"} if op == "dwt"
@@ -118,11 +186,49 @@ err("inverse_longer_approximation", "approximation and detail must be as long", 
     approximation=[1.0, 2.0])
 err("inverse_empty", "coefficients must not be empty", op="idwt", approximation=[], detail=[])
 
+
+def err_multi(cid, why, op="dwt_multilevel", **args):
+    base = ({"samples": [1.0, 2.0, 3.0, 4.0], "wavelet": "haar", "levels": 2}
+            if op == "dwt_multilevel"
+            else {"coefficients": [[1.0], [2.0], [3.0, 4.0]], "wavelet": "haar"})
+    base.update(args)
+    cases.append({"id": f"dwt.{cid}", "op": op, "args": base, "error": "invalid_argument",
+                  "source": why})
+
+
+err_multi("multilevel_zero_levels", "levels must be at least 1", levels=0)
+err_multi("multilevel_negative_levels", "levels must be at least 1", levels=-1)
+err_multi("multilevel_too_many_levels", "4 samples hold two levels, not three", levels=3)
+err_multi("multilevel_length", "12 samples are not divisible by 2^3", samples=X, levels=3)
+err_multi("multilevel_empty", "samples must not be empty", samples=[])
+err_multi("multilevel_unknown_wavelet", "only haar and db2", wavelet="db4")
+err_multi("multilevel_not_finite", "samples must be finite", samples=[1.0, "nan", 3.0, 4.0])
+err_multi("multilevel_intermediate_overflow",
+          "Haar of 0.9 BIG: a_1 = 1.27 BIG is past the doubles before the last level (ADR 0741)",
+          samples=[0.9 * BIG] * 4)
+err_multi("multilevel_inverse_one_array", "coefficients need at least two arrays",
+          op="idwt_multilevel", coefficients=[[1.0]])
+err_multi("multilevel_inverse_none", "coefficients need at least two arrays",
+          op="idwt_multilevel", coefficients=[])
+err_multi("multilevel_inverse_first_lengths", "the first two arrays must be as long",
+          op="idwt_multilevel", coefficients=[[1.0], [2.0, 3.0], [4.0, 5.0, 6.0, 7.0]])
+err_multi("multilevel_inverse_doubling", "each later array must be twice the one before",
+          op="idwt_multilevel", coefficients=[[1.0], [2.0], [3.0, 4.0, 5.0]])
+err_multi("multilevel_inverse_doubling_last", "each later array must be twice the one before",
+          op="idwt_multilevel", coefficients=[[1.0], [2.0], [3.0, 4.0], [5.0, 6.0]])
+err_multi("multilevel_inverse_empty", "the first arrays must not be empty",
+          op="idwt_multilevel", coefficients=[[], []])
+err_multi("multilevel_inverse_not_finite", "coefficients must be finite",
+          op="idwt_multilevel", coefficients=[[1.0], [2.0], [3.0, "inf"]])
+err_multi("multilevel_inverse_intermediate_overflow",
+          "Haar inverse of (BIG, BIG) gives sqrt2 BIG, past the doubles, before the last level "
+          "(ADR 0741)", op="idwt_multilevel", coefficients=[[BIG], [BIG], [0.0, 0.0]])
+
 doc = {
     "schema": 1,
     "suite": "dwt",
-    "description": "Discrete wavelet transform, one level, periodic (conventions: Discrete wavelet "
-                   "transform; ADR 0736).",
+    "description": "Discrete wavelet transform, periodic, one level and multilevel (conventions: "
+                   "Discrete wavelet transform; ADRs 0736 and 0741).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dwt.json"
