@@ -3977,7 +3977,11 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   largest double `M` raises ([ADR 0729](adr/0729-lowess-beyond-the-doubles.md)), except that
   one past it by at most `2⁻⁴⁶ + k·2⁻⁵²` of it, within LOWESS's rounding, is `±M`
   ([ADR 0732](adr/0732-lowess-at-the-largest-double.md),
-  [ADR 0734](adr/0734-lowess-rounding-grows-with-the-span.md)). **(implemented)**
+  [ADR 0734](adr/0734-lowess-rounding-grows-with-the-span.md)). The span of a fraction `f` of `n`
+  samples (`lowess_span(fraction, length)`, C# `Dsp.LowessSpan`,
+  [ADR 0748](adr/0748-lowess-span-fraction.md)) is `floor(f·n + 2⁻²³)` in exact arithmetic on
+  the double's value, at least 2 and at most `n`: `0.3` of 10 is 3. `fraction` above 0 and at
+  most 1, `length` at least 2. **(implemented)**
 - **DC blocker** (`dc_blocker(samples, pole)`, C# `Dsp.DcBlocker`,
   [ADR 0236](adr/0236-dc-blocker.md)): `y[n] = (x[n] − x[n−1]) + p·y[n−1]`, `x[−1] = y[−1] = 0`
   (from rest; `H(z) = (1 − z⁻¹)/(1 − p z⁻¹)`). Finite `0 ≤ pole < 1`; samples finite, non-empty,

@@ -4,7 +4,20 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07):
+   - A run of gaps at either end ruins the score: samples 4..10 of 20 weighted, order 6,
+     `λ = 10¹⁰`, gives 0.0213 against the exact 0.00272 (confirmed); gaps in the middle are fine.
+     End gaps change no scored error, so trimming them is exact.
+   - Weights over many decades lose far more than ADR 0746 says: `5.7·10⁻²` at order 4 over
+     `10^±6`, a factor of 7 at order 6 over `10^±8`, though the problem is well-conditioned.
+   - `w/λ` below about `10⁻³¹⁰` raises "singular in doubles" (`Ω_ii` overflows to NaN) where the
+     exact score is finite: `[1, 2, 0.5, 3, 1.5]`, weights `10⁻³¹⁰`, `λ = 1` (confirmed).
+   - The final mean can underflow (terms `(w/max w)(e/max|e|)²` subnormal), `1.5·10⁻⁶` off.
+   - Surviving mutants: `wmax = 1` (weights near `10³⁰⁸` then overflow); the `res == 0` guard;
+     four error terms killed only by one hand vector.
+   - The ADR's cost says one QR; each pass runs its own. Error precedence differs between the
+     languages when the order or smoothing and the weights are both bad.
+2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -12,7 +25,7 @@ Updated with every chunk of work. Dates are absolute.
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
    not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -45,7 +58,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -63,7 +76,7 @@ Updated with every chunk of work. Dates are absolute.
      samples, with weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723,
      0724), and its leave-one-out cross-validation score (ADR 0726), with weights (ADR 0746).
    - LOWESS and LOESS are built (ADRs 0713, 0727, 0728), local degree 0 to 2, with an integer
-     span, on uniform samples or at positions (ADR 0733). A span as a fraction is not.
+     span, on uniform samples or at positions (ADR 0733), and the span of a fraction (ADR 0748).
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
      metrics of one pulse (ADR 0716): rise, fall, width and the mid-level edges. State levels
      by the histogram mode and mean are built (ADR 0717, ADR 0719). Pulse train metrics
@@ -6113,6 +6126,14 @@ Updated with every chunk of work. Dates are absolute.
   first, 6 new vectors, mutants 10 of 10.
   Python 16240 passed, 2 skipped; .NET 12986 passed; conformance 9400/9400 in both. Version
   2026.12.7.40.
+- 2026-12-07: the LOWESS span from a fraction (ADR 0748): `lowess_span(fraction, length)` and C#
+  `Dsp.LowessSpan` give `floor(f·n + 2⁻²³)` in exact arithmetic, at least 2 and at most `n`, so
+  that the double `0.3` of 10 is 3 where a plain floor gives 2; C# exact in `UInt128`. A separate
+  function: `lowess` is unchanged. Tests first, 27 vectors, mutants 15
+  of 18: the cap at `n` and the subnormal branch never bind and are gone; the C# cut at
+  `2⁻⁶⁷` is equivalent anywhere from about `2⁻³²` down.
+  Python 16293 passed, 2 skipped; .NET 13039 passed; conformance 9427/9427 in both. Version
+  2026.12.7.41.
 
 ## Not built
 

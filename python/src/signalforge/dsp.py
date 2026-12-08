@@ -3373,6 +3373,21 @@ def lowess(
     return np.asarray(out, dtype=np.float64)
 
 
+def lowess_span(fraction: float, length: int) -> int:
+    """The LOWESS span of a ``fraction`` of ``length`` samples: ``floor(fraction·length + 2^-23)``
+    in exact arithmetic, at least 2 and at most ``length``, so that 0.3 of 10 is 3
+    (conventions: LOWESS; ADR 0748)."""
+    f = real(fraction, "fraction")
+    n = count(length, "length")
+    if not 0 < f <= 1:
+        raise ValueError("fraction must be above 0 and at most 1")
+    if n < 2:
+        raise ValueError("length must be at least 2")
+    p, q = f.as_integer_ratio()  # q is a power of 2
+    # at most n: fraction is at most 1, so fraction·length + 2^-23 is below length + 1
+    return max((p * n * 2**23 + q) // (q * 2**23), 2)
+
+
 def _lowess_fit(
     y: NDArray[np.float64], delta: NDArray[np.float64], k: int, degree: int
 ) -> NDArray[np.float64]:

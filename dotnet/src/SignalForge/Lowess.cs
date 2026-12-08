@@ -30,6 +30,31 @@ public static partial class Dsp
     public static double[] Lowess(ReadOnlySpan<double> samples, ReadOnlySpan<double> positions, int span, int iterations = 3, int degree = 1) =>
         LowessCore(samples, positions.ToArray(), span, iterations, degree);
 
+    /// <summary>The LOWESS span of a <paramref name="fraction"/> of <paramref name="length"/> samples:
+    /// <c>floor(fraction·length + 2^-23)</c> in exact arithmetic, at least 2 and at most <paramref name="length"/>,
+    /// so that 0.3 of 10 is 3 (conventions: LOWESS; ADR 0748).</summary>
+    /// <param name="fraction">The fraction of the samples in each window, above 0 and at most 1.</param>
+    /// <param name="length">The number of samples, at least 2.</param>
+    /// <returns>The span, for <see cref="Lowess(ReadOnlySpan{double}, int, int, int)"/>.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static int LowessSpan(double fraction, int length)
+    {
+        if (!(fraction > 0 && fraction <= 1))
+            throw new ArgumentException("fraction must be above 0 and at most 1", nameof(fraction));
+        if (length < 2)
+            throw new ArgumentException("length must be at least 2", nameof(length));
+        // fraction = m 2^-q exactly, q at least 52, and m·length below 2^84. Below 2^-67 (q above 120,
+        // subnormals among them), fraction·length + 2^-23 is below 1 for any length: 2. At most length:
+        // fraction is at most 1, so fraction·length + 2^-23 is below length + 1.
+        long bits = BitConverter.DoubleToInt64Bits(fraction);
+        int q = 1075 - (int)(bits >> 52);
+        if (q > 120)
+            return 2;
+        ulong m = ((ulong)bits & ((1UL << 52) - 1)) | (1UL << 52);
+        UInt128 k = ((UInt128)m * (ulong)length + ((UInt128)1 << (q - 23))) >> q;
+        return (int)UInt128.Max(k, 2);
+    }
+
     private static double[] LowessCore(ReadOnlySpan<double> samples, double[]? positions, int span, int iterations, int degree)
     {
         int n = samples.Length, k = span;

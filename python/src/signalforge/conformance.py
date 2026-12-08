@@ -593,6 +593,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "whittaker_eilers": dsp.whittaker_eilers,
     "whittaker_eilers_cv": dsp.whittaker_eilers_cv,
     "lowess": dsp.lowess,
+    "lowess_span": dsp.lowess_span,
     "ca_cfar": dsp.ca_cfar,
     "ca_cfar_2d": dsp.ca_cfar_2d,
     "os_cfar": dsp.os_cfar,
