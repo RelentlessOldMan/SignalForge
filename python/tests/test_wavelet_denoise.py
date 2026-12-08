@@ -165,7 +165,7 @@ def test_rejects_a_bad_threshold(threshold: object) -> None:
 @pytest.mark.parametrize(
     ("x", "wavelet", "levels"),
     [
-        (NOISY, "db3", 2),
+        (NOISY, "db11", 2),
         (NOISY, "haar", 0),
         (NOISY[:12], "haar", 3),
         ([], "haar", 1),

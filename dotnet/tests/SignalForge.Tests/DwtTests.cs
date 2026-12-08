@@ -46,6 +46,34 @@ public class DwtTests
     }
 
     [Theory]
+    [InlineData(2, Wavelet.Db2)]
+    [InlineData(3, Wavelet.Db3)]
+    [InlineData(4, Wavelet.Db4)]
+    [InlineData(5, Wavelet.Db5)]
+    [InlineData(6, Wavelet.Db6)]
+    [InlineData(7, Wavelet.Db7)]
+    [InlineData(8, Wavelet.Db8)]
+    [InlineData(9, Wavelet.Db9)]
+    [InlineData(10, Wavelet.Db10)]
+    public void DaubechiesNHasNVanishingMoments(int n, Wavelet wavelet)
+    {
+        // the detail of a polynomial of degree n - 1 is 0 where the filter does not wrap; of degree n
+        // it is not (ADR 0756)
+        int unwrapped = ((64 - (2 * n)) / 2) + 1;
+        for (int p = 0; p <= n; p++)
+        {
+            double[] x = new double[64];
+            for (int i = 0; i < 64; i++)
+                x[i] = Math.Pow((i - 32.0) / 32.0, p);
+            double[] d = Dsp.Dwt(x, wavelet).Detail;
+            double top = 0;
+            for (int k = 0; k < unwrapped; k++)
+                top = Math.Max(top, Math.Abs(d[k]));
+            Assert.True(p < n ? top < 1e-13 : top > 1e-9);
+        }
+    }
+
+    [Theory]
     [InlineData(Wavelet.Haar, 2)]
     [InlineData(Wavelet.Haar, 6)]
     [InlineData(Wavelet.Haar, 64)]
@@ -53,6 +81,12 @@ public class DwtTests
     [InlineData(Wavelet.Db2, 4)]
     [InlineData(Wavelet.Db2, 10)]
     [InlineData(Wavelet.Db2, 64)]
+    [InlineData(Wavelet.Db3, 6)]
+    [InlineData(Wavelet.Db5, 4)]
+    [InlineData(Wavelet.Db7, 64)]
+    [InlineData(Wavelet.Db10, 2)]
+    [InlineData(Wavelet.Db10, 10)]
+    [InlineData(Wavelet.Db10, 64)]
     public void IdwtInvertsAndKeepsTheEnergy(Wavelet wavelet, int n)
     {
         var rng = new Random(n);
@@ -111,7 +145,7 @@ public class DwtTests
     [Fact]
     public void RejectsAnUnknownWavelet()
     {
-        Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt([1.0, 2.0], (Wavelet)7));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt([1.0, 2.0], (Wavelet)10));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.Idwt([1.0], [2.0], (Wavelet)(-1)));
     }
 
@@ -300,7 +334,7 @@ public class DwtTests
     [Fact]
     public void MultilevelRejectsAnUnknownWavelet()
     {
-        Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel([1.0, 2.0], (Wavelet)7, 1));
-        Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel([[1.0], [2.0]], (Wavelet)7));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel([1.0, 2.0], (Wavelet)10, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel([[1.0], [2.0]], (Wavelet)10));
     }
 }

@@ -4258,10 +4258,16 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `IirFilter`; `low + high` is the crossover's all-pass of the input. **(implemented)**
 - **Discrete wavelet transform** (`dwt(samples, wavelet)` returning `Dwt(approximation,
   detail)`, and `idwt(approximation, detail, wavelet)`, C# `Dsp.Dwt` and `Dsp.Idwt` with
-  `Wavelet.Haar` and `Wavelet.Db2`, [ADR 0736](adr/0736-discrete-wavelet-transform.md),
+  `Wavelet.Haar` and `Wavelet.Db2` to `Wavelet.Db10`,
+  [ADR 0736](adr/0736-discrete-wavelet-transform.md),
   [ADR 0740](adr/0740-dwt-scaling-only-where-needed.md)): one
   level, orthonormal, periodic. Scaling filter `h`: `"haar"` `(1, 1)/√2`, `"db2"`
-  `(1 + √3, 3 + √3, 3 − √3, 1 − √3)/(4√2)`; wavelet filter `g_j = (−1)^j h_{L−1−j}`. For real,
+  `(1 + √3, 3 + √3, 3 − √3, 1 − √3)/(4√2)`; `"db3"` to `"db10"` the nearest doubles of the
+  `2N` taps of `(w + 1)^N Π(w − z_i)` in descending powers of `w`, scaled to sum `√2`, where the
+  `z_i` are the zeros inside the unit circle of `z² − (2 − 4y_i)z + 1` for the roots `y_i` of
+  `P(y) = Σ_{k<N} C(N − 1 + k, k) y^k` (extremal phase, Daubechies' table;
+  [ADR 0756](adr/0756-daubechies-3-to-10.md)); `"db1"` is not a name (it is `"haar"`); wavelet
+  filter `g_j = (−1)^j h_{L−1−j}`. For real,
   finite samples of even length `N ≥ 2`, `a_k = Σ_j h_j x[(2k + j) mod N]` and
   `d_k = Σ_j g_j x[(2k + j) mod N]`, `k = 0 … N/2 − 1`, summed in order of `j`. `idwt` is the
   transpose and inverse: from 0, `x[(2k + j) mod N] += h_j a_k + g_j d_k`, `j` then `k`

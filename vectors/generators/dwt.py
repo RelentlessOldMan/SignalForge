@@ -1,8 +1,10 @@
 """Writes vectors/cases/dwt.json, stdlib only.
 
 Discrete wavelet transform, periodic, one level and multilevel (conventions: Discrete wavelet
-transform; ADRs 0736 and 0741). The taps are formed from sqrt(2) and sqrt(3) in decimal at 40
-digits, the sums a_k = sum h_j x[(2k + j) mod N] and d_k = sum g_j x[(2k + j) mod N],
+transform; ADRs 0736, 0741 and 0756). The Haar and Daubechies 2 taps are formed from sqrt(2) and
+sqrt(3) in decimal at 40 digits; Daubechies 3 to 10 from the spectral factorization of
+cos^2N(w/2) P(sin^2(w/2)), P(y) = sum_k<N C(N-1+k, k) y^k, its zeros inside the unit circle, at
+80 digits (ADR 0756). The sums a_k = sum h_j x[(2k + j) mod N] and d_k = sum g_j x[(2k + j) mod N],
 g_j = (-1)^j h_{L-1-j}, taken at that precision, and the inverse likewise from
 x[(2k + j) mod N] += h_j a_k + g_j d_k, then rounded once to doubles. Multilevel cases carry
 the exact sums from level to level and round once at the end, subnormal ones too (ADR 0743).
@@ -14,14 +16,90 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 import json
 import pathlib
 import sys
-from decimal import Decimal, getcontext
+from decimal import Decimal, getcontext, localcontext
+from math import comb
 
 getcontext().prec = 40
 S2, S3 = Decimal(2).sqrt(), Decimal(3).sqrt()
+
+
+def cmul(a, b):
+    return (a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0])
+
+
+def cdiv(a, b):
+    m = b[0] * b[0] + b[1] * b[1]
+    return ((a[0] * b[0] + a[1] * b[1]) / m, (a[1] * b[0] - a[0] * b[1]) / m)
+
+
+def csqrt(a):
+    r = (a[0] * a[0] + a[1] * a[1]).sqrt()
+    im = ((r - a[0]) / 2).sqrt()
+    return (((r + a[0]) / 2).sqrt(), -im if a[1] < 0 else im)
+
+
+def poly_roots(coef):
+    # Durand-Kerner on the polynomial with ascending coefficients coef (complex pairs)
+    n = len(coef) - 1
+    a = [cdiv(c, coef[-1]) for c in coef]
+    z, p = [], (Decimal(1), Decimal(0))
+    for _ in range(n):
+        z.append(p)
+        p = cmul(p, (Decimal("0.4"), Decimal("0.9")))
+    for _ in range(500):
+        new, big = [], Decimal(0)
+        for i in range(n):
+            v = a[n]
+            for c in reversed(a[:n]):
+                v = cmul(v, z[i])
+                v = (v[0] + c[0], v[1] + c[1])
+            den = (Decimal(1), Decimal(0))
+            for j in range(n):
+                if j != i:
+                    den = cmul(den, (z[i][0] - z[j][0], z[i][1] - z[j][1]))
+            s = cdiv(v, den)
+            new.append((z[i][0] - s[0], z[i][1] - s[1]))
+            big = max(big, abs(s[0]) + abs(s[1]))
+        z = new
+        if big < Decimal(10) ** -70:
+            return z
+    raise AssertionError("no convergence")
+
+
+def daubechies(n):
+    # h_k the coefficient of w^(2n-1-k) in (w + 1)^n prod (w - z_i), z_i the zeros inside the
+    # unit circle of z^2 - (2 - 4 y_i) z + 1 for each root y_i of P, scaled to sum sqrt(2)
+    with localcontext() as ctx:
+        ctx.prec = 80
+        one, zero = Decimal(1), Decimal(0)
+        ys = poly_roots([(Decimal(comb(n - 1 + k, k)), zero) for k in range(n)])
+        zs = []
+        for y in ys:
+            b = (one - 2 * y[0], -2 * y[1])
+            s = csqrt((b[0] * b[0] - b[1] * b[1] - one, 2 * b[0] * b[1]))
+            z1, z2 = (b[0] + s[0], b[1] + s[1]), (b[0] - s[0], b[1] - s[1])
+            zs.append(z1 if z1[0] ** 2 + z1[1] ** 2 < one else z2)
+        poly = [(one, zero)]
+        for r in [(-one, zero)] * n + zs:
+            nxt = poly + [(zero, zero)]
+            for k, c in enumerate(poly):
+                m = cmul(c, r)
+                nxt[k + 1] = (nxt[k + 1][0] - m[0], nxt[k + 1][1] - m[1])
+            poly = nxt
+        assert max(abs(c[1]) for c in poly) < Decimal(10) ** -60
+        total = sum(c[0] for c in poly)
+        h = [c[0] * Decimal(2).sqrt() / total for c in poly]
+    return [+v for v in h]  # rounded to 40 digits
+
+
 TAPS = {
     "haar": [1 / S2, 1 / S2],
     "db2": [(1 + S3) / (4 * S2), (3 + S3) / (4 * S2), (3 - S3) / (4 * S2), (1 - S3) / (4 * S2)],
 }
+for _n in range(3, 11):
+    TAPS[f"db{_n}"] = daubechies(_n)
+assert TAPS["db2"] == [+v for v in daubechies(2)] or max(
+    abs(u - v) for u, v in zip(TAPS["db2"], daubechies(2), strict=True)) < Decimal(10) ** -38
 TOL = {"abs": 1e-15, "rel": 1e-15}
 cases = []
 
@@ -67,7 +145,8 @@ def enc(v):
 def add(cid, x, wavelet, why, tol=TOL):
     a, d = forward(x, wavelet)
     cases.append({"id": f"dwt.{cid}", "op": "dwt", "args": {"samples": x, "wavelet": wavelet},
-                  "expected": {"approximation": a, "detail": d}, "tol": tol, "source": why})
+                  "expected": {"approximation": [enc(v) for v in a],
+                               "detail": [enc(v) for v in d]}, "tol": tol, "source": why})
 
 
 def add_inverse(cid, a, d, wavelet, why, tol=TOL):
@@ -118,6 +197,35 @@ add_inverse("db2_inverse_overflow", [BIG, -0.5 * BIG], [BIG, -0.5 * BIG], "db2",
             {"abs": 0.0, "rel": 1e-15})
 
 X16 = X + [0.7, -0.4, 0.9, -1.2]
+
+# Daubechies 3 to 10 (ADR 0756)
+for _n in range(3, 11):
+    w = f"db{_n}"
+    add(f"{w}_impulse", [1.0] + [0.0] * (2 * _n - 1), w,
+        f"Daubechies {_n} of an impulse, {2 * _n} samples: the even taps h_(-2k mod L) and the "
+        "detail g_(-2k mod L) = h_(odd), each a single product, so the nearest doubles of the "
+        "taps from the spectral factorization at 80 digits", {"abs": 0.0, "rel": 0.0})
+    add(w, X, w, f"Daubechies {_n}, 12 samples, {2 * _n} taps wrapping; decimal at 40 digits")
+    add_inverse(f"{w}_inverse", X[:6], X[6:], w,
+                f"Daubechies {_n} inverse, decimal at 40 digits")
+add("db4_cubic", [((i - 16) / 16) ** 3 - 0.5 * ((i - 16) / 16) for i in range(32)], "db4",
+    "Daubechies 4 of a cubic: detail 0 but where the filter wraps (four vanishing moments); "
+    "decimal at 40 digits")
+add("db10_degree9", [((i - 24) / 24) ** 9 + 0.3 * ((i - 24) / 24) ** 4 for i in range(48)],
+    "db10", "Daubechies 10 of a polynomial of degree 9: detail 0 but where the filter wraps (ten "
+    "vanishing moments); decimal at 40 digits", {"abs": 1e-15, "rel": 1e-14})
+XB10 = [BIG if v >= 0 else -BIG for v in [float(h) for h in TAPS["db10"]]]
+add("db10_past_the_doubles", XB10 + [0.0] * 4, "db10",
+    "Daubechies 10 of the largest double with each tap's sign: a_0 = 2.53 BIG is past the "
+    "doubles, its partial sums past them too before the end; the other coefficients fit "
+    "(ADR 0756); decimal at 40 digits", {"abs": 0.0, "rel": 1e-15})
+XB6 = [0.3 * BIG * v for v in (1, -0.75, 0.5, 1, -1, 0.25, 0.4, -0.5, 0.9, -0.3, 0.6, -1)]
+add_inverse("db6_inverse_big", *forward(XB6, "db6"), "db6",
+            "Daubechies 6 inverse of coefficients from samples up to 0.3 BIG, back to them; "
+            "decimal at 40 digits", {"abs": 0.0, "rel": 1e-15})
+add("db8_tiny", [5e-324, -1.5e-323, 2.5e-323, 1e-323, 0.0, 3e-323, -5e-324, 2e-323], "db8",
+    "Daubechies 8 of subnormals: scaled up, each sum rounded once to a subnormal",
+    {"abs": 0.0, "rel": 0.0})
 
 
 TINY = Decimal(2) ** -1074
@@ -171,6 +279,11 @@ add_multi("multilevel_haar_constant", [2.0] * 8, "haar", 3,
 add_multi("multilevel_last_level_overflow", [0.6 * BIG] * 4, "haar", 2,
           "Haar of 0.6 BIG, two levels: a_1 = 0.85 BIG fits, a_2 = 1.2 BIG is past the doubles, "
           "as one dwt gives it", {"abs": 0.0, "rel": 1e-15})
+add_multi("multilevel_db7", X16, "db7", 2,
+          "Daubechies 7, two levels of 16 samples, 14 taps on 8 approximations wrapping; "
+          "decimal at 40 digits (ADR 0756)")
+add_multi_inverse("multilevel_inverse_db9", [X16[:4], X16[4:8], X16[8:]], "db9",
+                  "Daubechies 9 inverse of two levels; decimal at 40 digits (ADR 0756)")
 add_multi_inverse("multilevel_inverse_db2", [X16[:2], X16[2:4], X16[4:8], X16[8:]], "db2",
                   "Daubechies 2 inverse of three levels: exact sums carried level to level, "
                   "decimal at 40 digits")
@@ -207,7 +320,8 @@ def err(cid, why, op="dwt", **args):
 
 err("odd", "samples must have an even length", samples=[1.0, 2.0, 3.0])
 err("empty", "samples must not be empty", samples=[])
-err("unknown_wavelet", "only haar and db2", wavelet="db4")
+err("unknown_wavelet", "only haar and db2 to db10", wavelet="db11")
+err("db1_wavelet", "Daubechies 1 is named haar", wavelet="db1")
 err("inverse_lengths", "approximation and detail must be as long", op="idwt", detail=[1.0, 2.0])
 err("inverse_longer_approximation", "approximation and detail must be as long", op="idwt",
     approximation=[1.0, 2.0])
@@ -228,7 +342,7 @@ err_multi("multilevel_negative_levels", "levels must be at least 1", levels=-1)
 err_multi("multilevel_too_many_levels", "4 samples hold two levels, not three", levels=3)
 err_multi("multilevel_length", "12 samples are not divisible by 2^3", samples=X, levels=3)
 err_multi("multilevel_empty", "samples must not be empty", samples=[])
-err_multi("multilevel_unknown_wavelet", "only haar and db2", wavelet="db4")
+err_multi("multilevel_unknown_wavelet", "only haar and db2 to db10", wavelet="db11")
 err_multi("multilevel_not_finite", "samples must be finite", samples=[1.0, "nan", 3.0, 4.0])
 err_multi("multilevel_intermediate_overflow",
           "Haar of 0.9 BIG: a_1 = 1.27 BIG is past the doubles before the last level (ADR 0741)",
@@ -255,7 +369,7 @@ doc = {
     "schema": 1,
     "suite": "dwt",
     "description": "Discrete wavelet transform, periodic, one level and multilevel (conventions: "
-                   "Discrete wavelet transform; ADRs 0736, 0741 and 0743).",
+                   "Discrete wavelet transform; ADRs 0736, 0741, 0743 and 0756).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dwt.json"

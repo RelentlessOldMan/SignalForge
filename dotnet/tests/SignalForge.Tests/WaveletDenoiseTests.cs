@@ -230,7 +230,7 @@ public class WaveletDenoiseTests
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise(Noisy().AsSpan(0, 12), Wavelet.Haar, 3));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise([], Wavelet.Haar, 1));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise([1.0, double.NaN], Wavelet.Haar, 1));
-        Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise([1.0, 2.0], (Wavelet)7, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.WaveletDenoise([1.0, 2.0], (Wavelet)10, 1));
     }
 
     private static readonly double Small = 1.3 * Math.ScaleB(1.0, -60); // 2^-1060 times a top near 2^1000: subnormal if scaled into [1, 2)

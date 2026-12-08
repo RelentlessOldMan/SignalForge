@@ -9,6 +9,30 @@ public enum Wavelet
 
     /// <summary>Daubechies 2: scaling filter <c>(1 + √3, 3 + √3, 3 − √3, 1 − √3)/(4√2)</c>.</summary>
     Db2,
+
+    /// <summary>Daubechies 3: 6 taps from the spectral factorization (ADR 0756).</summary>
+    Db3,
+
+    /// <summary>Daubechies 4: 8 taps from the spectral factorization (ADR 0756).</summary>
+    Db4,
+
+    /// <summary>Daubechies 5: 10 taps from the spectral factorization (ADR 0756).</summary>
+    Db5,
+
+    /// <summary>Daubechies 6: 12 taps from the spectral factorization (ADR 0756).</summary>
+    Db6,
+
+    /// <summary>Daubechies 7: 14 taps from the spectral factorization (ADR 0756).</summary>
+    Db7,
+
+    /// <summary>Daubechies 8: 16 taps from the spectral factorization (ADR 0756).</summary>
+    Db8,
+
+    /// <summary>Daubechies 9: 18 taps from the spectral factorization (ADR 0756).</summary>
+    Db9,
+
+    /// <summary>Daubechies 10: 20 taps from the spectral factorization (ADR 0756).</summary>
+    Db10,
 }
 
 /// <summary>The approximation and detail coefficients of one level of a discrete wavelet
@@ -302,7 +326,20 @@ public static partial class Dsp
         }
         else
         {
-            throw new ArgumentException("wavelet must be Haar or Db2", nameof(wavelet));
+            // Daubechies 3 to 10: the nearest doubles of the taps from the spectral factorization of
+            // cos^2N(w/2) P(sin^2(w/2)), its zeros inside the unit circle, at 80 digits (ADR 0756)
+            h = wavelet switch
+            {
+                Wavelet.Db3 => [0.33267055295008263, 0.8068915093110925, 0.45987750211849154, -0.13501102001025458, -0.08544127388202666, 0.03522629188570953],
+                Wavelet.Db4 => [0.2303778133088965, 0.7148465705529157, 0.6308807679298589, -0.027983769416859854, -0.18703481171909309, 0.030841381835560764, 0.0328830116668852, -0.010597401785069032],
+                Wavelet.Db5 => [0.16010239797419293, 0.6038292697971896, 0.7243085284377729, 0.13842814590132074, -0.24229488706638203, -0.032244869584638375, 0.07757149384004572, -0.006241490212798274, -0.012580751999081999, 0.0033357252854737712],
+                Wavelet.Db6 => [0.11154074335010947, 0.49462389039845306, 0.7511339080210954, 0.31525035170919763, -0.22626469396543983, -0.12976686756726194, 0.09750160558732304, 0.027522865530305727, -0.03158203931748603, 0.0005538422011614961, 0.004777257510945511, -0.0010773010853084796],
+                Wavelet.Db7 => [0.07785205408500918, 0.3965393194819173, 0.7291320908462351, 0.4697822874051931, -0.14390600392856498, -0.22403618499387498, 0.07130921926683026, 0.08061260915108308, -0.03802993693501441, -0.01657454163066688, 0.01255099855609984, 0.0004295779729213665, -0.0018016407040474908, 0.00035371379997452024],
+                Wavelet.Db8 => [0.05441584224310401, 0.31287159091429995, 0.6756307362972898, 0.5853546836542067, -0.015829105256349306, -0.2840155429615469, 0.0004724845739132828, 0.12874742662047847, -0.017369301001807547, -0.044088253930794755, 0.013981027917398282, 0.008746094047405777, -0.004870352993451574, -0.00039174037337694705, 0.0006754494064505693, -0.00011747678412476953],
+                Wavelet.Db9 => [0.038077947363878345, 0.24383467461259034, 0.6048231236901112, 0.6572880780513005, 0.13319738582500756, -0.2932737832791749, -0.09684078322297646, 0.14854074933810638, 0.03072568147933338, -0.06763282906132997, 0.00025094711483145197, 0.022361662123679096, -0.004723204757751397, -0.00428150368246343, 0.0018476468830562265, 0.00023038576352319597, -0.0002519631889427101, 3.93473203162716e-05],
+                Wavelet.Db10 => [0.026670057900555554, 0.1881768000776915, 0.5272011889317256, 0.6884590394536035, 0.2811723436605775, -0.24984642432731538, -0.19594627437737705, 0.12736934033579325, 0.09305736460357235, -0.07139414716639708, -0.029457536821875813, 0.033212674059341, 0.0036065535669561697, -0.010733175483330575, 0.001395351747052901, 0.001992405295185056, -0.0006858566949597116, -0.00011646685512928545, 9.358867032006959e-05, -1.3264202894521244e-05],
+                _ => throw new ArgumentException("wavelet must be Haar or Db2 to Db10", nameof(wavelet)),
+            };
         }
         double[] g = new double[h.Length];
         for (int j = 0; j < h.Length; j++)
@@ -322,8 +359,9 @@ public static partial class Dsp
     private static int WaveletExponent(ReadOnlySpan<double> first, ReadOnlySpan<double> second)
     {
         // the power of 2 to scale by: up to a largest magnitude in [1, 2) below 1, exact; down by 1
-        // from 2^1023, so every partial sum, at most sum |h| < 1.7 times it, fits; else 0, so no
-        // sample loses digits to a large one (ADR 0740)
+        // from 2^1023, so a partial sum past the doubles has taps of sum |h| > 2 behind it and the
+        // rest, below sum |h| - 2 < 1 times the top, cannot bring the result back (sum |h| at most
+        // 2.53, Daubechies 10); else 0, so no sample loses digits to a large one (ADRs 0740, 0756)
         double top = 0;
         foreach (double v in first)
             top = Math.Max(top, Math.Abs(v));

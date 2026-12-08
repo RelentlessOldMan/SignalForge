@@ -13,9 +13,9 @@ Updated with every chunk of work. Dates are absolute.
      0699, 0700), and 2-D cell-averaging and ordered-statistic CFAR (ADRs 0704, 0705). 2-D
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
-   - The discrete wavelet transform is built for Haar and Daubechies 2, periodic, one level
-     (ADR 0736) and multilevel (ADR 0741). Higher Daubechies orders need their taps from a
-     spectral factorization.
+   - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
+     periodic, one level (ADR 0736) and multilevel (ADR 0741). Symlets and Coiflets are not:
+     symlets pick other zeros of the same factorization; Coiflets need another polynomial.
    - The Hodrick–Prescott trend is built (ADR 0710), Prony's method (ADR 0711) and the ESPRIT
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 10 (ADR 0739), uniform
@@ -6160,6 +6160,15 @@ Updated with every chunk of work. Dates are absolute.
   scale-invariant measures, is closed: its last lead (the `expm1` callers) was already done.
   Python 16419 passed, 2 skipped; .NET 13091 passed; conformance 9456/9456 in both. Version
   2026.12.8.10.
+- 2026-12-08: Daubechies 3 to 10 for the wavelet transforms (ADR 0756): `"db3"` to `"db10"`
+  (C# `Wavelet.Db3` to `Db10`), extremal phase. The taps are the same double literals in both
+  languages, the nearest doubles of a spectral factorization that the generator computes at
+  80 digits with the standard library: orthonormal to `10⁻⁷⁸`, with N vanishing moments. ADR
+  0740's scaling holds while `Σ|h| < 3` (db10 is 2.53): a probe of 78148 coefficients near the
+  largest double found none wrong. 32 vectors, the impulse ones exact; moment, energy and
+  scaling tests in both languages; mutants 7 of 7.
+  Python 16508 passed, 2 skipped; .NET 13138 passed; conformance 9488/9488 in both. Version
+  2026.12.8.11.
 
 ## Not built
 

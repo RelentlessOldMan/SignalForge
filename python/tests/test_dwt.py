@@ -12,6 +12,8 @@ import signalforge as sf
 S2, S3 = math.sqrt(2.0), math.sqrt(3.0)
 DB2 = np.array([1 + S3, 3 + S3, 3 - S3, 1 - S3]) / (4 * S2)
 
+WAVELETS = ["haar", "db2", "db3", "db4", "db5", "db6", "db7", "db8", "db9", "db10"]
+
 
 def test_haar_by_hand() -> None:
     w = sf.dwt([1.0, 2.0, 3.0, 5.0], "haar")
@@ -26,6 +28,18 @@ def test_db2_of_an_impulse_wraps() -> None:
     assert w.detail == pytest.approx([DB2[3], 0, 0, DB2[1]], abs=1e-16)
 
 
+@pytest.mark.parametrize("n", range(2, 11))
+def test_daubechies_n_has_n_vanishing_moments(n: int) -> None:
+    # the detail of a polynomial of degree n - 1 is 0 where the filter does not wrap; of degree n
+    # it is not (ADR 0756)
+    t = (np.arange(64) - 32.0) / 32.0
+    unwrapped = (64 - 2 * n) // 2 + 1  # k with 2k + 2n - 1 < 64
+    for p in range(n):
+        d = sf.dwt(t**p, f"db{n}").detail
+        assert np.max(np.abs(d[:unwrapped])) < 1e-13
+    assert np.max(np.abs(sf.dwt(t**n, f"db{n}").detail[:unwrapped])) > 1e-9
+
+
 def test_db2_detail_of_a_line_is_zero_away_from_the_wrap() -> None:
     x = 0.37 * np.arange(32) - 4.0
     d = sf.dwt(x, "db2").detail
@@ -33,7 +47,7 @@ def test_db2_detail_of_a_line_is_zero_away_from_the_wrap() -> None:
     assert abs(d[15]) > 1.0  # the wrap from 32 back to 0
 
 
-@pytest.mark.parametrize("wavelet", ["haar", "db2"])
+@pytest.mark.parametrize("wavelet", WAVELETS)
 @pytest.mark.parametrize("n", [2, 4, 6, 10, 64])
 def test_idwt_inverts_and_keeps_the_energy(wavelet: str, n: int) -> None:
     x = np.random.default_rng(n).normal(size=n)
@@ -44,7 +58,7 @@ def test_idwt_inverts_and_keeps_the_energy(wavelet: str, n: int) -> None:
     assert sf.idwt(w.approximation, w.detail, wavelet) == pytest.approx(x, rel=1e-14, abs=1e-14)
 
 
-@pytest.mark.parametrize("wavelet", ["haar", "db2"])
+@pytest.mark.parametrize("wavelet", WAVELETS)
 def test_a_power_of_two_scales_exactly(wavelet: str) -> None:
     x = np.random.default_rng(5).normal(size=12)
     w = sf.dwt(x, wavelet)
@@ -77,7 +91,7 @@ def test_dwt_rejects_bad_samples(samples: list[complex]) -> None:
 
 def test_rejects_an_unknown_wavelet() -> None:
     with pytest.raises(ValueError):
-        sf.dwt([1.0, 2.0], "db3")
+        sf.dwt([1.0, 2.0], "db11")
     with pytest.raises(ValueError):
         sf.idwt([1.0], [2.0], "Haar")
 
@@ -237,6 +251,6 @@ def test_idwt_multilevel_names_the_bad_length(c: list[list[float]], message: str
 
 def test_multilevel_rejects_an_unknown_wavelet() -> None:
     with pytest.raises(ValueError):
-        sf.dwt_multilevel([1.0, 2.0], "db3", 1)
+        sf.dwt_multilevel([1.0, 2.0], "db11", 1)
     with pytest.raises(ValueError):
-        sf.idwt_multilevel([[1.0], [2.0]], "db3")
+        sf.idwt_multilevel([[1.0], [2.0]], "db11")

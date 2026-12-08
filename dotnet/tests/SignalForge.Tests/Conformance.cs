@@ -2070,6 +2070,14 @@ public static class Conformance
     {
         "haar" => Wavelet.Haar,
         "db2" => Wavelet.Db2,
+        "db3" => Wavelet.Db3,
+        "db4" => Wavelet.Db4,
+        "db5" => Wavelet.Db5,
+        "db6" => Wavelet.Db6,
+        "db7" => Wavelet.Db7,
+        "db8" => Wavelet.Db8,
+        "db9" => Wavelet.Db9,
+        "db10" => Wavelet.Db10,
         string => (Wavelet)(-1),
         _ => throw new InvalidDataException("wavelet name must be a string"),
     };
