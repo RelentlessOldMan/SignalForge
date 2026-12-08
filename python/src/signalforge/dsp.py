@@ -3045,6 +3045,8 @@ def whittaker_eilers_cv(
         # each refit leaves one out and needs order weights above 0
         if sum(v > 0 for v in wt) <= d:
             raise ValueError("more than order weights must be above 0")
+        # a gap's sample is unused, so it neither sets the scale nor is scaled (ADR 0752)
+        x = np.where(wv > 0, x, 0.0)
     peak = float(np.max(np.abs(x)))
     if peak == 0:
         return 0.0
@@ -3208,19 +3210,29 @@ def _weighted_loo_pass(
 
 
 def _rms_score(loo: list[float], wt: list[float], e: int) -> float:
-    """``sqrt(sum(w loo^2) / sum(w))`` times ``2^e``, the errors and the weights each divided by
-    their largest magnitude first, so no sum overflows or underflows (ADRs 0726, 0746)."""
-    big = max(abs(v) for v in loo)
-    if big == 0:
-        return 0.0
-    wmax = max(wt)
-    num = 0.0
-    den = 0.0
+    """``sqrt(sum(w loo^2) / sum(w))`` times ``2^e``: each term ``w loo^2`` from the factors'
+    mantissas and exponents, summed relative to the largest, and the weights scaled by the
+    largest's power of 2, so no sum overflows or underflows and the power of 2 is applied once
+    (ADRs 0726, 0746 and 0752)."""
+    kmax = math.frexp(max(wt))[1]
+    terms = []
     for v, w in zip(loo, wt, strict=True):
-        num += (w / wmax) * (v / big) ** 2
-        den += w / wmax
+        if v != 0 and w > 0:
+            mw, kw = math.frexp(w)
+            mv, kv = math.frexp(v)
+            terms.append((mw * mv * mv, kw - kmax + 2 * kv))
+    if not terms:
+        return 0.0
+    top = max(k for _, k in terms)
+    top -= top % 2
+    num = 0.0
+    for m, k in terms:
+        num += math.ldexp(m, k - top)
+    den = 0.0
+    for w in wt:
+        den += math.ldexp(w, -kmax)
     with np.errstate(over="ignore"):
-        score = float(np.ldexp(big * math.sqrt(num / den), e))
+        score = float(np.ldexp(math.sqrt(num / den), top // 2 + e))
     if not math.isfinite(score):
         raise ValueError("the score exceeds the largest double")
     return score

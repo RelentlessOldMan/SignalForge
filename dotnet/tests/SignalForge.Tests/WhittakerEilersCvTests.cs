@@ -117,15 +117,33 @@ public class WhittakerEilersCvTests
     [Fact]
     public void AGapIsNotScoredAndItsSampleIsUnused()
     {
-        var rng = new Random(8);
-        double[] x = new double[12];
-        for (int i = 0; i < 12; i++)
-            x[i] = rng.NextDouble() - 0.5;
-        double[] w = Enumerable.Repeat(1.0, 12).ToArray();
-        w[5] = 0;
-        double b = Dsp.WhittakerEilersCv(x, 3.0, w, 2);
-        x[5] = 1e6;
-        Assert.Equal(b, Dsp.WhittakerEilersCv(x, 3.0, w, 2));
+        // to the bit: the samples' power of 2 comes from those weighted above 0 (ADR 0752)
+        for (int seed = 0; seed < 40; seed++)
+        {
+            var rng = new Random(seed);
+            double[] x = new double[12];
+            for (int i = 0; i < 12; i++)
+                x[i] = rng.NextDouble() - 0.5;
+            double[] w = Enumerable.Repeat(1.0, 12).ToArray();
+            w[5] = 0;
+            double b = Dsp.WhittakerEilersCv(x, 3.0, w, 2);
+            x[5] = 1e6;
+            Assert.Equal(b, Dsp.WhittakerEilersCv(x, 3.0, w, 2));
+        }
+    }
+
+    [Fact]
+    public void AHugeGapSampleBesideTinySamples()
+    {
+        // 1e300 at a gap set the scale, the samples near 1e−300 went to 0 and so did the score; with the gap's sample
+        // set to 0 instead, nothing else changes (ADR 0752)
+        double[] x = [3e-300, -1e-300, 2e-300, 5e-301, 1e300, -2e-300, 1e-300, 4e-300];
+        double[] w = [1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0];
+        double[] z = [.. x];
+        z[4] = 0;
+        double want = Dsp.WhittakerEilersCv(z, 3.0, w, 2);
+        Assert.True(want > 1e-301);
+        Assert.Equal(want, Dsp.WhittakerEilersCv(x, 3.0, w, 2));
     }
 
     [Theory]
@@ -162,6 +180,18 @@ public class WhittakerEilersCvTests
         double[] x = [1.0, 2.0, 0.5, 3.0, 1.5];
         double want = Dsp.WhittakerEilersCv(x, Math.ScaleB(1.0, 700), [1.0, 1.0, 1.0, 1.0, 1.0], 2);
         Assert.Equal(want, Dsp.WhittakerEilersCv(x, lam, Enumerable.Repeat(w, 5).ToArray(), 2), want * 1e-14);
+    }
+
+    [Fact]
+    public void WeightsNearTheLargestDouble()
+    {
+        // their sum is past the doubles unless each is scaled by the largest's power of 2 first; the score depends on
+        // the weights only through w/λ, so 2^−1000 times both gives it again (ADR 0752)
+        double[] x = [0.3, -1.2, 0.8, 0.1, -0.4, 1.5, 0.2, -0.7];
+        double[] w = [1.7e308, 1.1e308, 1.7e308, 0.9e308, 1.7e308, 1.7e308, 1.3e308, 1.7e308];
+        double small = Math.ScaleB(1.0, -1000);
+        double want = Dsp.WhittakerEilersCv(x, small, w.Select(v => v * small).ToArray(), 2);
+        Assert.Equal(want, Dsp.WhittakerEilersCv(x, 1.0, w, 2), want * 1e-14);
     }
 
     [Fact]

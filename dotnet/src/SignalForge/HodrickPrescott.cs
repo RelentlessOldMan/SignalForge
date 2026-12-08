@@ -186,11 +186,14 @@ public static partial class Dsp
         if (!(smoothing > 0) || !double.IsFinite(smoothing))
             throw new ArgumentOutOfRangeException(nameof(smoothing), "smoothing must be finite and above 0");
         double peak = 0;
-        foreach (double v in samples)
+        for (int i = 0; i < samples.Length; i++)
         {
-            if (!double.IsFinite(v))
+            if (!double.IsFinite(samples[i]))
                 throw new ArgumentException("samples must be finite", nameof(samples));
-            peak = Math.Max(peak, Math.Abs(v));
+            // a gap's sample is unused (its scaled value, even infinite, is never read), so it does not set the scale
+            // (ADR 0752)
+            if (weights is null || weights[i] > 0)
+                peak = Math.Max(peak, Math.Abs(samples[i]));
         }
         int n = samples.Length, d = order;
         if (n <= d)
@@ -522,25 +525,37 @@ public static partial class Dsp
         return loo;
     }
 
-    // √(Σ w·loo²/Σ w)·2^e, the errors and the weights each divided by their largest magnitude first, so no sum
-    // overflows or underflows (ADRs 0726, 0746)
+    // √(Σ w·loo²/Σ w)·2^e, each term from its factors' mantissas and exponents, so no sum overflows or underflows
+    // (ADRs 0726, 0746 and 0752)
     private static double RmsScore(double[] loo, double[] weights, int e, string name)
     {
-        double big = 0, wmax = 0;
-        foreach (double v in loo)
-            big = Math.Max(big, Math.Abs(v));
-        if (big == 0)
+        // each term w·loo² from the factors' mantissas in [1, 2) and exponents, summed relative to the largest, and the
+        // weights scaled by the largest's power of 2, so no sum overflows or underflows and the power of 2 is applied once
+        // (ADR 0752)
+        var mant = new double[loo.Length];
+        var exps = new int[loo.Length];
+        int top = int.MinValue, kmax = Math.ILogB(weights.Max());
+        for (int i = 0; i < loo.Length; i++)
+        {
+            if (loo[i] == 0 || !(weights[i] > 0))
+                continue;
+            int kw = Math.ILogB(weights[i]), kv = Math.ILogB(loo[i]);
+            double mv = Math.ScaleB(loo[i], -kv);
+            mant[i] = Math.ScaleB(weights[i], -kw) * mv * mv;
+            exps[i] = kw - kmax + (2 * kv);
+            top = Math.Max(top, exps[i]);
+        }
+        if (top == int.MinValue)
             return 0.0;
-        foreach (double w in weights)
-            wmax = Math.Max(wmax, w);
+        top -= top & 1;
         double num = 0, den = 0;
         for (int i = 0; i < loo.Length; i++)
         {
-            double v = loo[i] / big;
-            num += weights[i] / wmax * (v * v);
-            den += weights[i] / wmax;
+            if (mant[i] != 0)
+                num += Math.ScaleB(mant[i], exps[i] - top);
+            den += Math.ScaleB(weights[i], -kmax);
         }
-        double score = Math.ScaleB(big * Math.Sqrt(num / den), e);
+        double score = Math.ScaleB(Math.Sqrt(num / den), (top / 2) + e);
         if (!double.IsFinite(score))
             throw new ArgumentException("the score exceeds the largest double", name);
         return score;

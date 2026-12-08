@@ -3943,7 +3943,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   first weight above 0 and after the last are dropped before solving, which is exact
   ([ADR 0750](adr/0750-whittaker-eilers-cv-end-gaps.md)), and a smoothing above `2⁶⁰⁰` times the
   largest weight is lowered to it, which changes the score far below rounding
-  ([ADR 0751](adr/0751-whittaker-eilers-cv-smoothing-floor.md)). **(implemented)**
+  ([ADR 0751](adr/0751-whittaker-eilers-cv-smoothing-floor.md)). The samples' power of 2 comes
+  from those with `w > 0`, and each term `w e²` is summed from its mantissas and exponents, so no
+  term underflows ([ADR 0752](adr/0752-whittaker-eilers-cv-weighted-mean.md)). **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1, positions=None)`, C#
   `Dsp.Lowess`, [ADR 0713](adr/0713-lowess.md), [ADR 0728](adr/0728-loess-degree.md),
   [ADR 0733](adr/0733-lowess-positions.md) to

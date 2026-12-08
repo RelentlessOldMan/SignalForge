@@ -130,7 +130,12 @@ def exact_weighted_score(x: list[float], w: list[float], lam: float, d: int) -> 
         for i in range(n - 1, left - 1, -1):
             t[i] = (rhs[i] - sum((m[i][j] * t[j] for j in range(i + 1, n)), Fraction(0))) / m[i][i]
         total += Fraction(w[left]) * (Fraction(x[left]) - t[left]) ** 2
-    return math.sqrt(total / sum(Fraction(v) for v in w))
+    q = total / sum(Fraction(v) for v in w)
+    if q == 0:
+        return 0.0
+    # the root taken at a scale near 1, so a mean square past the doubles keeps its digits
+    k = (q.numerator.bit_length() - q.denominator.bit_length()) // 2
+    return math.ldexp(math.sqrt(q / Fraction(4) ** k), k)
 
 
 def test_weighted_hand_example() -> None:
@@ -196,13 +201,51 @@ def test_weights_far_below_the_smoothing(w: float, lam: float) -> None:
     assert got == pytest.approx(want, rel=1e-14)
 
 
-def test_a_gap_is_not_scored_and_its_sample_is_unused() -> None:
-    x = np.random.default_rng(8).normal(size=12)
+@pytest.mark.parametrize("seed", range(4))
+def test_a_mean_of_subnormal_terms_keeps_its_digits(seed: int) -> None:
+    # one far sample weighted 1e-315, the rest near 1e-160 weighted 1: each term w e^2, over the
+    # largest weight and error, is subnormal, and summed so it was 1.9e-9 off (review of ADR
+    # 0746, ADR 0752)
+    x = (np.random.default_rng(seed).normal(size=10) * 1e-160).tolist()
+    x[6] = 1.0
+    w = [1.0] * 10
+    w[6] = 1e-315
+    want = exact_weighted_score(x, w, 1.0, 2)
+    assert sf.whittaker_eilers_cv(x, 1.0, order=2, weights=w) == pytest.approx(
+        want, rel=1e-14, abs=0
+    )
+
+
+def test_weights_near_the_largest_double() -> None:
+    # their sum is past the doubles unless each is divided by the largest first (ADR 0752)
+    x = np.random.default_rng(11).normal(size=8).tolist()
+    w = [1.7e308, 1.1e308, 1.7e308, 0.9e308, 1.7e308, 1.7e308, 1.3e308, 1.7e308]
+    want = exact_weighted_score(x, w, 1.0, 2)
+    assert sf.whittaker_eilers_cv(x, 1.0, order=2, weights=w) == pytest.approx(want, rel=1e-13)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_a_gap_is_not_scored_and_its_sample_is_unused(seed: int) -> None:
+    # to the bit: the samples' power of 2 comes from those weighted above 0 (ADR 0752); taken
+    # from all, 1e6 at the gap changed the rounding in 25 of 200 seeds
+    x = np.random.default_rng(seed).normal(size=12)
     w = np.ones(12)
     w[5] = 0.0
     base = sf.whittaker_eilers_cv(x, 3.0, order=2, weights=w)
     x[5] = 1e6
     assert sf.whittaker_eilers_cv(x, 3.0, order=2, weights=w) == base
+
+
+def test_a_huge_gap_sample_beside_tiny_samples() -> None:
+    # 1e300 at a gap set the scale, the samples near 1e-300 went to 0 and so did the score
+    # (ADR 0752)
+    x = (np.random.default_rng(5).normal(size=10) * 1e-300).tolist()
+    w = [1.0] * 10
+    x[4] = 1e300
+    w[4] = 0.0
+    want = exact_weighted_score(x, w, 3.0, 2)
+    got = sf.whittaker_eilers_cv(x, 3.0, order=2, weights=w)
+    assert got == pytest.approx(want, rel=1e-13, abs=0)
 
 
 def test_weighted_scalings() -> None:

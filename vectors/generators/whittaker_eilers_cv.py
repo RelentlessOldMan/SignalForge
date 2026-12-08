@@ -126,6 +126,18 @@ for cid, lo, hi in (("both", 3, 12), ("start", 5, 16), ("end", 0, 9)):
 for cid, w, lam in (("subnormal", 1e-310, 1.0), ("least", 5e-324, 1e300)):
     add(f"weights_far_below_smoothing_{cid}", [1.0, 2.0, 0.5, 3.0, 1.5], lam, 2, f"weights {w:g}, "
         f"lambda {lam:g}: exact leave-one-out refits (ADR 0751)", w=[w] * 5)
+small = [round(rng.gauss(0, 1), 6) * 1e-160 for _ in range(10)]
+small[6] = 1.0
+add("mean_of_subnormal_terms", small, 1.0, 2, "samples near 1e-160 weighted 1 and one at 1 weighted "
+    "1e-315: every term of the mean is subnormal; exact leave-one-out refits (ADR 0752)",
+    tol={"abs": 0.0, "rel": 1e-14}, w=[1e-315 if k == 6 else 1.0 for k in range(10)])
+add("weights_near_largest_double", noisy[:8], 1.0, 2, "weights from 0.9e308 to 1.7e308, whose "
+    "sum is past the doubles: exact leave-one-out refits (ADR 0752)",
+    w=[1.7e308, 1.1e308, 1.7e308, 0.9e308, 1.7e308, 1.7e308, 1.3e308, 1.7e308])
+add("huge_gap_beside_tiny", [3e-300, -1e-300, 2e-300, 5e-301, 1e300, -2e-300, 1e-300, 4e-300], 3.0,
+    2, "1e300 at a gap beside samples near 1e-300: the gap's sample is unused, so it must not "
+    "set the scale; exact leave-one-out refits (ADR 0752)", tol={"abs": 0.0, "rel": 1e-13},
+    w=[1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0])
 add("weighted_huge_scale", huge, 5.0, 2, "samples near 2^1000, weights and gaps: exact "
     "leave-one-out refits", tol={"abs": 0.0, "rel": 1e-10}, w=wts[:10])
 add("weighted_tiny_scale", tiny, 5.0, 2, "samples near 2^-1060, weights and gaps: exact "

@@ -5,12 +5,13 @@ Updated with every chunk of work. Dates are absolute.
 ## Next
 
 1. **Review leads of ADR 0746** (weighted cross-validation, review of 2026-12-07; end gaps done
-   in ADR 0750, tiny `w/λ` in ADR 0751):
+   in ADR 0750, tiny `w/λ` in ADR 0751, the mean and `wmax = 1` in ADR 0752):
    - Weights over many decades lose far more than ADR 0746 says: `5.7·10⁻²` at order 4 over
      `10^±6`, a factor of 7 at order 6 over `10^±8`, though the problem is well-conditioned.
-   - The final mean can underflow (terms `(w/max w)(e/max|e|)²` subnormal), `1.5·10⁻⁶` off.
-   - Surviving mutants: `wmax = 1` (weights near `10³⁰⁸` then overflow); the `res == 0` guard;
+   - Surviving mutants: the `res == 0` guard;
      four error terms killed only by one hand vector.
+   - Sweep the tests for `pytest.approx` on values below `10⁻¹²` without `abs=0`: its default
+     absolute tolerance passes them vacuously (found in ADR 0752).
    - The ADR's cost says one QR; each pass runs its own. Error precedence differs between the
      languages when the order or smoothing and the weights are both bad.
 2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
@@ -6155,6 +6156,14 @@ Updated with every chunk of work. Dates are absolute.
   vectors, mutants 6 of 6.
   Python 16315 passed, 2 skipped; .NET 13059 passed; conformance 9435/9435 in both. Version
   2026.12.8.4.
+- 2026-12-08: weighted Whittaker–Eilers cross-validation sums its mean from mantissas and
+  exponents (ADR 0752), from the review of ADR 0746: samples near `10⁻¹⁶⁰` with one of 1 weighted
+  `10⁻³¹⁵` scored `4·10⁻⁹` off, as every real term was subnormal. The samples' power of 2 now
+  comes from the weighted samples only: a gap's sample changed the last bit in 25 of 200 seeds,
+  and `10³⁰⁰` at a gap beside samples near `10⁻³⁰⁰` gave 0. Tests first, 3 vectors, mutants 9 of
+  10 (the survivor, a redundant zeroing, removed).
+  Python 16363 passed, 2 skipped; .NET 13064 passed; conformance 9438/9438 in both. Version
+  2026.12.8.5.
 
 ## Not built
 
