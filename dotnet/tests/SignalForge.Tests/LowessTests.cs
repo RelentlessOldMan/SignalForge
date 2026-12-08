@@ -442,6 +442,18 @@ public class LowessTests
         Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [0.0, double.NaN, 2.0], 2));
         var e = Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [0.0, double.PositiveInfinity, double.PositiveInfinity], 2));
         Assert.Equal("positions", e.ParamName);
+        Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [0.0, 1.0, 2.0, 3.0], 2));
+        Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [], 2));
+        Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [1.0, 0.0, 2.0], 2));
+        Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [double.NegativeInfinity, 0.0, 2.0], 2));
+    }
+
+    [Fact]
+    public void PositionsAreCheckedFiniteBeforeTheirOrder()
+    {
+        // both languages name the same fault where both are present
+        var e = Assert.Throws<ArgumentException>(() => Dsp.Lowess([1.0, 2.0, 3.0], [1.0, 0.0, double.NaN], 2));
+        Assert.Contains("positions must be finite", e.Message, StringComparison.Ordinal);
     }
 
     private static double Gaussian(Random rng) =>

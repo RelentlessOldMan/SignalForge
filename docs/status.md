@@ -11,8 +11,6 @@ Updated with every chunk of work. Dates are absolute.
      exact fit of `2·10²⁷` that the double fit misses by order 1, though a position's ulp moves
      it 1%. It would need rows centred on the cluster; the fit is a wild extrapolation, so it
      may stay a documented limitation.
-   - Arguments: `[1, 0, nan]` is "finite" in Python and "nondecreasing" in C#; no vector for
-     an infinite position, too many or none; C#'s test lacks the too-long and empty cases.
    - Speed, bit-identical (prototypes in both languages matched on 2812 and 600 random
      cases): C# scalars for the `r`, `b` and row spans, the tricube's `t³` computed once for the
      interior windows, offsets and weights once per window, the `r₀` fit only where
@@ -6002,6 +6000,14 @@ Updated with every chunk of work. Dates are absolute.
   limitation, the line where the exact parabola gives the samples.
   Python 15893 passed, 2 skipped; .NET 12763 passed; conformance 9285/9285 in both. Version
   2026.12.7.17.
+- 2026-12-07: LOWESS positions' argument checks, from the review of ADRs 0733–0735: C# checked
+  each position finite and in order in one pass, so `[1, 0, nan]` was "nondecreasing" there and
+  "finite" in Python; it now checks every position finite first. Tests first; mutants found two
+  more gaps, a first pair out of order and `−∞` first (in order, not finite), now tested. Six
+  vectors: an infinite position, too many, none, decreasing then NaN, decreasing first, `−∞`
+  first. Empty positions still read "non-empty" in Python and "one value per sample" in C#.
+  Python 15902 passed, 2 skipped; .NET 12770 passed; conformance 9291/9291 in both. Version
+  2026.12.7.18.
 
 ## Not built
 

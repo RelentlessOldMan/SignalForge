@@ -399,7 +399,9 @@ def test_a_pivot_rounded_to_zero_drops_the_degree() -> None:
         [0.0, 1.0],
         [0.0, 1.0, 2.0, 3.0],
         [0.0, 2.0, 1.0],
+        [1.0, 0.0, 2.0],
         [0.0, math.nan, 2.0],
+        [-math.inf, 0.0, 2.0],
         [0.0, math.inf, math.inf],
         [0.0, 1.0 + 1j, 2.0],
         [[0.0, 1.0, 2.0]],
@@ -408,3 +410,9 @@ def test_a_pivot_rounded_to_zero_drops_the_degree() -> None:
 def test_bad_positions_raise(positions: list[Any]) -> None:
     with pytest.raises(ValueError):
         sf.lowess([1.0, 2.0, 3.0], 2, positions=positions)
+
+
+def test_positions_are_checked_finite_before_their_order() -> None:
+    # both languages name the same fault where both are present
+    with pytest.raises(ValueError, match="positions must be finite"):
+        sf.lowess([1.0, 2.0, 3.0], 2, positions=[1.0, 0.0, math.nan])

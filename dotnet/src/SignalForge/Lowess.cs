@@ -52,11 +52,15 @@ public static partial class Dsp
         {
             if (pos.Length != n)
                 throw new ArgumentException("positions must have one value per sample", nameof(positions));
-            for (int i = 0; i < n; i++)
+            // every position finite before their order, as Python checks
+            foreach (double v in pos)
             {
-                if (!double.IsFinite(pos[i]))
+                if (!double.IsFinite(v))
                     throw new ArgumentException("positions must be finite", nameof(positions));
-                if (i > 0 && pos[i] < pos[i - 1])
+            }
+            for (int i = 1; i < n; i++)
+            {
+                if (pos[i] < pos[i - 1])
                     throw new ArgumentException("positions must be nondecreasing", nameof(positions));
             }
             (starts, half) = LowessWindows(pos, k);

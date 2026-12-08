@@ -348,6 +348,18 @@ err("positions_decreasing", "positions not nondecreasing", samples=[1.0, 2.0, 3.
     positions=[0.0, 2.0, 1.0])
 err("positions_nan", "a NaN position", samples=[1.0, 2.0, 3.0], span=2,
     positions=[0.0, "nan", 2.0])
+err("positions_decreasing_first", "the first two positions decreasing",
+    samples=[1.0, 2.0, 3.0], span=2, positions=[1.0, 0.0, 2.0])
+err("positions_infinite", "an infinite position", samples=[1.0, 2.0, 3.0], span=2,
+    positions=[0.0, 1.0, "inf"])
+err("positions_minus_infinity_first", "minus infinity first: in order, but not finite",
+    samples=[1.0, 2.0, 3.0], span=2, positions=["-inf", 0.0, 2.0])
+err("positions_long", "more positions than samples", samples=[1.0, 2.0, 3.0], span=2,
+    positions=[0.0, 1.0, 2.0, 3.0])
+err("positions_none", "no positions for three samples", samples=[1.0, 2.0, 3.0], span=2,
+    positions=[])
+err("positions_decreasing_then_nan", "decreasing and then NaN: rejected either way",
+    samples=[1.0, 2.0, 3.0], span=2, positions=[1.0, 0.0, "nan"])
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "lowess",

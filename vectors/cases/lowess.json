@@ -75,6 +75,12 @@
     {"id": "lowess.degree_three", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "degree": 3}, "error": "invalid_argument", "source": "degree above 2"},
     {"id": "lowess.positions_short", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [0.0, 1.0]}, "error": "invalid_argument", "source": "fewer positions than samples"},
     {"id": "lowess.positions_decreasing", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [0.0, 2.0, 1.0]}, "error": "invalid_argument", "source": "positions not nondecreasing"},
-    {"id": "lowess.positions_nan", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [0.0, "nan", 2.0]}, "error": "invalid_argument", "source": "a NaN position"}
+    {"id": "lowess.positions_nan", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [0.0, "nan", 2.0]}, "error": "invalid_argument", "source": "a NaN position"},
+    {"id": "lowess.positions_decreasing_first", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [1.0, 0.0, 2.0]}, "error": "invalid_argument", "source": "the first two positions decreasing"},
+    {"id": "lowess.positions_infinite", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [0.0, 1.0, "inf"]}, "error": "invalid_argument", "source": "an infinite position"},
+    {"id": "lowess.positions_minus_infinity_first", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": ["-inf", 0.0, 2.0]}, "error": "invalid_argument", "source": "minus infinity first: in order, but not finite"},
+    {"id": "lowess.positions_long", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [0.0, 1.0, 2.0, 3.0]}, "error": "invalid_argument", "source": "more positions than samples"},
+    {"id": "lowess.positions_none", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": []}, "error": "invalid_argument", "source": "no positions for three samples"},
+    {"id": "lowess.positions_decreasing_then_nan", "op": "lowess", "args": {"samples": [1.0, 2.0, 3.0], "span": 2, "positions": [1.0, 0.0, "nan"]}, "error": "invalid_argument", "source": "decreasing and then NaN: rejected either way"}
   ]
 }
