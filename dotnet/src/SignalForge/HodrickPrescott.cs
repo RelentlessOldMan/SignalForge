@@ -150,7 +150,36 @@ public static partial class Dsp
     /// <returns>The score, in the samples' units.</returns>
     /// <exception cref="ArgumentException">An argument is out of range, or the score exceeds the largest
     /// double.</exception>
-    public static double WhittakerEilersCv(ReadOnlySpan<double> samples, double smoothing, int order = 2)
+    public static double WhittakerEilersCv(ReadOnlySpan<double> samples, double smoothing, int order = 2) =>
+        Cv(samples, smoothing, order, null);
+
+    /// <summary>Leave-one-out cross-validation score of the weighted Whittaker–Eilers smoother:
+    /// <c>√(Σ w·e²/Σ w)</c>, <c>e = (x − t)/(1 − h)</c>, <c>h</c> the diagonal of
+    /// <c>(W + smoothing·D_dᵀD_d)⁻¹W</c>, the weighted root mean square of each sample's error when predicted by the
+    /// smoother of the others, a gap (weight 0) not predicted; the smoothing that minimises it is the cross-validated
+    /// choice (conventions: Whittaker–Eilers cross-validation; ADRs 0726 and 0746).</summary>
+    /// <param name="samples">Finite samples, more than <paramref name="order"/>.</param>
+    /// <param name="smoothing">The weight λ of the differences, finite and above 0.</param>
+    /// <param name="weights">One finite weight at least 0 per sample, more than <paramref name="order"/> of them above
+    /// 0.</param>
+    /// <param name="order">The order of the differences, from 1 to 6.</param>
+    /// <returns>The score, in the samples' units.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the score exceeds the largest
+    /// double.</exception>
+    public static double WhittakerEilersCv(ReadOnlySpan<double> samples, double smoothing,
+        ReadOnlySpan<double> weights, int order = 2)
+    {
+        if (weights.Length != samples.Length)
+            throw new ArgumentException("weights must be as long as samples", nameof(weights));
+        foreach (double v in weights)
+        {
+            if (!(v >= 0) || !double.IsFinite(v))
+                throw new ArgumentOutOfRangeException(nameof(weights), "weights must be finite and at least 0");
+        }
+        return Cv(samples, smoothing, order, weights.ToArray());
+    }
+
+    private static double Cv(ReadOnlySpan<double> samples, double smoothing, int order, double[]? weights)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(order, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 6);
@@ -166,6 +195,9 @@ public static partial class Dsp
         int n = samples.Length, d = order;
         if (n <= d)
             throw new ArgumentException("samples must be longer than order", nameof(samples));
+        // each refit leaves one out and needs order weights above 0
+        if (weights is not null && weights.Count(v => v > 0) <= d)
+            throw new ArgumentException("more than order weights must be above 0", nameof(weights));
         if (peak == 0)
             return 0.0;
         int e = Math.ILogB(peak) + 1;
@@ -179,6 +211,8 @@ public static partial class Dsp
             diff[j] = ((d - j) % 2 == 0 ? 1 : -1) * Binomial(d, j);
             band[j] = (j % 2 == 0 ? 1 : -1) * Binomial(2 * d, d + j);
         }
+        if (weights is not null)
+            return RmsScore(WeightedLoo(y, weights, smoothing, d, diff), weights, e, nameof(samples));
         // as WhittakerEilers: A = I/λ + D_d D_dᵀ for λ > 1, I + λD_d D_dᵀ for λ ≤ 1, the cycle x − t = c·D_dᵀA⁻¹D_d y
         // and 1 − h_ii = c·(D_dᵀA⁻¹D_d)_ii with c = 1 or λ, so c cancels from each leave-one-out error
         // (D_dᵀz)_i / (D_dᵀZ D_d)_ii, Z = A⁻¹
@@ -267,7 +301,13 @@ public static partial class Dsp
 
     // the least-squares solution of [S; D_d]t = [Sy; 0], S = √(W/λ), which is (W + λD_dᵀD_d)t = Wy, by Givens
     // rotations into a banded R (ADR 0721)
-    private static double[] WeightedTrend(double[] y, double[] weights, double smoothing, int d)
+    private static double[] WeightedTrend(double[] y, double[] weights, double smoothing, int d) =>
+        WeightedQr(y, weights, smoothing, d).Trend;
+
+    // WeightedTrend's trend, with its R (r[c, q] = R[c, c + q]) and the diagonal of S, both times the same power of 2
+    // (ADRs 0721, 0746)
+    private static (double[] Trend, double[,] R, double[] S) WeightedQr(double[] y, double[] weights, double smoothing,
+        int d)
     {
         int n = y.Length;
         var roots = new (double Root, int Exponent)[n];
@@ -294,6 +334,7 @@ public static partial class Dsp
         var rr = new double[n];
         var filled = new bool[n];
         var u = new double[d + 1];
+        var roots2 = new double[n];
 
         void Rotate(double b, int c)
         {
@@ -351,6 +392,7 @@ public static partial class Dsp
             if (weights[j] > 0)
             {
                 double s = Math.ScaleB(roots[j].Root, roots[j].Exponent + k);
+                roots2[j] = s;
                 Array.Clear(u);
                 u[0] = s;
                 Rotate(s * y[j], j);
@@ -366,7 +408,127 @@ public static partial class Dsp
                 v -= r[i, q] * t[i + q];
             t[i] = v / r[i, 0];
         }
-        return t;
+        return (t, r, roots2);
+    }
+
+    // each leave-one-out error (y − t)/(1 − h) of the weighted smoother, 0 at a gap: the recurrence loses digits away
+    // from R's last row, so the first half comes from the samples reversed, the same smoother, its last rows there
+    // (ADR 0746)
+    private static double[] WeightedLoo(double[] y, double[] weights, double smoothing, int d, double[] diff)
+    {
+        int n = y.Length, head = n / 2;
+        double[] ry = [.. y], rw = [.. weights];
+        Array.Reverse(ry);
+        Array.Reverse(rw);
+        double[] back = WeightedLooPass(ry, rw, smoothing, d, diff);
+        double[] loo = WeightedLooPass(y, weights, smoothing, d, diff);
+        for (int i = 0; i < head; i++)
+            loo[i] = back[n - 1 - i];
+        return loo;
+    }
+
+    // WeightedLoo's errors from one QR solve's R, best near its last row
+    private static double[] WeightedLooPass(double[] y, double[] weights, double smoothing, int d, double[] diff)
+    {
+        int n = y.Length, m = n - d;
+        var (t, r, s) = WeightedQr(y, weights, smoothing, d);
+        // with Σ = (RᵀR)⁻¹, Ω = diag(R)·Σ·diag(R) within the band, ob[i, q] = Ω[i, i + q], by Takahashi's recurrence
+        // RΣ = R⁻ᵀ from the last row up: Ω[i, j] = [i = j] − Σ over k > i of (R[i, k]/R[k, k])·Ω[k, j]; so no entry
+        // carries R's scale, which can be near 2⁹⁰⁰
+        var ob = new double[n, d + 1];
+        double At(int i, int j) => i <= j ? ob[i, j - i] : ob[j, i - j];
+        var ratio = new double[d];
+        for (int i = n - 1; i >= 0; i--)
+        {
+            int top = Math.Min(i + d, n - 1);
+            for (int k = i + 1; k <= top; k++)
+                ratio[k - i - 1] = r[i, k - i] / r[k, 0];
+            for (int j = top; j > i; j--)
+            {
+                double v = 0.0;
+                for (int k = i + 1; k <= top; k++)
+                    v -= ratio[k - i - 1] * At(k, j);
+                ob[i, j - i] = v;
+            }
+            double w = 1.0;
+            for (int k = i + 1; k <= top; k++)
+                w -= ratio[k - i - 1] * ob[i, k - i];
+            ob[i, 0] = w;
+        }
+        var loo = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            if (s[i] == 0)
+                continue;
+            // h = s_i²·Σ_ii, and s_i ≤ R_ii, so the ratio cannot overflow
+            double g = s[i] / r[i, 0];
+            double h = g * g * ob[i, 0];
+            double res = y[i] - t[i];
+            // the same error another way: with P = D_dᵀD_d, y − t = λ(Pt)_i/w_i and 1 − h = λ(ZP)_ii,
+            // Z = (W + λP)⁻¹, so e = (Pt)_i/(s_i²·(ΣP)_ii); it keeps the digits where h is near 1 and t near y
+            // (small λ), but cancels where t is near a polynomial (large λ), so each form's cancellation is measured
+            // and the smaller taken
+            double num = 0.0, size = 0.0, den = 0.0, dsize = 0.0;
+            for (int k = Math.Max(i - d, 0); k <= Math.Min(i + d, n - 1); k++)
+            {
+                double pk = 0.0;
+                for (int p = Math.Max(i, k) - d; p <= Math.Min(i, k); p++)
+                {
+                    if (p >= 0 && p < m)
+                        pk += diff[i - p] * diff[k - p];
+                }
+                num += pk * t[k];
+                size += Math.Abs(pk * t[k]);
+                double v = At(i, k) * pk * (r[i, 0] / r[k, 0]);
+                den += v;
+                dsize += Math.Abs(v);
+            }
+            // each form's relative error over the rounding unit, about: infinite where it is lost
+            double lost;
+            if (h >= 1 || (res == 0 && y[i] != 0))
+            {
+                lost = double.PositiveInfinity;
+            }
+            else
+            {
+                lost = res != 0 ? (Math.Abs(y[i]) + Math.Abs(t[i])) / Math.Abs(res) : 0.0;
+                lost += 1.0 / (1.0 - h);
+            }
+            double plost = den == 0 || (num == 0 && size != 0)
+                ? double.PositiveInfinity
+                : (num != 0 ? size / Math.Abs(num) : 0.0) + (dsize / Math.Abs(den));
+            if (plost < lost)
+                loo[i] = num / (g * g * den);
+            else if (lost < double.PositiveInfinity)
+                loo[i] = res / (1.0 - h);
+            else
+                throw new ArgumentException("the weighted system is singular in doubles", nameof(weights));
+        }
+        return loo;
+    }
+
+    // √(Σ w·loo²/Σ w)·2^e, the errors and the weights each divided by their largest magnitude first, so no sum
+    // overflows or underflows (ADRs 0726, 0746)
+    private static double RmsScore(double[] loo, double[] weights, int e, string name)
+    {
+        double big = 0, wmax = 0;
+        foreach (double v in loo)
+            big = Math.Max(big, Math.Abs(v));
+        if (big == 0)
+            return 0.0;
+        foreach (double w in weights)
+            wmax = Math.Max(wmax, w);
+        double num = 0, den = 0;
+        for (int i = 0; i < loo.Length; i++)
+        {
+            double v = loo[i] / big;
+            num += weights[i] / wmax * (v * v);
+            den += weights[i] / wmax;
+        }
+        double score = Math.ScaleB(big * Math.Sqrt(num / den), e);
+        if (!double.IsFinite(score))
+            throw new ArgumentException("the score exceeds the largest double", name);
+        return score;
     }
 
     // solves Az = rhs for a symmetric banded A given as rows[i, q] = A[i, i − q], by banded LDLᵀ with sums from the

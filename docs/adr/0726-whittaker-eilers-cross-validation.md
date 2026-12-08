@@ -37,7 +37,8 @@ so one fit and the diagonal of `H = (I + λD_dᵀD_d)⁻¹` are enough.
   - All samples 0 give 0.
 - **Not weighted.** With weights the score needs the diagonal of the weighted hat matrix
   `(W + λD_dᵀD_d)⁻¹W`, over the samples with a weight above 0, which ADR 0721's QR solve does not
-  give as it stands. Not built.
+  give as it stands. Amended by [ADR 0746](0746-whittaker-eilers-weighted-cv.md): built, from the
+  QR's `R`.
 
 ## Consequences
 

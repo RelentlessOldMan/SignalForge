@@ -86,4 +86,92 @@ public class WhittakerEilersCvTests
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv([1.0, 2.0, 3.0], 1.0, 0));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv([1.0, 2.0, 3.0], 1.0, 7));
     }
+
+    [Fact]
+    public void WeightedHandExample()
+    {
+        // x = (0, 3, 0), w = (1, 2, 1), d = 1, λ = 1. Leaving out the middle the refit is 0, error 3. Leaving out the
+        // first, t0 = t1 and 2(3 − t1)² + t2² + (t2 − t1)² is least at t2 = t1/2, t1 = 12/5, error −12/5; the last is
+        // the mirror image. √((2·144/25 + 2·9)/4) = √738/10 (ADR 0746)
+        Assert.Equal(Math.Sqrt(738) / 10, Dsp.WhittakerEilersCv([0.0, 3.0, 0.0], 1.0, [1.0, 2.0, 1.0], 1), 1e-15);
+    }
+
+    [Theory]
+    [InlineData(1, 1e-3)]
+    [InlineData(2, 1.0)]
+    [InlineData(3, 50.0)]
+    [InlineData(4, 1e6)]
+    [InlineData(6, 1e-3)]
+    [InlineData(6, 50.0)]
+    public void WeightsOfOneGiveTheUnweightedScore(int d, double lam)
+    {
+        var rng = new Random(746 + d);
+        double[] x = new double[20];
+        for (int i = 0; i < 20; i++)
+            x[i] = rng.NextDouble() - 0.5;
+        double want = Dsp.WhittakerEilersCv(x, lam, d);
+        double got = Dsp.WhittakerEilersCv(x, lam, Enumerable.Repeat(1.0, 20).ToArray(), d);
+        Assert.Equal(want, got, want * 1e-11);
+    }
+
+    [Fact]
+    public void AGapIsNotScoredAndItsSampleIsUnused()
+    {
+        var rng = new Random(8);
+        double[] x = new double[12];
+        for (int i = 0; i < 12; i++)
+            x[i] = rng.NextDouble() - 0.5;
+        double[] w = Enumerable.Repeat(1.0, 12).ToArray();
+        w[5] = 0;
+        double b = Dsp.WhittakerEilersCv(x, 3.0, w, 2);
+        x[5] = 1e6;
+        Assert.Equal(b, Dsp.WhittakerEilersCv(x, 3.0, w, 2));
+    }
+
+    [Fact]
+    public void WeightedScalings()
+    {
+        var rng = new Random(9);
+        double[] x = new double[18], w = new double[18];
+        for (int i = 0; i < 18; i++)
+        {
+            x[i] = rng.NextDouble() - 0.5;
+            w[i] = 0.5 + (1.5 * rng.NextDouble());
+        }
+        double b = Dsp.WhittakerEilersCv(x, 20.0, w, 2);
+        // the weights and the smoothing times one factor leave the trend and the score alone
+        Assert.Equal(b, Dsp.WhittakerEilersCv(x, 80.0, w.Select(v => 4 * v).ToArray(), 2), b * 1e-14);
+        foreach (int k in new[] { -1000, 1000 })
+            Assert.Equal(Math.ScaleB(b, k), Dsp.WhittakerEilersCv(x.Select(v => Math.ScaleB(v, k)).ToArray(), 20.0, w, 2));
+    }
+
+    [Fact]
+    public void ExactlyOneMoreWeightThanTheOrder()
+    {
+        // x = (1, 9, 4), w = (3, 0, 1), d = 1: each scored sample is predicted by the other, errors −3 and 3, score 3
+        Assert.Equal(3.0, Dsp.WhittakerEilersCv([1.0, 9.0, 4.0], 2.0, [3.0, 0.0, 1.0], 1), 3e-15);
+    }
+
+    [Theory]
+    [InlineData(new[] { 1.0, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, -1.0, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, double.NaN, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, double.PositiveInfinity, 1.0, 1.0 })]
+    [InlineData(new[] { 1.0, 0.0, 0.0, 1.0 })]
+    [InlineData(new[] { 0.0, 0.0, 0.0, 0.0 })]
+    public void WeightedRejectsBadWeights(double[] w)
+    {
+        var ex = Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv([1.0, 2.0, 0.5, 3.0], 1.0, w, 2));
+        Assert.Equal("weights", ex.ParamName);
+    }
+
+    [Fact]
+    public void OnlyOrderWeightsAboveZeroAreRefusedByTheirRule()
+    {
+        // without the rule each leave-one-out refit would be short of a weight, and h = 1 would be refused later
+        // as a singular system
+        var ex = Assert.ThrowsAny<ArgumentException>(() =>
+            Dsp.WhittakerEilersCv([1.0, 2.0, 0.5, 3.0], 1.0, [1.0, 0.0, 0.0, 1.0], 2));
+        Assert.Contains("more than order", ex.Message, StringComparison.Ordinal);
+    }
 }

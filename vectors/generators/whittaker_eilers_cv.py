@@ -5,6 +5,8 @@ cross-validation; ADR 0726). The score is sqrt(mean(e^2)), e[i] = x[i] minus the
 the trend fitted with sample i left out. Here each of those n refits is solved directly, as the
 trend with weight 0 at i, (W + lam D^T D) t = W x, in exact rational arithmetic, and the square
 root is taken in 50-digit decimals. This is the definition, not the library's hat-matrix route.
+With weights (ADR 0746) each sample with a weight above 0 is left out the same way, the rest keep
+their weights, and the score is sqrt(sum(w e^2) / sum(w)).
 
 Hand checks: x = (0, 1), d = 1, lam = 1: leaving out either sample, the refit is the other one, so
 e = (-1, 1) and the score is 1. x = (0, 3, 0), d = 1, lam = 1: leaving out the middle the refit is
@@ -27,10 +29,10 @@ getcontext().prec = 50
 TOL = {"abs": 1e-13, "rel": 1e-10}
 
 
-def refit(x, lam, d, left):
+def refit(x, lam, d, left, wts=None):
     n = len(x)
     lam = Fr(lam)
-    w = [Fr(0) if i == left else Fr(1) for i in range(n)]
+    w = [Fr(0) if i == left else Fr(1 if wts is None else wts[i]) for i in range(n)]
     m = [[w[i] if i == j else Fr(0) for j in range(n)] for i in range(n)]
     row = {j: (-1) ** (d - j) * math.comb(d, j) for j in range(d + 1)}
     for k in range(n - d):
@@ -50,21 +52,25 @@ def refit(x, lam, d, left):
     return t[left]
 
 
-def score(x, lam, d):
+def score(x, lam, d, wts=None):
     n = len(x)
-    s = sum((Fr(x[i]) - refit(x, lam, d, i)) ** 2 for i in range(n)) / n
+    w = [Fr(1 if wts is None else v) for v in (wts or [1] * n)]
+    s = sum(w[i] * (Fr(x[i]) - refit(x, lam, d, i, wts)) ** 2 for i in range(n) if w[i]) / sum(w)
     return Decimal(s.numerator) / Decimal(s.denominator)
 
 
 assert score([0, 1], 1, 1) == 1
 assert score([0, 3, 0], 1, 1) == Decimal(17) / 3
+assert score([0, 3, 0], 1, 1, [1, 2, 1]) == Decimal(738) / 100
 
 cases = []
 
 
-def add(cid, x, lam, d, why, tol=TOL):
-    s = score(x, lam, d).sqrt()
+def add(cid, x, lam, d, why, tol=TOL, w=None):
+    s = score(x, lam, d, w).sqrt()
     args = {"samples": [float(v) for v in x], "smoothing": float(lam), "order": d}
+    if w is not None:
+        args["weights"] = [float(v) for v in w]
     cases.append({"id": f"whittaker_eilers_cv.{cid}", "op": "whittaker_eilers_cv", "args": args,
                   "expected": float(s), "tol": tol, "source": why})
 
@@ -94,6 +100,32 @@ tiny = [v * 2.0**-1060 for v in noisy[:10]]
 add("tiny_scale", tiny, 5.0, 2, "samples near 2^-1060, subnormal: exact leave-one-out refits",
     tol={"abs": 0.0, "rel": 1e-10})
 
+# weighted (ADR 0746)
+add("weighted_hand", [0.0, 3.0, 0.0], 1.0, 1, "w = (1, 2, 1): refits 0 and (12/5, 12/5, 6/5) "
+    "and its mirror, score sqrt(738)/10, by hand", tol={"abs": 0.0, "rel": 1e-15},
+    w=[1.0, 2.0, 1.0])
+add("weighted_one_more_than_order", [1.0, 9.0, 4.0], 2.0, 1, "w = (3, 0, 1), d = 1: each "
+    "scored sample predicted by the other, errors -3 and 3, score 3, by hand",
+    tol={"abs": 0.0, "rel": 1e-15}, w=[3.0, 0.0, 1.0])
+wts = [round(rng.uniform(0.2, 3.0), 3) for _ in range(16)]
+for k in (3, 4, 10):
+    wts[k] = 0.0
+for d in range(1, 7):
+    for lam in (1e-3, 1.0, 50.0, 1e6):
+        tol = TOL if d <= 4 or lam < 1e6 else {"abs": 1e-12, "rel": 1e-8}
+        add(f"weighted_order{d}_lam{lam:g}", noisy, lam, d, "16 noisy samples of sin(k/3), "
+            "uneven weights and three gaps: exact leave-one-out refits", tol, wts)
+ones = [1.0] * 16
+for lam in (1e-12, 1e10):
+    add(f"weights_one_order6_lam{lam:g}", noisy, lam, 6, "weights 1, order 6: h near 1 at small "
+        "lam, a trend near a polynomial at large: exact leave-one-out refits", w=ones)
+add("weighted_huge_scale", huge, 5.0, 2, "samples near 2^1000, weights and gaps: exact "
+    "leave-one-out refits", tol={"abs": 0.0, "rel": 1e-10}, w=wts[:10])
+add("weighted_tiny_scale", tiny, 5.0, 2, "samples near 2^-1060, weights and gaps: exact "
+    "leave-one-out refits", tol={"abs": 0.0, "rel": 1e-10}, w=wts[:10])
+add("weighted_zeros", [0.0] * 5, 3.0, 2, "all samples 0: score 0", tol={"abs": 0.0, "rel": 0.0},
+    w=[1.0, 0.0, 2.0, 1.0, 1.0])
+
 
 def err(cid, why, **args):
     cases.append({"id": f"whittaker_eilers_cv.{cid}", "op": "whittaker_eilers_cv", "args": args,
@@ -117,6 +149,20 @@ err("score_too_large", "alternating samples at the largest double, order 3, lam 
     "2.28 times the samples (exact refits at unit scale), past the largest double",
     samples=[big, -big, big, -big, big, -big], smoothing=1e6, order=3)
 assert score([1, -1, 1, -1, 1, -1], 1e6, 3).sqrt() > Decimal("1.0000001")
+
+err("weights_length", "weights must be as long as samples", samples=ok, smoothing=1.0,
+    order=1, weights=[1.0, 1.0, 1.0])
+err("weights_negative", "weights must be at least 0", samples=ok, smoothing=1.0, order=1,
+    weights=[1.0, -1.0, 1.0, 1.0])
+err("weights_nan", "weights must be finite", samples=ok, smoothing=1.0, order=1,
+    weights=[1.0, "nan", 1.0, 1.0])
+err("weights_inf", "weights must be finite", samples=ok, smoothing=1.0, order=1,
+    weights=[1.0, "inf", 1.0, 1.0])
+err("weights_only_order", "only order weights above 0: leaving one out leaves too few to fit",
+    samples=ok, smoothing=1.0, order=2, weights=[1.0, 0.0, 0.0, 1.0])
+err("weights_too_large", "weights 1e300 against smoothing 1e-305: sqrt(w/lam) near 2^1005, "
+    "too large for doubles in the QR solve (ADR 0721)", samples=ok, smoothing=1e-305, order=1,
+    weights=[1e300] * 4)
 
 check = "--check" in sys.argv[1:]
 doc = {"schema": 1, "suite": "whittaker_eilers_cv",

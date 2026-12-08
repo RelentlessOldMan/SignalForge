@@ -3934,7 +3934,12 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   and `Z = A⁻¹` within the band (Takahashi's recurrence), `A` the smoother's banded matrix, so
   neither term carries `λ`; the mean square is taken of `e/max|e|`. Rules: integer `1 ≤ order ≤ 6`;
   finite `smoothing > 0`; samples real, finite, more than `order`; all samples 0 give 0; a score
-  beyond the largest double is `invalid_argument`. **(implemented)**
+  beyond the largest double is `invalid_argument`. With `weights`
+  ([ADR 0746](adr/0746-whittaker-eilers-weighted-cv.md)) the score is `√(Σ w e² / Σ w)` over the
+  samples with `w > 0`, each predicted by the weighted trend of the rest; `h_ii = s_i²Σ_ii`,
+  `s_i = √(w_i/λ)`, `Σ = (RᵀR)⁻¹` within the band from the weighted QR's `R`, and each `e_i` by
+  whichever of `(x − t)/(1 − h)` and `(Pt)_i/(s_i²(ΣP)_ii)`, `P = D_dᵀD_d`, cancels less. Weights
+  real, as long as the samples, finite, at least 0, more than `order` above 0. **(implemented)**
 - **LOWESS** (`lowess(samples, span, *, iterations=3, degree=1, positions=None)`, C#
   `Dsp.Lowess`, [ADR 0713](adr/0713-lowess.md), [ADR 0728](adr/0728-loess-degree.md),
   [ADR 0733](adr/0733-lowess-positions.md) to

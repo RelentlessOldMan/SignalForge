@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import sys
 import time
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -101,3 +102,123 @@ def test_a_score_beyond_the_doubles_raises() -> None:
     big = sys.float_info.max
     with pytest.raises(ValueError, match="exceeds"):
         sf.whittaker_eilers_cv([big, -big, big, -big, big, -big], 1e6, order=3)
+
+
+def exact_weighted_score(x: list[float], w: list[float], lam: float, d: int) -> float:
+    # each sample with a weight above 0 left out by a weight of 0 and predicted by the exact
+    # rational refit of the rest; the weighted mean square of those errors (ADR 0746)
+    n = len(x)
+    row = {j: (-1) ** (d - j) * math.comb(d, j) for j in range(d + 1)}
+    total = Fraction(0)
+    for left in range(n):
+        if w[left] == 0:
+            continue
+        wl = [Fraction(0) if i == left else Fraction(w[i]) for i in range(n)]
+        m = [[wl[i] if i == j else Fraction(0) for j in range(n)] for i in range(n)]
+        for k in range(n - d):
+            for i, a in row.items():
+                for j, b in row.items():
+                    m[k + i][k + j] += Fraction(lam) * a * b
+        rhs = [wl[i] * Fraction(x[i]) for i in range(n)]
+        for col in range(n):
+            for r in range(col + 1, n):
+                g = m[r][col] / m[col][col]
+                if g:
+                    m[r] = [p - g * q for p, q in zip(m[r], m[col], strict=True)]
+                    rhs[r] -= g * rhs[col]
+        t = [Fraction(0)] * n
+        for i in range(n - 1, left - 1, -1):
+            t[i] = (rhs[i] - sum((m[i][j] * t[j] for j in range(i + 1, n)), Fraction(0))) / m[i][i]
+        total += Fraction(w[left]) * (Fraction(x[left]) - t[left]) ** 2
+    return math.sqrt(total / sum(Fraction(v) for v in w))
+
+
+def test_weighted_hand_example() -> None:
+    # x = (0, 3, 0), w = (1, 2, 1), d = 1, lam = 1. Leaving out the middle the refit is 0, error 3.
+    # Leaving out the first, t0 = t1 and 2(3 - t1)^2 + t2^2 + (t2 - t1)^2 is least at t2 = t1/2,
+    # t1 = 12/5, error -12/5; the last is the mirror image. sqrt((2 144/25 + 2 9)/4) = sqrt(738)/10
+    got = sf.whittaker_eilers_cv([0.0, 3.0, 0.0], 1.0, order=1, weights=[1.0, 2.0, 1.0])
+    assert got == pytest.approx(math.sqrt(738) / 10, rel=1e-15)
+
+
+@pytest.mark.parametrize("d", [1, 2, 3, 4, 6])
+@pytest.mark.parametrize("lam", [1e-3, 1.0, 50.0, 1e6])
+def test_weights_of_one_give_the_unweighted_score(d: int, lam: float) -> None:
+    x = np.random.default_rng(746 + d).normal(size=20)
+    want = sf.whittaker_eilers_cv(x, lam, order=d)
+    got = sf.whittaker_eilers_cv(x, lam, order=d, weights=np.ones(20))
+    assert got == pytest.approx(want, rel=1e-11)
+
+
+@pytest.mark.parametrize("d", [1, 2, 3, 4])
+@pytest.mark.parametrize("lam", [1e-12, 1e-6, 1.0, 1e4, 1e10])
+def test_weighted_matches_exact_leave_one_out_refits(d: int, lam: float) -> None:
+    rng = np.random.default_rng(7460 + d)
+    x = rng.normal(size=14).tolist()
+    w = rng.uniform(0.2, 3.0, size=14).tolist()
+    w[3] = w[4] = w[9] = 0.0  # gaps
+    want = exact_weighted_score(x, w, lam, d)
+    got = sf.whittaker_eilers_cv(x, lam, order=d, weights=w)
+    assert got == pytest.approx(want, rel=1e-12)
+
+
+@pytest.mark.parametrize("lam", [1e-12, 1e10])
+def test_weighted_keeps_its_digits_at_order_six(lam: float) -> None:
+    # at lam = 1e-12 each h is near 1 and t near x, so (x - t)/(1 - h) cancels; at 1e10 the
+    # trend is near a polynomial, so its differences cancel, and the recurrence for (R^T R)^-1
+    # loses digits away from R's last row (ADR 0746)
+    x = [math.sin(k / 3) + 0.3 * math.cos(1.7 * k) for k in range(16)]
+    w = [1.0] * 16
+    want = exact_weighted_score(x, w, lam, 6)
+    assert sf.whittaker_eilers_cv(x, lam, order=6, weights=w) == pytest.approx(want, rel=1e-11)
+
+
+def test_a_gap_is_not_scored_and_its_sample_is_unused() -> None:
+    x = np.random.default_rng(8).normal(size=12)
+    w = np.ones(12)
+    w[5] = 0.0
+    base = sf.whittaker_eilers_cv(x, 3.0, order=2, weights=w)
+    x[5] = 1e6
+    assert sf.whittaker_eilers_cv(x, 3.0, order=2, weights=w) == base
+
+
+def test_weighted_scalings() -> None:
+    x = np.random.default_rng(9).normal(size=18)
+    w = np.random.default_rng(10).uniform(0.5, 2.0, size=18)
+    base = sf.whittaker_eilers_cv(x, 20.0, order=2, weights=w)
+    # the weights and the smoothing times one factor leave the trend and the score alone
+    assert sf.whittaker_eilers_cv(x, 80.0, order=2, weights=4 * w) == pytest.approx(base, rel=1e-14)
+    for k in (-1000, 1000):
+        got = sf.whittaker_eilers_cv(np.ldexp(x, k), 20.0, order=2, weights=w)
+        assert got == math.ldexp(base, k)
+
+
+def test_exactly_one_more_weight_than_the_order() -> None:
+    # each refit has order weights above 0 left: x = (1, 9, 4), w = (3, 0, 1), d = 1, so each of
+    # the two scored samples is predicted by the other: errors -3 and 3, score 3
+    got = sf.whittaker_eilers_cv([1.0, 9.0, 4.0], 2.0, order=1, weights=[3.0, 0.0, 1.0])
+    assert got == pytest.approx(3.0, rel=1e-15)
+
+
+@pytest.mark.parametrize(
+    "w",
+    [
+        [1.0, 1.0, 1.0],
+        [1.0, -1.0, 1.0, 1.0],
+        [1.0, math.nan, 1.0, 1.0],
+        [1.0, math.inf, 1.0, 1.0],
+        [1.0, 1j, 1.0, 1.0],
+        [1.0, 0.0, 0.0, 1.0],  # only order weights above 0
+        [0.0, 0.0, 0.0, 0.0],
+    ],
+)
+def test_weighted_rejects_bad_weights(w: list[complex]) -> None:
+    with pytest.raises(ValueError, match="weights"):
+        sf.whittaker_eilers_cv([1.0, 2.0, 0.5, 3.0], 1.0, order=2, weights=w)
+
+
+def test_only_order_weights_above_zero_are_refused_by_their_rule() -> None:
+    # without the rule each leave-one-out refit would be short of a weight, and h = 1 would be
+    # refused later as a singular system
+    with pytest.raises(ValueError, match="more than order"):
+        sf.whittaker_eilers_cv([1.0, 2.0, 0.5, 3.0], 1.0, order=2, weights=[1.0, 0.0, 0.0, 1.0])

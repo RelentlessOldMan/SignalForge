@@ -4,7 +4,19 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
+1. **Review leads of ADR 0745** (wavelet denoising on scaled samples, review of 2026-12-07):
+   - Scaling down into `[1, 2)` pushes small samples into the subnormals when the top is near
+     `2^1000`: `[2^1000, 2^1000, 0, 1.07·10⁻¹⁸]`, haar level 1, threshold 0 returns the last
+     sample 2.4·10⁻⁶ off, and a hard threshold just under a detail removes it; ADR 0744's code
+     got both right. ADR 0745's "as any transform of such samples rounds them" is false
+     (`dwt_multilevel` scales only up). Scale down only as far as overflow needs.
+   - Surviving mutants: the scale from `max(x)` not `max|x|`, or from `|x[0]|`; the given
+     threshold reported after a scaling round trip. Tests: negative samples near the top, a top
+     near `2^1000` with a tiny given threshold.
+   - The generator's tie-snap rule never fires (60 digits were the fix): remove or say so.
+   - Commit 32ae7ec9's "to the bit" is false for subnormal results (the ADR's wording is right).
+   - Denoised samples past the doubles become inf (Python warns), not documented.
+2. **Whittaker–Eilers after ADR 0731** (measured 2026-12-07 against exact rationals): the
    cross-validation score's loss is in `1 − h_ii = Σ D·D·Z`, which cancels terms of `Z`'s size
    (`‖Z‖` grows as `n^2d`), not in forming the matrix. Takahashi's recurrence from the
    seminormal `R` gives the same error as from `LDLᵀ` (`1 − h` to `9·10⁻¹¹` against `1.2·10⁻¹⁰`
@@ -12,7 +24,7 @@ Updated with every chunk of work. Dates are absolute.
    `h` from the inverse of `RᵀR`, `R` of `[D_d; I/√λ]`, is worse (`7.5·10⁻⁵`); both were not
    kept. Exact `‖R⁻ᵀD_de_i‖²` has no cancellation but costs `O(n²)`; a linear stable route is
    not known. The trend's limit was lifted to order 10 (ADR 0739); the score keeps 6.
-2. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
+3. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
    each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
    result). Python results; check C# for each before fixing. Worst first:
    - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
@@ -45,7 +57,7 @@ Updated with every chunk of work. Dates are absolute.
    - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
      results that are really past the doubles. Decided 2026-12-02: keep them. They report a
      real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-3. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+4. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -61,8 +73,7 @@ Updated with every chunk of work. Dates are absolute.
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 10 (ADR 0739), uniform
      samples, with weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723,
-     0724), and its leave-one-out cross-validation score (ADR 0726). Cross-validation with
-     weights is not.
+     0724), and its leave-one-out cross-validation score (ADR 0726), with weights (ADR 0746).
    - LOWESS and LOESS are built (ADRs 0713, 0727, 0728), local degree 0 to 2, with an integer
      span, on uniform samples or at positions (ADR 0733). A span as a fraction is not.
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -6092,6 +6103,17 @@ Updated with every chunk of work. Dates are absolute.
   ties half to even (1 ulp off before). Tests first; 8 new vectors; mutants 12 of 12.
   Python 16136 passed, 2 skipped; .NET 12919 passed; conformance 9357/9357 in both. Version
   2026.12.7.36.
+- 2026-12-07: Whittaker–Eilers cross-validation with weights (ADR 0746, amending ADR 0726):
+  `whittaker_eilers_cv(..., weights=...)` and C# `Dsp.WhittakerEilersCv(samples, smoothing,
+  weights, order)` score `√(Σ w e² / Σ w)` over the samples with a weight above 0, each left out
+  and predicted by the weighted trend of the rest. From the weighted QR's `R`: Takahashi's
+  recurrence on `diag(R)·Σ·diag(R)`, each error by whichever of the direct and the `P·t` forms
+  cancels less, the first half of the samples from the reversed pass. Within `3·10⁻¹³` of exact
+  refits at `n = 16` with ordinary weights; weights over 12 decades `6.6·10⁻⁸` at order 6,
+  `λ = 10¹⁰`. More than `order` weights must be above 0. Tests first (53 failed before), 31
+  value and 6 error vectors, mutants 18 of 18 after a test for the rule's own message.
+  Python 16227 passed, 2 skipped; .NET 12973 passed; conformance 9394/9394 in both. Version
+  2026.12.7.37.
 
 ## Not built
 

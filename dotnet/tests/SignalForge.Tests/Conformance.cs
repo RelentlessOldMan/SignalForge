@@ -1201,6 +1201,9 @@ public static class Conformance
                 t => Dsp.WhittakerEilers(t.Item1, t.Item2, t.Item3, t.Item4)),
             "whittaker_eilers" => Bind((Reals(a.Get("samples")), a.D("smoothing"), a.OptInt("order") ?? 2),
                 t => Dsp.WhittakerEilers(t.Item1, t.Item2, t.Item3)),
+            "whittaker_eilers_cv" when a.Has("weights") => Bind(
+                (Reals(a.Get("samples")), a.D("smoothing"), Reals(a.Get("weights")), a.OptInt("order") ?? 2),
+                t => Dsp.WhittakerEilersCv(t.Item1, t.Item2, t.Item3, t.Item4)),
             "whittaker_eilers_cv" => Bind((Reals(a.Get("samples")), a.D("smoothing"), a.OptInt("order") ?? 2),
                 t => Dsp.WhittakerEilersCv(t.Item1, t.Item2, t.Item3)),
             "lowess" when a.Has("positions") => Bind((Reals(a.Get("samples")), Reals(a.Get("positions")), a.I("span"), a.OptInt("iterations") ?? 3, a.OptInt("degree") ?? 1), t => Dsp.Lowess(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),

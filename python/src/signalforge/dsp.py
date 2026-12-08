@@ -3003,12 +3003,15 @@ def whittaker_eilers(
     return np.asarray(trend, dtype=np.float64)
 
 
-def whittaker_eilers_cv(samples: ArrayLike, smoothing: float, *, order: int = 2) -> float:
+def whittaker_eilers_cv(
+    samples: ArrayLike, smoothing: float, *, order: int = 2, weights: ArrayLike | None = None
+) -> float:
     """Leave-one-out cross-validation score of the Whittaker-Eilers smoother:
-    ``sqrt(mean(((x - t) / (1 - h))^2))``, ``h`` the diagonal of ``(I + smoothing Dd^T Dd)^-1``,
-    the root mean square of each sample's error when predicted by the smoother of the others;
-    the smoothing that minimises it is the cross-validated choice (conventions:
-    Whittaker-Eilers cross-validation; ADR 0726)."""
+    ``sqrt(sum(w e^2) / sum(w))``, ``e = (x - t) / (1 - h)``, ``h`` the diagonal of
+    ``(W + smoothing Dd^T Dd)^-1 W``, ``w`` the ``weights`` (1 if omitted, 0 for a gap): the
+    weighted root mean square of each sample's error when predicted by the smoother of the
+    others; the smoothing that minimises it is the cross-validated choice (conventions:
+    Whittaker-Eilers cross-validation; ADRs 0726 and 0746)."""
     d = count(order, "order")
     if not 1 <= d <= 6:
         raise ValueError("order must be from 1 to 6")
@@ -3023,12 +3026,27 @@ def whittaker_eilers_cv(samples: ArrayLike, smoothing: float, *, order: int = 2)
     n = x.size
     if n <= d:
         raise ValueError("samples must be longer than order")
+    wt: list[float] | None = None
+    if weights is not None:
+        wv = _vector(weights, "weights")
+        if np.iscomplexobj(wv):
+            raise ValueError("weights must be real")
+        if wv.size != n:
+            raise ValueError("weights must be as long as samples")
+        if not np.all(np.isfinite(wv)) or np.any(wv < 0):
+            raise ValueError("weights must be finite and at least 0")
+        wt = [float(v) for v in wv]
+        # each refit leaves one out and needs order weights above 0
+        if sum(v > 0 for v in wt) <= d:
+            raise ValueError("more than order weights must be above 0")
     peak = float(np.max(np.abs(x)))
     if peak == 0:
         return 0.0
     e = math.frexp(peak)[1]
     y = np.ldexp(x, -e).tolist()
     diff = [float((-1) ** (d - j) * math.comb(d, j)) for j in range(d + 1)]
+    if wt is not None:
+        return _rms_score(_weighted_loo(y, wt, lam, d, diff), wt, e)
     band = [float((-1) ** k * math.comb(2 * d, d + k)) for k in range(d + 1)]
     # as whittaker_eilers: A = I/lam + Dd Dd^T for lam > 1, I + lam Dd Dd^T for lam <= 1, the
     # cycle x - t = c Dd^T A^-1 Dd y and 1 - h_ii = c (Dd^T A^-1 Dd)_ii with c = 1 or lam, so c
@@ -3085,6 +3103,111 @@ def whittaker_eilers_cv(samples: ArrayLike, smoothing: float, *, order: int = 2)
     return score
 
 
+def _weighted_loo(
+    y: list[float], wt: list[float], lam: float, d: int, diff: list[float]
+) -> list[float]:
+    """Each leave-one-out error ``(y - t)/(1 - h)`` of the weighted smoother, 0 at a gap: the
+    recurrence loses digits away from ``R``'s last row, so the first half comes from the samples
+    reversed, the same smoother, its last rows there (ADR 0746)."""
+    n = len(y)
+    head = n // 2
+    back = _weighted_loo_pass(y[::-1], wt[::-1], lam, d, diff)[::-1]
+    return back[:head] + _weighted_loo_pass(y, wt, lam, d, diff)[head:]
+
+
+def _weighted_loo_pass(
+    y: list[float], wt: list[float], lam: float, d: int, diff: list[float]
+) -> list[float]:
+    """``_weighted_loo``'s errors from one QR solve's ``R``, best near its last row."""
+    n = len(y)
+    t, r, s = _weighted_qr(y, wt, lam, d)
+    # with Sigma = (R^T R)^-1, Omega = diag(R) Sigma diag(R) within the band, ob[i][q] =
+    # Omega[i, i + q], by Takahashi's recurrence R Sigma = R^-T from the last row up:
+    # Omega[i, j] = [i = j] - sum over k > i of (R[i, k]/R[k, k]) Omega[k, j]; so no entry
+    # carries R's scale, which can be near 2^900
+    ob = [[0.0] * (d + 1) for _ in range(n)]
+
+    def oat(i: int, j: int) -> float:
+        return ob[i][j - i] if i <= j else ob[j][i - j]
+
+    for i in range(n - 1, -1, -1):
+        top = min(i + d, n - 1)
+        ratio = [r[i][k - i] / r[k][0] for k in range(i + 1, top + 1)]
+        for j in range(top, i, -1):
+            v = 0.0
+            for k in range(i + 1, top + 1):
+                v -= ratio[k - i - 1] * oat(k, j)
+            ob[i][j - i] = v
+        v = 1.0
+        for k in range(i + 1, top + 1):
+            v -= ratio[k - i - 1] * ob[i][k - i]
+        ob[i][0] = v
+    m = n - d
+    loo = [0.0] * n
+    for i in range(n):
+        if s[i] == 0:
+            continue
+        # h = s_i^2 Sigma_ii, and s_i <= R_ii, so the ratio cannot overflow
+        g = s[i] / r[i][0]
+        h = g * g * ob[i][0]
+        res = y[i] - t[i]
+        # the same error another way: with P = Dd^T Dd, y - t = lam (P t)_i / w_i and
+        # 1 - h = lam (Z P)_ii, Z = (W + lam P)^-1, so e = (P t)_i / (s_i^2 (Sigma P)_ii); it
+        # keeps the digits where h is near 1 and t near y (small lam), but cancels where t is
+        # near a polynomial (large lam), so each form's cancellation is measured and the
+        # smaller taken
+        num = 0.0
+        size = 0.0
+        den = 0.0
+        dsize = 0.0
+        for k in range(max(i - d, 0), min(i + d, n - 1) + 1):
+            pk = 0.0
+            for p in range(max(i, k) - d, min(i, k) + 1):
+                if 0 <= p < m:
+                    pk += diff[i - p] * diff[k - p]
+            num += pk * t[k]
+            size += abs(pk * t[k])
+            v = oat(i, k) * pk * (r[i][0] / r[k][0])
+            den += v
+            dsize += abs(v)
+        # each form's relative error over the rounding unit, about: inf where it is lost
+        if h >= 1 or (res == 0 and y[i] != 0):
+            lost = math.inf
+        else:
+            lost = (abs(y[i]) + abs(t[i])) / abs(res) if res else 0.0
+            lost += 1.0 / (1.0 - h)
+        if den == 0 or (num == 0 and size != 0):
+            plost = math.inf
+        else:
+            plost = (size / abs(num) if num else 0.0) + dsize / abs(den)
+        if plost < lost:
+            loo[i] = num / (g * g * den)
+        elif lost < math.inf:
+            loo[i] = res / (1.0 - h)
+        else:
+            raise ValueError("the weighted system is singular in doubles")
+    return loo
+
+
+def _rms_score(loo: list[float], wt: list[float], e: int) -> float:
+    """``sqrt(sum(w loo^2) / sum(w))`` times ``2^e``, the errors and the weights each divided by
+    their largest magnitude first, so no sum overflows or underflows (ADRs 0726, 0746)."""
+    big = max(abs(v) for v in loo)
+    if big == 0:
+        return 0.0
+    wmax = max(wt)
+    num = 0.0
+    den = 0.0
+    for v, w in zip(loo, wt, strict=True):
+        num += (w / wmax) * (v / big) ** 2
+        den += w / wmax
+    with np.errstate(over="ignore"):
+        score = float(np.ldexp(big * math.sqrt(num / den), e))
+    if not math.isfinite(score):
+        raise ValueError("the score exceeds the largest double")
+    return score
+
+
 def _sqrt_ratio(w: float, lam: float) -> tuple[float, int]:
     """``sqrt(w/lam)`` as ``(m, e)``, ``m 2^e`` with ``m`` from 1/sqrt(2) to 2, without forming
     ``w/lam``, which can underflow: from the mantissas' quotient and half the exponents'
@@ -3106,6 +3229,14 @@ def _over(p: float, x: float, rho: float) -> float:
 def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list[float]:
     """The least-squares solution of ``[S; Dd] t = [S y; 0]``, ``S = sqrt(W/lam)``, which is
     ``(W + lam Dd^T Dd) t = W y``, by Givens rotations into a banded ``R`` (ADR 0721)."""
+    return _weighted_qr(y, wt, lam, d)[0]
+
+
+def _weighted_qr(
+    y: list[float], wt: list[float], lam: float, d: int
+) -> tuple[list[float], list[list[float]], list[float]]:
+    """``_weighted_trend``'s trend, with its ``R`` (``r[c][q] = R[c, c + q]``) and the diagonal
+    of ``S``, both times the same power of 2 (ADRs 0721, 0746)."""
     n = len(y)
     roots = [_sqrt_ratio(v, lam) if v > 0 else (0.0, 0) for v in wt]
     top = max(e for v, (_, e) in zip(wt, roots, strict=True) if v > 0)
@@ -3166,7 +3297,7 @@ def _weighted_trend(y: list[float], wt: list[float], lam: float, d: int) -> list
         for q in range(1, min(d, n - 1 - i) + 1):
             v -= r[i][q] * t[i + q]
         t[i] = v / r[i][0]
-    return t
+    return t, r, s
 
 
 def lowess(
