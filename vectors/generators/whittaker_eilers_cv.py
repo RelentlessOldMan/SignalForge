@@ -160,6 +160,14 @@ for n, d, lam in ((40, 6, 1e12), (30, 5, 1e10), (40, 3, 1e20)):
     add(f"n{n}_order{d}_lam{lam:g}", noisy40[:n], lam, d, f"{n} noisy samples of sin(k/3), "
         f"lambda {lam:g}: 1 - h cancels; exact leave-one-out refits (ADR 0754)",
         tol={"abs": 0.0, "rel": 1e-12})
+# orders 7 to 10, as the trend allows (ADR 0755)
+for d in (7, 8, 10):
+    for lam in (1.0, 1e6):
+        add(f"order{d}_lam{lam:g}", noisy, lam, d, "16 noisy samples of sin(k/3): exact "
+            "leave-one-out refits (ADR 0755)", tol={"abs": 0.0, "rel": 1e-10})
+        add(f"weighted_order{d}_lam{lam:g}", noisy, lam, d, "16 noisy samples of sin(k/3), "
+            "uneven weights and three gaps: exact leave-one-out refits (ADR 0755)",
+            tol={"abs": 0.0, "rel": 1e-10}, w=wts)
 
 
 def err(cid, why, **args):
@@ -177,7 +185,7 @@ err("too_short", "n = d: no difference to smooth", samples=[1.0, 2.0], smoothing
 err("empty", "samples must not be empty", samples=[], smoothing=1.0, order=1)
 err("nan_sample", "samples must be finite", samples=[1.0, "nan", 0.5], smoothing=1.0, order=1)
 err("order_zero", "order below 1", samples=ok, smoothing=1.0, order=0)
-err("order_too_high", "order above 6", samples=ok * 3, smoothing=1.0, order=7)
+err("order_too_high", "order above 10", samples=ok * 4, smoothing=1.0, order=11)
 big = 1.7976931348623157e308
 err("score_too_large", "alternating samples at the largest double, order 3, lam = 1e6: each "
     "sample left out is predicted from a near-quadratic through the rest, and the score is about "

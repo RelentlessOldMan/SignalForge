@@ -3932,7 +3932,8 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   Whittaker–Eilers trend and `h_ii` the diagonal of `(I + λD_dᵀD_d)⁻¹`; `e[i]` is `x[i]` minus the
   trend at `i` fitted without sample `i`. Computed as the weighted score below with every weight 1:
   each refit is solved directly, as `1 − h_ii` cancels terms of `(I + λD_dᵀD_d)⁻¹`'s size
-  ([ADR 0754](adr/0754-whittaker-eilers-cv-unweighted-direct.md)). Rules: integer `1 ≤ order ≤ 6`;
+  ([ADR 0754](adr/0754-whittaker-eilers-cv-unweighted-direct.md)). Rules: integer `1 ≤ order ≤ 10`
+  ([ADR 0755](adr/0755-whittaker-eilers-cv-order-ten.md));
   finite `smoothing > 0`; samples real, finite, more than `order`; all samples 0 give 0; a score
   beyond the largest double is `invalid_argument`. With `weights`
   ([ADR 0746](adr/0746-whittaker-eilers-weighted-cv.md)) the score is `√(Σ w e² / Σ w)` over the

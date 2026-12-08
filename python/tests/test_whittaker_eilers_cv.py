@@ -120,7 +120,7 @@ def test_cost_is_linear_in_the_length() -> None:
         ([1.0, math.nan, 3.0], 1.0, 1),
         ([], 1.0, 1),
         ([1.0, 2.0, 3.0], 1.0, 0),
-        ([1.0, 2.0, 3.0], 1.0, 7),
+        ([1.0] * 12, 1.0, 11),
         ([1.0j, 2.0, 3.0], 1.0, 1),
     ],
 )
@@ -211,6 +211,21 @@ def test_weighted_keeps_its_digits_at_order_six(lam: float) -> None:
     )
 
 
+@pytest.mark.parametrize("d", [7, 8, 9, 10])
+@pytest.mark.parametrize("lam", [1e-3, 1.0, 1e6, 1e12])
+def test_orders_up_to_ten(d: int, lam: float) -> None:
+    # as the trend allows (ADR 0755); each refit solved directly keeps the digits
+    rng = np.random.default_rng(755 + d)
+    x = rng.normal(size=20).tolist()
+    w = rng.uniform(0.2, 3.0, size=20).tolist()
+    assert sf.whittaker_eilers_cv(x, lam, order=d) == pytest.approx(
+        loo_score(x, lam, d), rel=1e-10, abs=0
+    )
+    assert sf.whittaker_eilers_cv(x, lam, order=d, weights=w) == pytest.approx(
+        exact_weighted_score(x, w, lam, d), rel=1e-10, abs=0
+    )
+
+
 @pytest.mark.parametrize(("lo", "hi"), [(4, 11), (0, 11), (4, 20), (9, 16)])
 def test_gaps_at_the_ends_keep_the_digits(lo: int, hi: int) -> None:
     # gaps before the first weight above 0 and after the last change no scored error, so they
@@ -240,7 +255,7 @@ def test_the_weights_are_checked_last() -> None:
     # as in C#: order, smoothing, samples, then weights, so both name the same bad argument first
     x = [1.0, 2.0, 0.5, 3.0]
     with pytest.raises(ValueError, match="order"):
-        sf.whittaker_eilers_cv(x, 1.0, order=7, weights=[1.0, 1.0])
+        sf.whittaker_eilers_cv(x, 1.0, order=11, weights=[1.0, 1.0])
     with pytest.raises(ValueError, match="smoothing"):
         sf.whittaker_eilers_cv(x, -1.0, weights=[1.0, 1.0])
     with pytest.raises(ValueError, match="samples must be finite"):

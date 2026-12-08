@@ -4,40 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Scale-invariant measures at extreme scales** (found 2026-12-02 by ADR 0686's probe:
-   each vector's samples rescaled to near `2^1023` and `2^−1000`, compared with the unscaled
-   result). Python results; check C# for each before fixing. Worst first:
-   - Two-record probe (2026-12-02): every array argument times one power of 2, the largest near
-     `2^1023` or `2^−1000`. Spectral variation, Bray–Curtis and the energy distance are fixed
-     (ADRs 0690–0692). `biweight_midcorrelation` (`far_outlier`) and `bray_curtis_gradient`
-     (`records_apart`) raise at `2^−1000` correctly: those cases span about 2000 binary orders,
-     so the small values really underflow. The binary-record measures reject scaled 0s and 1s,
-     and the count measures reject non-integers, both correctly.
-   - Every-op probe (2026-12-02): each case's float arrays times one power of 2, the largest near
-     `2^1023` or `2^−1000`, flagging results that aren't the base times a power of the scale.
-     Cronbach's alpha and ICC(3,1) are fixed (ADR 0693), and the spectral moments and shape
-     with a PSD near `2^1023` (ADR 0694), Fleiss' kappa of huge counts (ADR 0702) and spectral
-     flatness far from 1 (ADR 0703). Leads still to check, worst first:
-     - `expm1` callers probed 2026-12-02; C#'s overflow from 703 to 709.78 and the Tsallis
-       family's subnormal share (ADR 0701) and Sharma–Mittal past `exp`'s range are fixed. The
-       Lomb–Scargle forms, time weighting and the channel's sum keep their arguments at most 0
-       or small; Hill and Rényi use `expm1` only within 1/2 of order 1.
-     Flagged but expected: outputs really past the doubles (filters, transforms, levels), ops
-     that aren't homogeneous (clippers, quantizers, `bitcrush`, the amplifier models,
-     `sine_fold`, `soft_clip`), and arguments that scale with the samples but shouldn't (the
-     Lomb–Scargle times, the equiripple band edges, `fuzzy_entropy`'s `r`).
-   - NaN leads, done: SVD entropy and Fisher information (ADR 0695) and the Allan-family
-     deviations (ADR 0696) are fixed. `decimate`, `resample`, `goertzel` and the vocoder are
-     exact to the bit at `2^1020` and `2^−1000` wherever the output fits in a double; their NaN
-     at `2^1023` comes from outputs past the doubles. `memory_polynomial` and `saleh_amplifier`
-     are not homogeneous.
-   - Checked, not faults: `fuzzy_entropy`'s tolerance `r` is absolute, so at `2^1023` with the
-     same `r` its memberships really underflow. `dfe_least_squares` at `2^−1000` has taps near
-     `2^2001`, really past the doubles.
-   - Overflow warnings at `2^1023` (FFTs, gains, levels, filters, `dfe_least_squares`) are for
-     results that are really past the doubles. Decided 2026-12-02: keep them. They report a
-     real overflow, as NumPy's own functions do, and a caller who wants none can filter them.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -53,7 +20,8 @@ Updated with every chunk of work. Dates are absolute.
      model of damped exponentials (ADR 0712), its noise-robust form.
    - The Whittaker–Eilers smoother is built (ADR 0715), orders 1 to 10 (ADR 0739), uniform
      samples, with weights and gaps (ADR 0720), solved by least-squares QR (ADRs 0721, 0723,
-     0724), and its leave-one-out cross-validation score (ADR 0726), with weights (ADR 0746).
+     0724), and its leave-one-out cross-validation score (ADR 0726), with weights (ADR 0746),
+     orders 1 to 10 (ADR 0755).
    - LOWESS and LOESS are built (ADRs 0713, 0727, 0728), local degree 0 to 2, with an integer
      span, on uniform samples or at positions (ADR 0733), and the span of a fraction (ADR 0748).
    - Step-response metrics are built (ADR 0714), with given or end-sample reference levels, and
@@ -6185,6 +6153,13 @@ Updated with every chunk of work. Dates are absolute.
   survivors removed as dead code.
   Python 16391 passed, 2 skipped; .NET 13079 passed; conformance 9444/9444 in both. Version
   2026.12.8.9.
+- 2026-12-08: Whittaker–Eilers cross-validation takes orders up to 10, as the trend does
+  (ADR 0755): with each refit solved directly (ADRs 0753, 0754), orders 7 and 8 are within
+  `7·10⁻¹³` of exact refits and order 10 within `1.3·10⁻¹¹`. 12 vectors at orders 7, 8 and 10,
+  weighted and not; a Python test at orders 7 to 10; mutants 4 of 4. Next item 1,
+  scale-invariant measures, is closed: its last lead (the `expm1` callers) was already done.
+  Python 16419 passed, 2 skipped; .NET 13091 passed; conformance 9456/9456 in both. Version
+  2026.12.8.10.
 
 ## Not built
 

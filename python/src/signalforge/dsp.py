@@ -3019,8 +3019,8 @@ def whittaker_eilers_cv(
     others; the smoothing that minimises it is the cross-validated choice (conventions:
     Whittaker-Eilers cross-validation; ADRs 0726 and 0746)."""
     d = count(order, "order")
-    if not 1 <= d <= 6:
-        raise ValueError("order must be from 1 to 6")
+    if not 1 <= d <= 10:
+        raise ValueError("order must be from 1 to 10")
     lam = real(smoothing, "smoothing")
     if lam <= 0:
         raise ValueError("smoothing must be above 0")

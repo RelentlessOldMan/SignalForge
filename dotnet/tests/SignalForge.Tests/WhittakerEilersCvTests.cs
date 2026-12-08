@@ -84,7 +84,7 @@ public class WhittakerEilersCvTests
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv([], 1.0, 1));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv([1.0, double.NaN, 3.0], 1.0, 1));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv([1.0, 2.0, 3.0], 1.0, 0));
-        Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv([1.0, 2.0, 3.0], 1.0, 7));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv(new double[12], 1.0, 11));
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class WhittakerEilersCvTests
         // as in Python: order, smoothing, samples, then weights, so both name the same bad argument first
         double[] x = [1.0, 2.0, 0.5, 3.0];
         double[] shortW = [1.0, 1.0];
-        Assert.Equal("order", Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv(x, 1.0, shortW, 7)).ParamName);
+        Assert.Equal("order", Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv(x, 1.0, shortW, 11)).ParamName);
         Assert.Equal("smoothing", Assert.ThrowsAny<ArgumentException>(() => Dsp.WhittakerEilersCv(x, -1.0, shortW, 2)).ParamName);
         Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(
             () => Dsp.WhittakerEilersCv([1.0, double.NaN, 0.5, 3.0], 1.0, shortW, 2)).ParamName);

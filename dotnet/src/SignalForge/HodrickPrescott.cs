@@ -146,7 +146,7 @@ public static partial class Dsp
     /// is the cross-validated choice (conventions: Whittaker–Eilers cross-validation; ADR 0726).</summary>
     /// <param name="samples">Finite samples, more than <paramref name="order"/>.</param>
     /// <param name="smoothing">The weight λ of the differences, finite and above 0.</param>
-    /// <param name="order">The order of the differences, from 1 to 6.</param>
+    /// <param name="order">The order of the differences, from 1 to 10.</param>
     /// <returns>The score, in the samples' units.</returns>
     /// <exception cref="ArgumentException">An argument is out of range, or the score exceeds the largest
     /// double.</exception>
@@ -162,7 +162,7 @@ public static partial class Dsp
     /// <param name="smoothing">The weight λ of the differences, finite and above 0.</param>
     /// <param name="weights">One finite weight at least 0 per sample, more than <paramref name="order"/> of them above
     /// 0.</param>
-    /// <param name="order">The order of the differences, from 1 to 6.</param>
+    /// <param name="order">The order of the differences, from 1 to 10.</param>
     /// <returns>The score, in the samples' units.</returns>
     /// <exception cref="ArgumentException">An argument is out of range, or the score exceeds the largest
     /// double.</exception>
@@ -173,7 +173,7 @@ public static partial class Dsp
     private static double Cv(ReadOnlySpan<double> samples, double smoothing, int order, double[]? weights)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(order, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 6);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(order, 10);
         if (!(smoothing > 0) || !double.IsFinite(smoothing))
             throw new ArgumentOutOfRangeException(nameof(smoothing), "smoothing must be finite and above 0");
         foreach (double v in samples)
