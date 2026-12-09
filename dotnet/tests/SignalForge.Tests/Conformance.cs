@@ -645,6 +645,7 @@ public static class Conformance
                 t => Measurements.GainCompression(t.Item1, t.Item2, t.Item3, t.Item4)),
             "noise_figure_y_factor" => Bind((a.D("hot_power"), a.D("cold_power"), a.D("enr_db"), a.Has("cold_temperature") ? a.D("cold_temperature") : 290), t => Measurements.NoiseFigureYFactor(t.Item1, t.Item2, t.Item3, t.Item4)),
             "noise_figure_y_factor_corrected" => Bind((a.D("hot_power"), a.D("cold_power"), a.D("receiver_hot_power"), a.D("receiver_cold_power"), a.D("enr_db"), a.Has("cold_temperature") ? a.D("cold_temperature") : 290), t => Measurements.NoiseFigureYFactorCorrected(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
+            "noise_figure_y_factor_spectrum" => Bind((Reals(a.Get("hot_psd")), Reals(a.Get("cold_psd")), a.Get("enr_db"), a.Has("cold_temperature") ? a.D("cold_temperature") : 290), t => t.Item3 is double e ? Measurements.NoiseFigureYFactorSpectrum(t.Item1, t.Item2, e, t.Item4) : Measurements.NoiseFigureYFactorSpectrum(t.Item1, t.Item2, Reals(t.Item3), t.Item4)),
             "noise_figure_cold_source" => Bind((a.D("output_power"), a.D("gain_db"), a.D("bandwidth"), a.Has("source_temperature") ? a.D("source_temperature") : 290), t => Measurements.NoiseFigureColdSource(t.Item1, t.Item2, t.Item3, t.Item4)),
             "bpsk_map" => Bind(Bits(a.Get("bits")), b => Modulation.BpskMap(b)),
             "bpsk_demap_hard" => Bind(Complexes(a.Get("symbols")), s => Modulation.BpskDemapHard(s)),

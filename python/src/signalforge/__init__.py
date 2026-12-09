@@ -266,6 +266,7 @@ from .measurements import (
     MannKendall,
     Mtie,
     NoiseFigure,
+    NoiseFigureSpectrum,
     Pettitt,
     PhaseNoise,
     PhaseNoiseSpurs,
@@ -509,6 +510,7 @@ from .measurements import (
     noise_figure_cold_source,
     noise_figure_y_factor,
     noise_figure_y_factor_corrected,
+    noise_figure_y_factor_spectrum,
     number_needed_to_treat,
     ochiai_coefficient,
     octave_band_levels,
@@ -923,7 +925,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.15"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.16"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -976,6 +978,7 @@ __all__ = [
     "MidSide",
     "Mtie",
     "NoiseFigure",
+    "NoiseFigureSpectrum",
     "NoisePowerRatio",
     "OccupiedBandwidth",
     "PeakEstimate",
@@ -1505,6 +1508,7 @@ __all__ = [
     "noise_figure_cold_source",
     "noise_figure_y_factor",
     "noise_figure_y_factor_corrected",
+    "noise_figure_y_factor_spectrum",
     "noise_gate",
     "noise_power_ratio",
     "normalize_peak",

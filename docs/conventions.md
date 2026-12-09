@@ -3081,6 +3081,14 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
   finite; every `NFᵢ ≥ 0`; gains may be negative (losses). `F` not finite is `invalid_argument`.
   Result (`CascadeNoiseFigure`): `noise_factor`, `noise_figure_db`, `noise_temperature`
   (`T₀(F − 1)`), `gain_db` (the `gᵢ` summed in order) and `contributions`. **(implemented)**
+- **Spectrum** (`noise_figure_y_factor_spectrum(hot_psd, cold_psd, enr_db, *,
+  cold_temperature=290.0)`, [ADR 0794](adr/0794-noise-figure-spectrum.md)): the Y-factor formula
+  above in every bin of two power spectra taken with the source hot and cold. `hot_psd` and
+  `cold_psd` 1-D, the same length `≥ 1`; `enr_db` one value for every bin or one per bin (an ENR
+  table already interpolated to the bins). Each bin follows the scalar call's rules, and any bin
+  that breaks them is `invalid_argument` naming the bin; the values equal the scalar call's in
+  each bin. Result (`NoiseFigureSpectrum`): arrays `y_factor`, `noise_factor`, `noise_figure_db`,
+  `noise_temperature`, one per bin. **(implemented)**
 - **Second-stage correction** (`noise_figure_y_factor_corrected(hot_power, cold_power,
   receiver_hot_power, receiver_cold_power, enr_db, *, cold_temperature=290.0)`,
   [ADR 0793](adr/0793-noise-figure-second-stage.md)): the device and receiver measured hot and

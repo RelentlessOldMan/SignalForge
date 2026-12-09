@@ -431,6 +431,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "phase_noise_spurs": measurements.phase_noise_spurs,
     "noise_figure_y_factor": measurements.noise_figure_y_factor,
     "noise_figure_y_factor_corrected": measurements.noise_figure_y_factor_corrected,
+    "noise_figure_y_factor_spectrum": measurements.noise_figure_y_factor_spectrum,
     "noise_figure_cold_source": measurements.noise_figure_cold_source,
     "noise_figure_cascade": measurements.noise_figure_cascade,
     "gain_compression": measurements.gain_compression,

@@ -202,6 +202,13 @@ public sealed record NoiseFigure(double YFactor, double NoiseFactor, double Nois
 public sealed record CorrectedNoiseFigure(double NoiseFactor, double NoiseFigureDb, double NoiseTemperature, double GainDb,
     double SystemNoiseFactor, double ReceiverNoiseFactor);
 
+/// <summary>Y-factor noise figures, one per bin (conventions: Noise figure, Spectrum; ADR 0794).</summary>
+/// <param name="YFactor">Hot over cold power in each bin.</param>
+/// <param name="NoiseFactor">The linear noise factor F in each bin.</param>
+/// <param name="NoiseFigureDb">10·log10 F in each bin.</param>
+/// <param name="NoiseTemperature">290·(F − 1) in kelvin in each bin.</param>
+public sealed record NoiseFigureSpectrum(double[] YFactor, double[] NoiseFactor, double[] NoiseFigureDb, double[] NoiseTemperature);
+
 /// <summary>A cold-source noise figure measurement (conventions: Noise figure, Cold source; ADR 0792).</summary>
 /// <param name="NoiseFactor">The linear noise factor F = 1 + T_e/290.</param>
 /// <param name="NoiseFigureDb">10·log10 F.</param>
@@ -758,6 +765,62 @@ public static partial class Measurements
     {
         var (y, f) = YNoiseFactor(hotPower, coldPower, enrDb, coldTemperature, nameof(hotPower), nameof(coldPower));
         return new NoiseFigure(y, f, 10 * Math.Log10(f), 290 * (f - 1));
+    }
+
+    /// <summary><see cref="NoiseFigureYFactor"/> in every bin of two spectra taken with the noise source hot
+    /// and cold, one ENR for every bin (conventions: Noise figure, Spectrum; ADR 0794).</summary>
+    /// <param name="hotPsd">The spectrum with the source on, each bin finite and above the cold one.</param>
+    /// <param name="coldPsd">The spectrum with the source off, as long as <paramref name="hotPsd"/>, each bin finite and positive.</param>
+    /// <param name="enrDb">The source's excess noise ratio in dB, finite.</param>
+    /// <param name="coldTemperature">The cold source's temperature in kelvin, positive.</param>
+    /// <returns>Y, F, the noise figure in dB and the noise temperature, one per bin.</returns>
+    /// <exception cref="ArgumentException">The spectra are empty or differ in length, an argument is out of
+    /// range, or a bin gives no finite positive F; a bin's error names the bin.</exception>
+    public static NoiseFigureSpectrum NoiseFigureYFactorSpectrum(double[] hotPsd, double[] coldPsd, double enrDb, double coldTemperature = 290)
+    {
+        ArgumentNullException.ThrowIfNull(hotPsd);
+        return NoiseFigureYFactorSpectrum(hotPsd, coldPsd, Enumerable.Repeat(enrDb, hotPsd.Length).ToArray(), coldTemperature);
+    }
+
+    /// <summary><see cref="NoiseFigureYFactor"/> in every bin of two spectra taken with the noise source hot
+    /// and cold, one ENR per bin: an ENR table already read at the bins (conventions: Noise figure, Spectrum;
+    /// ADR 0794).</summary>
+    /// <param name="hotPsd">The spectrum with the source on, each bin finite and above the cold one.</param>
+    /// <param name="coldPsd">The spectrum with the source off, as long as <paramref name="hotPsd"/>, each bin finite and positive.</param>
+    /// <param name="enrDb">The source's excess noise ratio in dB at each bin, as long as <paramref name="hotPsd"/>, finite.</param>
+    /// <param name="coldTemperature">The cold source's temperature in kelvin, positive.</param>
+    /// <returns>Y, F, the noise figure in dB and the noise temperature, one per bin.</returns>
+    /// <exception cref="ArgumentException">The arrays are empty or differ in length, an argument is out of
+    /// range, or a bin gives no finite positive F; a bin's error names the bin.</exception>
+    public static NoiseFigureSpectrum NoiseFigureYFactorSpectrum(double[] hotPsd, double[] coldPsd, double[] enrDb, double coldTemperature = 290)
+    {
+        ArgumentNullException.ThrowIfNull(hotPsd);
+        ArgumentNullException.ThrowIfNull(coldPsd);
+        ArgumentNullException.ThrowIfNull(enrDb);
+        if (hotPsd.Length == 0)
+            throw new ArgumentException("must not be empty", nameof(hotPsd));
+        if (coldPsd.Length != hotPsd.Length)
+            throw new ArgumentException("must be as long as hotPsd", nameof(coldPsd));
+        if (enrDb.Length != hotPsd.Length)
+            throw new ArgumentException("must be one value or one per bin", nameof(enrDb));
+        if (!(coldTemperature > 0) || !double.IsFinite(coldTemperature))
+            throw new ArgumentOutOfRangeException(nameof(coldTemperature), coldTemperature, "must be finite and positive");
+        int n = hotPsd.Length;
+        double[] y = new double[n], f = new double[n], db = new double[n], te = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            try
+            {
+                (y[i], f[i]) = YNoiseFactor(hotPsd[i], coldPsd[i], enrDb[i], coldTemperature, nameof(hotPsd), nameof(coldPsd));
+            }
+            catch (ArgumentException e)
+            {
+                throw new ArgumentException($"bin {i}: {e.Message}", e.ParamName, e);
+            }
+            db[i] = 10 * Math.Log10(f[i]);
+            te[i] = 290 * (f[i] - 1);
+        }
+        return new NoiseFigureSpectrum(y, f, db, te);
     }
 
     /// <summary>Y and F by the Y-factor formula, with its checks; the names are the power pair's.</summary>

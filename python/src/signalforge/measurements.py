@@ -10578,6 +10578,44 @@ def _y_noise_factor(
 
 
 @dataclass(frozen=True)
+class NoiseFigureSpectrum:
+    """Y-factor noise figures, one per bin (conventions: Noise figure, Spectrum): the fields are
+    ``NoiseFigure``'s, each an array over the bins."""
+
+    y_factor: NDArray[np.float64]
+    noise_factor: NDArray[np.float64]
+    noise_figure_db: NDArray[np.float64]
+    noise_temperature: NDArray[np.float64]
+
+
+def noise_figure_y_factor_spectrum(
+    hot_psd: ArrayLike, cold_psd: ArrayLike, enr_db: ArrayLike, *, cold_temperature: float = 290.0
+) -> NoiseFigureSpectrum:
+    """``noise_figure_y_factor`` in every bin of two spectra taken with the source hot and cold,
+    ``enr_db`` one value or one per bin (conventions: Noise figure, Spectrum; ADR 0794)."""
+    hot = reals(hot_psd, "hot_psd")
+    cold = reals(cold_psd, "cold_psd")
+    if hot.ndim != 1 or hot.size == 0:
+        raise ValueError("hot_psd must be a non-empty one-dimensional array")
+    if cold.shape != hot.shape:
+        raise ValueError("cold_psd must have the same length as hot_psd")
+    e = reals(enr_db, "enr_db")
+    if not (e.ndim == 0 or e.shape == hot.shape):
+        raise ValueError("enr_db must be one value or one per bin")
+    e = np.broadcast_to(e, hot.shape)
+    tc = real(cold_temperature, "cold_temperature")
+    if not tc > 0:
+        raise ValueError("cold_temperature must be positive")
+    y, f = np.empty(hot.size), np.empty(hot.size)
+    for i in range(hot.size):
+        try:
+            y[i], f[i] = _y_noise_factor(float(hot[i]), float(cold[i]), float(e[i]), tc, "")
+        except ValueError as err:
+            raise ValueError(f"bin {i}: {err}") from None
+    return NoiseFigureSpectrum(y, f, np.array([10 * math.log10(v) for v in f]), _T0 * (f - 1))
+
+
+@dataclass(frozen=True)
 class CorrectedNoiseFigure:
     """A Y-factor noise figure with the receiver's contribution removed (conventions: Noise
     figure, Second-stage correction).
