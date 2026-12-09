@@ -1332,6 +1332,8 @@ public static class Conformance
             "qam16_ser_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam16SerTheory),
             "psk8_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Psk8BerTheory),
             "psk8_ser_theory" => Bind(a.D("eb_n0_db"), Metrics.Psk8SerTheory),
+            "psk16_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Psk16BerTheory),
+            "psk16_ser_theory" => Bind(a.D("eb_n0_db"), Metrics.Psk16SerTheory),
             "timing_offset" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol")), t => Sync.TimingOffset(t.Item1, t.Item2)),
             "qpsk_frequency_offset" => Bind((Complexes(a.Get("symbols")), a.D("symbol_rate")), t => Sync.QpskFrequencyOffset(t.Item1, t.Item2)),
             "power_frequency_offset" => Bind((Complexes(a.Get("symbols")), a.D("symbol_rate"), a.I("power")), t => Sync.PowerFrequencyOffset(t.Item1, t.Item2, t.Item3)),

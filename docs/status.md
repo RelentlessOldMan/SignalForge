@@ -6400,6 +6400,15 @@ Updated with every chunk of work. Dates are absolute.
   18 dB. 17 vectors fail on the old code; mutants 16 of 16.
   Python 17604 passed, 2 skipped; .NET 14063 passed; conformance 10055/10055 in both. Version
   2026.12.9.4.
+- **16-PSK error rates, psk16_ser_theory and psk16_ber_theory (ADR 0783).** Gray 16-PSK in AWGN
+  with `Es = 4·Eb`: `Ps = 2·T(π/16)`, and `Pb = T₁/2 + T₃/2 + (T₉ + T₁₁ − T₁₃ − T₁₅)/4` from the
+  sector probabilities weighed by the Gray distances, with the shared Pawula tail. 24 vectors in a
+  new generator, which integrates the phase density over each sector and counts the distances by
+  brute force. Tested in both: the limits, the bounds, the order against 8-PSK, the
+  nearest-neighbour approximation, and Monte-Carlo runs at 2 and 12 dB. 24 vectors fail on the
+  old code; mutants 16 of 16.
+  Python 17634 passed, 2 skipped; .NET 14094 passed; conformance 10079/10079 in both. Version
+  2026.12.9.5.
 
 ## Not built
 

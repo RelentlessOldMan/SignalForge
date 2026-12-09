@@ -223,6 +223,21 @@ public static class Metrics
         return 2.0 / 3 * (PhaseTail(Math.PI / 8, esN0) + PhaseTail(3 * Math.PI / 8, esN0));
     }
 
+    /// <summary>Exact symbol error rate of 16-PSK in AWGN: 2·T(π/16) with Es = 4·Eb (conventions: EVM and
+    /// BER; ADR 0783).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    public static double Psk16SerTheory(double ebN0Db) => 2 * PhaseTail(Math.PI / 16, 4 * EbN0(ebN0Db));
+
+    /// <summary>Exact bit error rate of Gray 16-PSK in AWGN: T₁/2 + T₃/2 + (T₉ + T₁₁ − T₁₃ − T₁₅)/4 with
+    /// Tⱼ = T(jπ/16) (conventions: EVM and BER; ADR 0783).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    public static double Psk16BerTheory(double ebN0Db)
+    {
+        double esN0 = 4 * EbN0(ebN0Db);
+        double T(int j) => PhaseTail(j * Math.PI / 16, esN0);
+        return (T(1) + T(3)) / 2 + (T(9) + T(11) - T(13) - T(15)) / 4;
+    }
+
     private static double EbN0(double ebN0Db)
     {
         if (double.IsNaN(ebN0Db))
@@ -232,7 +247,6 @@ public static class Metrics
 
     private const int TailPanels = 4096;
 
-    // P(received phase beyond psi on one side), Pawula's integral by Simpson's rule.
     // P(differential phase beyond psi on one side), Pawula's integral by Simpson's rule
     private static double DifferentialTail(double psi, double esN0)
     {
@@ -262,6 +276,7 @@ public static class Metrics
         return 2.0 / 3 * (DifferentialTail(Math.PI / 8, esN0) + DifferentialTail(3 * Math.PI / 8, esN0));
     }
 
+    // P(received phase beyond psi on one side), Pawula's integral by Simpson's rule
     private static double PhaseTail(double psi, double esN0)
     {
         double k = esN0 * Math.Sin(psi) * Math.Sin(psi);

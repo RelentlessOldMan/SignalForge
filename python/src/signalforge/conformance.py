@@ -811,6 +811,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "fsk_ser_theory": metrics.fsk_ser_theory,
     "psk8_ber_theory": metrics.psk8_ber_theory,
     "psk8_ser_theory": metrics.psk8_ser_theory,
+    "psk16_ber_theory": metrics.psk16_ber_theory,
+    "psk16_ser_theory": metrics.psk16_ser_theory,
     "timing_offset": sync.timing_offset,
     "qpsk_frequency_offset": sync.qpsk_frequency_offset,
     "power_frequency_offset": sync.power_frequency_offset,

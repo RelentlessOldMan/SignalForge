@@ -254,3 +254,18 @@ def psk8_ber_theory(eb_n0_db: float) -> float:
     """Exact bit error rate of Gray 8-PSK in AWGN: ``(2/3)*(T(pi/8) + T(3*pi/8))``."""
     es_n0 = 3 * _eb_n0(eb_n0_db)
     return 2 / 3 * (_phase_tail(math.pi / 8, es_n0) + _phase_tail(3 * math.pi / 8, es_n0))
+
+
+def psk16_ser_theory(eb_n0_db: float) -> float:
+    """Exact symbol error rate of 16-PSK in AWGN: ``2*T(pi/16)`` with ``Es = 4*Eb``
+    (conventions: EVM and BER; ADR 0783)."""
+    return 2 * _phase_tail(math.pi / 16, 4 * _eb_n0(eb_n0_db))
+
+
+def psk16_ber_theory(eb_n0_db: float) -> float:
+    """Exact bit error rate of Gray 16-PSK in AWGN:
+    ``T1/2 + T3/2 + (T9 + T11 - T13 - T15)/4`` with ``Tj = T(j*pi/16)`` (conventions: EVM and BER;
+    ADR 0783)."""
+    es_n0 = 4 * _eb_n0(eb_n0_db)
+    t = {j: _phase_tail(j * math.pi / 16, es_n0) for j in (1, 3, 9, 11, 13, 15)}
+    return (t[1] + t[3]) / 2 + (t[9] + t[11] - t[13] - t[15]) / 4

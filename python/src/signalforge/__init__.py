@@ -647,6 +647,8 @@ from .metrics import (
     msk_ber_theory,
     psk8_ber_theory,
     psk8_ser_theory,
+    psk16_ber_theory,
+    psk16_ser_theory,
     qam16_ber_theory,
     qam16_ser_theory,
     qam64_ber_theory,
@@ -911,7 +913,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.4"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.5"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1568,9 +1570,11 @@ __all__ = [
     "psk8_map",
     "psk8_phase_offset",
     "psk8_ser_theory",
+    "psk16_ber_theory",
     "psk16_demap_hard",
     "psk16_demap_llr",
     "psk16_map",
+    "psk16_ser_theory",
     "pulse_metrics",
     "pulse_shape",
     "pulse_train",

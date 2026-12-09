@@ -5148,6 +5148,11 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
     in Pawula's form `T(ψ) = (1/2π)·∫₀^{π−ψ} exp(−(Es/N0)·sin²ψ / sin²θ) dθ`, evaluated by
     Simpson's rule on 4096 panels (relative error below 1e-12 against the phase density's
     integral); `T(ψ) = (π − ψ)/2π` at `Es/N0 = 0` and 0 at infinity. **(implemented)**
+  - `psk16_ser_theory` ([ADR 0783](adr/0783-psk16-theory.md)): `k = 4`, `Ps = 2·T(π/16)`; and
+    `psk16_ber_theory`: `Pb = T₁/2 + T₃/2 + (T₉ + T₁₁ − T₁₃ − T₁₅)/4` with `Tⱼ = T(jπ/16)`, exact
+    for the Gray labeling of 16-PSK. The mean bit distance to the point `d` sectors away is 1, 2,
+    2, 2, 2.5, 3, 2.5 and 2 for `d` = 1…8; weighing the sectors `T((2d − 1)π/16) − T((2d + 1)π/16)`
+    and telescoping gives the sum. **(implemented)**
 - **Noncoherent orthogonal FSK** (`fsk_ser_theory(eb_n0_db, order=2)`,
   `fsk_ber_theory(eb_n0_db, order=2)`, [ADR 0054](adr/0054-fsk.md)): `M = order` in 2, 4, 8, 16,
   `Es/N0 = log2(M)·Eb/N0` (Eb/N0 from dB as for QPSK: NaN rejected, `−∞` gives the fair-guess
