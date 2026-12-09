@@ -3249,6 +3249,17 @@ C#: `Measurements.AmAmPm`.
     is a whole number and `sps > h·(M − 1)` (no tone aliases onto another). The sample count
     must be a multiple of `sps`; samples must be finite.
   **(implemented)**
+- **MSK** ([ADR 0780](adr/0780-msk.md)): binary continuous-phase FSK at `h = ½`.
+  - `msk_modulate(bits, samples_per_symbol)` is `fsk_modulate(bits, 2, sps, 0.5)`: bit 1 turns
+    the phase up a quarter turn over its symbol, bit 0 down, from 0. `sps ≥ 1`.
+  - `msk_demodulate(samples, samples_per_symbol)`: coherent, the phase starting at 0 and the
+    samples starting on a symbol, `sps ≥ 2`, `N = len/sps` symbols. For each boundary
+    `k = 1 … N`, `z_k = Σ_j cos(π·j/(2·sps))·u[k·sps + j]` over `j = −(sps − 1) … sps − 1` with
+    `k·sps + j` inside the samples, where `u` is the real part for even `k` and the imaginary part
+    for odd `k`; `d_k = −1` if `z_k < 0`, else `+1`, and `d_0 = +1`. Bit `k` (0-based) is 1 when
+    `d_k·d_{k+1}·(−1)^k > 0`, else 0. One wrong decision makes two bit errors. The sample count
+    must be a multiple of `sps`; samples must be finite.
+  **(implemented)**
 - **OFDM** ([ADR 0060](adr/0060-ofdm.md)): `nfft` `N ≥ 1`, `cp_len` `L` with `0 ≤ L ≤ N`.
   `subcarriers` are distinct integers in `−⌊N/2⌋ … N − 1 − ⌊N/2⌋`, at least one; subcarrier `k`
   is DFT bin `k mod N`, at `k·fs/N`. The default is all `N`, ascending from `−⌊N/2⌋`. With `U`
@@ -5069,6 +5080,11 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
   (Proakis, *Digital Communications*, differentially coherent binary PSK), Eb/N0 from dB as for
   QPSK: NaN rejected, `−∞` dB gives ½, overflow is infinite and gives 0. It is the binary
   noncoherent FSK curve `½·exp(−Eb/(2N0))` moved 3 dB (a factor 2 in Eb/N0) to the left.
+  **(implemented)**
+- **MSK BER theory** (`msk_ber_theory(eb_n0_db)`, [ADR 0780](adr/0780-msk.md)): MSK in AWGN with
+  the coherent detector of `msk_demodulate`, `Pb = 2p(1 − p)` with `p = ½·erfc(√(Eb/N0))`, the
+  error rate of each independent boundary decision; a bit is wrong when exactly one of its two
+  is. Eb/N0 from dB as for QPSK: NaN rejected, `−∞` dB gives ½, `+∞` gives 0.
   **(implemented)**
 - **DQPSK BER theory** (`dqpsk_ber_theory(eb_n0_db)`, [ADR 0773](adr/0773-dqpsk-ber-theory.md)):
   Gray DQPSK in AWGN with the differential detector of `dqpsk_demodulate`, and π/4-DQPSK with

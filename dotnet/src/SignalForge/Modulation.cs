@@ -768,6 +768,52 @@ public static class Modulation
         return bits;
     }
 
+    /// <summary>MSK: continuous-phase 2-FSK with modulation index ½, bit 1 turning the phase up a quarter
+    /// turn over its symbol and bit 0 down; FskModulate(bits, 2, sps, 0.5) (conventions: Bits and symbols,
+    /// MSK; ADR 0780).</summary>
+    /// <param name="bits">Bits, 0 or 1.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, at least 1.</param>
+    /// <returns>Unit-amplitude samples, samplesPerSymbol per bit.</returns>
+    public static Complex[] MskModulate(ReadOnlySpan<byte> bits, int samplesPerSymbol) =>
+        FskModulate(bits, 2, samplesPerSymbol, 0.5);
+
+    /// <summary>Coherent MSK detection, the phase starting at 0 and the symbols aligned: the half-sine
+    /// matched filter decides the phase at each symbol boundary, I at even boundaries and Q at odd, and the
+    /// bits come from neighbouring decisions (conventions: Bits and symbols, MSK; ADR 0780).</summary>
+    /// <param name="samples">Samples, finite, a multiple of samplesPerSymbol.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, at least 2.</param>
+    /// <returns>One bit per symbol.</returns>
+    /// <exception cref="ArgumentException">samplesPerSymbol is below 2, or the samples are not finite or
+    /// not a multiple of it.</exception>
+    public static byte[] MskDemodulate(ReadOnlySpan<Complex> samples, int samplesPerSymbol)
+    {
+        int sps = samplesPerSymbol;
+        if (sps < 2)
+            throw new ArgumentOutOfRangeException(nameof(samplesPerSymbol), "samplesPerSymbol must be at least 2");
+        if (samples.Length % sps != 0)
+            throw new ArgumentException("samples must be a multiple of samplesPerSymbol", nameof(samples));
+        foreach (Complex x in samples)
+            if (!double.IsFinite(x.Real) || !double.IsFinite(x.Imaginary))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+        int n = samples.Length / sps;
+        var d = new double[n + 1];
+        d[0] = 1;
+        for (int k = 1; k <= n; k++)
+        {
+            double z = 0;
+            for (int j = -(sps - 1); j < sps && k * sps + j < samples.Length; j++)
+            {
+                Complex x = samples[k * sps + j];
+                z += Math.Cos(Math.PI * j / (2 * sps)) * (k % 2 == 0 ? x.Real : x.Imaginary);
+            }
+            d[k] = z < 0 ? -1 : 1;
+        }
+        var bits = new byte[n];
+        for (int k = 0; k < n; k++)
+            bits[k] = d[k + 1] * d[k] * (k % 2 == 0 ? 1 : -1) > 0 ? (byte)1 : (byte)0;
+        return bits;
+    }
+
     /// <summary>OFDM blocks: symbols on the listed subcarriers, unitary inverse DFT of <paramref name="nfft"/>,
     /// cyclic prefix of <paramref name="cpLen"/> (conventions: Bits and symbols, OFDM; ADR 0060).</summary>
     /// <param name="symbols">Finite symbols, a whole number of blocks of the used subcarriers.</param>

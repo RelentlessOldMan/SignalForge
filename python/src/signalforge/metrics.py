@@ -109,6 +109,13 @@ def dqpsk_ber_theory(eb_n0_db: float) -> float:
     return float(np.sum(np.exp(-g * (2 + r * s)) / (r + s))) / (2 * _TAIL_PANELS)
 
 
+def msk_ber_theory(eb_n0_db: float) -> float:
+    """Bit error rate of MSK in AWGN with coherent detection and differential decoding:
+    ``2*p*(1 - p)``, ``p = 0.5*erfc(sqrt(Eb/N0))`` (conventions: MSK BER theory; ADR 0780)."""
+    p = 0.5 * math.erfc(math.sqrt(_eb_n0(eb_n0_db)))
+    return 2 * p * (1 - p)
+
+
 def qpsk_ber_rayleigh_theory(eb_n0_db: float) -> float:
     """Bit error rate of Gray QPSK in Rayleigh fading with a coherent receiver, mean Eb/N0 in dB:
     ``0.5 * (1 - sqrt(g / (1 + g)))`` (conventions: EVM and BER)."""

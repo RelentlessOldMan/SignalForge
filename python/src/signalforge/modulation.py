@@ -506,6 +506,40 @@ def fsk_demod_noncoherent(
     return _bits_of(np.argmax(energy, axis=1).astype(np.int64), k)
 
 
+def msk_modulate(bits: ArrayLike, samples_per_symbol: int) -> NDArray[np.complex128]:
+    """MSK: continuous-phase 2-FSK with modulation index 1/2, bit 1 turning the phase up a quarter
+    turn over its symbol and bit 0 down; ``fsk_modulate(bits, 2, sps, 0.5)`` (conventions: Bits
+    and symbols, MSK; ADR 0780)."""
+    return fsk_modulate(bits, 2, samples_per_symbol, 0.5)
+
+
+def msk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.uint8]:
+    """Coherent MSK detection, the phase starting at 0 and the symbols aligned: the half-sine
+    matched filter decides the phase at each symbol boundary, I at even boundaries and Q at odd,
+    and the bits come from neighbouring decisions (conventions: Bits and symbols, MSK; ADR 0780)."""
+    sps = count(samples_per_symbol, "samples_per_symbol")
+    if sps < 2:
+        raise ValueError("samples_per_symbol must be at least 2")
+    x = sample_values(np.asarray(samples), "samples").astype(np.complex128)
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if x.size % sps:
+        raise ValueError("samples must be a multiple of samples_per_symbol")
+    if not np.isfinite(x).all():
+        raise ValueError("samples must be finite")
+    n = x.size // sps
+    j = np.arange(-(sps - 1), sps)
+    w = np.cos(np.pi * j / (2 * sps))
+    d = np.ones(n + 1)
+    for k in range(1, n + 1):
+        lo, hi = k * sps - (sps - 1), min(k * sps + sps, x.size)
+        part = x.real[lo:hi] if k % 2 == 0 else x.imag[lo:hi]
+        if np.dot(w[: hi - lo], part) < 0:
+            d[k] = -1.0
+    a = d[1:] * d[:-1] * np.where(np.arange(n) % 2 == 0, 1.0, -1.0)
+    return (a > 0).astype(np.uint8)
+
+
 def _ofdm_args(
     nfft: int, cp_len: int, subcarriers: ArrayLike | None
 ) -> tuple[int, int, NDArray[np.int64]]:

@@ -694,6 +694,8 @@ public static class Conformance
             "ssb_demodulate" => Bind((Complexes(a.Get("samples")), a.Opt("phase", 0)), t => Modulation.SsbDemodulate(t.Item1, t.Item2)),
             "fsk_demod_noncoherent" => Bind((Complexes(a.Get("samples")), a.I("order"), a.I("samples_per_symbol"), a.D("modulation_index")),
                 t => Modulation.FskDemodNoncoherent(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "msk_modulate" => Bind((Bits(a.Get("bits")), a.I("samples_per_symbol")), t => Modulation.MskModulate(t.Item1, t.Item2)),
+            "msk_demodulate" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol")), t => Modulation.MskDemodulate(t.Item1, t.Item2)),
             "bit_errors" => Bind((Bits(a.Get("reference")), Bits(a.Get("received"))), t => Metrics.BitErrors(t.Item1, t.Item2)),
             "fft" => a.Get("samples") is Complex[] fc
                 ? () => Spectral.Fft(fc)
@@ -1310,6 +1312,7 @@ public static class Conformance
             "evm" => Bind((Complexes(a.Get("measured")), Complexes(a.Get("reference"))), t => Metrics.Evm(t.Item1, t.Item2)),
             "qpsk_ber_rayleigh_theory" => Bind(a.D("eb_n0_db"), Metrics.QpskBerRayleighTheory),
             "dbpsk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.DbpskBerTheory),
+            "msk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.MskBerTheory),
             "dqpsk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.DqpskBerTheory),
             "qpsk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.QpskBerTheory),
             "qam16_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam16BerTheory),

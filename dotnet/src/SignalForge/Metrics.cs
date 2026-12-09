@@ -80,6 +80,16 @@ public static class Metrics
     public static double QpskBerTheory(double ebN0Db) =>
         0.5 * SpecialFunctions.Erfc(Math.Sqrt(EbN0(ebN0Db)));
 
+    /// <summary>Bit error rate of MSK in AWGN with coherent detection and differential decoding: 2·p·(1 − p),
+    /// p = ½·erfc(√(Eb/N0)) (conventions: MSK BER theory; ADR 0780).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    /// <returns>The bit error rate, ½ at −∞ dB and 0 at +∞.</returns>
+    public static double MskBerTheory(double ebN0Db)
+    {
+        double p = 0.5 * SpecialFunctions.Erfc(Math.Sqrt(EbN0(ebN0Db)));
+        return 2 * p * (1 - p);
+    }
+
     /// <summary>Bit error rate of DBPSK in AWGN with differential detection: ½·exp(−Eb/N0), Eb/N0 in dB
     /// (conventions: DBPSK BER theory; ADR 0771).</summary>
     /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>

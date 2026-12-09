@@ -644,6 +644,7 @@ from .metrics import (
     evm,
     fsk_ber_theory,
     fsk_ser_theory,
+    msk_ber_theory,
     psk8_ber_theory,
     psk8_ser_theory,
     qam16_ber_theory,
@@ -673,6 +674,8 @@ from .modulation import (
     fm_modulate,
     fsk_demod_noncoherent,
     fsk_modulate,
+    msk_demodulate,
+    msk_modulate,
     ofdm_demodulate,
     ofdm_modulate,
     pam4_demap_hard,
@@ -903,7 +906,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.1"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.2"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1461,6 +1464,9 @@ __all__ = [
     "mountford_coefficient",
     "moving_average",
     "moving_rms",
+    "msk_ber_theory",
+    "msk_demodulate",
+    "msk_modulate",
     "mtie",
     "mu_law_compress",
     "mu_law_expand",
