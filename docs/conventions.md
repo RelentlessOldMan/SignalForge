@@ -4977,7 +4977,8 @@ multiplies the block by the power of two that brings its largest real or imagina
   - the regressor `u_i = x[n·sps + c − i]` for `i = 0 … L − 1`, 0 outside `0 … len(x) − 1`;
   - the output `y_n = Σ_i w_i·u_i`, summed in order of `i`;
   - the reference `d_n = t_n` for `n < T`; for `n ≥ T` with `decision` `"qpsk"`, `"psk8"`,
-    `"psk16"` ([ADR 0785](adr/0785-psk16-equalizer.md)), `"qam16"` or `"qam64"`, `d_n` is that
+    `"psk16"` ([ADR 0785](adr/0785-psk16-equalizer.md)), `"qam16"`, `"qam64"` or `"qam256"`
+    ([ADR 0788](adr/0788-qam256-equalizer.md)), `d_n` is that
     modulation's map of its hard demap of `y_n`; otherwise there is none;
   - with a reference, `e_n = d_n − y_n`, `P = Σ_i |u_i|²` (as `re² + im²`, in order), and if
     `P > 0` every `w_i ← w_i + (μ/P)·e_n·conj(u_i)` (the factor `μ/P` computed once); without one,

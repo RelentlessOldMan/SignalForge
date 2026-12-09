@@ -6463,6 +6463,20 @@ Updated with every chunk of work. Dates are absolute.
   6 vectors, 12 Python and 8 C# tests fail on the old code; mutants 16 of 16.
   Python 17734 passed, 2 skipped; .NET 14178 passed; conformance 10112/10112 in both. Version
   2026.12.9.9.
+- **256-QAM decisions in the equalizers (ADR 0788).** `decision="qam256"` in `lms_equalizer`,
+  `rls_equalizer` and `dfe_equalizer`, the reference `qam256_map(qam256_demap_hard(y))`; the pilots
+  correct slips in steps of π/2. 4 vectors were added to the equalizer and DFE generators, the
+  decision built there from the bit rules and the PAM-16 rule, the ties by hand. Tested in both:
+  - the decisions near and off the points, ties included;
+  - RLS against the DFE;
+  - a quarter turn the decisions cannot see, undone by the pilots;
+  - the phase loop through an echo at 40 dB with no symbol errors, where the 64-QAM decision and
+    the taps alone fail;
+  - bad decision names.
+
+  4 vectors, 5 Python and 5 C# tests fail on the old code; mutants 8 of 8.
+  Python 17746 passed, 2 skipped; .NET 14190 passed; conformance 10116/10116 in both. Version
+  2026.12.9.10.
 
 ## Not built
 

@@ -50,7 +50,25 @@ def qam64(y):
     return complex(level(y.real), level(y.imag))
 
 
-DECIDE = {"qpsk": qpsk, "psk8": psk8, "psk16": psk16, "qam16": qam16, "qam64": qam64}
+INV170 = 1.0 / math.sqrt(170.0)
+T256 = [k / math.sqrt(170.0) for k in range(15)]
+
+
+def qam256(y):
+    """The point qam256_demap_hard decides, from its bit rules (bit 1 strictly inside), mapped
+    back by qam256_map's PAM-16 rule (1 - 2b)(8 + (1 - 2c)(4 + (1 - 2d)(3 - 2e)))."""
+    def level(v):
+        a, t = abs(v), T256
+        b = 1 if v < 0 else 0
+        c = 1 if a < t[8] else 0
+        d = 1 if t[4] < a < t[12] else 0
+        e = 1 if t[2] < a < t[6] or t[10] < a < t[14] else 0
+        return (1 - 2 * b) * (8 + (1 - 2 * c) * (4 + (1 - 2 * d) * (3 - 2 * e))) * INV170
+    return complex(level(y.real), level(y.imag))
+
+
+DECIDE = {"qpsk": qpsk, "psk8": psk8, "psk16": psk16, "qam16": qam16, "qam64": qam64,
+          "qam256": qam256}
 
 
 def dfe(x, t, taps, m, mu, sps=1, center=None, decision=None, initial_taps=None,
@@ -152,7 +170,9 @@ def points(order, n, seed):
            "psk8": [cmath.exp(1j * math.pi / 4 * p) for p in range(8)],
            "psk16": [cmath.exp(1j * math.pi / 8 * p) for p in range(16)],
            "qam16": [complex(i * R10, q * R10) for i in (-3, -1, 1, 3) for q in (-3, -1, 1, 3)],
-           "qam64": [complex(i * R42, q * R42) for i in range(-7, 8, 2) for q in range(-7, 8, 2)]}
+           "qam64": [complex(i * R42, q * R42) for i in range(-7, 8, 2) for q in range(-7, 8, 2)],
+           "qam256": [complex(i * INV170, q * INV170) for i in range(-15, 16, 2)
+                      for q in range(-15, 16, 2)]}
     out, s = [], seed
     for _ in range(n):
         s = (1103515245 * s + 12345) % 2**31
@@ -217,6 +237,18 @@ A = points("psk16", 60, 23)
 add("psk16_center_given", channel(A, H2), A[:30], 4, 2, 0.4, center=1, decision="psk16")
 A = points("qam64", 70, 17)
 add("qam64_fractional", channel(A, HF, 2), A[:50], 8, 3, 0.1, sps=2, decision="qam64")
+A = points("qam256", 160, 29)
+ys, es, _, _ = add("qam256_center_given", channel(A, H2), A[:120], 4, 3, 0.5, center=1,
+                   decision="qam256")
+assert all(abs(y + e - a) < 1e-9 for y, e, a in zip(ys, es, A))  # every decision right
+
+# 256-QAM ties: 0, then each part on one of the edges 8, 4, 2 and 14 (in units of 1/sqrt170)
+TIES = [0j, T256[8] + 3j * INV170, T256[4] + 5j * INV170, -T256[2] + 7j * INV170,
+        3 * INV170 - 1j * T256[14]]
+ys, es, _, _ = add("qam256_ties_by_hand", TIES, [], 1, 0, 0.0, decision="qam256",
+                   source="by hand: one tap at step 0 passes each sample through; from the bit rules 0 decides (1+j)/sqrt170, 8 goes out to 9, 4 in to 3, -2 in to -1 and -14 out to -15, so the errors are (1+j), 1, -1, 1 and -j over sqrt170",
+                   tol={"abs": 1e-15, "rel": 0})
+assert all(abs(e - h * INV170) < 1e-15 for e, h in zip(es, [(1+1j), 1, -1, 1, (-0-1j)]))
 A = points("qpsk", 40, 23)
 add("no_feedback_is_lms", channel(A, H2), A[:20], 5, 0, 0.3, decision="qpsk",
     source="the conventions recurrence run step by step (this generator), with no feedback taps: "

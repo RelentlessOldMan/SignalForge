@@ -469,6 +469,7 @@ _DECISIONS: dict[str, tuple[Callable[[ArrayLike], NDArray[np.uint8]], Callable[.
     "psk16": (_mod.psk16_demap_hard, _mod.psk16_map),
     "qam16": (_mod.qam16_demap_hard, _mod.qam16_map),
     "qam64": (_mod.qam64_demap_hard, _mod.qam64_map),
+    "qam256": (_mod.qam256_demap_hard, _mod.qam256_map),
 }
 
 

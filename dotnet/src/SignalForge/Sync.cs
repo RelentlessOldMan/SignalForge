@@ -165,7 +165,7 @@ public static class Sync
     /// <param name="samplesPerSymbol">Input samples per output symbol, at least 1.</param>
     /// <param name="center">The tap that starts at 1, in [0, numTaps); null for (numTaps − 1)/2.</param>
     /// <param name="decision">After training, adapt to the hard decision of this modulation
-    /// ("qpsk", "psk8", "psk16", "qam16", "qam64"); null holds the taps.</param>
+    /// ("qpsk", "psk8", "psk16", "qam16", "qam64", "qam256"); null holds the taps.</param>
     /// <param name="initialTaps">The taps to start from, <paramref name="numTaps"/> finite values;
     /// null for the unit impulse at <paramref name="center"/> (ADR 0072).</param>
     public static Equalization LmsEqualizer(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> training, int numTaps,
@@ -188,7 +188,7 @@ public static class Sync
     /// <param name="samplesPerSymbol">Input samples per output symbol, at least 1.</param>
     /// <param name="center">The tap that starts at 1, in [0, numTaps); null for (numTaps − 1)/2.</param>
     /// <param name="decision">After training, adapt to the hard decision of this modulation
-    /// ("qpsk", "psk8", "psk16", "qam16", "qam64"); null holds the taps.</param>
+    /// ("qpsk", "psk8", "psk16", "qam16", "qam64", "qam256"); null holds the taps.</param>
     /// <param name="initialTaps">The taps to start from, <paramref name="numTaps"/> finite values;
     /// null for the unit impulse at <paramref name="center"/>.</param>
     public static Equalization RlsEqualizer(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> training, int numTaps,
@@ -343,7 +343,7 @@ public static class Sync
     /// <param name="center">The forward tap that starts at 1, in [0, numTaps); null for
     /// (numTaps − 1)/2.</param>
     /// <param name="decision">After training, adapt to the hard decision of this modulation
-    /// ("qpsk", "psk8", "psk16", "qam16", "qam64"); null holds the taps.</param>
+    /// ("qpsk", "psk8", "psk16", "qam16", "qam64", "qam256"); null holds the taps.</param>
     /// <param name="initialTaps">The forward taps to start from, <paramref name="numTaps"/> finite
     /// values; null for the unit impulse at <paramref name="center"/> (ADR 0072).</param>
     /// <param name="initialFeedback">The feedback taps to start from, <paramref name="numFeedback"/>
@@ -512,7 +512,8 @@ public static class Sync
         "psk16" => static y => Modulation.Psk16Map(Modulation.Psk16DemapHard([y]))[0],
         "qam16" => static y => Modulation.Qam16Map(Modulation.Qam16DemapHard([y]))[0],
         "qam64" => static y => Modulation.Qam64Map(Modulation.Qam64DemapHard([y]))[0],
-        _ => throw new ArgumentException("must be null, qpsk, psk8, psk16, qam16 or qam64", nameof(decision)),
+        "qam256" => static y => Modulation.Qam256Map(Modulation.Qam256DemapHard([y]))[0],
+        _ => throw new ArgumentException("must be null, qpsk, psk8, psk16, qam16, qam64 or qam256", nameof(decision)),
     };
 
     private static DfeEqualization Equalize(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> training, int numTaps,
