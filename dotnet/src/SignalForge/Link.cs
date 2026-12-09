@@ -47,7 +47,7 @@ public sealed record QpskLinkConfig
     /// <summary>Noise seed.</summary>
     public int Seed { get; init; }
 
-    /// <summary>"qpsk", "qam16", "psk8", "psk16", "qam64", "qam256", "fsk2", "fsk4" or "ofdm".</summary>
+    /// <summary>"qpsk", "qam16", "psk8", "psk16", "qam64", "qam256", "fsk2", "fsk4", "fsk8", "fsk16" or "ofdm".</summary>
     public string Modulation { get; init; } = "qpsk";
 
     /// <summary>Wiener phase noise linewidth in Hz, at least 0; 0 adds none.</summary>
@@ -203,8 +203,10 @@ public static class Link
             "ofdm" => 6,
             "psk16" => 7,
             "qam256" => 8,
+            "fsk8" => 9,
+            "fsk16" => 10,
             _ => throw new ArgumentException(
-                "Modulation must be \"fsk2\", \"fsk4\", \"ofdm\", \"psk16\", \"psk8\", \"qam16\", \"qam256\", \"qam64\" or \"qpsk\"", nameof(config)),
+                "Modulation must be \"fsk16\", \"fsk2\", \"fsk4\", \"fsk8\", \"ofdm\", \"psk16\", \"psk8\", \"qam16\", \"qam256\", \"qam64\" or \"qpsk\"", nameof(config)),
         };
         int bps = mod switch { 1 or 7 => 4, 2 => 3, 3 => 6, 8 => 8, _ => 2 };
         double step = mod switch { 2 => Math.PI / 4, 7 => Math.PI / 8, _ => Math.PI / 2 };
@@ -241,7 +243,7 @@ public static class Link
             ArgumentOutOfRangeException.ThrowIfLessThan(et, 1, nameof(config));
             if (!(c.EqualizerStep >= 0 && c.EqualizerStep <= 2))
                 throw new ArgumentOutOfRangeException(nameof(config), c.EqualizerStep, "EqualizerStep must be between 0 and 2");
-            if (mod is 4 or 5 or 6)
+            if (mod is 4 or 5 or 6 or 9 or 10)
                 throw new ArgumentException("EqualizerTaps is for the single-carrier modulations only", nameof(config));
             if (sps % 2 != 0)
                 throw new ArgumentException("the equalizer needs an even SamplesPerSymbol", nameof(config));
@@ -259,8 +261,8 @@ public static class Link
         }
         if (mod == 6)
             return OfdmLink(c, subcarriers);
-        if (mod is 4 or 5)
-            return FskLink(c, mod == 4 ? 2 : 4);
+        if (mod is 4 or 5 or 9 or 10)
+            return FskLink(c, mod switch { 4 => 2, 5 => 4, 9 => 8, _ => 16 });
 
         // transmitter
         byte[] bits = Waveforms.Prbs(c.PrbsOrder, bps * n);
@@ -501,7 +503,7 @@ public static class Link
         if (c.TimingLoopGains is not null || c.CarrierLoopGains is not null)
             throw new ArgumentException($"{c.Modulation} takes no TimingLoopGains or CarrierLoopGains", nameof(c));
         Dsp.RrcTaps(c.Rolloff, sps, c.SpanSymbols); // checked as for the other modulations
-        int k = m == 2 ? 1 : 2;
+        int k = BitOperations.Log2((uint)m);
         byte[] bits = Waveforms.Prbs(c.PrbsOrder, k * n);
         Complex[] fsk = SignalForge.Modulation.FskModulate(bits, m, sps, 1);
         var tx = new Complex[c.DelaySamples + fsk.Length];

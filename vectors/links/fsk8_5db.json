@@ -1,0 +1,10 @@
+{
+  "num_symbols": 20000,
+  "eb_n0_db": 5.0,
+  "modulation": "fsk8",
+  "samples_per_symbol": 8,
+  "frequency_offset_hz": -10.0,
+  "phase": 2.0,
+  "delay_samples": 9,
+  "seed": 33
+}

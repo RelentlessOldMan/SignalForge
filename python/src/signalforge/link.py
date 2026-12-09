@@ -213,7 +213,7 @@ _MODULATIONS: dict[str, tuple[int, Any, Any, Any, Any, Any, Any, float]] = {
 }
 
 
-_FSK_ORDERS = {"fsk2": 2, "fsk4": 4}
+_FSK_ORDERS = {"fsk2": 2, "fsk4": 4, "fsk8": 8, "fsk16": 16}
 
 
 def _gains(g: Any, what: str) -> tuple[float, float] | None:
@@ -686,7 +686,7 @@ def _fsk_link(c: QpskLinkConfig) -> QpskLinkReport:
     rrc_taps(c.rolloff, sps, c.span_symbols)  # checked as for the other modulations
     if c.timing_loop_gains is not None or c.carrier_loop_gains is not None:
         raise ValueError(f"{c.modulation} takes no timing_loop_gains or carrier_loop_gains")
-    k = 1 if m == 2 else 2
+    k = m.bit_length() - 1
     bits = prbs(c.prbs_order, k * n)
     tx = np.concatenate(
         [np.zeros(c.delay_samples, dtype=np.complex128), fsk_modulate(bits, m, sps, 1)]

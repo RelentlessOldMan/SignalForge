@@ -1,0 +1,10 @@
+{
+  "num_symbols": 20000,
+  "eb_n0_db": 4.0,
+  "modulation": "fsk16",
+  "samples_per_symbol": 16,
+  "frequency_offset_hz": 12.0,
+  "phase": -0.4,
+  "delay_samples": 21,
+  "seed": 34
+}

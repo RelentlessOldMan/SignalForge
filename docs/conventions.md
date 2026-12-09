@@ -5203,7 +5203,7 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   `span_symbols` [10], `delay_samples` [0], `frequency_offset_hz` [0], `phase` [0] rad,
   `preamble_symbols` [32] (1 to `num_symbols`), `phase_block_symbols` [32] (≥ 1; 64-QAM wants 64 or more, [ADR 0053](adr/0053-qam64-link.md); 256-QAM wants frames of 2000 symbols or more, or the carrier loop, [ADR 0789](adr/0789-qam256-link.md)), `prbs_order`
   [15], `seed` [0], `modulation` [`"qpsk"`] (`"qpsk"`, `"qam16"`, `"psk8"`, `"psk16"`, `"qam64"`,
-  `"qam256"`, `"fsk2"`, `"fsk4"` or `"ofdm"`, [ADR 0789](adr/0789-qam256-link.md), [ADR 0786](adr/0786-psk16-link.md), [ADR 0063](adr/0063-ofdm-link.md), [ADR 0051](adr/0051-psk8-link.md), [ADR 0053](adr/0053-qam64-link.md),
+  `"qam256"`, `"fsk2"`, `"fsk4"`, `"fsk8"`, `"fsk16"` or `"ofdm"`, [ADR 0790](adr/0790-fsk-link-orders.md), [ADR 0789](adr/0789-qam256-link.md), [ADR 0786](adr/0786-psk16-link.md), [ADR 0063](adr/0063-ofdm-link.md), [ADR 0051](adr/0051-psk8-link.md), [ADR 0053](adr/0053-qam64-link.md),
   [ADR 0057](adr/0057-fsk-link.md),
   [ADR 0050](adr/0050-link-modulation.md)), `phase_noise_linewidth_hz` [0] (`≥ 0`,
   [ADR 0047](adr/0047-link-phase-noise.md)), `clock_offset_ppm` [0] (`|·| ≤ 1e5`),
@@ -5225,8 +5225,8 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   `equalizer_forgetting` [none] (a number in `(0, 1]`, only with `equalizer_taps`; [ADR
   0077](adr/0077-rls-decision-feedback.md)). Numbers must be finite.
   **(implemented)**
-- **FSK** (`"fsk2"`, `"fsk4"`: `M` = 2 or 4, `k = log2 M`, modulation index 1;
-  [ADR 0057](adr/0057-fsk-link.md)) replaces the transmitter and receiver below; the checks above
+- **FSK** (`"fsk2"`, `"fsk4"`, `"fsk8"`, `"fsk16"`: `M` = 2, 4, 8 or 16, `k = log2 M`, modulation
+  index 1; [ADR 0057](adr/0057-fsk-link.md), [ADR 0790](adr/0790-fsk-link-orders.md)) replaces the transmitter and receiver below; the checks above
   still apply, `rrc_taps(rolloff, sps, span_symbols)` must accept its arguments, and `rolloff`,
   `span_symbols` and `phase_block_symbols` are otherwise unused. `samples_per_symbol` must be at
   least `M`; `timing_loop_gains` and `carrier_loop_gains` must be none.
