@@ -6264,6 +6264,14 @@ Updated with every chunk of work. Dates are absolute.
   both. 13 Python tests fail on the old code; mutants 11 of 11.
   Python 17160 passed, 2 skipped; .NET 13674 passed; conformance 9760/9760 in both. Version
   2026.12.8.20.
+- **Wavelet results past the doubles without a warning (ADR 0766).** ADR 0685's rule had
+  lapsed: `dwt`, `idwt`, `swt`, `iswt`, `dwt2`, `idwt2`, `swt2`, `iswt2` and everything built on
+  them raised NumPy's overflow warning, and in 11 invalid vectors that warning, under
+  warnings-as-errors, replaced the expected refusal. Eight guards added; every Python
+  `RuntimeWarning` now fails its test and the vectors run with every warning an error. 33
+  Python tests fail on the old code; mutants 8 of 8.
+  Python 17160 passed, 2 skipped; .NET 13674 passed; conformance 9760/9760 in both. Version
+  2026.12.8.21.
 
 ## Not built
 

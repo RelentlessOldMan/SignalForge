@@ -1874,11 +1874,12 @@ def dwt(samples: ArrayLike, wavelet: str) -> Dwt:
     k2 = 2 * np.arange(n // 2)
     a = np.zeros(n // 2)
     d = np.zeros(n // 2)
-    for j in range(len(h)):
-        v = xs[(k2 + j) % n]
-        a = a + h[j] * v
-        d = d + g[j] * v
-    return Dwt(np.ldexp(a, e), np.ldexp(d, e))
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        for j in range(len(h)):
+            v = xs[(k2 + j) % n]
+            a = a + h[j] * v
+            d = d + g[j] * v
+        return Dwt(np.ldexp(a, e), np.ldexp(d, e))
 
 
 def _coefficients(values: ArrayLike, what: str) -> NDArray[np.float64]:
@@ -1908,7 +1909,8 @@ def idwt(approximation: ArrayLike, detail: ArrayLike, wavelet: str) -> NDArray[n
     for j in range(len(h)):
         i = (k2 + j) % n  # distinct for one j, so each sample takes one term per j
         y[i] = y[i] + (h[j] * a + g[j] * d)
-    return np.ldexp(y, e)
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        return np.ldexp(y, e)
 
 
 def _past_the_doubles(values: NDArray[np.float64]) -> None:
@@ -2051,7 +2053,8 @@ def dwt2(samples: ArrayLike, wavelet: str) -> Dwt2:
     lo, hi = _dwt_axis(np.ldexp(x, -s).T, h, g)
     aa, ha = _dwt_axis(lo.T, h, g)
     av, hd = _dwt_axis(hi.T, h, g)
-    return Dwt2(*(np.ldexp(v, s) for v in (aa, ha, av, hd)))
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        return Dwt2(*(np.ldexp(v, s) for v in (aa, ha, av, hd)))
 
 
 def idwt2(
@@ -2080,7 +2083,8 @@ def idwt2(
     aa, ha, av, hd = (np.ldexp(v, -s) for v in c)
     lo = _idwt_axis(aa, ha, h, g)
     hi = _idwt_axis(av, hd, h, g)
-    return np.ldexp(_idwt_axis(lo.T, hi.T, h, g).T, s)
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        return np.ldexp(_idwt_axis(lo.T, hi.T, h, g).T, s)
 
 
 @dataclass(frozen=True, eq=False)
@@ -2243,7 +2247,8 @@ def _swt_step(
         v = xs[(k + step * j) % n]
         a = a + h[j] * v
         d = d + g[j] * v
-    return np.ldexp(a, e), np.ldexp(d, e)
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        return np.ldexp(a, e), np.ldexp(d, e)
 
 
 def _iswt_step(
@@ -2261,7 +2266,8 @@ def _iswt_step(
     for j in range(len(h)):
         i = (k - step * j) % n
         y = y + (0.5 * h[j] * a[i] + 0.5 * g[j] * d[i])
-    return np.ldexp(y, e)
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        return np.ldexp(y, e)
 
 
 def swt(samples: ArrayLike, wavelet: str, levels: int) -> list[NDArray[np.float64]]:
@@ -2366,7 +2372,8 @@ def _swt2_step(
     lo, hi = _swt_axis(np.ldexp(x, -s).T, h, g, step)
     aa, ha = _swt_axis(lo.T, h, g, step)
     av, hd = _swt_axis(hi.T, h, g, step)
-    return tuple(np.ldexp(v, s) for v in (aa, ha, av, hd))
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        return tuple(np.ldexp(v, s) for v in (aa, ha, av, hd))
 
 
 def _iswt2_step(
@@ -2377,7 +2384,8 @@ def _iswt2_step(
     aa, ha, av, hd = (np.ldexp(v, -s) for v in c)
     lo = _iswt_axis(aa, ha, h, g, step)
     hi = _iswt_axis(av, hd, h, g, step)
-    return np.ldexp(_iswt_axis(lo.T, hi.T, h, g, step).T, s)
+    with np.errstate(over="ignore"):  # +-inf past the doubles, without a warning (ADR 0766)
+        return np.ldexp(_iswt_axis(lo.T, hi.T, h, g, step).T, s)
 
 
 def swt2(samples: ArrayLike, wavelet: str, levels: int) -> Swt2:
@@ -2470,8 +2478,8 @@ def wavelet_denoise(
     (ADR 0758). The noise is ``1.4826 median(|d_1|)``; the threshold, unless given,
     ``noise sqrt(2 ln N)``; all on the samples scaled by the power of 2 that puts their largest
     magnitude in [2^960, 2^961), scaled back once; a denoised sample past the doubles is inf,
-    with NumPy's overflow warning (conventions: Wavelet denoising; ADRs 0744, 0745, 0747, 0749
-    and 0758)."""
+    without a warning (conventions: Wavelet denoising; ADRs 0744, 0745, 0747, 0749, 0758 and
+    0766)."""
     x = _mono(samples)
     # on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient,
     # at most sqrt(N) times it, nor the median or threshold, leaves the doubles, and a sample

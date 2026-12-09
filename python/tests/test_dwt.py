@@ -5,12 +5,24 @@ transform (ADR 0759) and the two-dimensional transform, one level and multilevel
 
 from __future__ import annotations
 
+import contextlib
 import math
+import warnings
+from collections.abc import Iterator
 
 import numpy as np
 import pytest
 
 import signalforge as sf
+
+
+@contextlib.contextmanager
+def _no_warning() -> Iterator[None]:
+    # past the doubles is +-inf without NumPy's overflow warning (ADRs 0685 and 0766)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        yield
+
 
 S2, S3 = math.sqrt(2.0), math.sqrt(3.0)
 DB2 = np.array([1 + S3, 3 + S3, 3 - S3, 1 - S3]) / (4 * S2)
@@ -76,7 +88,7 @@ def test_a_power_of_two_scales_exactly(wavelet: str) -> None:
 
 def test_a_partial_sum_past_the_doubles_does_not_overflow() -> None:
     big = 1.7976931348623157e308
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         w = sf.dwt([big, big, -big, big], "db2")
     want = big * float(DB2[0] + DB2[1] - DB2[2] + DB2[3])
     assert w.approximation[0] == pytest.approx(want, rel=1e-15, abs=0)
@@ -185,7 +197,7 @@ def test_multilevel_returns_an_intermediate_detail_past_the_doubles() -> None:
     # only an approximation feeds the next level, so only it is refused; d_1 is past the
     # doubles, as one dwt gives it, and a_2, d_2 fit
     big = np.finfo(float).max
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         a2, d2, d1 = sf.dwt_multilevel([big, -big, big, -big], "db2", 2)
     assert np.isfinite(a2[0]) and np.isfinite(d2[0])
     assert list(d1) == [np.inf, np.inf]
@@ -213,9 +225,9 @@ def test_multilevel_refuses_an_intermediate_level_past_the_doubles() -> None:
     with pytest.raises(ValueError, match="past the doubles"):
         sf.idwt_multilevel([[big], [big], [0.0, 0.0]], "haar")
     # the last level may be past the doubles, as one dwt or idwt may
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         assert sf.dwt_multilevel([big] * 4, "haar", 1)[0][0] == np.inf
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         assert sf.idwt_multilevel([[big], [big]], "haar")[0] == np.inf
 
 
@@ -342,7 +354,7 @@ def test_swt_refuses_an_intermediate_level_past_the_doubles() -> None:
     with pytest.raises(ValueError, match="past the doubles"):
         # at step 2, x_0 = (a_0 + a_2 + d_0 - d_2)/(2 sqrt2) = 4 big/(2 sqrt2)
         sf.iswt([[big] * 4, [big, big, -big, -big], [0.0] * 4], "haar")
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         assert sf.swt([big] * 4, "haar", 1)[0][0] == np.inf
 
 
@@ -458,7 +470,7 @@ def test_wpt_refuses_an_intermediate_node_past_the_doubles() -> None:
         sf.wpt([big, -big, big, -big], "haar", 2)
     with pytest.raises(ValueError, match="past the doubles"):
         sf.iwpt([[0.0], [0.0], [big / 0.9], [big / 0.9]], "haar")
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         assert sf.wpt([big, -big], "haar", 1)[1][0] == np.inf
 
 
@@ -558,7 +570,7 @@ def test_dwt2_scales_near_the_largest_double() -> None:
     assert w.approximation[0][0] == pytest.approx(0.8 * big, rel=1e-15, abs=0)
     y = sf.idwt2([[0.8 * big]], [[0.0]], [[0.0]], [[0.0]], "haar")
     assert y == pytest.approx(np.full((2, 2), 0.4 * big), rel=1e-15, abs=0)
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         assert sf.dwt2([[0.6 * big] * 2] * 2, "haar").approximation[0][0] == np.inf
 
 
@@ -668,7 +680,7 @@ def test_dwt2_multilevel_refuses_an_approximation_past_the_doubles() -> None:
     z = [[0.0] * 2] * 2
     with pytest.raises(ValueError, match="past the doubles"):
         sf.idwt2_multilevel([[big]], [[[big]], z], [[[big]], z], [[[big]], z], "haar")
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         w = sf.dwt2_multilevel([[0.3 * big] * 4] * 4, "haar", 2)
     assert w.approximation[0][0] == np.inf
 
@@ -792,6 +804,6 @@ def test_swt2_refuses_an_approximation_past_the_doubles() -> None:
     d = np.outer(s, s) * big
     with pytest.raises(ValueError, match="past the doubles"):
         sf.iswt2(np.full((4, 4), big), [h, z], [v, z], [d, z], "haar")
-    with pytest.warns(RuntimeWarning, match="overflow"):
+    with _no_warning():
         w = sf.swt2([[0.3 * big] * 4] * 4, "haar", 2)
     assert w.approximation[0][0] == np.inf

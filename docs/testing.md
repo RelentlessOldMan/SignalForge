@@ -120,3 +120,7 @@ language reads every recording there into a report (`read-files`), and `compare 
 ## Running
 
 See the Commands section of `CLAUDE.md`.
+
+In Python a `RuntimeWarning` fails its test (`filterwarnings` in `pyproject.toml`), and the
+vectors run with every warning an error: a result past the doubles is `±inf` without NumPy's
+overflow warning ([ADR 0766](adr/0766-wavelet-overflow-warnings.md)).

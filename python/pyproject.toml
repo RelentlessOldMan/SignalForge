@@ -21,6 +21,8 @@ Source = "https://github.com/RelentlessOldMan/SignalForge"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# a NumPy RuntimeWarning (overflow, invalid value) from the library fails its test (ADR 0766)
+filterwarnings = ["error::RuntimeWarning"]
 
 [tool.mypy]
 files = ["src", "tests"]

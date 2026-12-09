@@ -1,4 +1,4 @@
-"""Every case in vectors/cases must pass."""
+"""Every case in vectors/cases must pass, with warnings as errors."""
 
 import json
 from pathlib import Path
@@ -11,6 +11,9 @@ from signalforge import conformance
 CASES = list(conformance.iter_cases(conformance.find_vectors_dir()))
 
 
+# with every warning an error, not only the RuntimeWarnings pyproject.toml makes errors: a NumPy
+# warning would be an exception on valid input, or replace an expected refusal (ADR 0766)
+@pytest.mark.filterwarnings("error")
 @pytest.mark.parametrize(("file", "case"), CASES, ids=[f"{f}:{c['id']}" for f, c in CASES])
 def test_vector(file: str, case: dict[str, Any]) -> None:
     result = conformance.run_case(file, case)
