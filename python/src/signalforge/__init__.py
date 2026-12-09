@@ -661,6 +661,7 @@ from .modulation import (
     ofdm_demodulate,
     ofdm_modulate,
     pm_demodulate,
+    pm_deviation,
     pm_modulate,
     psk8_demap_hard,
     psk8_demap_llr,
@@ -876,7 +877,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.22"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.23"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1480,6 +1481,7 @@ __all__ = [
     "ping_pong_delay",
     "pitch_shift",
     "pm_demodulate",
+    "pm_deviation",
     "pm_modulate",
     "podani_nestedness",
     "podani_replacement",

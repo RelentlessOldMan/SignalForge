@@ -663,6 +663,31 @@ public static class Modulation
         return fs * ((hi - lo) / 2.0);
     }
 
+    /// <summary>Peak PM deviation in radians, half the spread of the phase unwrapped by summing the
+    /// discriminator's angles left to right (conventions: Analog modulation; ADR 0768).</summary>
+    /// <param name="samples">The samples, finite and nonzero, at least 1.</param>
+    /// <returns>The peak phase deviation in radians.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double PmDeviation(ReadOnlySpan<Complex> samples)
+    {
+        if (samples.IsEmpty)
+            throw new ArgumentException("samples must not be empty", nameof(samples));
+        CheckFinite(samples, nameof(samples));
+        foreach (Complex z in samples)
+            if (z == Complex.Zero)
+                throw new ArgumentException("samples must be nonzero", nameof(samples));
+        (double p, double lo, double hi) = (0.0, 0.0, 0.0);
+        (double pi, double pq) = UnitScaled(samples[0]);
+        for (int n = 1; n < samples.Length; n++)
+        {
+            (double i, double q) = UnitScaled(samples[n]);
+            p += Math.Atan2(((q * pi) - (i * pq)) + 0.0, (i * pi) + (q * pq));
+            (lo, hi) = (Math.Min(lo, p), Math.Max(hi, p));
+            (pi, pq) = (i, q);
+        }
+        return (hi - lo) / 2.0;
+    }
+
     private static double PositiveScale(double v, string paramName) =>
         double.IsFinite(v) && v > 0 ? v : throw new ArgumentException($"{paramName} must be positive and finite", paramName);
 

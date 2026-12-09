@@ -497,3 +497,18 @@ def fm_deviation(samples: ArrayLike, sample_rate: float) -> float:
     im = q[1:] * i[:-1] - i[1:] * q[:-1]
     c = np.arctan2(im + 0.0, re) / (2.0 * np.pi)
     return fs * ((float(np.max(c)) - float(np.min(c))) / 2.0)
+
+
+def pm_deviation(samples: ArrayLike) -> float:
+    """Peak PM deviation in radians, half the spread of the phase unwrapped by summing the
+    discriminator's angles left to right (conventions: Analog modulation; ADR 0768)."""
+    y = _received(samples)
+    if y.size == 0:
+        raise ValueError("samples must not be empty")
+    if np.any(y == 0):
+        raise ValueError("samples must be nonzero")
+    i, q = _unit_scaled(y)
+    re = i[1:] * i[:-1] + q[1:] * q[:-1]
+    im = q[1:] * i[:-1] - i[1:] * q[:-1]
+    p = np.concatenate(([0.0], np.cumsum(np.arctan2(im + 0.0, re))))
+    return (float(np.max(p)) - float(np.min(p))) / 2.0

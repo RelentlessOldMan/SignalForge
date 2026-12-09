@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "suite": "analog_modulation",
-  "description": "AM with carrier, FM, PM and single-sideband AM at complex baseband, their demodulators, AM depth and FM deviation (conventions: Analog modulation; ADRs 0764, 0765 and 0767).",
+  "description": "AM with carrier, FM, PM and single-sideband AM at complex baseband, their demodulators, AM depth, FM deviation and PM deviation (conventions: Analog modulation; ADRs 0764, 0765, 0767 and 0768).",
   "cases": [
     {"id": "am_modulate.half", "op": "am_modulate", "args": {"message": [0.25, -0.5, 1.0, 0.75, -1.0, 0.1, 0.0, -0.3], "modulation_index": 0.5}, "expected": {"re": [1.125, 0.75, 1.5, 1.375, 0.5, 1.05, 1.0, 0.85], "im": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "1 + 0.5 x, exact for the dyadic samples, Q = 0"},
     {"id": "am_modulate.overmodulated", "op": "am_modulate", "args": {"message": [1.0, -3.0, 2.5], "modulation_index": 0.8}, "expected": {"re": [1.8, -1.4000000000000001, 3.0], "im": [0.0, 0.0, 0.0]}, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "mu = 0.8, x = -3: 1 + mu x = -1.4, allowed (overmodulation); fractions, rounded once"},
@@ -104,6 +104,18 @@
     {"id": "fm_deviation.zero_sample", "op": "fm_deviation", "args": {"samples": [1.0, 0.0, 1.0], "sample_rate": 1.0}, "error": "invalid_argument", "source": "a zero sample has no angle"},
     {"id": "fm_deviation.zero_rate", "op": "fm_deviation", "args": {"samples": [1.0, 1.0], "sample_rate": 0.0}, "error": "invalid_argument", "source": "sample_rate must be positive"},
     {"id": "fm_deviation.nan_rate", "op": "fm_deviation", "args": {"samples": [1.0, 1.0], "sample_rate": "nan"}, "error": "invalid_argument", "source": "sample_rate must be finite"},
-    {"id": "fm_deviation.inf_sample", "op": "fm_deviation", "args": {"samples": {"re": [1.0, "inf"], "im": [0.0, 0.0]}, "sample_rate": 1.0}, "error": "invalid_argument", "source": "samples must be finite"}
+    {"id": "fm_deviation.inf_sample", "op": "fm_deviation", "args": {"samples": {"re": [1.0, "inf"], "im": [0.0, 0.0]}, "sample_rate": 1.0}, "error": "invalid_argument", "source": "samples must be finite"},
+    {"id": "pm_deviation.swing", "op": "pm_deviation", "args": {"samples": {"re": [1.0, 0.0, 1.0, 0.0, 1.0], "im": [0.0, 1.0, 0.0, -1.0, 0.0]}}, "expected": 1.5707963267948966, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "phase 0, pi/2, 0, -pi/2, 0: pi/2 by hand"},
+    {"id": "pm_deviation.steady_tone", "op": "pm_deviation", "args": {"samples": {"re": [1.0, 0.0, -1.0, 0.0, 1.0], "im": [0.0, 1.0, 0.0, -1.0, 0.0]}}, "expected": 3.141592653589793, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "a tone at fs/4 is a phase ramp 0 to 2 pi: pi by hand (a carrier offset must be removed first)"},
+    {"id": "pm_deviation.signed_zero", "op": "pm_deviation", "args": {"samples": {"re": [1.0, -1.0, 1.0], "im": [-0.0, -0.0, 0.0]}}, "expected": 3.141592653589793, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "both steps a half turn, -0 counted as +0: phase 0, pi, 2 pi, so pi (with -0 kept, -pi then +pi would give pi/2)"},
+    {"id": "pm_deviation.general", "op": "pm_deviation", "args": {"samples": {"re": [0.6, -0.28, 0.96, 0.8, -1.0, 0.0], "im": [0.8, 0.96, 0.28, -0.6, 0.0, -1.0]}}, "expected": 2.498091544796509, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "6 unit samples: exact products, 60-digit decimal atan2, the angles summed in decimal"},
+    {"id": "pm_deviation.amplitude_free", "op": "pm_deviation", "args": {"samples": {"re": [2.4897093413285957e+180, -1.1618643592866781e+180, 3.983534946125753e+180, 1.9279358920823074e-181, -2.409919865102884e-181, 0.0], "im": [3.3196124551047946e+180, 3.983534946125753e+180, 1.1618643592866781e+180, -1.4459519190617304e-181, 0.0, -2.409919865102884e-181]}}, "expected": 2.498091544796509, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "the same samples scaled by 2^600 and 2^-600: the angles only; decimal"},
+    {"id": "pm_deviation.subnormal_first", "op": "pm_deviation", "args": {"samples": {"re": [1.5e-323, 0.6, -0.28], "im": [5e-324, 0.8, 0.96]}}, "expected": 0.7664199408032911, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "a subnormal first sample, scaled before its products; decimal"},
+    {"id": "pm_deviation.one_sample", "op": "pm_deviation", "args": {"samples": {"re": [0.0], "im": [-2.0]}}, "expected": 0.0, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "one sample: no angles, the phase 0 alone, 0"},
+    {"id": "pm_deviation.real_samples", "op": "pm_deviation", "args": {"samples": [1.0, -1.0, 1.0, 1.0]}, "expected": 3.141592653589793, "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "real samples 1, -1, 1, 1: half turns +pi, +pi, then 0; phase 0, pi, 2 pi, 2 pi: pi by hand"},
+    {"id": "pm_deviation.empty", "op": "pm_deviation", "args": {"samples": []}, "error": "invalid_argument", "source": "no samples, no phase"},
+    {"id": "pm_deviation.zero_sample", "op": "pm_deviation", "args": {"samples": [1.0, 0.0]}, "error": "invalid_argument", "source": "a zero sample has no angle"},
+    {"id": "pm_deviation.nan_sample", "op": "pm_deviation", "args": {"samples": [1.0, "nan"]}, "error": "invalid_argument", "source": "samples must be finite"},
+    {"id": "pm_deviation.inf_sample", "op": "pm_deviation", "args": {"samples": {"re": [1.0], "im": ["inf"]}}, "error": "invalid_argument", "source": "samples must be finite"}
   ]
 }

@@ -254,3 +254,26 @@ def test_depth_and_deviation_bad_arguments() -> None:
             sf.fm_deviation([1.0, 1j], fs)
     assert sf.am_depth([2.0, 0.0]) == 1.0
     assert sf.fm_deviation([1.0, -1.0, complex(-1.0, -0.0)], 4.0) == 1.0
+
+
+@pytest.mark.parametrize("k", [0.3, 2.5, 10.0])
+@pytest.mark.parametrize("phase", [0.0, 2.9])
+def test_pm_deviation_of_a_full_scale_message_is_its_deviation(k: float, phase: float) -> None:
+    x = np.sin(2 * np.pi * np.arange(400) / 40)
+    y = 0.25 * sf.pm_modulate(x, k) * np.exp(1j * phase)
+    assert sf.pm_deviation(y) == pytest.approx(k, rel=1e-13, abs=0)
+
+
+def test_pm_deviation_amplitude_free_exactly() -> None:
+    y = sf.pm_modulate(MSG, 1.5)
+    for s in (-1000, 700):
+        scaled = np.ldexp(y.real, s) + 1j * np.ldexp(y.imag, s)
+        assert sf.pm_deviation(scaled) == sf.pm_deviation(y)
+
+
+def test_pm_deviation_bad_arguments() -> None:
+    for x in ([], [1.0, 0.0], [1.0, math.nan], [complex(1, math.inf)], [[1.0]]):
+        with pytest.raises(ValueError):
+            sf.pm_deviation(x)
+    assert sf.pm_deviation([1j]) == 0.0
+    assert sf.pm_deviation([1.0, -1.0, 1.0]) == math.pi

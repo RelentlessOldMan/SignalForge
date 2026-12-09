@@ -295,4 +295,27 @@ public class AnalogModulationTests
         Assert.Equal(1.0, Modulation.AmDepth([new(2, 0), Complex.Zero]));
         Assert.Equal(1.0, Modulation.FmDeviation([Complex.One, new(-1, 0), new(-1, -0.0)], 4.0));
     }
+
+    [Theory]
+    [InlineData(0.3, 0.0)]
+    [InlineData(2.5, 2.9)]
+    [InlineData(10.0, 2.9)]
+    public void PmDeviationOfAFullScaleMessageIsItsDeviation(double k, double phase)
+    {
+        Complex rot = Complex.FromPolarCoordinates(0.25, phase);
+        Complex[] y = [.. Modulation.PmModulate(FullScale, k).Select(v => v * rot)];
+        Assert.True(Math.Abs(Modulation.PmDeviation(y) - k) <= 1e-13 * k);
+        Complex[] scaled = [.. y.Select(v => new Complex(Math.ScaleB(v.Real, -1000), Math.ScaleB(v.Imaginary, -1000)))];
+        Assert.Equal(Modulation.PmDeviation(y), Modulation.PmDeviation(scaled));
+    }
+
+    [Fact]
+    public void PmDeviationBadArguments()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.PmDeviation([]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.PmDeviation([Complex.One, Complex.Zero]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.PmDeviation([Complex.One, new(double.NaN, 0)]));
+        Assert.Equal(0.0, Modulation.PmDeviation([Complex.ImaginaryOne]));
+        Assert.Equal(Math.PI, Modulation.PmDeviation([Complex.One, new(-1, 0), Complex.One]));
+    }
 }

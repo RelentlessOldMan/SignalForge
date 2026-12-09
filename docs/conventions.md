@@ -3249,6 +3249,14 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     `fm_demodulate` (each sample scaled by a power of 2, `atan2(im + 0, re)/(2π)`, in
     `(−1/2, 1/2]`). Half the spread, so a carrier offset does not change it. At least 2
     samples, every one finite and nonzero; finite `sample_rate > 0`. **(implemented)**
+  - `pm_deviation(samples)` ([ADR 0768](adr/0768-pm-deviation.md)): the peak phase deviation in
+    radians, `(p_max − p_min)/2`, where `p[0] = 0` and `p[n] = p[n−1] + a[n]`, summed left to
+    right, with `a[n]` the discriminator's angle from `y[n−1]` to `y[n]` in radians (each sample
+    scaled by a power of 2, `atan2(im + 0, re)`, in `(−π, π]`). The phase is unwrapped this way,
+    so it is right only while the phase moves less than π between samples; a carrier offset is a
+    ramp in `p` and must be removed first. Half the spread, so a constant carrier phase does not
+    change it. At least 1 sample, every one finite and nonzero; one sample gives 0.
+    **(implemented)**
 
 ## Pulse shaping
 

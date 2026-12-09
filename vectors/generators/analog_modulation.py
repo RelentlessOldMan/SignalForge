@@ -3,7 +3,8 @@
 Analog modulation at complex baseband: AM with carrier, FM and PM, each with its demodulator
 (conventions: Analog modulation; ADR 0764), and single-sideband AM, its analytic signal by a
 60-digit decimal DFT with Marple's weights (ADR 0765); AM depth from exact squares and decimal
-square roots, FM deviation from exact products and decimal angles (ADR 0767). The expected values come from the definitions:
+square roots, FM deviation from exact products and decimal angles (ADR 0767), PM deviation
+from the same angles summed in decimal (ADR 0768). The expected values come from the definitions:
 1 + mu*x and the FM phase in exact rational arithmetic (fractions), rounded once; the FM
 remainder's cosine and sine, envelopes and angles in 60-digit decimal arithmetic, with pi to 60
 digits written out below. The fs/4 FM tone and the PM quarter turns are checked by hand against
@@ -561,12 +562,52 @@ err("inf_sample", "fm_deviation", "samples must be finite",
     {"samples": {"re": [1.0, "inf"], "im": [0.0, 0.0]}, "sample_rate": 1.0})
 
 
+# PM deviation (ADR 0768): the phase as the exact sum of decimal angles
+
+
+def pm_dev(zs):
+    with localcontext() as ctx:
+        ctx.prec = 70
+        p, ps = Decimal(0), [Decimal(0)]
+        for (a0, b0), (a1, b1) in zip(zs, zs[1:]):
+            pi, pq, i, q = Fraction(a0), Fraction(b0), Fraction(a1), Fraction(b1)
+            p += angle(q * pi - i * pq, i * pi + q * pq)
+            ps.append(p)
+        return float((max(ps) - min(ps)) / 2)
+
+
+SW = [(1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (1.0, 0.0)]
+assert pm_dev(SW) == math.pi / 2 and pm_dev(QT) == math.pi
+add("swing", "pm_deviation", {"samples": enc_c(SW)}, math.pi / 2,
+    "phase 0, pi/2, 0, -pi/2, 0: pi/2 by hand")
+add("steady_tone", "pm_deviation", {"samples": enc_c(QT)}, math.pi,
+    "a tone at fs/4 is a phase ramp 0 to 2 pi: pi by hand (a carrier offset must be removed first)")
+add("signed_zero", "pm_deviation", {"samples": enc_c(NZ)}, math.pi,
+    "both steps a half turn, -0 counted as +0: phase 0, pi, 2 pi, so pi (with -0 kept, -pi then "
+    "+pi would give pi/2)")
+add("general", "pm_deviation", {"samples": enc_c(PH)}, pm_dev(PH),
+    "6 unit samples: exact products, 60-digit decimal atan2, the angles summed in decimal")
+add("amplitude_free", "pm_deviation", {"samples": enc_c(SC)}, pm_dev(SC),
+    "the same samples scaled by 2^600 and 2^-600: the angles only; decimal")
+add("subnormal_first", "pm_deviation", {"samples": enc_c(SUB)}, pm_dev(SUB),
+    "a subnormal first sample, scaled before its products; decimal")
+add("one_sample", "pm_deviation", {"samples": enc_c([(0.0, -2.0)])}, 0.0,
+    "one sample: no angles, the phase 0 alone, 0")
+add("real_samples", "pm_deviation", {"samples": [1.0, -1.0, 1.0, 1.0]}, math.pi,
+    "real samples 1, -1, 1, 1: half turns +pi, +pi, then 0; phase 0, pi, 2 pi, 2 pi: pi by hand")
+err("empty", "pm_deviation", "no samples, no phase", {"samples": []})
+err("zero_sample", "pm_deviation", "a zero sample has no angle", {"samples": [1.0, 0.0]})
+err("nan_sample", "pm_deviation", "samples must be finite", {"samples": [1.0, "nan"]})
+err("inf_sample", "pm_deviation", "samples must be finite",
+    {"samples": {"re": [1.0], "im": ["inf"]}})
+
+
 doc = {
     "schema": 1,
     "suite": "analog_modulation",
     "description": "AM with carrier, FM, PM and single-sideband AM at complex baseband, their "
-                   "demodulators, AM depth and FM deviation (conventions: Analog modulation; ADRs "
-                   "0764, 0765 and 0767).",
+                   "demodulators, AM depth, FM deviation and PM deviation (conventions: Analog "
+                   "modulation; ADRs 0764, 0765, 0767 and 0768).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "analog_modulation.json"

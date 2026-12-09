@@ -6280,6 +6280,13 @@ Updated with every chunk of work. Dates are absolute.
   the old code; mutants 14 of 15, the 15th equivalent.
   Python 17202 passed, 2 skipped; .NET 13711 passed; conformance 9785/9785 in both. Version
   2026.12.8.22.
+- **PM deviation, pm_deviation (ADR 0768).** Half the spread of the phase unwrapped by summing
+  the discriminator's angles left to right, so deviations past π are measured; a carrier offset
+  is the caller's to remove. 12 vectors from decimal angles summed in decimal; the deviation of
+  `pm_modulate` recovered up to 10 rad and power-of-2 invariance tested in both. 20 Python tests
+  fail on the old code; mutants 13 of 13.
+  Python 17222 passed, 2 skipped; .NET 13727 passed; conformance 9797/9797 in both. Version
+  2026.12.8.23.
 
 ## Not built
 
