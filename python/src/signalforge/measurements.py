@@ -10548,12 +10548,20 @@ def noise_figure_y_factor(
 ) -> NoiseFigure:
     """Noise figure from the output powers with a noise source hot and cold (conventions: Noise
     figure; ADR 0105): ``F = (ENR - Y*(T_c/T0 - 1))/(Y - 1)``, ``T0 = 290 K``."""
-    hot = real(hot_power, "hot_power")
-    cold = real(cold_power, "cold_power")
+    y, f = _y_noise_factor(hot_power, cold_power, enr_db, cold_temperature, "")
+    return NoiseFigure(y, f, 10 * math.log10(f), _T0 * (f - 1))
+
+
+def _y_noise_factor(
+    hot_power: float, cold_power: float, enr_db: float, cold_temperature: float, prefix: str
+) -> tuple[float, float]:
+    """Y and F by the Y-factor formula, with its checks; ``prefix`` names the power pair."""
+    hot = real(hot_power, f"{prefix}hot_power")
+    cold = real(cold_power, f"{prefix}cold_power")
     if not cold > 0:
-        raise ValueError("cold_power must be positive")
+        raise ValueError(f"{prefix}cold_power must be positive")
     if not hot > cold:
-        raise ValueError("hot_power must be greater than cold_power")
+        raise ValueError(f"{prefix}hot_power must be greater than {prefix}cold_power")
     e = real(enr_db, "enr_db")
     tc = real(cold_temperature, "cold_temperature")
     if not tc > 0:
@@ -10565,8 +10573,54 @@ def noise_figure_y_factor(
     y = hot / cold
     f = (enr - y * (tc / _T0 - 1)) / (y - 1)
     if not (math.isfinite(f) and f > 0):
-        raise ValueError("the measurement gives no finite positive noise factor")
-    return NoiseFigure(y, f, 10 * math.log10(f), _T0 * (f - 1))
+        raise ValueError(f"the {prefix}hot and cold powers give no finite positive noise factor")
+    return y, f
+
+
+@dataclass(frozen=True)
+class CorrectedNoiseFigure:
+    """A Y-factor noise figure with the receiver's contribution removed (conventions: Noise
+    figure, Second-stage correction).
+
+    ``noise_factor``, ``noise_figure_db`` and ``noise_temperature`` are the device's; ``gain_db``
+    its gain; ``system_noise_factor`` the device and receiver together, ``receiver_noise_factor``
+    the receiver alone.
+    """
+
+    noise_factor: float
+    noise_figure_db: float
+    noise_temperature: float
+    gain_db: float
+    system_noise_factor: float
+    receiver_noise_factor: float
+
+
+def noise_figure_y_factor_corrected(
+    hot_power: float,
+    cold_power: float,
+    receiver_hot_power: float,
+    receiver_cold_power: float,
+    enr_db: float,
+    *,
+    cold_temperature: float = 290.0,
+) -> CorrectedNoiseFigure:
+    """The device's noise figure from Y-factor measurements of the device and receiver together
+    and the receiver alone (conventions: Noise figure, Second-stage correction; ADR 0793):
+    ``G1 = (hot - cold)/(receiver_hot - receiver_cold)``, ``T1 = T12 - T2/G1``."""
+    _, f12 = _y_noise_factor(hot_power, cold_power, enr_db, cold_temperature, "")
+    _, f2 = _y_noise_factor(
+        receiver_hot_power, receiver_cold_power, enr_db, cold_temperature, "receiver_"
+    )
+    g = (float(hot_power) - float(cold_power)) / (
+        float(receiver_hot_power) - float(receiver_cold_power)
+    )
+    if not (math.isfinite(g) and g > 0):
+        raise ValueError("the device's gain is not finite and positive")
+    t1 = _T0 * (f12 - 1) - _T0 * (f2 - 1) / g
+    f = 1 + t1 / _T0
+    if not (math.isfinite(f) and f > 0):
+        raise ValueError("the measurements give no finite positive noise factor for the device")
+    return CorrectedNoiseFigure(f, 10 * math.log10(f), t1, 10 * math.log10(g), f12, f2)
 
 
 @dataclass(frozen=True)

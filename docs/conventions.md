@@ -3081,6 +3081,18 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
   finite; every `NFᵢ ≥ 0`; gains may be negative (losses). `F` not finite is `invalid_argument`.
   Result (`CascadeNoiseFigure`): `noise_factor`, `noise_figure_db`, `noise_temperature`
   (`T₀(F − 1)`), `gain_db` (the `gᵢ` summed in order) and `contributions`. **(implemented)**
+- **Second-stage correction** (`noise_figure_y_factor_corrected(hot_power, cold_power,
+  receiver_hot_power, receiver_cold_power, enr_db, *, cold_temperature=290.0)`,
+  [ADR 0793](adr/0793-noise-figure-second-stage.md)): the device and receiver measured hot and
+  cold together, then the receiver alone (calibration), with the same source. Each pair gives a
+  noise factor by the Y-factor formula above, `F₁₂` and `F₂`, each with that formula's argument
+  rules and its rejection of `F ≤ 0` or not finite (a receiver argument's message names it). The
+  device's gain `G₁ = (hot − cold)/(receiver_hot − receiver_cold)`, rejected unless finite and
+  positive; `T₁₂ = T₀(F₁₂ − 1)`, `T₂ = T₀(F₂ − 1)`, `T₁ = T₁₂ − T₂/G₁`, `F₁ = 1 + T₁/T₀`, rejected
+  unless finite and positive (`0 < F₁ < 1` is returned). Result (`CorrectedNoiseFigure`):
+  `noise_factor = F₁`, `noise_figure_db = 10·log10 F₁`, `noise_temperature = T₁`,
+  `gain_db = 10·log10 G₁`, `system_noise_factor = F₁₂`, `receiver_noise_factor = F₂`.
+  **(implemented)**
 - **Cold source** (`noise_figure_cold_source(output_power, gain_db, bandwidth, *,
   source_temperature=290.0)`, [ADR 0792](adr/0792-noise-figure-cold-source.md)): the output noise
   power `P` in watts with the input terminated at `T_s`, the device's gain `G = 10^(gain_db/10)`

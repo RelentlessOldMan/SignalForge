@@ -191,6 +191,17 @@ public sealed record IntegratedPhaseNoise(double CarrierFrequency, double Carrie
 /// <param name="NoiseTemperature">290·(F − 1), in kelvin.</param>
 public sealed record NoiseFigure(double YFactor, double NoiseFactor, double NoiseFigureDb, double NoiseTemperature);
 
+/// <summary>A Y-factor noise figure with the receiver's contribution removed (conventions: Noise
+/// figure, Second-stage correction; ADR 0793).</summary>
+/// <param name="NoiseFactor">The device's linear noise factor F₁.</param>
+/// <param name="NoiseFigureDb">10·log10 F₁.</param>
+/// <param name="NoiseTemperature">The device's noise temperature T₁, in kelvin.</param>
+/// <param name="GainDb">The device's gain, 10·log10 G₁.</param>
+/// <param name="SystemNoiseFactor">The device and receiver together, F₁₂.</param>
+/// <param name="ReceiverNoiseFactor">The receiver alone, F₂.</param>
+public sealed record CorrectedNoiseFigure(double NoiseFactor, double NoiseFigureDb, double NoiseTemperature, double GainDb,
+    double SystemNoiseFactor, double ReceiverNoiseFactor);
+
 /// <summary>A cold-source noise figure measurement (conventions: Noise figure, Cold source; ADR 0792).</summary>
 /// <param name="NoiseFactor">The linear noise factor F = 1 + T_e/290.</param>
 /// <param name="NoiseFigureDb">10·log10 F.</param>
@@ -745,11 +756,18 @@ public static partial class Measurements
     /// <exception cref="ArgumentException">An argument is out of range, or F is not finite and positive.</exception>
     public static NoiseFigure NoiseFigureYFactor(double hotPower, double coldPower, double enrDb, double coldTemperature = 290)
     {
+        var (y, f) = YNoiseFactor(hotPower, coldPower, enrDb, coldTemperature, nameof(hotPower), nameof(coldPower));
+        return new NoiseFigure(y, f, 10 * Math.Log10(f), 290 * (f - 1));
+    }
+
+    /// <summary>Y and F by the Y-factor formula, with its checks; the names are the power pair's.</summary>
+    private static (double Y, double F) YNoiseFactor(double hotPower, double coldPower, double enrDb, double coldTemperature, string hotName, string coldName)
+    {
         const double t0 = 290;
         if (!(coldPower > 0) || !double.IsFinite(coldPower))
-            throw new ArgumentOutOfRangeException(nameof(coldPower), coldPower, "must be finite and positive");
+            throw new ArgumentOutOfRangeException(coldName, coldPower, "must be finite and positive");
         if (!double.IsFinite(hotPower) || !(hotPower > coldPower))
-            throw new ArgumentOutOfRangeException(nameof(hotPower), hotPower, "must be finite and greater than coldPower");
+            throw new ArgumentOutOfRangeException(hotName, hotPower, $"must be finite and greater than {coldName}");
         if (!double.IsFinite(enrDb))
             throw new ArgumentOutOfRangeException(nameof(enrDb), enrDb, "must be finite");
         if (!(coldTemperature > 0) || !double.IsFinite(coldTemperature))
@@ -757,8 +775,37 @@ public static partial class Measurements
         double y = hotPower / coldPower;
         double f = (Math.Pow(10, enrDb / 10) - y * (coldTemperature / t0 - 1)) / (y - 1);
         if (!(f > 0) || !double.IsFinite(f))
-            throw new ArgumentException("the measurement gives no finite positive noise factor", nameof(hotPower));
-        return new NoiseFigure(y, f, 10 * Math.Log10(f), t0 * (f - 1));
+            throw new ArgumentException("the hot and cold powers give no finite positive noise factor", hotName);
+        return (y, f);
+    }
+
+    /// <summary>The device's noise figure from Y-factor measurements of the device and receiver
+    /// together and the receiver alone: each pair's F by <see cref="NoiseFigureYFactor"/>'s formula,
+    /// G₁ = (hot − cold)/(receiverHot − receiverCold), T₁ = T₁₂ − T₂/G₁, F₁ = 1 + T₁/T₀
+    /// (conventions: Noise figure, Second-stage correction; ADR 0793).</summary>
+    /// <param name="hotPower">Output power of the chain with the source on, finite, above <paramref name="coldPower"/>.</param>
+    /// <param name="coldPower">Output power of the chain with the source off, finite and positive.</param>
+    /// <param name="receiverHotPower">The receiver's output alone with the source on, finite, above <paramref name="receiverColdPower"/>.</param>
+    /// <param name="receiverColdPower">The receiver's output alone with the source off, finite and positive.</param>
+    /// <param name="enrDb">The source's excess noise ratio in dB, finite.</param>
+    /// <param name="coldTemperature">The cold source's temperature in kelvin, positive.</param>
+    /// <returns>The device's F, noise figure, noise temperature and gain, and both measured noise factors.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, either pair gives no finite
+    /// positive F, the gain is not finite and positive, or the device's F is not finite and positive.</exception>
+    public static CorrectedNoiseFigure NoiseFigureYFactorCorrected(double hotPower, double coldPower, double receiverHotPower,
+        double receiverColdPower, double enrDb, double coldTemperature = 290)
+    {
+        const double t0 = 290;
+        double f12 = YNoiseFactor(hotPower, coldPower, enrDb, coldTemperature, nameof(hotPower), nameof(coldPower)).F;
+        double f2 = YNoiseFactor(receiverHotPower, receiverColdPower, enrDb, coldTemperature, nameof(receiverHotPower), nameof(receiverColdPower)).F;
+        double g = (hotPower - coldPower) / (receiverHotPower - receiverColdPower);
+        if (!(g > 0) || !double.IsFinite(g))
+            throw new ArgumentException("the device's gain is not finite and positive", nameof(hotPower));
+        double t1 = t0 * (f12 - 1) - t0 * (f2 - 1) / g;
+        double f = 1 + t1 / t0;
+        if (!(f > 0) || !double.IsFinite(f))
+            throw new ArgumentException("the measurements give no finite positive noise factor for the device", nameof(hotPower));
+        return new CorrectedNoiseFigure(f, 10 * Math.Log10(f), t1, 10 * Math.Log10(g), f12, f2);
     }
 
     /// <summary>Noise figure from the output noise power with the input terminated at

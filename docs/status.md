@@ -6535,6 +6535,25 @@ Updated with every chunk of work. Dates are absolute.
   Python 17909 passed, 2 skipped; .NET 14353 passed; conformance 10148/10148 in both. Version
   2026.12.9.14.
 
+- **Second-stage correction of the Y-factor noise figure (ADR 0793).**
+  `noise_figure_y_factor_corrected(hot_power, cold_power, receiver_hot_power,
+  receiver_cold_power, enr_db, *, cold_temperature=290.0)` and
+  `Measurements.NoiseFigureYFactorCorrected`: the chain and the receiver alone measured with the
+  same source, each pair's `F` by the Y-factor formula (now one shared function in each
+  language), the device's gain `G₁ = (hot − cold)/(receiver_hot − receiver_cold)`, and
+  `T₁ = T₁₂ − T₂/G₁`, returned as a `CorrectedNoiseFigure` with the gain and both measured noise
+  factors. 24 vectors in a new generator, from the noise temperatures' definitions in exact
+  fractions. Tested in both: simulated chains over device and receiver temperatures, gains and
+  three sources, recovering the device, its gain, the receiver and Friis' sum; the parts against
+  `noise_figure_y_factor`; the 5.5 dB the correction removes from a 3 dB amplifier before a 2000 K
+  receiver; `F` below 1 returned; and rejected arguments and measurements, each argument's name
+  in its error.
+
+  129 Python tests fail on the old code and the C# tests do not build on it; mutants 15 of 16,
+  the survivor equivalent: Python's `log10` rejects `F₁ = 0` itself.
+  Python 18062 passed, 2 skipped; .NET 14506 passed; conformance 10172/10172 in both. Version
+  2026.12.9.15.
+
 ## Not built
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to
@@ -6568,7 +6587,7 @@ Updated with every chunk of work. Dates are absolute.
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
 beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, other modulation indices beyond MSK's ½), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB, PLL FM demodulators)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, tracking loops for modulations beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
-NF beyond the Y-factor and cold-source methods and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads and writes,
+NF beyond the Y-factor method with its second-stage correction, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads and writes,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.
 
