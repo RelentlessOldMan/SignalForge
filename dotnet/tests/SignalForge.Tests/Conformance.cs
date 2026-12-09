@@ -1001,6 +1001,8 @@ public static class Conformance
             "iwpt" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet")), PacketOrderOf(a)), t => Dsp.Iwpt(t.Item1, t.Item2, t.Item3)),
             "wavelet_denoise" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), a.Has("threshold") ? a.D("threshold") : (double?)null, DenoiseMode(a), a.Flag("stationary")),
                 t => Dsp.WaveletDenoise(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
+            "wavelet_denoise2" => Bind((Rows(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), a.Has("threshold") ? a.D("threshold") : (double?)null, DenoiseMode(a), a.Flag("stationary")),
+                t => Dsp.WaveletDenoise2(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
             "crossover_split" => Bind((Reals(a.Get("samples")), a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.CrossoverSplit(t.Item1, t.Item2, t.Item3, t.Item4)),
             "linkwitz_riley" => Bind((a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.LinkwitzRiley(t.Item1, t.Item2, t.Item3)),
             "butterworth_highpass" => Bind((a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.ButterworthHighpass(t.Item1, t.Item2, t.Item3)),

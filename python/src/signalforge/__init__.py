@@ -40,6 +40,7 @@ from .dsp import (
     Schur,
     Swt2,
     WaveletDenoise,
+    WaveletDenoise2,
     a_law_compress,
     a_law_expand,
     a_weighting_sos,
@@ -217,6 +218,7 @@ from .dsp import (
     vocoder,
     wavefold,
     wavelet_denoise,
+    wavelet_denoise2,
     whittaker_eilers,
     whittaker_eilers_cv,
     wpt,
@@ -864,7 +866,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.17"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.18"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -964,6 +966,7 @@ __all__ = [
     "TwoToneIp2",
     "TwoToneIp5",
     "WaveletDenoise",
+    "WaveletDenoise2",
     "WindowStats",
     "a_law_compress",
     "a_law_expand",
@@ -1683,6 +1686,7 @@ __all__ = [
     "wasserstein_distance",
     "wavefold",
     "wavelet_denoise",
+    "wavelet_denoise2",
     "wavetable",
     "weighted_permutation_entropy",
     "welch_dof",

@@ -4358,6 +4358,16 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   [ADR 0747](adr/0747-wavelet-denoise-top-960.md),
   [ADR 0749](adr/0749-wavelet-denoise-scale-pinned.md)). Rules as `dwt_multilevel` (or `swt`), but
   no level is refused for leaving the doubles; mode `"soft"` or `"hard"`. **(implemented)**
+- **Two-dimensional wavelet denoising** (`wavelet_denoise2(samples, wavelet, levels, *,
+  threshold=None, mode="soft", stationary=False)`, C# `Dsp.WaveletDenoise2`,
+  [ADR 0763](adr/0763-two-dimensional-wavelet-denoising.md)): result
+  `WaveletDenoise2(samples, threshold, noise)`. `dwt2_multilevel` (with `stationary`, `swt2`),
+  every horizontal, vertical and diagonal coefficient at every level shrunk as
+  `wavelet_denoise`, the approximation kept, then `idwt2_multilevel` (`iswt2`). Noise
+  `κ·median(|d|)` over the finest diagonal detail alone; universal threshold
+  `noise·√(2 ln N)`, `N = R·C`; scaled as `wavelet_denoise` (top in `[2^960, 2^961)`). Rules:
+  the samples and `levels` as `dwt2_multilevel` (or `swt2`), mode and threshold as
+  `wavelet_denoise`. **(implemented)**
 - **De-esser** (`de_esser(samples, cutoff, q, threshold_db, ratio, attack, release,
   sample_rate)`, C# `Dsp.DeEsser`, [ADR 0286](adr/0286-de-esser.md)): `duck(samples, key,
   threshold_db, ratio, attack, release)` with `key = (1/q)·svf(samples, cutoff, q, fs,

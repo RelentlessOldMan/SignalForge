@@ -1,7 +1,8 @@
 """Writes vectors/cases/wavelet_denoise.json, stdlib only.
 
 Wavelet denoising by the universal threshold (conventions: Wavelet denoising; ADR 0744),
-decimated or with the stationary transform (ADR 0758). The
+decimated or with the stationary transform (ADR 0758), and in two dimensions,
+each level along every row then down every column (ADR 0763). The
 taps come from sqrt(2) and sqrt(3) in decimal, and every level of the transform is
 taken exactly at that precision. kappa = 1/Phi^-1(3/4) comes from bisection on the normal
 distribution, Phi(z) = (1 + erf(z/sqrt2))/2 with erf from its Taylor series and pi from Machin's
@@ -295,6 +296,184 @@ add("stationary_subnormal", SUBNORMAL, "db2", 1,
     tol={"abs": 0.0, "rel": 1e-15}, stationary=True)
 
 
+# two-dimensional denoising (ADR 0763): each level along every row, then down every column
+
+
+def columns(m):
+    return [list(c) for c in zip(*m)]
+
+
+def forward2(x, wavelet, step, stationary):
+    # one level: low and high along each row, then down each column of both
+    def one(v):
+        return list(swt_forward(v, wavelet, step)) if stationary else forward(v, wavelet)
+
+    rows = [one(r) for r in x]
+    lo, hi = [r[0] for r in rows], [r[1] for r in rows]
+    a, h = (columns(m) for m in zip(*(one(c) for c in columns(lo))))
+    v, d = (columns(m) for m in zip(*(one(c) for c in columns(hi))))
+    return a, h, v, d
+
+
+def inverse2(a, h, v, d, wavelet, step, stationary):
+    # one level back: down each column (a with h, v with d), then along each row
+    def one(p, q):
+        return swt_inverse(p, q, wavelet, step) if stationary else inverse(p, q, wavelet)
+
+    lo = columns([one(p, q) for p, q in zip(columns(a), columns(h))])
+    hi = columns([one(p, q) for p, q in zip(columns(v), columns(d))])
+    return [one(p, q) for p, q in zip(lo, hi)]
+
+
+def shrink(m, lam, mode):
+    if mode == "soft":
+        return [[0 if abs(v) <= lam else v - lam * (1 if v > 0 else -1) for v in r] for r in m]
+    return [[0 if abs(v) <= lam else v for v in r] for r in m]
+
+
+def denoise2(x, wavelet, levels, threshold, mode, stationary):
+    a, details = [[Decimal(v) for v in r] for r in x], []
+    for level in range(levels):
+        a, h, v, d = forward2(a, wavelet, 1 << level, stationary)
+        details.insert(0, (h, v, d))
+    m = sorted(abs(v) for r in details[-1][2] for v in r)
+    k = len(m)
+    med = m[k // 2] if k % 2 else (m[k // 2 - 1] + m[k // 2]) / 2
+    noise = KAPPA * med
+    n = len(x) * len(x[0])
+    lam = Decimal(threshold) if threshold is not None else noise * (2 * Decimal(n).ln()).sqrt()
+    near = [v for hvd in details for m in hvd for r in m for v in r
+            if lam > 0 and abs(abs(v) - lam) <= lam * Decimal("1e-9")]
+    assert not near, ("a coefficient is too near the threshold", near)
+    for i, hvd in enumerate(details):
+        h, v, d = (shrink(m, lam, mode) for m in hvd)
+        a = inverse2(a, h, v, d, wavelet, 1 << (levels - 1 - i), stationary)
+    return [[rounded(v, wavelet) for v in r] for r in a], float(lam) + 0.0, float(noise)
+
+
+def add2(cid, x, wavelet, levels, why, threshold=None, mode=None, tol=TOL, stationary=False):
+    y, lam, noise = denoise2(x, wavelet, levels, threshold, mode or "soft", stationary)
+    args = {"samples": x, "wavelet": wavelet, "levels": levels}
+    if threshold is not None:
+        args["threshold"] = threshold
+    if mode is not None:
+        args["mode"] = mode
+    if stationary:
+        args["stationary"] = True
+    cases.append({"id": f"wavelet_denoise2.{cid}", "op": "wavelet_denoise2", "args": args,
+                  "expected": {"samples": [[enc(v) for v in r] for r in y], "threshold": enc(lam),
+                               "noise": enc(noise)},
+                  "tol": tol, "source": why})
+
+
+# a disk-like step with small, fixed perturbations
+def image(rows, cols):
+    return [[(2.0 if (r - 3) ** 2 + (c - 4) ** 2 < 8 else 0.0) + WIGGLE[(5 * r + 3 * c) % 16]
+             for c in range(cols)] for r in range(rows)]
+
+
+IMG8 = image(8, 8)
+IMG16 = image(16, 16)
+IMG4x8 = image(4, 8)
+
+add2("haar_soft", IMG8, "haar", 2,
+     "Haar, two levels of 8 by 8, universal threshold, soft (ADR 0763): the noise from the 16 "
+     "finest diagonal details, the threshold noise sqrt(2 ln 64); decimal")
+add2("db2_hard_8", IMG8, "db2", 2,
+     "Daubechies 2, two levels of 8 by 8, universal threshold, hard (with Haar a sample lands "
+     "on an exact tie between two doubles); decimal", mode="hard")
+add2("db2_soft", IMG16, "db2", 3,
+     "Daubechies 2, three levels of 16 by 16, universal threshold, soft; decimal")
+add2("db2_hard", IMG16, "db2", 2,
+     "Daubechies 2, two levels of 16 by 16, universal threshold, hard; decimal", mode="hard")
+add2("rectangular", IMG4x8, "db2", 1,
+     "Daubechies 2, one level of 4 by 8: 8 finest diagonal details, the median of the middle "
+     "two; N = 32; decimal")
+add2("given_threshold", IMG8, "db2", 2,
+     "Daubechies 2, two levels, the threshold given as 0.1, soft; the noise is still reported; "
+     "decimal", threshold=0.1)
+add2("zero_threshold", IMG8, "db2", 2,
+     "A threshold of 0 shrinks nothing: the samples come back (to rounding); decimal",
+     threshold=0.0)
+add2("huge_threshold", IMG8, "haar", 2,
+     "A threshold above every detail keeps only a_2: each 4 by 4 block becomes its mean; "
+     "decimal", threshold=1e6)
+add2("constant", [[1.5] * 4] * 4, "haar", 2,
+     "A constant: every detail 0, so the noise and the threshold are 0 and the samples come back")
+add2("noise_past_the_doubles", [[0.6 * BIG, -0.6 * BIG], [-0.6 * BIG, 0.6 * BIG]], "haar", 1,
+     "Haar of a +-0.6 BIG checkerboard: the diagonal detail 1.2 BIG, the noise and the threshold "
+     "are past the doubles (reported inf), every detail goes to 0 and with a_1 = 0 the samples "
+     "are 0", tol={"abs": 0.0, "rel": 1e-15})
+add2("approximation_past_the_doubles", [[0.9 * BIG] * 4] * 4, "haar", 2,
+     "A constant 0.9 BIG at two levels: a_1 = 1.8 BIG, which dwt2_multilevel refuses, but the "
+     "denoiser works on the scaled samples (ADR 0747); every detail 0, the samples come back",
+     tol={"abs": 0.0, "rel": 1e-15})
+add2("five_levels_near_the_largest", [[-0.9 * BIG] * 32] * 32, "haar", 5,
+     "A constant -0.9 BIG at five levels: a_5 = -28.8 BIG, so the scaled top needs room below "
+     "the largest double; every detail 0, the samples come back, to rounded haar steps",
+     tol={"abs": 0.0, "rel": 3e-15})
+SUB2 = [[k * 5e-324 for k in r] for r in ((3, 1, 7, 5), (13, 1, 1, 3), (2, 9, 4, 4), (6, 0, 1, 8))]
+add2("subnormal", SUB2, "db2", 1,
+     "Daubechies 2 of a 4 by 4 of small multiples of 2^-1074, one level: shrunk on the scaled "
+     "samples (ADR 0745), so the noise is not lost to rounding; decimal, rounded once to the "
+     "subnormals", tol={"abs": 0.0, "rel": 1e-15})
+add2("given_threshold_hard", IMG8, "db2", 1,
+     "Daubechies 2, one level, the threshold given as 0.05, hard; decimal", threshold=0.05, mode="hard")
+
+add2("stationary_haar_soft", IMG8, "haar", 2,
+     "Stationary Haar, two levels of 8 by 8, universal threshold, soft (ADR 0763): the noise "
+     "from all 64 finest diagonal details; decimal", stationary=True)
+add2("stationary_db2_hard", IMG8, "db2", 2,
+     "Stationary Daubechies 2, two levels, universal threshold, hard; decimal", mode="hard",
+     stationary=True)
+add2("stationary_db2_soft", IMG16, "db2", 3,
+     "Stationary Daubechies 2, three levels of 16 by 16, the last at step 4, universal "
+     "threshold, soft; decimal", stationary=True)
+SHIFTED = [r[3:] + r[:3] for r in IMG16[5:] + IMG16[:5]]
+add2("stationary_db2_shifted", SHIFTED, "db2", 3,
+     "As stationary_db2_soft with the rows rotated by 5 and the columns by 3: the result is "
+     "rotated the same way; decimal", stationary=True)
+add2("stationary_given_threshold", IMG8, "db2", 2,
+     "Stationary Daubechies 2, two levels, the threshold given as 0.1, hard; decimal",
+     threshold=0.1, mode="hard", stationary=True)
+add2("stationary_huge_threshold", IMG8, "db2", 1,
+     "Stationary Daubechies 2, one level, a threshold above every detail keeps only a_1: each "
+     "sample becomes a weighted mean of the 7 by 7 around it (with Haar, the 3 by 3 weighted "
+     "1, 2, 1 by 1, 2, 1 over 16, a sample lands on an exact tie between two doubles); decimal",
+     threshold=1e6, stationary=True)
+add2("stationary_near_the_largest", [[-0.9 * BIG] * 16] * 16, "haar", 4,
+     "Stationary, a constant -0.9 BIG at four levels: a_4 = -14.4 BIG; every detail 0, the "
+     "samples come back", tol={"abs": 0.0, "rel": 3e-15}, stationary=True)
+add2("stationary_rectangular", IMG4x8, "db2", 2,
+     "Stationary Daubechies 2, two levels of 4 by 8, universal threshold, soft; N = 32; "
+     "decimal", stationary=True)
+
+
+def err2(cid, why, **args):
+    base = {"samples": IMG8, "wavelet": "haar", "levels": 2}
+    base.update(args)
+    cases.append({"id": f"wavelet_denoise2.{cid}", "op": "wavelet_denoise2", "args": base,
+                  "error": "invalid_argument", "source": why})
+
+
+err2("unknown_mode", "mode must be soft or hard", mode="garrote")
+err2("negative_threshold", "the threshold must be at least 0", threshold=-0.1)
+err2("infinite_threshold", "the threshold must be finite", threshold="inf")
+err2("nan_threshold", "the threshold must be finite", threshold="nan")
+err2("zero_levels", "levels must be at least 1, as dwt2_multilevel", levels=0)
+err2("rows", "4 rows are not divisible by 2^3, as dwt2_multilevel", samples=IMG4x8, levels=3)
+err2("columns", "6 columns are not divisible by 2^2", samples=[r[:6] for r in IMG8])
+err2("unknown_wavelet", "only haar and db2 to db10", wavelet="db11")
+err2("not_finite", "samples must be finite", samples=[[1.0, "nan"], [3.0, 4.0]], levels=1)
+err2("ragged", "the rows must have the same length",
+     samples=[[1.0, 2.0], [3.0, 4.0, 5.0, 6.0]], levels=1)
+err2("empty", "samples must not be empty", samples=[], levels=1)
+err2("stationary_rows", "4 rows are not divisible by 2^3, as swt2", samples=IMG4x8,
+     levels=3, stationary=True)
+err2("stationary_unknown_mode", "mode must be soft or hard, stationary too", mode="Soft",
+     stationary=True)
+
+
 def err(cid, why, **args):
     base = {"samples": STEP[:8], "wavelet": "haar", "levels": 2}
     base.update(args)
@@ -322,8 +501,9 @@ err("stationary_unknown_mode", "mode must be soft or hard, stationary too", mode
 doc = {
     "schema": 1,
     "suite": "wavelet_denoise",
-    "description": "Wavelet denoising by the universal threshold, decimated or stationary "
-                   "(conventions: Wavelet denoising; ADRs 0744 and 0758).",
+    "description": "Wavelet denoising by the universal threshold, decimated or stationary, "
+                   "in one and two dimensions (conventions: Wavelet denoising and Two-dimensional "
+                   "wavelet denoising; ADRs 0744, 0758 and 0763).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "wavelet_denoise.json"

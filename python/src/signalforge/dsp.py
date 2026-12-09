@@ -2476,37 +2476,94 @@ def wavelet_denoise(
     # on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient,
     # at most sqrt(N) times it, nor the median or threshold, leaves the doubles, and a sample
     # 2^1982 below the top is still normal; scaled back once (ADRs 0745 and 0747)
-    top = float(np.max(np.abs(x))) if x.size else 0.0
-    s = math.frexp(top)[1] - 1 - _DENOISE_TOP if top > 0 else 0
+    s = _denoise_exponent(x)
     # every swt coefficient is a dwt coefficient of a shifted input, so the bound holds (ADR 0758)
     c = (swt if stationary else dwt_multilevel)(np.ldexp(x, -s), wavelet, levels)
+    lam, noise = _denoise_threshold(c[-1], x.size, threshold, mode, s)
+    shrunk = [c[0], *(_shrink(d, lam, mode) for d in c[1:])]
+    out = np.ldexp((iswt if stationary else idwt_multilevel)(shrunk, wavelet), s)
+    return WaveletDenoise(out, *_denoise_report(lam, noise, threshold, s))
+
+
+_DENOISE_TOP = 960  # wavelet_denoise's scaled top exponent (ADR 0747)
+
+
+def _denoise_exponent(x: NDArray[np.float64]) -> int:
+    # the power of 2 that puts the largest magnitude in [2^960, 2^961) (ADRs 0745 and 0747)
+    top = float(np.max(np.abs(x))) if x.size else 0.0
+    return math.frexp(top)[1] - 1 - _DENOISE_TOP if top > 0 else 0
+
+
+def _denoise_threshold(
+    finest: NDArray[np.float64], n: int, threshold: float | None, mode: str, s: int
+) -> tuple[float, float]:
+    """The scaled threshold and noise: the noise ``1.4826 median(|finest|)``, the threshold
+    given (scaled by ``2^-s``) or ``noise sqrt(2 ln n)``; ``mode`` checked first."""
     if not isinstance(mode, str) or mode not in ("soft", "hard"):
         raise ValueError("mode must be 'soft' or 'hard'")
-    m = np.sort(np.abs(c[-1]))
+    m = np.sort(np.abs(finest), axis=None)
     k = m.size
     med = float(m[k // 2]) if k % 2 else (float(m[k // 2 - 1]) + float(m[k // 2])) / 2
     noise = _MAD_SCALE * med
     if threshold is None:
-        lam = noise * math.sqrt(2 * math.log(x.size))
-        given = None
-    else:
-        given = real(threshold, "threshold") + 0.0  # -0 reported as 0
-        if given < 0:
-            raise ValueError("threshold must be at least 0")
-        lam = _ldexp_or_inf(given, -s)
-    shrunk = [c[0]]
-    for d in c[1:]:
-        y = np.zeros(d.size)
-        keep = np.abs(d) > lam
-        y[keep] = d[keep] - lam * np.sign(d[keep]) if mode == "soft" else d[keep]
-        shrunk.append(y)
-    out = np.ldexp((iswt if stationary else idwt_multilevel)(shrunk, wavelet), s)
-    return WaveletDenoise(
-        out, _ldexp_or_inf(lam, s) if given is None else given, _ldexp_or_inf(noise, s)
+        return noise * math.sqrt(2 * math.log(n)), noise
+    given = real(threshold, "threshold") + 0.0  # -0 reported as 0
+    if given < 0:
+        raise ValueError("threshold must be at least 0")
+    return _ldexp_or_inf(given, -s), noise
+
+
+def _denoise_report(
+    lam: float, noise: float, threshold: float | None, s: int
+) -> tuple[float, float]:
+    # the threshold as given, else scaled back; the noise scaled back
+    lam = _ldexp_or_inf(lam, s) if threshold is None else real(threshold, "threshold") + 0.0
+    return lam, _ldexp_or_inf(noise, s)
+
+
+def _shrink(d: NDArray[np.float64], lam: float, mode: str) -> NDArray[np.float64]:
+    # soft: toward 0 by lam; hard: kept or 0
+    y = np.zeros(d.shape)
+    keep = np.abs(d) > lam
+    y[keep] = d[keep] - lam * np.sign(d[keep]) if mode == "soft" else d[keep]
+    return y
+
+
+@dataclass(frozen=True)
+class WaveletDenoise2:
+    """Denoised two-dimensional samples, the threshold used and the noise level estimated from
+    the finest diagonal detail (conventions: Two-dimensional wavelet denoising; ADR 0763)."""
+
+    samples: NDArray[np.float64]
+    threshold: float
+    noise: float
+
+
+def wavelet_denoise2(
+    samples: ArrayLike,
+    wavelet: str,
+    levels: int,
+    *,
+    threshold: float | None = None,
+    mode: str = "soft",
+    stationary: bool = False,
+) -> WaveletDenoise2:
+    """Two-dimensional wavelet shrinkage: ``dwt2_multilevel``, every horizontal, vertical and
+    diagonal detail coefficient shrunk by the threshold, the approximation kept, then
+    ``idwt2_multilevel``; with ``stationary``, ``swt2`` and ``iswt2``. The noise is
+    ``1.4826 median(|d_1|)`` over the finest diagonal detail; the threshold, unless given,
+    ``noise sqrt(2 ln N)``, ``N`` the number of samples; scaled as ``wavelet_denoise``
+    (conventions: Two-dimensional wavelet denoising; ADR 0763)."""
+    x = _matrix_coefficients(samples, "samples")
+    s = _denoise_exponent(x)
+    # the 2-D transforms are orthonormal too: every coefficient is at most sqrt(N) times the top
+    c = (swt2 if stationary else dwt2_multilevel)(np.ldexp(x, -s), wavelet, levels)
+    lam, noise = _denoise_threshold(c.diagonal[-1], x.size, threshold, mode, s)
+    hs, vs, ds = (
+        [_shrink(d, lam, mode) for d in m] for m in (c.horizontal, c.vertical, c.diagonal)
     )
-
-
-_DENOISE_TOP = 960  # wavelet_denoise's scaled top exponent (ADR 0747)
+    out = (iswt2 if stationary else idwt2_multilevel)(c.approximation, hs, vs, ds, wavelet)
+    return WaveletDenoise2(np.ldexp(out, s), *_denoise_report(lam, noise, threshold, s))
 
 
 def _ldexp_or_inf(v: float, e: int) -> float:

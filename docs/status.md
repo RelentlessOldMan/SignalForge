@@ -16,8 +16,9 @@ Updated with every chunk of work. Dates are absolute.
    - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
      periodic, one level (ADR 0736), multilevel (ADR 0741), stationary (ADR 0757), packet
      (ADR 0759) and in two dimensions, one level, multilevel and stationary (ADRs 0760 to 0762), and
-     wavelet denoising decimated or stationary (ADR 0758). A best-basis search is not: it
-     needs a cost function, a choice with no single answer. Symlets and Coiflets are not.
+     wavelet denoising decimated or stationary (ADR 0758), in two dimensions too (ADR 0763). A
+     best-basis search is not: it needs a cost function, a choice with no single answer.
+     Symlets and Coiflets are not.
      Symlets pick other zeros of the same factorization, but the published tables follow no
      stated rule: sym4 is one of two time-reversed choices that tie in phase nonlinearity, and
      sym8 is not the choice with the least nonlinearity (0.76 rad against 0.56), so a rule
@@ -6234,6 +6235,17 @@ Updated with every chunk of work. Dates are absolute.
   code; mutants 24 of 24.
   Python 16966 passed, 2 skipped; .NET 13503 passed; conformance 9648/9648 in both. Version
   2026.12.8.17.
+- **Two-dimensional wavelet denoising (ADR 0763).** `wavelet_denoise2` (C#
+  `Dsp.WaveletDenoise2`): `dwt2_multilevel` or, with `stationary`, `swt2`, every horizontal,
+  vertical and diagonal detail shrunk soft or hard, the approximation kept, then the inverse;
+  the noise from the finest diagonal detail alone, the universal threshold with `N = R·C`,
+  scaled as `wavelet_denoise`, whose shared steps are now one helper in each language. 35
+  vectors against an exact `decimal` 2-D transform; tests in both languages for the transform
+  shrunk and inverted, cycle spinning over all `4^L` shifts, exact shift invariance, exact
+  power-of-2 scaling and the largest double. 66 Python tests fail on the old code; mutants 16
+  of 16.
+  Python 17032 passed, 2 skipped; .NET 13562 passed; conformance 9683/9683 in both. Version
+  2026.12.8.18.
 
 ## Not built
 

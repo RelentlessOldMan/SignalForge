@@ -1,4 +1,5 @@
-"""Wavelet denoising by the universal threshold (ADR 0744), decimated or stationary (ADR 0758)."""
+"""Wavelet denoising by the universal threshold (ADR 0744), decimated or stationary (ADR 0758),
+in one and two dimensions (ADR 0763)."""
 
 from __future__ import annotations
 
@@ -319,3 +320,142 @@ def test_stationary_follows_the_swt_rules() -> None:
         sf.wavelet_denoise(NOISY, "haar", 2, mode="garrote", stationary=True)
     with pytest.raises(ValueError):
         sf.wavelet_denoise(NOISY, "db11", 2, stationary=True)
+
+
+# Two-dimensional denoising (ADR 0763)
+
+ROWS, COLS = np.mgrid[0:32, 0:32]
+DISK = np.where((ROWS - 13) ** 2 + (COLS - 18) ** 2 < 60, 2.0, 0.0)
+NOISY2 = DISK + 0.1 * np.random.default_rng(763).standard_normal((32, 32))
+
+
+@pytest.mark.parametrize("stationary", [False, True])
+@pytest.mark.parametrize(("wavelet", "mode"), [("haar", "soft"), ("db2", "hard"), ("db5", "soft")])
+def test_2d_is_the_transform_shrunk_and_inverted(wavelet: str, mode: str, stationary: bool) -> None:
+    r = sf.wavelet_denoise2(NOISY2, wavelet, 3, mode=mode, stationary=stationary)
+    c = (sf.swt2 if stationary else sf.dwt2_multilevel)(NOISY2, wavelet, 3)
+    assert r.noise == KAPPA * float(np.median(np.abs(c.diagonal[-1])))
+    assert r.threshold == r.noise * math.sqrt(2 * math.log(32 * 32))
+    hs, vs, ds = (
+        [shrink(d, r.threshold, mode) for d in m] for m in (c.horizontal, c.vertical, c.diagonal)
+    )
+    inverse = sf.iswt2 if stationary else sf.idwt2_multilevel
+    want = inverse(c.approximation, hs, vs, ds, wavelet)
+    np.testing.assert_allclose(r.samples, want, rtol=0, atol=1e-15)
+
+
+def test_2d_noise_is_taken_from_the_diagonal_only() -> None:
+    # stripes along the rows put large values in one detail orientation and none in the diagonal
+    x = np.tile(np.where(np.arange(16) % 2, 1.0, -1.0), (16, 1)) + 0.01 * np.eye(16)
+    c = sf.dwt2_multilevel(x, "haar", 1)
+    r = sf.wavelet_denoise2(x, "haar", 1)
+    assert r.noise == KAPPA * float(np.median(np.abs(c.diagonal[0])))
+    assert r.noise < 0.1 < float(np.median(np.abs(c.vertical[0])))
+
+
+def test_2d_removes_most_of_the_noise() -> None:
+    rng = np.random.default_rng(7630)
+    clean = np.sin(ROWS / 5) + np.cos(COLS / 4)
+    for _ in range(5):
+        x = clean + 0.3 * rng.standard_normal((32, 32))
+        before = np.sqrt(np.mean((x - clean) ** 2))
+        for stationary in (False, True):
+            r = sf.wavelet_denoise2(x, "db4", 3, stationary=stationary)
+            assert np.sqrt(np.mean((r.samples - clean) ** 2)) < 0.8 * before
+            assert 0.2 < r.noise < 0.4  # the noise was 0.3
+
+
+@pytest.mark.parametrize("stationary", [False, True])
+def test_2d_zero_and_huge_thresholds(stationary: bool) -> None:
+    r = sf.wavelet_denoise2(NOISY2, "db3", 2, threshold=0.0, stationary=stationary)
+    np.testing.assert_allclose(r.samples, NOISY2, rtol=0, atol=1e-14)
+    assert r.threshold == 0.0
+    r = sf.wavelet_denoise2(NOISY2, "haar", 2, threshold=1e6, stationary=stationary)
+    c = (sf.swt2 if stationary else sf.dwt2_multilevel)(NOISY2, "haar", 2)
+    zero = [np.zeros_like(d) for d in c.horizontal]
+    inverse = sf.iswt2 if stationary else sf.idwt2_multilevel
+    want = inverse(c.approximation, zero, zero, zero, "haar")
+    np.testing.assert_allclose(r.samples, want, rtol=0, atol=1e-15)
+    assert r.threshold == 1e6
+    if not stationary:  # each 4 by 4 block its mean
+        means = NOISY2.reshape(8, 4, 8, 4).mean(axis=(1, 3))
+        np.testing.assert_allclose(r.samples, np.kron(means, np.ones((4, 4))), atol=1e-14)
+
+
+@pytest.mark.parametrize(("wavelet", "levels"), [("haar", 2), ("db2", 2), ("db4", 3)])
+def test_2d_stationary_is_cycle_spinning(wavelet: str, levels: int) -> None:
+    # the average over all 4^levels shifts of rows and columns of the decimated denoiser
+    k = 1 << levels
+    x = NOISY2[:16, :16]
+    want = np.zeros((16, 16))
+    for i in range(k):
+        for j in range(k):
+            r = sf.wavelet_denoise2(np.roll(x, (i, j), (0, 1)), wavelet, levels, threshold=0.2)
+            want += np.roll(r.samples, (-i, -j), (0, 1)) / (k * k)
+    got = sf.wavelet_denoise2(x, wavelet, levels, threshold=0.2, stationary=True)
+    np.testing.assert_allclose(got.samples, want, rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2", "db7"])
+def test_2d_stationary_is_shift_invariant(wavelet: str) -> None:
+    r = sf.wavelet_denoise2(NOISY2, wavelet, 2, stationary=True)
+    s = sf.wavelet_denoise2(np.roll(NOISY2, (3, 5), (0, 1)), wavelet, 2, stationary=True)
+    np.testing.assert_array_equal(s.samples, np.roll(r.samples, (3, 5), (0, 1)))
+    assert s.noise == r.noise and s.threshold == r.threshold
+    d = sf.wavelet_denoise2(NOISY2, wavelet, 2).samples
+    e = sf.wavelet_denoise2(np.roll(NOISY2, (3, 5), (0, 1)), wavelet, 2).samples
+    assert np.max(np.abs(e - np.roll(d, (3, 5), (0, 1)))) > 1e-3
+
+
+@pytest.mark.parametrize("stationary", [False, True])
+@pytest.mark.parametrize("k", [-1074, -600, 0, 600, 1000])
+def test_2d_a_power_of_two_scales_exactly(k: int, stationary: bool) -> None:
+    x = NOISY2[:8, :8] if k > -1074 else np.round(np.abs(NOISY2[:8, :8]) * 8)
+    r = sf.wavelet_denoise2(x, "db2", 2, stationary=stationary)
+    s = sf.wavelet_denoise2(np.ldexp(x, k), "db2", 2, stationary=stationary)
+    np.testing.assert_array_equal(s.samples, np.ldexp(r.samples, k))
+    assert s.noise == math.ldexp(r.noise, k) and s.threshold == math.ldexp(r.threshold, k)
+
+
+@pytest.mark.parametrize("stationary", [False, True])
+def test_2d_near_the_largest_double(stationary: bool) -> None:
+    big = 1.7976931348623157e308
+    for v in (0.9 * big, -0.9 * big):
+        r = sf.wavelet_denoise2(np.full((16, 16), v), "haar", 4, stationary=stationary)
+        np.testing.assert_allclose(r.samples, v, rtol=3e-15, atol=0)
+        assert r.noise == 0.0 and r.threshold == 0.0
+    checker = 0.6 * big * np.array([[1.0, -1.0], [-1.0, 1.0]])
+    r = sf.wavelet_denoise2(np.tile(checker, (2, 2)), "haar", 1, stationary=stationary)
+    assert r.noise == math.inf and r.threshold == math.inf
+    np.testing.assert_array_equal(r.samples, 0.0)
+
+
+def test_2d_a_negative_zero_threshold_is_reported_as_zero() -> None:
+    r = sf.wavelet_denoise2(NOISY2, "haar", 1, threshold=-0.0)
+    assert math.copysign(1.0, r.threshold) == 1.0
+
+
+@pytest.mark.parametrize("stationary", [False, True])
+def test_2d_rejects_bad_arguments(stationary: bool) -> None:
+    def call(x: object = NOISY2, levels: int = 2, **kw: object) -> object:
+        return sf.wavelet_denoise2(x, "haar", levels, stationary=stationary, **kw)  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError, match="mode"):
+        call(mode="garrote")
+    with pytest.raises(ValueError, match="mode"):
+        call(mode=1)
+    for bad in (-0.1, math.inf, math.nan, "0.1", True):
+        with pytest.raises(ValueError):
+            call(threshold=bad)
+    with pytest.raises(ValueError, match="divisible"):
+        call(NOISY2[:4, :6])
+    with pytest.raises(ValueError, match="divisible"):
+        call(NOISY2[:6, :8])
+    for bad_levels in (0, -1, 1.0):
+        with pytest.raises(ValueError):
+            call(levels=bad_levels)  # type: ignore[arg-type]
+    for x in ([], NOISY2[0], [[1.0, 2.0], [3.0]], [[1.0, math.nan], [3.0, 4.0]], NOISY2[None]):
+        with pytest.raises(ValueError):
+            call(x, levels=1)
+    with pytest.raises(ValueError):
+        sf.wavelet_denoise2(NOISY2, "db11", 1, stationary=stationary)

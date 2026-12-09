@@ -692,6 +692,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "iswt2": dsp.iswt2,
     "iwpt": dsp.iwpt,
     "wavelet_denoise": dsp.wavelet_denoise,
+    "wavelet_denoise2": dsp.wavelet_denoise2,
     "chebyshev1_lowpass": dsp.chebyshev1_lowpass,
     "chebyshev1_highpass": dsp.chebyshev1_highpass,
     "chebyshev2_lowpass": dsp.chebyshev2_lowpass,

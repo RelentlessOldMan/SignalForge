@@ -96,6 +96,14 @@ public enum PacketOrder
 /// <param name="Noise">The noise level, <c>κ·median(|d_1|)</c>; infinite where past the doubles.</param>
 public sealed record WaveletDenoise(double[] Samples, double Threshold, double Noise);
 
+/// <summary>Denoised two-dimensional samples, the threshold used and the noise level estimated from the finest
+/// diagonal detail (conventions: Two-dimensional wavelet denoising; ADR 0763).</summary>
+/// <param name="Samples">The denoised samples.</param>
+/// <param name="Threshold">The threshold the details were shrunk by; infinite where past the doubles.</param>
+/// <param name="Noise">The noise level, <c>κ·median(|d_1|)</c> over the finest diagonal detail; infinite where past
+/// the doubles.</param>
+public sealed record WaveletDenoise2(double[][] Samples, double Threshold, double Noise);
+
 public static partial class Dsp
 {
     /// <summary>One level of the orthonormal discrete wavelet transform, extended periodically:
@@ -936,50 +944,106 @@ public static partial class Dsp
         // on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient, at most √N times
         // it, nor the median or threshold, leaves the doubles, and a sample 2^1982 below the top is still normal;
         // scaled back once (ADRs 0745 and 0747)
-        double top = 0;
-        foreach (double v in samples)
-            top = Math.Max(top, Math.Abs(v));
-        int s = top > 0 ? Math.ILogB(top) - DenoiseTop : 0;
+        int s = DenoiseExponent(samples);
         // every Swt coefficient is a Dwt coefficient of a shifted input, so the bound holds (ADR 0758)
         double[] scaled = ScaleAll(samples.ToArray(), -s);
         double[][] c = stationary ? Swt(scaled, wavelet, levels) : DwtMultilevel(scaled, wavelet, levels);
+        (double lam, double noise) = DenoiseThreshold([c[^1]], samples.Length, threshold, mode, s);
+        for (int i = 1; i < c.Length; i++)
+            Shrink(c[i], lam, mode);
+        double[] y = stationary ? Iswt(c, wavelet) : IdwtMultilevel(c, wavelet);
+        return new WaveletDenoise(ScaleAll(y, s), threshold is null ? Math.ScaleB(lam, s) : threshold.Value + 0.0,
+            Math.ScaleB(noise, s));
+    }
+
+    /// <summary>Two-dimensional wavelet shrinkage: <see cref="Dwt2Multilevel(IReadOnlyList{double[]}, Wavelet, int)"/>,
+    /// every horizontal, vertical and diagonal detail coefficient shrunk by the threshold, the approximation kept,
+    /// then <see cref="Idwt2Multilevel"/>; with <paramref name="stationary"/>, <see cref="Swt2(IReadOnlyList{double[]}, Wavelet, int)"/>
+    /// and <see cref="Iswt2"/>. The noise is <c>κ·median(|d_1|)</c> over the finest diagonal detail; the threshold,
+    /// unless given, <c>noise·√(2 ln N)</c>, <c>N</c> the number of samples; scaled as <see cref="WaveletDenoise"/>
+    /// (conventions: Two-dimensional wavelet denoising; ADR 0763).</summary>
+    /// <param name="samples">A rectangular array of real, finite rows, not empty, its numbers of rows and of columns
+    /// divisible by <c>2^levels</c>.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <param name="levels">The number of levels, at least 1.</param>
+    /// <param name="threshold">The threshold, finite and at least 0; null for the universal threshold.</param>
+    /// <param name="mode">Soft or hard shrinkage.</param>
+    /// <param name="stationary">Whether to shrink the stationary wavelet transform rather than the decimated one.</param>
+    /// <returns>The denoised samples, the threshold and the noise level.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static WaveletDenoise2 WaveletDenoise2(IReadOnlyList<double[]> samples, Wavelet wavelet, int levels,
+        double? threshold = null, ThresholdMode mode = ThresholdMode.Soft, bool stationary = false)
+    {
+        _ = WaveletFilters(wavelet);
+        double[][] x = Matrix(samples, nameof(samples));
+        int s = DenoiseExponent([.. x.SelectMany(row => row)]);
+        // the 2-D transforms are orthonormal too: every coefficient is at most √N times the top
+        double[][] scaled = ScaleRows(x, -s);
+        double[][] a;
+        double[][][] hs, vs, ds;
+        if (stationary)
+        {
+            Swt2 w = Swt2(scaled, wavelet, levels);
+            (a, hs, vs, ds) = (w.Approximation, w.Horizontal, w.Vertical, w.Diagonal);
+        }
+        else
+        {
+            Dwt2Multilevel w = Dwt2Multilevel(scaled, wavelet, levels);
+            (a, hs, vs, ds) = (w.Approximation, w.Horizontal, w.Vertical, w.Diagonal);
+        }
+        (double lam, double noise) = DenoiseThreshold(ds[^1], (long)x.Length * x[0].Length, threshold, mode, s);
+        foreach (double[][] m in hs.Concat(vs).Concat(ds))
+        {
+            foreach (double[] row in m)
+                Shrink(row, lam, mode);
+        }
+        double[][] y = stationary ? Iswt2(a, hs, vs, ds, wavelet) : Idwt2Multilevel(a, hs, vs, ds, wavelet);
+        return new WaveletDenoise2(ScaleRows(y, s), threshold is null ? Math.ScaleB(lam, s) : threshold.Value + 0.0,
+            Math.ScaleB(noise, s));
+    }
+
+    private const int DenoiseTop = 960; // WaveletDenoise's scaled top exponent (ADR 0747)
+
+    private static int DenoiseExponent(ReadOnlySpan<double> samples)
+    {
+        // the power of 2 that puts the largest magnitude in [2^960, 2^961) (ADRs 0745 and 0747)
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        return top > 0 ? Math.ILogB(top) - DenoiseTop : 0;
+    }
+
+    private static (double Lam, double Noise) DenoiseThreshold(double[][] finest, long n, double? threshold,
+        ThresholdMode mode, int s)
+    {
+        // the scaled threshold and noise: the noise κ·median(|finest|), the threshold given (scaled by 2^−s) or
+        // noise·√(2 ln n); the mode checked first
         if (mode is not (ThresholdMode.Soft or ThresholdMode.Hard))
             throw new ArgumentException("mode must be Soft or Hard", nameof(mode));
-        double[] m = new double[c[^1].Length];
-        for (int i = 0; i < m.Length; i++)
-            m[i] = Math.Abs(c[^1][i]);
+        double[] m = [.. finest.SelectMany(row => row).Select(Math.Abs)];
         Array.Sort(m);
         int k = m.Length;
         double med = k % 2 == 1 ? m[k / 2] : (m[(k / 2) - 1] + m[k / 2]) / 2;
         double noise = MadScale * med;
-        double lam;
-        double? given = null;
         if (threshold is null)
-        {
-            lam = noise * Math.Sqrt(2 * Math.Log(samples.Length));
-        }
-        else
-        {
-            given = threshold.Value + 0.0; // −0 reported as 0
-            if (!double.IsFinite(given.Value))
-                throw new ArgumentException("threshold must be a finite number", nameof(threshold));
-            if (given < 0)
-                throw new ArgumentException("threshold must be at least 0", nameof(threshold));
-            lam = Math.ScaleB(given.Value, -s);
-        }
-        for (int i = 1; i < c.Length; i++)
-        {
-            for (int j = 0; j < c[i].Length; j++)
-            {
-                double v = c[i][j];
-                c[i][j] = Math.Abs(v) <= lam ? 0 : mode == ThresholdMode.Soft ? v - (lam * Math.Sign(v)) : v;
-            }
-        }
-        double[] y = stationary ? Iswt(c, wavelet) : IdwtMultilevel(c, wavelet);
-        return new WaveletDenoise(ScaleAll(y, s), given ?? Math.ScaleB(lam, s), Math.ScaleB(noise, s));
+            return (noise * Math.Sqrt(2 * Math.Log(n)), noise);
+        double given = threshold.Value + 0.0; // −0 reported as 0
+        if (!double.IsFinite(given))
+            throw new ArgumentException("threshold must be a finite number", nameof(threshold));
+        if (given < 0)
+            throw new ArgumentException("threshold must be at least 0", nameof(threshold));
+        return (Math.ScaleB(given, -s), noise);
     }
 
-    private const int DenoiseTop = 960; // WaveletDenoise's scaled top exponent (ADR 0747)
+    private static void Shrink(double[] d, double lam, ThresholdMode mode)
+    {
+        // soft: toward 0 by λ; hard: kept or 0
+        for (int j = 0; j < d.Length; j++)
+        {
+            double v = d[j];
+            d[j] = Math.Abs(v) <= lam ? 0 : mode == ThresholdMode.Soft ? v - (lam * Math.Sign(v)) : v;
+        }
+    }
 
     private static void PastTheDoubles(double[] values)
     {
