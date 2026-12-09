@@ -466,3 +466,34 @@ def ssb_demodulate(samples: ArrayLike, phase: float = 0.0) -> NDArray[np.float64
         out: NDArray[np.float64] = y.real * math.cos(phi) + y.imag * math.sin(phi)
     _finite_result(out, "the demodulated message")
     return out
+
+
+def am_depth(samples: ArrayLike) -> float:
+    """AM depth, the envelope's ``(max - min)/(max + min)`` (conventions: Analog modulation;
+    ADR 0767)."""
+    y = _received(samples)
+    if y.size == 0:
+        raise ValueError("samples must not be empty")
+    top = float(max(np.max(np.abs(y.real)), np.max(np.abs(y.imag))))
+    if top == 0:
+        raise ValueError("samples must not all be zero")
+    s = math.frexp(top)[1]  # the largest part in [1/2, 1): no envelope overflows
+    e = np.hypot(np.ldexp(y.real, -s), np.ldexp(y.imag, -s))
+    rho = float(np.min(e)) / float(np.max(e))
+    return (1.0 - rho) / (1.0 + rho)
+
+
+def fm_deviation(samples: ArrayLike, sample_rate: float) -> float:
+    """Peak FM deviation, half the spread of the discriminator's frequencies (conventions:
+    Analog modulation; ADR 0767)."""
+    fs = _scale(sample_rate, "sample_rate")
+    y = _received(samples)
+    if y.size < 2:
+        raise ValueError("samples must hold at least 2 values")
+    if np.any(y == 0):
+        raise ValueError("samples must be nonzero")
+    i, q = _unit_scaled(y)
+    re = i[1:] * i[:-1] + q[1:] * q[:-1]
+    im = q[1:] * i[:-1] - i[1:] * q[:-1]
+    c = np.arctan2(im + 0.0, re) / (2.0 * np.pi)
+    return fs * ((float(np.max(c)) - float(np.min(c))) / 2.0)

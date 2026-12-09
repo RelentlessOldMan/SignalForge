@@ -3238,6 +3238,17 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     `I·cos φ + Q·sin φ` (`Re(y·e^{−jφ})`), `φ` the carrier phase in radians, finite. So
     `ssb_demodulate` of `ssb_modulate` returns the message, and of the samples rotated by `φ`
     when given that `φ`. **(implemented)**
+- **Modulation measurements** ([ADR 0767](adr/0767-am-depth-fm-deviation.md)):
+  - `am_depth(samples)`: the envelope's `(E_max − E_min)/(E_max + E_min)`, `E = |y|`, computed
+    as `(1 − ρ)/(1 + ρ)` with `ρ = E_min/E_max`, on the samples scaled by the power of 2 that puts
+    their largest real or imaginary part in [1/2, 1), so no envelope overflows. 0 for a constant
+    envelope, 1 where the envelope reaches 0. Samples real or complex, finite, at least one, not
+    all zero.
+  - `fm_deviation(samples, sample_rate)`: the peak deviation `fs·(c_max − c_min)/2`, where
+    `c[n]` for `n ≥ 1` is the discriminator's angle from `y[n−1]` to `y[n]` in cycles, as in
+    `fm_demodulate` (each sample scaled by a power of 2, `atan2(im + 0, re)/(2π)`, in
+    `(−1/2, 1/2]`). Half the spread, so a carrier offset does not change it. At least 2
+    samples, every one finite and nonzero; finite `sample_rate > 0`. **(implemented)**
 
 ## Pulse shaping
 

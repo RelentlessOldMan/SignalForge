@@ -610,6 +610,59 @@ public static class Modulation
         return x;
     }
 
+    /// <summary>AM depth, the envelope's <c>(max − min)/(max + min)</c>, as <c>(1 − ρ)/(1 + ρ)</c> with
+    /// <c>ρ = min/max</c> (conventions: Analog modulation; ADR 0767).</summary>
+    /// <param name="samples">The samples, finite, at least one, not all zero.</param>
+    /// <returns>The depth, 0 for a constant envelope and 1 where it reaches 0.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double AmDepth(ReadOnlySpan<Complex> samples)
+    {
+        if (samples.IsEmpty)
+            throw new ArgumentException("samples must not be empty", nameof(samples));
+        CheckFinite(samples, nameof(samples));
+        double top = 0.0;
+        foreach (Complex z in samples)
+            top = Math.Max(top, Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary)));
+        if (top == 0)
+            throw new ArgumentException("samples must not all be zero", nameof(samples));
+        int s = Math.ILogB(top) + 1; // the largest part in [1/2, 1): no envelope overflows
+        (double lo, double hi) = (double.PositiveInfinity, 0.0);
+        foreach (Complex z in samples)
+        {
+            double e = double.Hypot(Math.ScaleB(z.Real, -s), Math.ScaleB(z.Imaginary, -s));
+            (lo, hi) = (Math.Min(lo, e), Math.Max(hi, e));
+        }
+        double rho = lo / hi;
+        return (1.0 - rho) / (1.0 + rho);
+    }
+
+    /// <summary>Peak FM deviation, <c>fs·(c_max − c_min)/2</c>, <c>c</c> the discriminator's angle between
+    /// neighbouring samples in cycles (conventions: Analog modulation; ADR 0767).</summary>
+    /// <param name="samples">The samples, finite and nonzero, at least 2.</param>
+    /// <param name="sampleRate">The sample rate, positive and finite.</param>
+    /// <returns>The peak deviation, in the units of <paramref name="sampleRate"/>.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double FmDeviation(ReadOnlySpan<Complex> samples, double sampleRate)
+    {
+        double fs = PositiveScale(sampleRate, nameof(sampleRate));
+        if (samples.Length < 2)
+            throw new ArgumentException("samples must hold at least 2 values", nameof(samples));
+        CheckFinite(samples, nameof(samples));
+        foreach (Complex z in samples)
+            if (z == Complex.Zero)
+                throw new ArgumentException("samples must be nonzero", nameof(samples));
+        (double lo, double hi) = (double.PositiveInfinity, double.NegativeInfinity);
+        (double pi, double pq) = UnitScaled(samples[0]);
+        for (int n = 1; n < samples.Length; n++)
+        {
+            (double i, double q) = UnitScaled(samples[n]);
+            double c = Math.Atan2(((q * pi) - (i * pq)) + 0.0, (i * pi) + (q * pq)) / (2.0 * Math.PI);
+            (lo, hi) = (Math.Min(lo, c), Math.Max(hi, c));
+            (pi, pq) = (i, q);
+        }
+        return fs * ((hi - lo) / 2.0);
+    }
+
     private static double PositiveScale(double v, string paramName) =>
         double.IsFinite(v) && v > 0 ? v : throw new ArgumentException($"{paramName} must be positive and finite", paramName);
 

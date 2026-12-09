@@ -2,7 +2,8 @@
 
 Analog modulation at complex baseband: AM with carrier, FM and PM, each with its demodulator
 (conventions: Analog modulation; ADR 0764), and single-sideband AM, its analytic signal by a
-60-digit decimal DFT with Marple's weights (ADR 0765). The expected values come from the definitions:
+60-digit decimal DFT with Marple's weights (ADR 0765); AM depth from exact squares and decimal
+square roots, FM deviation from exact products and decimal angles (ADR 0767). The expected values come from the definitions:
 1 + mu*x and the FM phase in exact rational arithmetic (fractions), rounded once; the FM
 remainder's cosine and sine, envelopes and angles in 60-digit decimal arithmetic, with pi to 60
 digits written out below. The fs/4 FM tone and the PM quarter turns are checked by hand against
@@ -466,11 +467,106 @@ err("past_the_doubles", "ssb_demodulate",
     {"samples": {"re": [BIG], "im": [BIG]}, "phase": math.pi / 4})
 
 
+# AM depth and FM deviation (ADR 0767): envelopes from exact squares, angles from exact products
+
+def env(z):
+    with localcontext() as ctx:
+        ctx.prec = 70
+        a, b = Fraction(z[0]), Fraction(z[1])
+        return dec(a * a + b * b).sqrt()
+
+
+def depth(zs):
+    es = [env(z) for z in zs]
+    with localcontext() as ctx:
+        ctx.prec = 70
+        return float((max(es) - min(es)) / (max(es) + min(es)))
+
+
+def deviation(zs, fs):
+    cs = []
+    with localcontext() as ctx:
+        ctx.prec = 70
+        for (a0, b0), (a1, b1) in zip(zs, zs[1:]):
+            pi, pq, i, q = Fraction(a0), Fraction(b0), Fraction(a1), Fraction(b1)
+            cs.append(angle(q * pi - i * pq, i * pi + q * pq) / (2 * PI))
+        return float(dec(Fraction(fs)) * (max(cs) - min(cs)) / 2)
+
+
+def depth_add(cid, zs, why):
+    add(cid, "am_depth", {"samples": enc_c(zs)}, depth(zs), why)
+
+
+assert depth([(1.5, 0.0), (1.0, 0.0), (0.5, 0.0), (1.0, 0.0)]) == 0.5
+depth_add("am_tone", [(1.5, 0.0), (1.0, 0.0), (0.5, 0.0), (1.0, 0.0)],
+          "envelope 1.5 to 0.5: (1.5 - 0.5)/(1.5 + 0.5) = 1/2 by hand")
+add("real_samples", "am_depth", {"samples": [-2.0, -1.0, -1.5]}, 1 / 3,
+    "real samples, envelope 2 to 1: 1/3 by hand")
+depth_add("rotated", [(0.9, 1.2), (0.3, -0.4), (-0.6, 0.8), (0.0, -1.0)],
+          "complex samples, envelopes near 1.5, 0.5, 1, 1: near 1/2; exact squares, 60-digit "
+          "decimal square roots")
+add("constant", "am_depth", {"samples": enc_c([(1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)])}, 0.0,
+    "a constant envelope: 0")
+add("reaches_zero", "am_depth", {"samples": [2.0, 0.0, -1.0]}, 1.0,
+    "the envelope reaches 0: 1")
+add("one_sample", "am_depth", {"samples": [3.0]}, 0.0, "one sample: max = min, 0")
+depth_add("huge", [(BIG, BIG), (BIG / 2, 0.0)],
+          "envelopes sqrt(2) BIG and BIG/2: the first is past the doubles unless scaled; "
+          "(sqrt 2 - 1/2)/(sqrt 2 + 1/2) in decimal")
+add("subnormal", "am_depth", {"samples": [3 * 5e-324, 5e-324, 2 * 5e-324]}, 0.5,
+    "subnormal samples 3, 1 and 2 times 2^-1074: (3 - 1)/(3 + 1) = 1/2 exactly by hand")
+err("empty", "am_depth", "no samples, no envelope", {"samples": []})
+err("all_zero", "am_depth", "an all-zero envelope gives 0/0", {"samples": [0.0, 0.0]})
+err("nan_sample", "am_depth", "samples must be finite", {"samples": [1.0, "nan"]})
+err("inf_sample", "am_depth", "samples must be finite", {"samples": {"re": [1.0], "im": ["inf"]}})
+
+QT = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 0.0)]
+assert deviation(QT, 1000.0) == 0.0
+add("steady_tone", "fm_deviation", {"samples": enc_c(QT), "sample_rate": 1000.0}, 0.0,
+    "a steady tone at fs/4: every angle a quarter turn, no spread, 0 by hand")
+add("half_turn", "fm_deviation",
+    {"samples": enc_c([(1.0, 0.0), (-1.0, 0.0), (-1.0, -0.0)]), "sample_rate": 8.0}, 2.0,
+    "a half turn (+1/2 cycle, -0 counted as +0) then none: 8 (1/2 - 0)/2 = 2 by hand")
+dv = deviation(PH, 48000.0)
+add("general", "fm_deviation", {"samples": enc_c(PH), "sample_rate": 48000.0}, dv,
+    "angles between neighbours of 6 unit samples, exact products, 60-digit decimal atan2")
+SC = [(math.ldexp(a, 600), math.ldexp(b, 600)) for a, b in PH[:3]] + [
+    (math.ldexp(a, -600), math.ldexp(b, -600)) for a, b in PH[3:]]
+add("amplitude_free", "fm_deviation", {"samples": enc_c(SC), "sample_rate": 48000.0},
+    deviation(SC, 48000.0), "the same samples scaled by 2^600 and 2^-600: the angles only; "
+    "decimal")
+add("two_samples", "fm_deviation", {"samples": enc_c(PH[:2]), "sample_rate": 1.0}, 0.0,
+    "one angle, no spread: 0")
+add("huge_rate", "fm_deviation",
+    {"samples": enc_c([(1.0, 0.0), (-1.0, 0.0), (-1.0, 0.0)]), "sample_rate": BIG}, BIG / 4,
+    "the largest sample rate, spread 1/2 cycle: BIG/4 exactly")
+NZ = [(1.0, -0.0), (-1.0, -0.0), (1.0, 0.0)]
+assert deviation(NZ, 2.0) == 0.0
+add("signed_zero", "fm_deviation", {"samples": enc_c(NZ), "sample_rate": 2.0}, 0.0,
+    "from (1, -0) to (-1, -0) the product's imaginary part is -0, counted as +0: both angles "
+    "+1/2 cycle, no spread, 0 (with -0 kept, -1/2 and +1/2 would give fs/2)")
+D = 5e-324
+SUB = [(3 * D, D), (0.6, 0.8), (-0.28, 0.96)]
+add("subnormal_first", "fm_deviation", {"samples": enc_c(SUB), "sample_rate": 1000.0},
+    deviation(SUB, 1000.0), "a subnormal first sample: unscaled, its products with (0.6, 0.8) "
+    "would round to whole multiples of 2^-1074; decimal")
+err("one_sample", "fm_deviation", "one sample has no angle", {"samples": [1.0], "sample_rate": 1.0})
+err("zero_sample", "fm_deviation", "a zero sample has no angle",
+    {"samples": [1.0, 0.0, 1.0], "sample_rate": 1.0})
+err("zero_rate", "fm_deviation", "sample_rate must be positive",
+    {"samples": [1.0, 1.0], "sample_rate": 0.0})
+err("nan_rate", "fm_deviation", "sample_rate must be finite",
+    {"samples": [1.0, 1.0], "sample_rate": "nan"})
+err("inf_sample", "fm_deviation", "samples must be finite",
+    {"samples": {"re": [1.0, "inf"], "im": [0.0, 0.0]}, "sample_rate": 1.0})
+
+
 doc = {
     "schema": 1,
     "suite": "analog_modulation",
-    "description": "AM with carrier, FM, PM and single-sideband AM at complex baseband and "
-                   "their demodulators (conventions: Analog modulation; ADRs 0764 and 0765).",
+    "description": "AM with carrier, FM, PM and single-sideband AM at complex baseband, their "
+                   "demodulators, AM depth and FM deviation (conventions: Analog modulation; ADRs "
+                   "0764, 0765 and 0767).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "analog_modulation.json"

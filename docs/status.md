@@ -6272,6 +6272,14 @@ Updated with every chunk of work. Dates are absolute.
   Python tests fail on the old code; mutants 8 of 8.
   Python 17160 passed, 2 skipped; .NET 13674 passed; conformance 9760/9760 in both. Version
   2026.12.8.21.
+- **AM depth and FM deviation, am_depth and fm_deviation (ADR 0767).** The envelope's
+  `(E_max − E_min)/(E_max + E_min)` on power-of-2-scaled samples, so no envelope overflows;
+  half the spread of the discriminator's angles times `fs`, so a carrier offset leaves it
+  alone. 25 vectors from exact squares, products and decimal roots and angles; the modulators'
+  index and deviation recovered, power-of-2 invariance tested in both. 40 Python tests fail on
+  the old code; mutants 14 of 15, the 15th equivalent.
+  Python 17202 passed, 2 skipped; .NET 13711 passed; conformance 9785/9785 in both. Version
+  2026.12.8.22.
 
 ## Not built
 

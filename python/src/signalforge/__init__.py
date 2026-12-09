@@ -651,8 +651,10 @@ from .metrics import (
 )
 from .modulation import (
     am_demodulate,
+    am_depth,
     am_modulate,
     fm_demodulate,
+    fm_deviation,
     fm_modulate,
     fsk_demod_noncoherent,
     fsk_modulate,
@@ -874,7 +876,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.21"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.22"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -992,6 +994,7 @@ __all__ = [
     "allpass_second_order",
     "am_am_pm",
     "am_demodulate",
+    "am_depth",
     "am_modulate",
     "amp_to_db",
     "analytic_signal",
@@ -1221,6 +1224,7 @@ __all__ = [
     "flanger",
     "fleiss_kappa",
     "fm_demodulate",
+    "fm_deviation",
     "fm_modulate",
     "fm_tone",
     "forbes_coefficient",

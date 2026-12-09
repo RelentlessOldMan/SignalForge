@@ -238,4 +238,61 @@ public class AnalogModulationTests
         Past(() => Modulation.SsbModulate([.. Enumerable.Range(0, 64).Select(m => m < 32 ? big : -big)]));
         Past(() => Modulation.SsbDemodulate([new(big, big)], Math.PI / 4));
     }
+
+    private static readonly double[] FullScale = [.. Enumerable.Range(0, 400).Select(n => Math.Sin(2 * Math.PI * n / 40))];
+
+    [Theory]
+    [InlineData(0.05, 0.0)]
+    [InlineData(0.3, 1.3)]
+    [InlineData(0.8, 0.0)]
+    [InlineData(1.0, 1.3)]
+    public void AmDepthOfAToneIsItsIndex(double mu, double phase)
+    {
+        Complex rot = Complex.FromPolarCoordinates(1, phase);
+        Complex[] y = [.. Modulation.AmModulate(FullScale, mu).Select(v => v * rot)];
+        Assert.True(Math.Abs(Modulation.AmDepth(y) - mu) <= 1e-14);
+    }
+
+    [Theory]
+    [InlineData(-1014)]
+    [InlineData(-500)]
+    [InlineData(500)]
+    [InlineData(1023)]
+    public void AmDepthScaleFreeByPowersOfTwo(int k)
+    {
+        Complex rot = Complex.FromPolarCoordinates(1, 0.4);
+        Complex[] y = [.. Modulation.AmModulate(Message, 0.5).Select(v => v * rot)];
+        Complex[] scaled = [.. y.Select(v => new Complex(Math.ScaleB(v.Real, k - 1), Math.ScaleB(v.Imaginary, k - 1)))];
+        Assert.Equal(Modulation.AmDepth(y), Modulation.AmDepth(scaled));
+    }
+
+    [Theory]
+    [InlineData(75e3, 1e6)]
+    [InlineData(5.0, 48000.0)]
+    [InlineData(0.2, 1.0)]
+    public void FmDeviationOfAFullScaleMessageIsTheDeviation(double fd, double fs)
+    {
+        Complex[] y = Modulation.FmModulate(FullScale, fd, fs);
+        Assert.True(Math.Abs(Modulation.FmDeviation(y, fs) - fd) <= 1e-12 * fd);
+        Complex[] offset = [.. y.Select((v, n) => 3.5 * v * Complex.FromPolarCoordinates(1, 2 * Math.PI * 0.01 * n))];
+        // the offset's own rounding, near 1e-15 radians a sample, is 1e-12 of fd at fd/fs = 1e-4
+        Assert.True(Math.Abs(Modulation.FmDeviation(offset, fs) - fd) <= 1e-10 * fd);
+        Complex[] scaled = [.. y.Select(v => new Complex(Math.ScaleB(v.Real, 700), Math.ScaleB(v.Imaginary, 700)))];
+        Assert.Equal(Modulation.FmDeviation(y, fs), Modulation.FmDeviation(scaled, fs));
+    }
+
+    [Fact]
+    public void DepthAndDeviationBadArguments()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.AmDepth([]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.AmDepth([Complex.Zero, Complex.Zero]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.AmDepth([Complex.One, new(double.NaN, 0)]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDeviation([Complex.One], 1.0));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDeviation([Complex.One, Complex.Zero], 1.0));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDeviation([Complex.One, new(1, double.PositiveInfinity)], 1.0));
+        foreach (double fs in new[] { 0.0, -1.0, double.PositiveInfinity, double.NaN })
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDeviation([Complex.One, Complex.ImaginaryOne], fs));
+        Assert.Equal(1.0, Modulation.AmDepth([new(2, 0), Complex.Zero]));
+        Assert.Equal(1.0, Modulation.FmDeviation([Complex.One, new(-1, 0), new(-1, -0.0)], 4.0));
+    }
 }

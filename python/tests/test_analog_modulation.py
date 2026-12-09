@@ -208,3 +208,49 @@ def test_ssb_empty_and_bad_arguments() -> None:
         sf.ssb_modulate(np.where(np.arange(64) < 32, big, -big))
     with pytest.raises(ValueError, match="past the doubles"):
         sf.ssb_demodulate([complex(big, big)], math.pi / 4)
+
+
+@pytest.mark.parametrize("mu", [0.05, 0.3, 0.8, 1.0])
+@pytest.mark.parametrize("phase", [0.0, 1.3])
+def test_am_depth_of_a_tone_is_its_index(mu: float, phase: float) -> None:
+    x = np.sin(2 * np.pi * np.arange(400) / 40)  # reaches +-1 exactly at quarter periods
+    y = sf.am_modulate(x, mu) * np.exp(1j * phase)
+    assert sf.am_depth(y) == pytest.approx(mu, rel=1e-14, abs=1e-15)
+
+
+@pytest.mark.parametrize("k", [-1074 + 60, -500, 500, 1023])
+def test_am_depth_scale_free_by_powers_of_2(k: int) -> None:
+    y = sf.am_modulate(MSG, 0.5) * np.exp(0.4j)
+    scaled = np.ldexp(y.real, k - 1) + 1j * np.ldexp(y.imag, k - 1)
+    assert sf.am_depth(scaled) == sf.am_depth(y)
+
+
+@pytest.mark.parametrize(("fd", "fs"), [(75e3, 1e6), (5.0, 48000.0), (0.2, 1.0)])
+def test_fm_deviation_of_a_full_scale_message_is_the_deviation(fd: float, fs: float) -> None:
+    x = np.sin(2 * np.pi * np.arange(400) / 40)
+    y = sf.fm_modulate(x, fd, fs)
+    assert sf.fm_deviation(y, fs) == pytest.approx(fd, rel=1e-12, abs=0)
+    # a carrier offset and an amplitude change it only by the offset's own rounding, near
+    # 1e-15 radians a sample, which at fd/fs = 1e-4 is 1e-12 of the deviation
+    offset = 3.5 * y * np.exp(2j * np.pi * 0.01 * np.arange(400))
+    assert sf.fm_deviation(offset, fs) == pytest.approx(fd, rel=1e-10, abs=0)
+
+
+def test_fm_deviation_amplitude_free_exactly() -> None:
+    y = sf.fm_modulate(MSG, 100.0, 1000.0)
+    scaled = np.ldexp(y.real, 700) + 1j * np.ldexp(y.imag, 700)
+    assert sf.fm_deviation(scaled, 1000.0) == sf.fm_deviation(y, 1000.0)
+
+
+def test_depth_and_deviation_bad_arguments() -> None:
+    for x in ([], [0.0, 0.0], [1.0, math.nan], [complex(1, math.inf)], [[1.0]], ["a"]):
+        with pytest.raises(ValueError):
+            sf.am_depth(x)
+    for x in ([1.0], [1.0, 0.0], [1.0, math.nan], [[1.0, 1.0]]):
+        with pytest.raises(ValueError):
+            sf.fm_deviation(x, 1.0)
+    for fs in (0.0, -1.0, math.inf, math.nan):
+        with pytest.raises(ValueError):
+            sf.fm_deviation([1.0, 1j], fs)
+    assert sf.am_depth([2.0, 0.0]) == 1.0
+    assert sf.fm_deviation([1.0, -1.0, complex(-1.0, -0.0)], 4.0) == 1.0
