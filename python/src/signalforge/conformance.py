@@ -775,6 +775,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "color_noise": channel.color_noise,
     "saleh_amplifier": channel.saleh_amplifier,
     "rapp_amplifier": channel.rapp_amplifier,
+    "modified_rapp_amplifier": channel.modified_rapp_amplifier,
     "ghorbani_amplifier": channel.ghorbani_amplifier,
     "memory_polynomial": channel.memory_polynomial,
     "phase_noise": channel.phase_noise,

@@ -4879,6 +4879,13 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     `A(r) = g r/(1 + (g r/A_sat)^{2p})^{1/(2p)}`, `Φ = 0`. With `u = g r/A_sat`:
     `y = x·g/(1 + u^{2p})^{1/(2p)}` for `u ≤ 1`, `y = (x/r)·A_sat/(1 + u^{−2p})^{1/(2p)}` for
     `u > 1`. `g`, `A_sat`, `p` positive and finite. **(implemented)**
+  - **Modified Rapp** (`modified_rapp_amplifier(samples, gain, saturation, smoothness,
+    phase_scale, phase_saturation, phase_power)`, [ADR 0795](adr/0795-modified-rapp.md)): Rapp's
+    `A(r)` exactly as above, and `Φ(r) = α r^q/(1 + (r/β)^q)` radians (`α` = `phase_scale`,
+    `β` = `phase_saturation`, `q` = `phase_power`), computed as `α r^q/(1 + v^q)` for
+    `v = r/β ≤ 1` and `α β^q/(1 + v^{−q})` above; `y = rapp(x)·e^{jΦ(r)}`. Rapp's rules, and `α`
+    finite of any sign, `β` and `q` positive and finite. Published sets give `α` in degrees:
+    convert it. **(implemented)**
   - **Ghorbani** (`ghorbani_amplifier(samples, x1, x2, x3, x4, y1, y2, y3, y4)`,
     [ADR 0646](adr/0646-ghorbani-amplifier.md)): `A(r) = x₁r^{x₂}/(1 + x₃r^{x₂}) + x₄r`,
     `Φ(r) = y₁r^{y₂}/(1 + y₃r^{y₂}) + y₄r` radians, `y = (x/r)·A(r)·e^{jΦ(r)}`, 0 at `r = 0`.

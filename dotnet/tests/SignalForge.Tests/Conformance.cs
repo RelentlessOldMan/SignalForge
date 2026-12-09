@@ -1314,6 +1314,8 @@ public static class Conformance
                 t => Channel.SalehAmplifier(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "rapp_amplifier" => Bind((Complexes(a.Get("samples")), a.D("gain"), a.D("saturation"), a.D("smoothness")),
                 t => Channel.RappAmplifier(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "modified_rapp_amplifier" => Bind((Complexes(a.Get("samples")), a.D("gain"), a.D("saturation"), a.D("smoothness"), a.D("phase_scale"), a.D("phase_saturation"), a.D("phase_power")),
+                t => Channel.ModifiedRappAmplifier(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7)),
             "ghorbani_amplifier" => Bind((Complexes(a.Get("samples")), new[] { a.D("x1"), a.D("x2"), a.D("x3"), a.D("x4"), a.D("y1"), a.D("y2"), a.D("y3"), a.D("y4") }),
                 t => Channel.GhorbaniAmplifier(t.Item1, t.Item2[0], t.Item2[1], t.Item2[2], t.Item2[3], t.Item2[4], t.Item2[5], t.Item2[6], t.Item2[7])),
             "memory_polynomial" => Bind((Complexes(a.Get("samples")), ComplexRows(a.Get("coefficients"))),

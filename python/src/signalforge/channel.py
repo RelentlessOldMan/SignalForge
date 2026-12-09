@@ -465,6 +465,35 @@ def rapp_amplifier(
     return y
 
 
+def modified_rapp_amplifier(
+    samples: ArrayLike,
+    gain: float,
+    saturation: float,
+    smoothness: float,
+    phase_scale: float,
+    phase_saturation: float,
+    phase_power: float,
+) -> NDArray[np.complex128]:
+    """Rapp's model with AM/PM ``Phi(r) = a r^q/(1 + (r/b)^q)`` radians, ``a`` the phase scale,
+    ``b`` the phase saturation and ``q`` the phase power (conventions: Channel, Amplifier models;
+    ADR 0795)."""
+    a = real(phase_scale, "phase_scale")
+    b = real(phase_saturation, "phase_saturation")
+    q = real(phase_power, "phase_power")
+    if b <= 0 or q <= 0:
+        raise ValueError("phase_saturation and phase_power must be positive")
+    y = rapp_amplifier(samples, gain, saturation, smoothness)
+    r = np.abs(_envelope(samples))
+    v = r / b
+    phi = np.empty_like(r)
+    lo = v <= 1
+    hi = ~lo
+    phi[lo] = a * r[lo] ** q / (1 + v[lo] ** q)
+    with np.errstate(over="ignore", invalid="ignore"):  # a phase past the doubles is not finite
+        phi[hi] = a * np.float64(b) ** q / (1 + v[hi] ** -q)
+        return np.asarray(y * np.exp(1j * phi))
+
+
 def _saturating(
     r: NDArray[np.float64], scale: float, power: float, knee: float
 ) -> NDArray[np.float64]:

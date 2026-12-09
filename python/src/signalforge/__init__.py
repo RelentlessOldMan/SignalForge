@@ -15,6 +15,7 @@ from .channel import (
     iq_image_rejection_db,
     iq_imbalance,
     memory_polynomial,
+    modified_rapp_amplifier,
     multipath,
     phase_noise,
     rapp_amplifier,
@@ -925,7 +926,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.16"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.17"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1480,6 +1481,7 @@ __all__ = [
     "minimum_phase",
     "minkowski_distance",
     "modified_allan_deviation",
+    "modified_rapp_amplifier",
     "modulation_transfer",
     "morisita_dispersion",
     "morisita_horn_overlap",

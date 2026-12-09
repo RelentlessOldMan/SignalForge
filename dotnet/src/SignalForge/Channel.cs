@@ -201,6 +201,35 @@ public static class Channel
         return y;
     }
 
+    /// <summary>Rapp's model with AM/PM, Φ(r) = a·r^q/(1 + (r/b)^q) radians, on the complex envelope
+    /// (conventions: Channel, Amplifier models, Modified Rapp; ADR 0795).</summary>
+    /// <param name="samples">Complex envelope samples.</param>
+    /// <param name="gain">Small-signal gain g, positive and finite.</param>
+    /// <param name="saturation">Saturated output amplitude Asat, positive and finite.</param>
+    /// <param name="smoothness">Knee smoothness p, positive and finite.</param>
+    /// <param name="phaseScale">AM/PM scale a in radians, finite; published sets give it in degrees.</param>
+    /// <param name="phaseSaturation">AM/PM saturation b, the input amplitude where the phase is half its limit a·b^q, positive and finite.</param>
+    /// <param name="phasePower">AM/PM power q, positive and finite.</param>
+    /// <exception cref="ArgumentOutOfRangeException">A parameter is out of range.</exception>
+    public static Complex[] ModifiedRappAmplifier(ReadOnlySpan<Complex> samples, double gain, double saturation, double smoothness,
+        double phaseScale, double phaseSaturation, double phasePower)
+    {
+        Check.Finite(phaseScale, nameof(phaseScale));
+        Check.PositiveFinite(phaseSaturation, nameof(phaseSaturation));
+        Check.PositiveFinite(phasePower, nameof(phasePower));
+        Complex[] y = RappAmplifier(samples, gain, saturation, smoothness);
+        for (int n = 0; n < y.Length; n++)
+        {
+            double r = Complex.Abs(samples[n]);
+            double v = r / phaseSaturation;
+            double phi = v <= 1
+                ? phaseScale * Math.Pow(r, phasePower) / (1 + Math.Pow(v, phasePower))
+                : phaseScale * Math.Pow(phaseSaturation, phasePower) / (1 + Math.Pow(v, -phasePower));
+            y[n] *= new Complex(Math.Cos(phi), Math.Sin(phi));
+        }
+        return y;
+    }
+
     /// <summary>Ghorbani's solid-state model, A(r) = x1·r^x2/(1 + x3·r^x2) + x4·r and
     /// Φ(r) = y1·r^y2/(1 + y3·r^y2) + y4·r, on the complex envelope (conventions: Channel, Amplifier models; ADR 0646).</summary>
     /// <param name="samples">Complex envelope samples.</param>
