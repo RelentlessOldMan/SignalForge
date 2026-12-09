@@ -14,8 +14,10 @@ Updated with every chunk of work. Dates are absolute.
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
-     periodic, one level (ADR 0736), multilevel (ADR 0741) and stationary (ADR 0757), and
-     wavelet denoising decimated or stationary (ADR 0758). Symlets and Coiflets are not.
+     periodic, one level (ADR 0736), multilevel (ADR 0741), stationary (ADR 0757) and packet
+     (ADR 0759), and wavelet denoising decimated or stationary (ADR 0758). A best-basis search
+     is not: it needs a cost function, a choice with no single answer. Symlets and Coiflets
+     are not.
      Symlets pick other zeros of the same factorization, but the published tables follow no
      stated rule: sym4 is one of two time-reversed choices that tie in phase nonlinearity, and
      sym8 is not the choice with the least nonlinearity (0.76 rad against 0.56), so a rule
@@ -6188,6 +6190,16 @@ Updated with every chunk of work. Dates are absolute.
   shift invariance tested in both; mutants 6 of 6. Symlets examined and left out (Next).
   Python 16627 passed, 2 skipped; .NET 13212 passed; conformance 9527/9527 in both. Version
   2026.12.8.13.
+
+- **Wavelet packet transform (ADR 0759).** `wpt` and `iwpt` (C# `Dsp.Wpt`, `Dsp.Iwpt`): every
+  node, detail as well as approximation, split by `dwt`, giving `2^L` equal bands, in natural
+  order or frequency order (the Gray code of natural); the inverse joins neighbours by `idwt`.
+  Scaled as the multilevel pair; any node past the doubles before the last level is refused.
+  35 vectors against the exact transform in `decimal`; tests in both languages for inversion,
+  energy, each split equal to `dwt`, nodes 0 and 1 equal to `dwt_multilevel`'s coarsest, the
+  Gray code, and a tone landing in its band. 106 Python tests fail on the old code; mutants 14
+  of 14. Python 16733 passed, 2 skipped; .NET 13281 passed; conformance 9562/9562 in both. Version
+  2026.12.8.14.
 
 ## Not built
 

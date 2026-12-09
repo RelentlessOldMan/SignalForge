@@ -4298,6 +4298,17 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   by `2^levels`; coefficients at least two real, finite arrays of the same nonzero length,
   divisible by `2^(count − 1)`; an approximation past the doubles before the last level is
   `invalid_argument`. **(implemented)**
+- **Wavelet packet transform** (`wpt(samples, wavelet, levels, *, order="natural")` and
+  `iwpt(coefficients, wavelet, *, order="natural")`, C# `Dsp.Wpt` and `Dsp.Iwpt` with
+  `PacketOrder`, [ADR 0759](adr/0759-wavelet-packet-transform.md)): the `2^L` nodes of level
+  `L`, each `N/2^L` long; every node of level `l` split by `dwt` into nodes `2n`
+  (approximation) and `2n + 1` (detail) of level `l + 1`, so node `n`'s bits from the top are its
+  path. `"frequency"` order: position `p` holds natural node `p XOR (p >> 1)`. The inverse puts
+  the nodes in natural order and joins neighbours by `idwt` until one remains. Scaled as the
+  multilevel pair. Rules: integer `levels ≥ 1`; samples real, finite, a nonzero length divisible
+  by `2^levels`; coefficients a power of 2 real, finite arrays, at least two, the same nonzero
+  length; order `"natural"` or `"frequency"`; any node past the doubles before the last level is
+  `invalid_argument`. **(implemented)**
 - **Wavelet denoising** (`wavelet_denoise(samples, wavelet, levels, *, threshold=None,
   mode="soft", stationary=False)`, C# `Dsp.WaveletDenoise`,
   [ADR 0744](adr/0744-wavelet-denoise.md)): result

@@ -391,6 +391,100 @@ add_iswt("iswt_last_level_overflow", [[BIG, BIG], [BIG, -BIG]], "haar",
          "Haar inverse at the largest double: x_0 = 4 BIG/(2 sqrt2) = sqrt2 BIG is past the "
          "doubles, x_1 = 0", {"abs": 0.0, "rel": 1e-15})
 
+# Wavelet packet transform (ADR 0759): every node split by the one-level transform, natural order
+# (a node's bits from the top its path, 0 approximation, 1 detail) or frequency order (position p
+# holds natural node p XOR (p >> 1)); exact sums carried from level to level and rounded once
+def gray(p):
+    return p ^ (p >> 1)
+
+
+def wpt_exact(xs, wavelet, levels, order):
+    nodes = [xs]
+    for _ in range(levels):
+        nodes = [part for v in nodes for part in forward_exact(v, wavelet)]
+    return [nodes[gray(p)] for p in range(len(nodes))] if order == "frequency" else nodes
+
+
+def iwpt_exact(c, wavelet, order):
+    nodes = list(c)
+    if order == "frequency":
+        for p, v in enumerate(c):
+            nodes[gray(p)] = v
+    while len(nodes) > 1:
+        nodes = [inverse_exact(nodes[i], nodes[i + 1], wavelet) for i in range(0, len(nodes), 2)]
+    return nodes[0]
+
+
+def add_wpt(cid, x, wavelet, levels, why, order=None, tol=TOL):
+    c = wpt_exact([Decimal(v) for v in x], wavelet, levels, order or "natural")
+    no_ties([v for arr in c for v in arr])
+    args = {"samples": x, "wavelet": wavelet, "levels": levels}
+    if order is not None:
+        args["order"] = order
+    cases.append({"id": f"dwt.{cid}", "op": "wpt", "args": args,
+                  "expected": [[enc(float(v)) for v in arr] for arr in c], "tol": tol,
+                  "source": why})
+
+
+def add_iwpt(cid, coefficients, wavelet, why, order=None, tol=TOL):
+    a = iwpt_exact([[Decimal(v) for v in arr] for arr in coefficients], wavelet,
+                   order or "natural")
+    no_ties(a)
+    args = {"coefficients": coefficients, "wavelet": wavelet}
+    if order is not None:
+        args["order"] = order
+    cases.append({"id": f"dwt.{cid}", "op": "iwpt", "args": args,
+                  "expected": [enc(float(v)) for v in a], "tol": tol, "source": why})
+
+add_wpt("wpt_haar_hand", [1.0, 2.0, 3.0, 5.0], "haar", 2,
+        "Haar, two levels: a = (3, 8)/sqrt2, d = (-1, -2)/sqrt2, then each split again: "
+        "aa 11/2, ad -5/2, da -3/2, dd 1/2 in natural order, by hand")
+add_wpt("wpt_haar_hand_frequency", [1.0, 2.0, 3.0, 5.0], "haar", 2,
+        "wpt_haar_hand in frequency order: positions 0 to 3 hold natural nodes 0, 1, 3, 2 "
+        "(p XOR p >> 1), so aa, ad, dd, da", "frequency")
+add_wpt("wpt_haar_hand_natural", [1.0, 2.0, 3.0, 5.0], "haar", 2,
+        "wpt_haar_hand with order natural given", "natural")
+add_wpt("wpt_db2", X, "db2", 2, "Daubechies 2, two levels of 12 samples: both level-1 nodes "
+        "split, four nodes of 3; decimal at 40 digits")
+add_wpt("wpt_db4_frequency", X16, "db4", 3,
+        "Daubechies 4, three levels of 16 samples, eight nodes of 2 in frequency order "
+        "(natural 0, 1, 3, 2, 6, 7, 5, 4); decimal at 40 digits", "frequency")
+add_wpt("wpt_db7", X16, "db7", 2, "Daubechies 7, two levels of 16 samples, 14 taps wrapping "
+        "on nodes of 8; decimal at 40 digits")
+add_wpt("wpt_db10_frequency", X16, "db10", 2,
+        "Daubechies 10, two levels of 16 samples in frequency order; decimal at 40 digits",
+        "frequency")
+add_wpt("wpt_haar_constant", [2.0] * 8, "haar", 3,
+        "Haar of a constant 2, three levels: the all-approximation node 2 sqrt2^3 = 4 sqrt2, "
+        "every other node 0")
+add_wpt("wpt_subnormal", SUB, "db2", 2,
+        "Daubechies 2, two levels of subnormal samples: each coefficient the exact transform "
+        "rounded once (as ADR 0743); decimal at 40 digits", tol={"abs": 0.0, "rel": 1e-15})
+add_wpt("wpt_last_level_overflow", [0.6 * BIG] * 4, "haar", 2,
+        "Haar of 0.6 BIG, two levels: a = 0.85 BIG fits, aa = 1.2 BIG is past the doubles, "
+        "the other nodes 0", tol={"abs": 0.0, "rel": 1e-15})
+add_iwpt("iwpt_haar_hand", [[5.5], [-2.5], [-1.5], [0.5]], "haar",
+         "Haar inverse of wpt_haar_hand's nodes: back to 1, 2, 3, 5, by hand")
+add_iwpt("iwpt_haar_hand_frequency", [[5.5], [-2.5], [0.5], [-1.5]], "haar",
+         "Haar inverse of wpt_haar_hand_frequency's nodes: back to 1, 2, 3, 5", "frequency")
+add_iwpt("iwpt_db3_frequency", [X16[:4], X16[4:8], X16[8:12], X16[12:]], "db3",
+         "Daubechies 3 inverse of four nodes of 4 in frequency order; decimal at 40 digits",
+         "frequency")
+add_iwpt("iwpt_db5", [X[:3], X[3:6], X[6:9], X[9:]], "db5",
+         "Daubechies 5 inverse of four nodes of 3, 10 taps wrapping on 3 and 6; decimal at 40 "
+         "digits")
+add_iwpt("iwpt_db10", [[float(v) for v in arr] for arr in
+                       wpt_exact([Decimal(v) for v in X16], "db10", 2, "natural")], "db10",
+         "Daubechies 10 inverse of the natural-order nodes of wpt_db10_frequency's samples, back "
+         "to them to rounding; decimal at 40 digits")
+add_iwpt("iwpt_subnormal", [SUB[:2], SUB[2:4], SUB[4:6], SUB[6:]], "db2",
+         "Daubechies 2 inverse of subnormal nodes, each sample rounded once; decimal at 40 "
+         "digits", tol={"abs": 0.0, "rel": 1e-15})
+add_iwpt("iwpt_last_level_overflow", [[BIG], [BIG]], "haar",
+         "Haar inverse of (BIG, BIG): x_0 = sqrt2 BIG is past the doubles, x_1 = 0",
+         tol={"abs": 0.0, "rel": 1e-15})
+
+
 
 def err(cid, why, op="dwt", **args):
     base = ({"samples": [1.0, 2.0], "wavelet": "haar"} if op == "dwt"
@@ -480,12 +574,53 @@ err_swt("iswt_intermediate_overflow",
         "doubles before the last level", op="iswt",
         coefficients=[[BIG] * 4, [BIG, BIG, -BIG, -BIG], [0.0] * 4])
 
+def err_wpt(cid, why, op="wpt", **args):
+    base = ({"samples": [1.0, 2.0, 3.0, 4.0], "wavelet": "haar", "levels": 2} if op == "wpt"
+            else {"coefficients": [[1.0], [2.0], [3.0], [4.0]], "wavelet": "haar"})
+    base.update(args)
+    cases.append({"id": f"dwt.{cid}", "op": op, "args": base, "error": "invalid_argument",
+                  "source": why})
+
+
+err_wpt("wpt_zero_levels", "levels must be at least 1", levels=0)
+err_wpt("wpt_too_many_levels", "4 samples hold two levels, not three", levels=3)
+err_wpt("wpt_length", "12 samples are not divisible by 2^3", samples=X, levels=3)
+err_wpt("wpt_empty", "samples must not be empty", samples=[])
+err_wpt("wpt_unknown_wavelet", "only haar and db2 to db10", wavelet="db11")
+err_wpt("wpt_not_finite", "samples must be finite", samples=[1.0, "nan", 3.0, 4.0])
+err_wpt("wpt_unknown_order", "order is natural or frequency", order="sequency")
+err_wpt("wpt_intermediate_overflow",
+        "Haar of 0.9 BIG: a = 1.27 BIG is past the doubles before the last level",
+        samples=[0.9 * BIG] * 4)
+err_wpt("wpt_detail_overflow",
+        "Haar of 0.9 BIG alternating in sign: the detail node d = 1.27 BIG is past the doubles "
+        "before the last level, and the detail is split too",
+        samples=[0.9 * BIG, -0.9 * BIG] * 2)
+err_wpt("iwpt_one_array", "coefficients need at least two arrays", op="iwpt",
+        coefficients=[[1.0, 2.0]])
+err_wpt("iwpt_three_arrays", "the nodes of a level are a power of 2", op="iwpt",
+        coefficients=[[1.0], [2.0], [3.0]])
+err_wpt("iwpt_six_arrays", "the nodes of a level are a power of 2", op="iwpt",
+        coefficients=[[1.0]] * 6)
+err_wpt("iwpt_lengths", "every node is as long as the others", op="iwpt",
+        coefficients=[[1.0], [2.0], [3.0], [4.0, 5.0]])
+err_wpt("iwpt_empty", "the arrays must not be empty", op="iwpt", coefficients=[[], []])
+err_wpt("iwpt_not_finite", "coefficients must be finite", op="iwpt",
+        coefficients=[[1.0], [2.0], ["inf"], [4.0]])
+err_wpt("iwpt_unknown_wavelet", "only haar and db2 to db10", op="iwpt", wavelet="db1")
+err_wpt("iwpt_unknown_order", "order is natural or frequency", op="iwpt", order="")
+err_wpt("iwpt_intermediate_overflow",
+        "Haar inverse: the last pair of nodes joins to sqrt2 BIG, past the doubles before the "
+        "last level", op="iwpt", coefficients=[[0.0], [0.0], [BIG], [BIG]])
+
+
 doc = {
     "schema": 1,
     "suite": "dwt",
     "description": "Discrete wavelet transform, periodic, one level and multilevel, and the "
-                   "stationary wavelet transform (conventions: Discrete wavelet transform, "
-                   "Stationary wavelet transform; ADRs 0736, 0741, 0743, 0756 and 0757).",
+                   "stationary and packet wavelet transforms (conventions: Discrete wavelet "
+                   "transform, Stationary wavelet transform, Wavelet packet transform; ADRs "
+                   "0736, 0741, 0743, 0756, 0757 and 0759).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dwt.json"

@@ -991,6 +991,8 @@ public static class Conformance
             "idwt_multilevel" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet"))), t => Dsp.IdwtMultilevel(t.Item1, t.Item2)),
             "swt" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels")), t => Dsp.Swt(t.Item1, t.Item2, t.Item3)),
             "iswt" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet"))), t => Dsp.Iswt(t.Item1, t.Item2)),
+            "wpt" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), PacketOrderOf(a)), t => Dsp.Wpt(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "iwpt" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet")), PacketOrderOf(a)), t => Dsp.Iwpt(t.Item1, t.Item2, t.Item3)),
             "wavelet_denoise" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), a.Has("threshold") ? a.D("threshold") : (double?)null, DenoiseMode(a), a.Flag("stationary")),
                 t => Dsp.WaveletDenoise(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
             "crossover_split" => Bind((Reals(a.Get("samples")), a.I("order"), a.D("cutoff"), a.D("sample_rate")), t => Dsp.CrossoverSplit(t.Item1, t.Item2, t.Item3, t.Item4)),
@@ -1712,6 +1714,13 @@ public static class Conformance
         "notch" => SvfOutput.Notch,
         _ => (SvfOutput)(-1), // the library rejects it, as Python does
     } : SvfOutput.Lowpass;
+
+    private static PacketOrder PacketOrderOf(Args a) => a.Has("order") ? Str(a, "order") switch
+    {
+        "natural" => PacketOrder.Natural,
+        "frequency" => PacketOrder.Frequency,
+        _ => (PacketOrder)(-1), // the library rejects it, as Python does
+    } : PacketOrder.Natural;
 
     private static ThresholdMode DenoiseMode(Args a) => a.Has("mode") ? Str(a, "mode") switch
     {

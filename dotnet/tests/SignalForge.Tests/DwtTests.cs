@@ -484,4 +484,154 @@ public class DwtTests
         x[0] = 7 * tiny;
         Assert.Equal(2 * tiny, Dsp.Swt(x, Wavelet.Haar, 3)[0][0]);
     }
+
+    [Theory]
+    [InlineData(Wavelet.Haar, 1, PacketOrder.Natural)]
+    [InlineData(Wavelet.Db2, 2, PacketOrder.Frequency)]
+    [InlineData(Wavelet.Db5, 4, PacketOrder.Natural)]
+    [InlineData(Wavelet.Db10, 3, PacketOrder.Frequency)]
+    public void IwptInvertsWpt(Wavelet wavelet, int levels, PacketOrder order)
+    {
+        double[] x = SwtSamples();
+        double[][] c = Dsp.Wpt(x, wavelet, levels, order);
+        Assert.Equal(1 << levels, c.Length);
+        Assert.All(c, v => Assert.Equal(x.Length >> levels, v.Length));
+        Near(x, Dsp.Iwpt(c, wavelet, order), 1e-14);
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db4)]
+    [InlineData(Wavelet.Db10)]
+    public void WptKeepsTheEnergy(Wavelet wavelet)
+    {
+        double[] x = SwtSamples();
+        double e = Dsp.Wpt(x, wavelet, 3).Sum(v => v.Sum(u => u * u));
+        double want = x.Sum(v => v * v);
+        Assert.True(Math.Abs(e - want) <= 1e-14 * want, $"{e} != {want}");
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db3)]
+    [InlineData(Wavelet.Db8)]
+    public void WptSplitsEveryNodeByDwt(Wavelet wavelet)
+    {
+        // level 3's nodes 2n and 2n + 1 are dwt of level 2's node n, the same sums in the same order
+        double[] x = SwtSamples();
+        double[][] upper = Dsp.Wpt(x, wavelet, 2), lower = Dsp.Wpt(x, wavelet, 3);
+        for (int n = 0; n < upper.Length; n++)
+        {
+            Dwt t = Dsp.Dwt(upper[n], wavelet);
+            Assert.Equal(t.Approximation, lower[2 * n]);
+            Assert.Equal(t.Detail, lower[(2 * n) + 1]);
+        }
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db7)]
+    public void WptFirstNodesAreTheMultilevelCoarsest(Wavelet wavelet)
+    {
+        double[] x = SwtSamples();
+        double[][] c = Dsp.Wpt(x, wavelet, 4);
+        double[][] m = Dsp.DwtMultilevel(x, wavelet, 4);
+        Assert.Equal(m[0], c[0]);
+        Assert.Equal(m[1], c[1]);
+    }
+
+    [Fact]
+    public void WptFrequencyOrderIsTheGrayCodeOfNatural()
+    {
+        double[] x = SwtSamples();
+        double[][] natural = Dsp.Wpt(x, Wavelet.Db4, 4);
+        double[][] frequency = Dsp.Wpt(x, Wavelet.Db4, 4, PacketOrder.Frequency);
+        for (int p = 0; p < frequency.Length; p++)
+            Assert.Equal(natural[p ^ (p >> 1)], frequency[p]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void WptFrequencyOrderPutsAToneInItsBand(int band)
+    {
+        // band b of 8 covers (b, b + 1)/16 cycles a sample; a tone at its centre lands there, at
+        // least 0.96 of it except bands 3 and 4, which share 0.19 across a quarter of the rate
+        double[] x = [.. Enumerable.Range(0, 512).Select(n => Math.Cos((2 * Math.PI * (band + 0.5) / 16 * n) + 0.3))];
+        double[] e = [.. Dsp.Wpt(x, Wavelet.Db10, 3, PacketOrder.Frequency).Select(v => v.Sum(u => u * u))];
+        Assert.Equal(band, Array.IndexOf(e, e.Max()));
+        Assert.True(e[band] > 0.75 * e.Sum());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(3)]
+    [InlineData(31)]
+    [InlineData(int.MaxValue)]
+    public void WptRejectsBadLevels(int levels) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Wpt([1.0, 2.0, 3.0, 4.0], Wavelet.Haar, levels));
+
+    [Fact]
+    public void WptRejectsBadSamplesAndOrders()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Wpt([], Wavelet.Haar, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Wpt([1.0, 2.0, 3.0], Wavelet.Haar, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Wpt([1.0, double.NaN, 3.0, 4.0], Wavelet.Haar, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Wpt([1.0, 2.0], (Wavelet)10, 1));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Wpt([1.0, 2.0], Wavelet.Haar, 1, (PacketOrder)2));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iwpt([[1.0], [2.0]], Wavelet.Haar, (PacketOrder)(-1)));
+    }
+
+    public static TheoryData<double[][]> BadWptCoefficients =>
+    [
+        [],
+        [[1.0, 2.0]],
+        [[1.0], [2.0], [3.0]],
+        [[1.0], [1.0], [1.0], [1.0], [1.0], [1.0]],
+        [[1.0], [2.0, 3.0]],
+        [[], []],
+        [[1.0], [double.NaN]],
+    ];
+
+    [Theory]
+    [MemberData(nameof(BadWptCoefficients))]
+    public void IwptRejectsBadCoefficients(double[][] c) =>
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iwpt(c, Wavelet.Haar));
+
+    [Fact]
+    public void IwptRejectsNullsAndAnUnknownWavelet()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iwpt(null!, Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iwpt([[1.0], null!], Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iwpt([[1.0], [2.0]], (Wavelet)10));
+    }
+
+    [Fact]
+    public void WptRefusesAnIntermediateNodePastTheDoubles()
+    {
+        double big = 0.9 * double.MaxValue;
+        Assert.Contains("past the doubles", Assert.Throws<ArgumentException>(
+            () => Dsp.Wpt([big, big, big, big], Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+        // the detail node d = 2 big/sqrt2 is split too
+        Assert.Contains("past the doubles", Assert.Throws<ArgumentException>(
+            () => Dsp.Wpt([big, -big, big, -big], Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+        Assert.Contains("past the doubles", Assert.Throws<ArgumentException>(
+            () => Dsp.Iwpt([[0.0], [0.0], [double.MaxValue], [double.MaxValue]], Wavelet.Haar)).Message,
+            StringComparison.Ordinal);
+        Assert.Equal(double.PositiveInfinity, Dsp.Wpt([big, -big], Wavelet.Haar, 1)[1][0]);
+    }
+
+    [Fact]
+    public void WptRoundsSubnormalLevelsOnce()
+    {
+        // haar of 7 ulps of the smallest subnormal at sample 0, 3 levels: node 0 = 7/(2 sqrt2) = 2.47
+        // ulps rounds to 2 (each level rounded would give 5, 4, 3)
+        double[] x = new double[8];
+        x[0] = 7 * double.Epsilon;
+        Assert.Equal(2 * double.Epsilon, Dsp.Wpt(x, Wavelet.Haar, 3)[0][0]);
+    }
 }

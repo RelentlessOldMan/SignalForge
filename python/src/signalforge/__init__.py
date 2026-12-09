@@ -125,6 +125,7 @@ from .dsp import (
     interpolate,
     iswt,
     itakura_saito,
+    iwpt,
     kaiser_parameters,
     karplus_strong,
     lagrange_fir,
@@ -209,6 +210,7 @@ from .dsp import (
     wavelet_denoise,
     whittaker_eilers,
     whittaker_eilers_cv,
+    wpt,
     zero_phase_filter,
 )
 from .files import (
@@ -853,7 +855,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.13"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.14"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1285,6 +1287,7 @@ __all__ = [
     "iswt",
     "itakura_saito",
     "ivlev_electivity",
+    "iwpt",
     "jaccard_index",
     "jaccard_nestedness",
     "jaccard_turnover",
@@ -1674,6 +1677,7 @@ __all__ = [
     "window",
     "window_stats",
     "wolfson_index",
+    "wpt",
     "write_npy",
     "write_npz",
     "write_sigmf",

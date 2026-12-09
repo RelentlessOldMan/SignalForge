@@ -683,6 +683,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "idwt_multilevel": dsp.idwt_multilevel,
     "swt": dsp.swt,
     "iswt": dsp.iswt,
+    "wpt": dsp.wpt,
+    "iwpt": dsp.iwpt,
     "wavelet_denoise": dsp.wavelet_denoise,
     "chebyshev1_lowpass": dsp.chebyshev1_lowpass,
     "chebyshev1_highpass": dsp.chebyshev1_highpass,

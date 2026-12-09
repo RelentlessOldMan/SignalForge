@@ -1971,6 +1971,77 @@ def idwt_multilevel(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[
     return np.ldexp(a, s)
 
 
+def _packet_order(order: object) -> bool:
+    # True for frequency order
+    if not isinstance(order, str) or order not in ("natural", "frequency"):
+        raise ValueError("order must be 'natural' or 'frequency'")
+    return order == "frequency"
+
+
+def wpt(
+    samples: ArrayLike, wavelet: str, levels: int, *, order: str = "natural"
+) -> list[NDArray[np.float64]]:
+    """``levels`` levels of the wavelet packet transform, periodic: every node, approximation
+    and detail alike, split by ``dwt``, giving ``2^levels`` arrays of ``N/2^levels``
+    coefficients. ``"natural"`` order: node ``n``'s bits from the top are its path, 0 the
+    approximation and 1 the detail; ``"frequency"`` order: position ``p`` holds natural node
+    ``p XOR (p >> 1)``, the bands from low to high. Scaled as ``dwt_multilevel``
+    (conventions: Wavelet packet transform; ADR 0759)."""
+    _wavelet_filters(wavelet)
+    x = _mono(samples)
+    if isinstance(levels, bool | np.bool_) or not isinstance(levels, int | np.integer):
+        raise ValueError("levels must be an integer")
+    if levels < 1:
+        raise ValueError("levels must be at least 1")
+    if x.size == 0 or levels >= 63 or x.size % (1 << int(levels)):
+        raise ValueError("samples must have a nonzero length divisible by 2^levels")
+    frequency = _packet_order(order)
+    s = _multilevel_exponent(x)
+    nodes = [np.ldexp(x, -s)]
+    for level in range(int(levels)):
+        split: list[NDArray[np.float64]] = []
+        for v in nodes:
+            if level:
+                _past_the_doubles(v)
+            t = dwt(v, wavelet)
+            split += [t.approximation, t.detail]
+        nodes = split
+    if frequency:
+        nodes = [nodes[p ^ (p >> 1)] for p in range(len(nodes))]
+    return [np.ldexp(v, s) for v in nodes]
+
+
+def iwpt(
+    coefficients: Sequence[ArrayLike], wavelet: str, *, order: str = "natural"
+) -> NDArray[np.float64]:
+    """The samples whose ``wpt`` is ``coefficients``: pairs of neighbouring nodes in natural
+    order joined by ``idwt`` until one remains, scaled as ``idwt_multilevel`` (conventions:
+    Wavelet packet transform; ADR 0759)."""
+    _wavelet_filters(wavelet)
+    if isinstance(coefficients, str | bytes) or not isinstance(coefficients, Sequence | np.ndarray):
+        raise ValueError("coefficients must be a sequence of arrays")
+    c = [_coefficients(v, "coefficients") for v in coefficients]
+    if len(c) < 2 or len(c) & (len(c) - 1):
+        raise ValueError("coefficients must hold a power of 2 arrays, at least two")
+    if c[0].size == 0 or any(v.size != c[0].size for v in c):
+        raise ValueError("the coefficient arrays must have the same nonzero length")
+    if _packet_order(order):
+        natural = list(c)
+        for p, v in enumerate(c):
+            natural[p ^ (p >> 1)] = v
+        c = natural
+    s = _multilevel_exponent(*c)
+    nodes = [np.ldexp(v, -s) for v in c]
+    first = True
+    while len(nodes) > 1:
+        if not first:
+            for v in nodes:
+                _past_the_doubles(v)
+        first = False
+        nodes = [idwt(nodes[i], nodes[i + 1], wavelet) for i in range(0, len(nodes), 2)]
+    return np.ldexp(nodes[0], s)
+
+
 def _swt_step(
     x: NDArray[np.float64], h: list[float], g: list[float], step: int
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:

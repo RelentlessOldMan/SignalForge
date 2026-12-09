@@ -52,6 +52,17 @@ public enum ThresholdMode
     Hard,
 }
 
+/// <summary>The order of the nodes of <see cref="Dsp.Wpt"/> (conventions: Wavelet packet transform;
+/// ADR 0759).</summary>
+public enum PacketOrder
+{
+    /// <summary>Node <c>n</c>'s bits from the top are its path, 0 the approximation and 1 the detail.</summary>
+    Natural,
+
+    /// <summary>Position <c>p</c> holds natural node <c>p XOR (p >> 1)</c>: the bands from low to high.</summary>
+    Frequency,
+}
+
 /// <summary>Denoised samples, the threshold used and the noise level estimated from the finest
 /// detail (conventions: Wavelet denoising; ADR 0744).</summary>
 /// <param name="Samples">The denoised samples.</param>
@@ -289,6 +300,104 @@ public static partial class Dsp
         }
         return ScaleAll(a, s);
     }
+
+    /// <summary><paramref name="levels"/> levels of the wavelet packet transform, periodic: every node, approximation
+    /// and detail alike, split by <see cref="Dwt"/>, giving <c>2^levels</c> arrays of <c>N/2^levels</c> coefficients.
+    /// Natural order: node <c>n</c>'s bits from the top are its path, 0 the approximation and 1 the detail;
+    /// frequency order: position <c>p</c> holds natural node <c>p XOR (p >> 1)</c>, the bands from low to high.
+    /// Scaled as <see cref="DwtMultilevel"/> (conventions: Wavelet packet transform; ADR 0759).</summary>
+    /// <param name="samples">Real, finite samples, a nonzero number divisible by <c>2^levels</c>.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <param name="levels">The number of levels, at least 1.</param>
+    /// <param name="order">The order of the nodes.</param>
+    /// <returns>The <c>2^levels</c> nodes.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a node before the last level is past
+    /// the doubles.</exception>
+    public static double[][] Wpt(ReadOnlySpan<double> samples, Wavelet wavelet, int levels,
+        PacketOrder order = PacketOrder.Natural)
+    {
+        WaveletFilters(wavelet);
+        WaveletFinite(samples, nameof(samples));
+        ArgumentOutOfRangeException.ThrowIfLessThan(levels, 1);
+        if (samples.IsEmpty || levels >= 31 || samples.Length % (1 << levels) != 0)
+            throw new ArgumentException("samples must have a nonzero length divisible by 2^levels", nameof(samples));
+        bool frequency = IsFrequencyOrder(order);
+        int s = MultilevelExponent([samples.ToArray()]);
+        List<double[]> nodes = [ScaleAll(samples.ToArray(), -s)];
+        for (int level = 0; level < levels; level++)
+        {
+            List<double[]> split = new(2 * nodes.Count);
+            foreach (double[] v in nodes)
+            {
+                if (level > 0)
+                    PastTheDoubles(v);
+                Dwt t = Dwt(v, wavelet);
+                split.Add(t.Approximation);
+                split.Add(t.Detail);
+            }
+            nodes = split;
+        }
+        double[][] c = new double[nodes.Count][];
+        for (int p = 0; p < c.Length; p++)
+            c[p] = ScaleAll(nodes[frequency ? p ^ (p >> 1) : p], s);
+        return c;
+    }
+
+    /// <summary>The samples whose <see cref="Wpt"/> is <paramref name="coefficients"/>: pairs of neighbouring nodes in
+    /// natural order joined by <see cref="Idwt"/> until one remains, scaled as <see cref="IdwtMultilevel"/>
+    /// (conventions: Wavelet packet transform; ADR 0759).</summary>
+    /// <param name="coefficients">A power of 2 real, finite arrays, at least two, of the same nonzero length.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <param name="order">The order of the nodes.</param>
+    /// <returns>The samples.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a node before the last level is past
+    /// the doubles.</exception>
+    public static double[] Iwpt(IReadOnlyList<double[]> coefficients, Wavelet wavelet,
+        PacketOrder order = PacketOrder.Natural)
+    {
+        WaveletFilters(wavelet);
+        ArgumentNullException.ThrowIfNull(coefficients);
+        int count = coefficients.Count;
+        if (count < 2 || (count & (count - 1)) != 0)
+            throw new ArgumentException("coefficients must hold a power of 2 arrays, at least two", nameof(coefficients));
+        for (int i = 0; i < count; i++)
+        {
+            if (coefficients[i] is null)
+                throw new ArgumentNullException(nameof(coefficients), "coefficients must not hold null");
+            WaveletFinite(coefficients[i], nameof(coefficients));
+        }
+        int n = coefficients[0].Length;
+        for (int i = 0; i < count; i++)
+        {
+            if (n == 0 || coefficients[i].Length != n)
+                throw new ArgumentException("the coefficient arrays must have the same nonzero length", nameof(coefficients));
+        }
+        bool frequency = IsFrequencyOrder(order);
+        int s = MultilevelExponent(coefficients);
+        double[][] nodes = new double[count][];
+        for (int p = 0; p < count; p++)
+            nodes[frequency ? p ^ (p >> 1) : p] = ScaleAll(coefficients[p], -s);
+        for (bool first = true; nodes.Length > 1; first = false)
+        {
+            if (!first)
+            {
+                foreach (double[] v in nodes)
+                    PastTheDoubles(v);
+            }
+            double[][] joined = new double[nodes.Length / 2][];
+            for (int i = 0; i < joined.Length; i++)
+                joined[i] = Idwt(nodes[2 * i], nodes[(2 * i) + 1], wavelet);
+            nodes = joined;
+        }
+        return ScaleAll(nodes[0], s);
+    }
+
+    private static bool IsFrequencyOrder(PacketOrder order) => order switch
+    {
+        PacketOrder.Natural => false,
+        PacketOrder.Frequency => true,
+        _ => throw new ArgumentException("order must be Natural or Frequency", nameof(order)),
+    };
 
     private static (double[] A, double[] D) SwtStep(double[] x, double[] h, double[] g, int step)
     {

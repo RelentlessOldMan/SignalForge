@@ -349,3 +349,119 @@ def test_swt_rounds_subnormal_levels_once() -> None:
     # ulps rounds to 2 (each level rounded would give 5, 4, 3)
     tiny = 5e-324
     assert sf.swt([7 * tiny] + [0.0] * 7, "haar", 3)[0][0] == 2 * tiny
+
+
+# Wavelet packet transform (ADR 0759)
+
+
+def _gray(p: int) -> int:
+    return p ^ (p >> 1)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2", "db5", "db10"])
+@pytest.mark.parametrize("levels", [1, 2, 4])
+@pytest.mark.parametrize("order", ["natural", "frequency"])
+def test_iwpt_inverts_wpt(wavelet: str, levels: int, order: str) -> None:
+    c = sf.wpt(RNG_X, wavelet, levels, order=order)
+    assert len(c) == 2**levels and all(v.size == RNG_X.size >> levels for v in c)
+    np.testing.assert_allclose(sf.iwpt(c, wavelet, order=order), RNG_X, rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db4", "db10"])
+def test_wpt_keeps_the_energy(wavelet: str) -> None:
+    c = sf.wpt(RNG_X, wavelet, 3)
+    e = sum(float(np.sum(v**2)) for v in c)
+    assert e == pytest.approx(float(np.sum(RNG_X**2)), rel=1e-14, abs=0)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db3", "db8"])
+def test_wpt_splits_every_node_by_dwt(wavelet: str) -> None:
+    # level 3's nodes 2n and 2n + 1 are dwt of level 2's node n, the same sums in the same order
+    upper, lower = sf.wpt(RNG_X, wavelet, 2), sf.wpt(RNG_X, wavelet, 3)
+    for n, v in enumerate(upper):
+        t = sf.dwt(v, wavelet)
+        np.testing.assert_array_equal(lower[2 * n], t.approximation)
+        np.testing.assert_array_equal(lower[2 * n + 1], t.detail)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2", "db7"])
+def test_wpt_first_nodes_are_the_multilevel_coarsest(wavelet: str) -> None:
+    c = sf.wpt(RNG_X, wavelet, 4)
+    m = sf.dwt_multilevel(RNG_X, wavelet, 4)
+    np.testing.assert_array_equal(c[0], m[0])
+    np.testing.assert_array_equal(c[1], m[1])
+
+
+def test_wpt_frequency_order_is_the_gray_code_of_natural() -> None:
+    natural = sf.wpt(RNG_X, "db4", 4)
+    frequency = sf.wpt(RNG_X, "db4", 4, order="frequency")
+    for p, v in enumerate(frequency):
+        np.testing.assert_array_equal(v, natural[_gray(p)])
+
+
+@pytest.mark.parametrize("band", range(8))
+def test_wpt_frequency_order_puts_a_tone_in_its_band(band: int) -> None:
+    # band b of 8 covers (b, b + 1)/16 cycles a sample; a tone at its centre lands there, at
+    # least 0.96 of it except bands 3 and 4, which share 0.19 across a quarter of the rate
+    n = np.arange(512)
+    x = np.cos(2 * np.pi * (band + 0.5) / 16 * n + 0.3)
+    e = np.array([float(np.sum(v**2)) for v in sf.wpt(x, "db10", 3, order="frequency")])
+    assert int(np.argmax(e)) == band and e[band] > 0.75 * e.sum()
+
+
+@pytest.mark.parametrize("levels", [0, -1, 1.0, True, None, "2", 3, 63, 2**63])
+def test_wpt_rejects_bad_levels(levels: object) -> None:
+    with pytest.raises(ValueError, match="levels"):
+        sf.wpt([1.0, 2.0, 3.0, 4.0], "haar", levels)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("x", [[], [1.0, 2.0, 3.0], [1.0, np.nan, 3.0, 4.0], [1j, 2.0, 3.0, 4.0]])
+def test_wpt_rejects_bad_samples(x: list[complex]) -> None:
+    with pytest.raises(ValueError):
+        sf.wpt(x, "haar", 2)
+
+
+@pytest.mark.parametrize("order", ["", "Natural", "sequency", None, 1, b"natural"])
+def test_wpt_rejects_an_unknown_order(order: object) -> None:
+    with pytest.raises(ValueError, match="order"):
+        sf.wpt([1.0, 2.0, 3.0, 4.0], "haar", 2, order=order)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="order"):
+        sf.iwpt([[1.0], [2.0]], "haar", order=order)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "c",
+    [
+        [],
+        [[1.0, 2.0]],
+        [[1.0], [2.0], [3.0]],
+        [[1.0]] * 6,
+        [[1.0], [2.0, 3.0]],
+        [[], []],
+        [[1.0], [np.nan]],
+        "ab",
+    ],
+)
+def test_iwpt_rejects_bad_coefficients(c: list[list[float]]) -> None:
+    with pytest.raises(ValueError):
+        sf.iwpt(c, "haar")
+
+
+def test_wpt_refuses_an_intermediate_node_past_the_doubles() -> None:
+    big = 0.9 * np.finfo(float).max
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.wpt([big] * 4, "haar", 2)
+    with pytest.raises(ValueError, match="past the doubles"):
+        # the detail node d = 2 big/sqrt2 is split too
+        sf.wpt([big, -big, big, -big], "haar", 2)
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.iwpt([[0.0], [0.0], [big / 0.9], [big / 0.9]], "haar")
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        assert sf.wpt([big, -big], "haar", 1)[1][0] == np.inf
+
+
+def test_wpt_rounds_subnormal_levels_once() -> None:
+    # haar of 7 ulps of the smallest subnormal at sample 0, 3 levels: node 0 = 7/(2 sqrt2) = 2.47
+    # ulps rounds to 2 (each level rounded would give 5, 4, 3)
+    tiny = 5e-324
+    assert sf.wpt([7 * tiny] + [0.0] * 7, "haar", 3)[0][0] == 2 * tiny
