@@ -253,6 +253,7 @@ from .measurements import (
     BuishandRange,
     CascadeNoiseFigure,
     CepstrumPitch,
+    ColdSourceNoiseFigure,
     CorrelationSum,
     DetrendedFluctuation,
     EnergySeparation,
@@ -504,6 +505,7 @@ from .measurements import (
     nestedness_beta,
     noise_compensated_decay,
     noise_figure_cascade,
+    noise_figure_cold_source,
     noise_figure_y_factor,
     number_needed_to_treat,
     ochiai_coefficient,
@@ -919,7 +921,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.13"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.14"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -938,6 +940,7 @@ __all__ = [
     "CfarDetection",
     "CfarDetection2D",
     "Coherence",
+    "ColdSourceNoiseFigure",
     "CorrelationSum",
     "CrossSpectralDensity",
     "Crossover",
@@ -1496,6 +1499,7 @@ __all__ = [
     "newman_phases",
     "noise_compensated_decay",
     "noise_figure_cascade",
+    "noise_figure_cold_source",
     "noise_figure_y_factor",
     "noise_gate",
     "noise_power_ratio",

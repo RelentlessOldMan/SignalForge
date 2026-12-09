@@ -191,6 +191,12 @@ public sealed record IntegratedPhaseNoise(double CarrierFrequency, double Carrie
 /// <param name="NoiseTemperature">290·(F − 1), in kelvin.</param>
 public sealed record NoiseFigure(double YFactor, double NoiseFactor, double NoiseFigureDb, double NoiseTemperature);
 
+/// <summary>A cold-source noise figure measurement (conventions: Noise figure, Cold source; ADR 0792).</summary>
+/// <param name="NoiseFactor">The linear noise factor F = 1 + T_e/290.</param>
+/// <param name="NoiseFigureDb">10·log10 F.</param>
+/// <param name="NoiseTemperature">The device's noise temperature T_e, in kelvin.</param>
+public sealed record ColdSourceNoiseFigure(double NoiseFactor, double NoiseFigureDb, double NoiseTemperature);
+
 /// <summary>The noise figure of matched stages in a chain (conventions: Noise figure, Cascade;
 /// ADR 0106).</summary>
 /// <param name="NoiseFactor">The chain's linear noise factor F.</param>
@@ -753,6 +759,37 @@ public static partial class Measurements
         if (!(f > 0) || !double.IsFinite(f))
             throw new ArgumentException("the measurement gives no finite positive noise factor", nameof(hotPower));
         return new NoiseFigure(y, f, 10 * Math.Log10(f), t0 * (f - 1));
+    }
+
+    /// <summary>Noise figure from the output noise power with the input terminated at
+    /// <paramref name="sourceTemperature"/>: T_e = P/(k·B·G) − T_s, F = 1 + T_e/T₀, T₀ = 290 K,
+    /// k = 1.380649e-23 J/K (conventions: Noise figure, Cold source; ADR 0792).</summary>
+    /// <param name="outputPower">The output noise power in watts, finite and positive.</param>
+    /// <param name="gainDb">The device's gain in dB, finite.</param>
+    /// <param name="bandwidth">The noise bandwidth in hertz, finite and positive.</param>
+    /// <param name="sourceTemperature">The termination's temperature in kelvin, finite, not negative.</param>
+    /// <returns>F, the noise figure in dB and the noise temperature.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, k·B·G is not finite and
+    /// positive, or F is not finite and positive.</exception>
+    public static ColdSourceNoiseFigure NoiseFigureColdSource(double outputPower, double gainDb, double bandwidth, double sourceTemperature = 290)
+    {
+        const double t0 = 290, k = 1.380649e-23;
+        if (!(outputPower > 0) || !double.IsFinite(outputPower))
+            throw new ArgumentOutOfRangeException(nameof(outputPower), outputPower, "must be finite and positive");
+        if (!double.IsFinite(gainDb))
+            throw new ArgumentOutOfRangeException(nameof(gainDb), gainDb, "must be finite");
+        if (!(bandwidth > 0) || !double.IsFinite(bandwidth))
+            throw new ArgumentOutOfRangeException(nameof(bandwidth), bandwidth, "must be finite and positive");
+        if (!(sourceTemperature >= 0) || !double.IsFinite(sourceTemperature))
+            throw new ArgumentOutOfRangeException(nameof(sourceTemperature), sourceTemperature, "must be finite and not negative");
+        double n = k * bandwidth * Math.Pow(10, gainDb / 10);
+        if (!(n > 0) || !double.IsFinite(n))
+            throw new ArgumentException("k·bandwidth·gain must be finite and positive", nameof(gainDb));
+        double te = outputPower / n - sourceTemperature;
+        double f = 1 + te / t0;
+        if (!(f > 0) || !double.IsFinite(f))
+            throw new ArgumentException("the measurement gives no finite positive noise factor", nameof(outputPower));
+        return new ColdSourceNoiseFigure(f, 10 * Math.Log10(f), te);
     }
 
     /// <summary>Gain in dB and phase in degrees of the mean complex ratio y/x in each bin of input

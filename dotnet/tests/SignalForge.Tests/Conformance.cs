@@ -644,6 +644,7 @@ public static class Conformance
             "gain_compression" => Bind((Reals(a.Get("input_db")), Reals(a.Get("output_db")), a.Opt("compression_db", 1.0), a.OptInt("linear_points") ?? 1),
                 t => Measurements.GainCompression(t.Item1, t.Item2, t.Item3, t.Item4)),
             "noise_figure_y_factor" => Bind((a.D("hot_power"), a.D("cold_power"), a.D("enr_db"), a.Has("cold_temperature") ? a.D("cold_temperature") : 290), t => Measurements.NoiseFigureYFactor(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "noise_figure_cold_source" => Bind((a.D("output_power"), a.D("gain_db"), a.D("bandwidth"), a.Has("source_temperature") ? a.D("source_temperature") : 290), t => Measurements.NoiseFigureColdSource(t.Item1, t.Item2, t.Item3, t.Item4)),
             "bpsk_map" => Bind(Bits(a.Get("bits")), b => Modulation.BpskMap(b)),
             "bpsk_demap_hard" => Bind(Complexes(a.Get("symbols")), s => Modulation.BpskDemapHard(s)),
             "pam4_map" => Bind(Bits(a.Get("bits")), b => Modulation.Pam4Map(b)),

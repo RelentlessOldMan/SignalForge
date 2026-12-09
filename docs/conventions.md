@@ -3081,6 +3081,15 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
   finite; every `NFᵢ ≥ 0`; gains may be negative (losses). `F` not finite is `invalid_argument`.
   Result (`CascadeNoiseFigure`): `noise_factor`, `noise_figure_db`, `noise_temperature`
   (`T₀(F − 1)`), `gain_db` (the `gᵢ` summed in order) and `contributions`. **(implemented)**
+- **Cold source** (`noise_figure_cold_source(output_power, gain_db, bandwidth, *,
+  source_temperature=290.0)`, [ADR 0792](adr/0792-noise-figure-cold-source.md)): the output noise
+  power `P` in watts with the input terminated at `T_s`, the device's gain `G = 10^(gain_db/10)`
+  and noise bandwidth `B` in hertz, both known. `k = 1.380649e-23 J/K` (exact in the SI),
+  `T_e = P/(k·B·G) − T_s`, `F = 1 + T_e/T₀`. `P` and `B` finite and positive, `gain_db` finite,
+  `T_s` finite and `≥ 0`; `k·B·G` not finite and positive (overflow or underflow), or `F` not
+  finite or `≤ 0`, is `invalid_argument`; `0 < F < 1` is returned. Result
+  (`ColdSourceNoiseFigure`): `noise_factor = F`, `noise_figure_db = 10·log10 F`,
+  `noise_temperature = T_e`. **(implemented)**
 
 ## Gain compression
 

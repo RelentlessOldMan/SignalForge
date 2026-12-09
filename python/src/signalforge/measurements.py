@@ -10570,6 +10570,52 @@ def noise_figure_y_factor(
 
 
 @dataclass(frozen=True)
+class ColdSourceNoiseFigure:
+    """A cold-source noise figure measurement (conventions: Noise figure, Cold source).
+
+    ``noise_temperature`` is the device's ``T_e`` in kelvin, ``noise_factor`` the linear
+    ``F = 1 + T_e/290`` and ``noise_figure_db`` ``10*log10(F)``.
+    """
+
+    noise_factor: float
+    noise_figure_db: float
+    noise_temperature: float
+
+
+_BOLTZMANN = 1.380649e-23  # J/K, exact in the SI
+
+
+def noise_figure_cold_source(
+    output_power: float, gain_db: float, bandwidth: float, *, source_temperature: float = 290.0
+) -> ColdSourceNoiseFigure:
+    """Noise figure from the output noise power with the input terminated at
+    ``source_temperature`` (conventions: Noise figure, Cold source; ADR 0792):
+    ``T_e = P/(k*B*G) - T_s``, ``F = 1 + T_e/T0``, ``T0 = 290 K``."""
+    p = real(output_power, "output_power")
+    if not p > 0:
+        raise ValueError("output_power must be positive")
+    g_db = real(gain_db, "gain_db")
+    b = real(bandwidth, "bandwidth")
+    if not b > 0:
+        raise ValueError("bandwidth must be positive")
+    ts = real(source_temperature, "source_temperature")
+    if not ts >= 0:
+        raise ValueError("source_temperature must not be negative")
+    try:
+        g = 10.0 ** (g_db / 10)
+    except OverflowError:
+        raise ValueError("gain_db is too large") from None
+    n = _BOLTZMANN * b * g
+    if not (math.isfinite(n) and n > 0):
+        raise ValueError("k*bandwidth*gain must be finite and positive")
+    te = p / n - ts
+    f = 1 + te / _T0
+    if not (math.isfinite(f) and f > 0):
+        raise ValueError("the measurement gives no finite positive noise factor")
+    return ColdSourceNoiseFigure(f, 10 * math.log10(f), te)
+
+
+@dataclass(frozen=True)
 class CascadeNoiseFigure:
     """The noise figure of stages in a chain (conventions: Noise figure, Cascade).
 
