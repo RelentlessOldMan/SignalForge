@@ -29,6 +29,26 @@ def _bits(bits: ArrayLike) -> NDArray[np.uint8]:
     return b.astype(np.uint8)
 
 
+def bpsk_map(bits: ArrayLike) -> NDArray[np.complex128]:
+    """BPSK: bit ``b`` to ``1 - 2*b``, imaginary part +0 (conventions: Bits and symbols;
+    ADR 0769)."""
+    b = _bits(bits)
+    symbols = ((1.0 - 2.0 * b) + 0j).astype(np.complex128)
+    return symbols
+
+
+def bpsk_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Hard-decision BPSK: bit 1 where I is negative; 0 of either sign gives bit 0, Q is ignored
+    and a NaN refused (conventions: Bits and symbols; ADR 0769)."""
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
+    if s.ndim != 1:
+        raise ValueError("symbols must be one-dimensional")
+    if np.isnan(s).any():
+        raise ValueError("symbols must not be NaN")
+    out: NDArray[np.uint8] = (s.real < 0).astype(np.uint8)
+    return out
+
+
 def qpsk_map(bits: ArrayLike) -> NDArray[np.complex128]:
     """Gray-coded QPSK: bit pair ``(b0, b1)`` to ``((1-2*b0) + j*(1-2*b1)) / sqrt(2)``."""
     b = _bits(bits)
@@ -176,10 +196,17 @@ def _demap_llr(
     return out.reshape(-1)
 
 
+_BPSK_POINTS = bpsk_map(_label_bits(1))
 _QPSK_POINTS = qpsk_map(_label_bits(2))
 _PSK8_POINTS = psk8_map(_label_bits(3))
 _QAM16_POINTS = qam16_map(_label_bits(4))
 _QAM64_POINTS = qam64_map(_label_bits(6))
+
+
+def bpsk_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:
+    """Max-log LLRs of BPSK, exact and equal to ``4 Re(y)/N0``, positive for bit 0 (conventions:
+    Bits and symbols, Soft demapping; ADR 0769)."""
+    return _demap_llr(symbols, noise_variance, _BPSK_POINTS, 1)
 
 
 def qpsk_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:

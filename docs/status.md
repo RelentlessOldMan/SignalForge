@@ -6287,6 +6287,13 @@ Updated with every chunk of work. Dates are absolute.
   fail on the old code; mutants 13 of 13.
   Python 17222 passed, 2 skipped; .NET 13727 passed; conformance 9797/9797 in both. Version
   2026.12.8.23.
+- **BPSK, bpsk_map, bpsk_demap_hard and bpsk_demap_llr (ADR 0769).** `1 − 2·b` as complex
+  samples with Q = +0; the sign of I, a NaN in either part refused; the shared max-log demapper
+  on ±1, exact for two points, `4·Re(y)/N0`. `qpsk_ber_theory` serves BPSK too. 21 vectors from
+  exact fractions; BPSK added to the soft-demapping tests in both. 30 Python tests fail on the
+  old code; mutants 12 of 13, the 13th equivalent.
+  Python 17252 passed, 2 skipped; .NET 13751 passed; conformance 9818/9818 in both. Version
+  2026.12.8.24.
 
 ## Not built
 

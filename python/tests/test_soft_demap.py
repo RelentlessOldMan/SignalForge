@@ -14,6 +14,7 @@ import signalforge as sf
 Demap = Callable[[np.ndarray], np.ndarray]
 SoftDemap = Callable[[np.ndarray, float], np.ndarray]
 CASES = [
+    (1, sf.bpsk_map, sf.bpsk_demap_hard, sf.bpsk_demap_llr),
     (2, sf.qpsk_map, sf.qpsk_demap_hard, sf.qpsk_demap_llr),
     (3, sf.psk8_map, sf.psk8_demap_hard, sf.psk8_demap_llr),
     (4, sf.qam16_map, sf.qam16_demap_hard, sf.qam16_demap_llr),
@@ -52,8 +53,8 @@ def test_within_the_bound_of_the_exact_llr(
         )
     diff = np.abs(soft(y, n0) - exact.reshape(-1))
     assert diff.max() <= math.log((1 << k) / 2) + 1e-9
-    if k == 2:
-        assert diff.max() < 1e-9  # max-log is exact for QPSK
+    if k <= 2:
+        assert diff.max() < 1e-9  # max-log is exact for BPSK and QPSK
 
 
 def test_qpsk_closed_form_and_scaling() -> None:
@@ -66,9 +67,29 @@ def test_qpsk_closed_form_and_scaling() -> None:
         np.testing.assert_allclose(soft(y, 2.0), soft(y, 1.0) / 2, rtol=1e-15)
 
 
+def test_bpsk_closed_form_and_round_trip() -> None:
+    rng = np.random.default_rng(5)
+    y = rng.standard_normal(100) + 1j * rng.standard_normal(100)
+    np.testing.assert_allclose(sf.bpsk_demap_llr(y, 0.7), 4 * y.real / 0.7, rtol=1e-14, atol=0)
+    bits = sf.prbs(9, 511)
+    s = sf.bpsk_map(bits)
+    assert s.dtype == np.complex128
+    np.testing.assert_array_equal(s.real, 1.0 - 2.0 * bits)
+    assert not np.signbit(s.imag).any() and not s.imag.any()
+    np.testing.assert_array_equal(sf.bpsk_demap_hard(s * np.exp(0.4j)), bits)
+    np.testing.assert_array_equal(sf.bpsk_demap_hard([-0.0, 0.0, -5e-324]), [0, 0, 1])
+    assert sf.bpsk_demap_hard(np.zeros(0)).dtype == np.uint8
+
+
 @pytest.mark.parametrize(
     "call",
     [
+        lambda: sf.bpsk_map([0, 2]),
+        lambda: sf.bpsk_map([[0, 1]]),
+        lambda: sf.bpsk_demap_hard([complex(1, math.nan)]),
+        lambda: sf.bpsk_demap_hard([[1.0]]),
+        lambda: sf.bpsk_demap_llr([1j], 0.0),
+        lambda: sf.bpsk_demap_llr([complex(math.nan, 0)], 1.0),
         lambda: sf.qpsk_demap_llr([[1j]], 1.0),
         lambda: sf.psk8_demap_llr([1j], -1.0),
         lambda: sf.qam16_demap_llr([1j], True),

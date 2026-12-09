@@ -3118,6 +3118,13 @@ C#: `Measurements.AmAmPm`.
   (ADR 0709). **(implemented)**
 - Bits group into symbols **MSB first**: for a symbol of `k` bits, the first bit in the stream is the
   most significant bit of the symbol index. **(implemented)**
+- **BPSK** ([ADR 0769](adr/0769-bpsk.md)): one bit `b` maps to the real symbol `1 − 2·b`, as a
+  complex sample with imaginary part +0: `0 → +1`, `1 → −1`. Energy 1 per symbol and per bit.
+  Hard decision (`bpsk_demap_hard`) takes the sign of I, a value of exactly 0 (either sign)
+  deciding bit 0; Q is ignored, but a NaN in either part is `invalid_argument`. Soft demapping
+  (`bpsk_demap_llr`) is the max-log LLR below, which for BPSK is exact and equals `4·Re(y)/N0`.
+  Its AWGN bit error rate is QPSK's, `½·erfc(√(Eb/N0))`, so `qpsk_ber_theory` serves both and
+  there is no separate BPSK function. **(implemented)**
 - **QPSK (Gray):** a bit pair `(b0, b1)` maps to `((1 − 2·b0) + j·(1 − 2·b1)) / √2`. So
   `00 → (+1+j)/√2`, `01 → (+1−j)/√2`, `10 → (−1+j)/√2`, `11 → (−1−j)/√2`. Average symbol energy is 1.
   Hard decision takes the sign of I for `b0` and the sign of Q for `b1`; a value of exactly 0 decides
@@ -3146,7 +3153,7 @@ C#: `Measurements.AmAmPm`.
   strictly inside its region, so a value on a threshold decides bit 0: 0 decides `010`, `T₂`
   decides `010`, `T₄` decides `001`, `T₆` decides `000`. A NaN in either part is
   `invalid_argument`. **(implemented)**
-- **Soft demapping** (`qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, each
+- **Soft demapping** (`bpsk_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, each
   `(symbols, noise_variance)`, [ADR 0039](adr/0039-soft-demapping.md)): max-log LLRs, one per
   bit in the hard demapper's order. For bit `i` of a received `y`,
   `LLR = (min_{s: bᵢ=1} |y − s|² − min_{s: bᵢ=0} |y − s|²) / noise_variance` over the
@@ -4990,7 +4997,8 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
 - **QPSK BER theory** (`qpsk_ber_theory(eb_n0_db)`): Gray-coded QPSK in AWGN,
   `Pb = ½·erfc(√(Eb/N0))`, Eb/N0 linear from dB; where that overflows (above about 3080 dB) it
   is infinite and `Pb = 0`. `−∞` dB gives ½, NaN is rejected. For QPSK `Es = 2·Eb`, so
-  `Es/N0 [dB] = Eb/N0 [dB] + 10·log10(2)`. **(implemented)**
+  `Es/N0 [dB] = Eb/N0 [dB] + 10·log10(2)`. BPSK has the same bit error rate, with `Es = Eb`
+  ([ADR 0769](adr/0769-bpsk.md)). **(implemented)**
 - **16-QAM and 8-PSK error rates** ([ADR 0037](adr/0037-error-rate-theory.md)): Gray mapping as
   in Bits and symbols, AWGN, hard decisions, Eb/N0 in dB taken as for QPSK (NaN rejected, `−∞`
   gives the fair-guess rates, overflow is infinite and gives 0). `Es = k·Eb` with `k = 4` and 3.

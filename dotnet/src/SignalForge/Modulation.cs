@@ -18,6 +18,39 @@ public static class Modulation
 {
     private static readonly double InvSqrt2 = 1.0 / Math.Sqrt(2.0);
 
+    /// <summary>BPSK: bit b to 1 − 2·b, imaginary part +0 (conventions: Bits and symbols; ADR 0769).</summary>
+    /// <param name="bits">The bits, each 0 or 1.</param>
+    /// <returns>One symbol per bit.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1.</exception>
+    public static Complex[] BpskMap(ReadOnlySpan<byte> bits)
+    {
+        var symbols = new Complex[bits.Length];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            if (bits[s] > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+            symbols[s] = new Complex(1.0 - 2.0 * bits[s], 0.0);
+        }
+        return symbols;
+    }
+
+    /// <summary>Hard-decision BPSK: bit 1 where I is negative; 0 of either sign gives bit 0, Q is ignored
+    /// and a NaN refused (conventions: Bits and symbols; ADR 0769).</summary>
+    /// <param name="symbols">Received symbols, not NaN.</param>
+    /// <returns>One bit per symbol.</returns>
+    /// <exception cref="ArgumentException">A symbol has a NaN part.</exception>
+    public static byte[] BpskDemapHard(ReadOnlySpan<Complex> symbols)
+    {
+        var bits = new byte[symbols.Length];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            if (double.IsNaN(symbols[s].Real) || double.IsNaN(symbols[s].Imaginary))
+                throw new ArgumentException("symbols must not be NaN", nameof(symbols));
+            bits[s] = symbols[s].Real < 0 ? (byte)1 : (byte)0;
+        }
+        return bits;
+    }
+
     /// <summary>Gray-coded QPSK: bit pair (b0, b1) to ((1−2·b0) + j·(1−2·b1)) / √2.</summary>
     public static Complex[] QpskMap(ReadOnlySpan<byte> bits)
     {
@@ -193,10 +226,19 @@ public static class Modulation
         return bits;
     }
 
+    private static readonly Complex[] BpskPoints = BpskMap(LabelBits(1));
     private static readonly Complex[] QpskPoints = QpskMap(LabelBits(2));
     private static readonly Complex[] Psk8Points = Psk8Map(LabelBits(3));
     private static readonly Complex[] Qam16Points = Qam16Map(LabelBits(4));
     private static readonly Complex[] Qam64Points = Qam64Map(LabelBits(6));
+
+    /// <summary>Max-log LLRs of BPSK, exact and equal to 4·Re(y)/N0, positive for bit 0 (conventions: Bits
+    /// and symbols, Soft demapping; ADR 0769).</summary>
+    /// <param name="symbols">Received symbols, finite.</param>
+    /// <param name="noiseVariance">N0 = E|n|² of the complex noise, positive and finite.</param>
+    /// <returns>One LLR per symbol.</returns>
+    public static double[] BpskDemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance) =>
+        DemapLlr(symbols, noiseVariance, BpskPoints, 1);
 
     /// <summary>Max-log LLRs of QPSK, positive for bit 0 (conventions: Bits and symbols, Soft
     /// demapping).</summary>

@@ -653,6 +653,9 @@ from .modulation import (
     am_demodulate,
     am_depth,
     am_modulate,
+    bpsk_demap_hard,
+    bpsk_demap_llr,
+    bpsk_map,
     fm_demodulate,
     fm_deviation,
     fm_modulate,
@@ -877,7 +880,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.23"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.24"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1048,6 +1051,9 @@ __all__ = [
     "blomqvist_beta",
     "bonachela_entropy",
     "bonferroni_index",
+    "bpsk_demap_hard",
+    "bpsk_demap_llr",
+    "bpsk_map",
     "braun_blanquet_coefficient",
     "bray_curtis",
     "bray_curtis_balanced",
