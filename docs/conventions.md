@@ -3194,6 +3194,41 @@ C#: `Measurements.AmAmPm`.
 - Other constellations are normalized to unit average symbol energy unless a standard says otherwise.
   **(defined)**
 
+## Analog modulation
+
+[ADR 0764](adr/0764-analog-modulation.md). Complex baseband (see Complex baseband): a carrier at
+`center_frequency` is implied, not generated. A message is a 1-D array of real, finite numbers;
+received samples are a 1-D array of finite numbers, real or complex. Either may be empty, giving
+an empty result. Every scale (`modulation_index`, `deviation`, `sample_rate`) is positive and
+finite. A result or an intermediate value past the doubles is `invalid_argument`.
+
+- **AM** (double sideband with carrier):
+  - `am_modulate(message, modulation_index)`: `y[n] = 1 + μ·x[n]` (`μ·x[n]` rounded, then
+    `1 +`), complex with `Q = 0`. Overmodulation (`μ·x < −1`) is allowed; the envelope detector
+    cannot undo it.
+  - `am_demodulate(samples, modulation_index)`: envelope detection, `(|y[n]| − 1)/μ`, `|y|` the
+    correctly scaled `hypot(I, Q)`. A real result, independent of the carrier phase.
+    **(implemented)**
+- **FM**:
+  - `fm_modulate(message, deviation, sample_rate)`: `f_d` (`deviation`) in Hz per unit of
+    message, `r = f_d/fs` (positive and finite after rounding). `S[n] = x[0] + … + x[n]`, added
+    in order, `ν[n] = S[n]·r` cycles, and `y[n] = e^{j2π(ν[n] − round(ν[n]))}` (`round` half to
+    even; the remainder is exact, ADR 0667), `2π` rounded once and multiplied by the remainder.
+    So sample 0 already carries `x[0]`, and a constant message `c` is a tone at `c·f_d` Hz.
+  - `fm_demodulate(samples, deviation, sample_rate)`: `x̂[n] = (θ[n]/(2π))/r`, where `θ[n]` is
+    the angle of `y[n]·conj(y[n−1])` in `(−π, π]` and `y[−1] = 1`. Each sample is first scaled
+    by the power of 2 that puts its larger part in `[1/2, 1)`, so the product neither overflows
+    nor underflows. The product is `re = I_n·I_{n−1} + Q_n·Q_{n−1}`,
+    `im = Q_n·I_{n−1} − I_n·Q_{n−1}`, then `θ = atan2(im + 0, re)`; `θ = 0` where either sample
+    is 0. So `fm_demodulate` of `fm_modulate` returns the message (to rounding) while
+    `|x[n]·r| < 1/2`. **(implemented)**
+- **PM**:
+  - `pm_modulate(message, deviation)`: `k` (`deviation`) in radians per unit of message,
+    `y[n] = e^{j·k·x[n]}`; `k·x[n]` must be finite.
+  - `pm_demodulate(samples, deviation)`: `atan2(Q + 0, I)/k`, in `(−π/k, π/k]`; 0 for a sample
+    of 0. So `pm_demodulate` of `pm_modulate` returns the message while `|k·x[n]| < π`.
+    **(implemented)**
+
 ## Pulse shaping
 
 Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalforge.dsp`; C#:

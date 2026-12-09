@@ -1,13 +1,14 @@
-"""Symbol mapping, FSK and OFDM. Definitions in docs/conventions.md."""
+"""Symbol mapping, FSK, OFDM and analog modulation. Definitions in docs/conventions.md."""
 
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import count, real, sample_values
+from ._checks import count, real, reals, sample_values
 
 _INV_SQRT2 = 1.0 / np.sqrt(2.0)
 _INV_SQRT10 = 1.0 / math.sqrt(10.0)
@@ -316,4 +317,126 @@ def ofdm_demodulate(
     blocks = x.reshape(-1, n + cp)[:, cp:]
     spectra = np.fft.fft(blocks, axis=1) / math.sqrt(n)
     out: NDArray[np.complex128] = spectra[:, k % n].reshape(-1)
+    return out
+
+
+def _message(message: ArrayLike) -> NDArray[np.float64]:
+    x = reals(message, "message")
+    if x.ndim != 1:
+        raise ValueError("message must be one-dimensional")
+    if not np.isfinite(x).all():
+        raise ValueError("message must be finite")
+    return x
+
+
+def _received(samples: ArrayLike) -> NDArray[np.complex128]:
+    x = sample_values(np.asarray(samples), "samples").astype(np.complex128)
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if not np.isfinite(x).all():
+        raise ValueError("samples must be finite")
+    return x
+
+
+def _scale(value: float, what: str) -> float:
+    v = real(value, what)
+    if not v > 0:
+        raise ValueError(f"{what} must be positive")
+    return v
+
+
+def _finite_result(y: NDArray[Any], what: str) -> None:
+    # computed under np.errstate(over="ignore"): an overflow is refused here, not warned of
+    if not np.isfinite(y).all():
+        raise ValueError(f"{what} is past the doubles")
+
+
+def _cycles_per_sample(deviation: float, sample_rate: float) -> float:
+    r = _scale(deviation, "deviation") / _scale(sample_rate, "sample_rate")
+    if not (math.isfinite(r) and r > 0):
+        raise ValueError("deviation/sample_rate must be positive and finite")
+    return r
+
+
+def am_modulate(message: ArrayLike, modulation_index: float) -> NDArray[np.complex128]:
+    """Double-sideband AM with carrier at complex baseband, ``1 + mu*x[n]`` (conventions: Analog
+    modulation; ADR 0764)."""
+    x = _message(message)
+    with np.errstate(over="ignore"):
+        y = 1.0 + _scale(modulation_index, "modulation_index") * x
+    _finite_result(y, "1 + modulation_index*message")
+    return y.astype(np.complex128)
+
+
+def am_demodulate(samples: ArrayLike, modulation_index: float) -> NDArray[np.float64]:
+    """Envelope detection of AM, ``(|y[n]| - 1)/mu`` (conventions: Analog modulation; ADR
+    0764)."""
+    mu = _scale(modulation_index, "modulation_index")
+    y = _received(samples)
+    with np.errstate(over="ignore"):
+        out: NDArray[np.float64] = (np.hypot(y.real, y.imag) - 1.0) / mu
+    _finite_result(out, "the demodulated message")
+    return out
+
+
+def fm_modulate(message: ArrayLike, deviation: float, sample_rate: float) -> NDArray[np.complex128]:
+    """FM of unit amplitude: the phase in cycles is the running sum of the message times
+    ``deviation/sample_rate``, reduced by its exact remainder (conventions: Analog modulation;
+    ADR 0764)."""
+    x = _message(message)
+    r = _cycles_per_sample(deviation, sample_rate)
+    with np.errstate(over="ignore", invalid="ignore"):
+        nu = np.cumsum(x) * r
+    _finite_result(nu, "the phase")
+    phi = (2.0 * np.pi) * (nu - np.round(nu))
+    out: NDArray[np.complex128] = np.cos(phi) + 1j * np.sin(phi)
+    return out
+
+
+def _unit_scaled(y: NDArray[np.complex128]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    # each sample times the power of 2 that puts its larger part in [1/2, 1); 0 stays 0
+    e = np.frexp(np.maximum(np.abs(y.real), np.abs(y.imag)))[1]
+    return np.ldexp(y.real, -e), np.ldexp(y.imag, -e)
+
+
+def fm_demodulate(samples: ArrayLike, deviation: float, sample_rate: float) -> NDArray[np.float64]:
+    """FM discriminator, the angle between neighbouring samples over ``2*pi`` and
+    ``deviation/sample_rate``, the sample before the first 1 (conventions: Analog modulation;
+    ADR 0764)."""
+    r = _cycles_per_sample(deviation, sample_rate)
+    y = _received(samples)
+    i, q = _unit_scaled(y)
+    pi, pq = np.concatenate(([1.0], i[:-1])), np.concatenate(([0.0], q[:-1]))
+    re = i * pi + q * pq
+    im = q * pi - i * pq
+    theta = np.arctan2(im + 0.0, re)
+    zero = (y == 0) | np.concatenate(([False], y[:-1] == 0))
+    theta[zero] = 0.0
+    with np.errstate(over="ignore"):
+        out: NDArray[np.float64] = (theta / (2.0 * np.pi)) / r
+    _finite_result(out, "the demodulated message")
+    return out
+
+
+def pm_modulate(message: ArrayLike, deviation: float) -> NDArray[np.complex128]:
+    """PM of unit amplitude, ``e^{j k x[n]}``, ``k`` in radians per unit (conventions: Analog
+    modulation; ADR 0764)."""
+    x = _message(message)
+    with np.errstate(over="ignore"):
+        phi = _scale(deviation, "deviation") * x
+    _finite_result(phi, "the phase")
+    out: NDArray[np.complex128] = np.cos(phi) + 1j * np.sin(phi)
+    return out
+
+
+def pm_demodulate(samples: ArrayLike, deviation: float) -> NDArray[np.float64]:
+    """PM detection, the angle of each sample in ``(-pi, pi]`` over ``k``, 0 for a sample of 0
+    (conventions: Analog modulation; ADR 0764)."""
+    k = _scale(deviation, "deviation")
+    y = _received(samples)
+    theta = np.arctan2(y.imag + 0.0, y.real)
+    theta[y == 0] = 0.0
+    with np.errstate(over="ignore"):
+        out: NDArray[np.float64] = theta / k
+    _finite_result(out, "the demodulated message")
     return out

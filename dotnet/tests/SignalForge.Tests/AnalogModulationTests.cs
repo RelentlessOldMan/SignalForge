@@ -1,0 +1,190 @@
+using System.Numerics;
+using Xunit;
+
+namespace SignalForge.Tests;
+
+/// <summary>AM, FM and PM at complex baseband and their demodulators (conventions: Analog modulation;
+/// ADR 0764).</summary>
+public class AnalogModulationTests
+{
+    private static readonly double[] Message = MakeMessage();
+
+    private static double[] MakeMessage()
+    {
+        var rng = new Random(764);
+        return [.. Enumerable.Range(0, 200).Select(_ => (rng.NextDouble() * 2) - 1)];
+    }
+
+    private static void Near(ReadOnlySpan<double> want, ReadOnlySpan<double> got, double tol)
+    {
+        Assert.Equal(want.Length, got.Length);
+        for (int i = 0; i < want.Length; i++)
+            Assert.True(Math.Abs(want[i] - got[i]) <= tol, $"{i}: {got[i]} against {want[i]}");
+    }
+
+    [Theory]
+    [InlineData(0.1, 0.0)]
+    [InlineData(0.5, 0.7)]
+    [InlineData(0.99, -2.9)]
+    [InlineData(0.5, Math.PI)]
+    public void AmRoundTripWhateverTheCarrierPhase(double mu, double phase)
+    {
+        Complex[] y = Modulation.AmModulate(Message, mu);
+        for (int i = 0; i < y.Length; i++)
+        {
+            Assert.Equal(1.0 + (mu * Message[i]), y[i].Real);
+            Assert.Equal(0.0, y[i].Imaginary);
+        }
+        Complex rot = Complex.FromPolarCoordinates(1, phase);
+        Near(Message, Modulation.AmDemodulate([.. y.Select(v => v * rot)], mu), 1e-14);
+    }
+
+    [Theory]
+    [InlineData(100.0, 1000.0)]
+    [InlineData(3.0, 48000.0)]
+    [InlineData(0.45, 1.0)]
+    public void FmRoundTrip(double fd, double fs)
+    {
+        Complex[] y = Modulation.FmModulate(Message, fd, fs);
+        Assert.All(y, v => Assert.True(Math.Abs(v.Magnitude - 1) <= 1e-15));
+        Near(Message, Modulation.FmDemodulate(y, fd, fs), 1e-12);
+    }
+
+    [Fact]
+    public void FmConstantIsAToneAndSampleZeroCarriesTheFirstValue()
+    {
+        Complex[] y = Modulation.FmModulate([.. Enumerable.Repeat(0.75, 64)], 200.0, 1000.0);
+        for (int n = 0; n < 64; n++)
+        {
+            Complex want = Complex.FromPolarCoordinates(1, 2 * Math.PI * 0.75 * 0.2 * (n + 1));
+            Assert.True((y[n] - want).Magnitude <= 1e-13, $"{n}");
+        }
+        Complex first = Modulation.FmModulate([0.5], 1.0, 4.0)[0];
+        Assert.True((first - Complex.FromPolarCoordinates(1, Math.PI / 4)).Magnitude <= 1e-16);
+    }
+
+    [Fact]
+    public void FmDemodulatesAFrequencyOffsetAndIgnoresTheCarrierPhase()
+    {
+        Complex[] y = [.. Enumerable.Range(0, 100).Select(n => Complex.FromPolarCoordinates(2.5, (2 * Math.PI * 37.0 / 1000.0 * n) + 1.1))];
+        double[] got = Modulation.FmDemodulate(y, 50.0, 1000.0);
+        for (int n = 1; n < 100; n++)
+            Assert.True(Math.Abs(got[n] - (37.0 / 50.0)) <= 1e-12, $"{n}");
+        Assert.True(Math.Abs(got[0] - (1.1 / (2 * Math.PI) / 0.05)) <= 1e-14);
+    }
+
+    [Theory]
+    [InlineData(-1070)]
+    [InlineData(-600)]
+    [InlineData(600)]
+    [InlineData(1000)]
+    public void FmRateAndSampleRateScaleTogetherExactly(int k)
+    {
+        Complex[] want = Modulation.FmModulate(Message, 100.0, 1024.0);
+        Assert.Equal(want, Modulation.FmModulate(Message, Math.ScaleB(100.0, k), Math.ScaleB(1024.0, k)));
+        Assert.Equal(Modulation.FmDemodulate(want, 100.0, 1024.0),
+            Modulation.FmDemodulate(want, Math.ScaleB(100.0, k), Math.ScaleB(1024.0, k)));
+    }
+
+    [Theory]
+    [InlineData(-1000)]
+    [InlineData(-20)]
+    [InlineData(20)]
+    [InlineData(1000)]
+    [InlineData(1023)]
+    public void FmAndPmDemodulateScaleFreeByPowersOfTwo(int k)
+    {
+        // only the angles matter; each sample is scaled by a power of 2 before the product
+        Complex[] y = Modulation.FmModulate(Message, 100.0, 1000.0);
+        Complex[] scaled = [.. y.Select(v => new Complex(Math.ScaleB(v.Real, k), Math.ScaleB(v.Imaginary, k)))];
+        Assert.Equal(Modulation.FmDemodulate(y, 100.0, 1000.0), Modulation.FmDemodulate(scaled, 100.0, 1000.0));
+        Assert.Equal(Modulation.PmDemodulate(y, 1.0), Modulation.PmDemodulate(scaled, 1.0));
+    }
+
+    [Fact]
+    public void FmPhaseIsReducedExactly()
+    {
+        Complex[] y = Modulation.FmModulate([Math.ScaleB(1, 62), Math.ScaleB(1, 62), -Math.ScaleB(1, 63), 0.5], 0.25, 1.0);
+        Assert.Equal(Complex.One, y[0]);
+        Assert.Equal(Complex.One, y[1]);
+        Assert.Equal(Complex.One, y[2]);
+        Assert.True((y[3] - Complex.FromPolarCoordinates(1, Math.PI / 4)).Magnitude <= 1e-16);
+    }
+
+    [Theory]
+    [InlineData(0.3)]
+    [InlineData(1.0)]
+    [InlineData(3.0)]
+    public void PmRoundTrip(double k)
+    {
+        Complex[] y = Modulation.PmModulate(Message, k);
+        for (int i = 0; i < y.Length; i++)
+            Assert.True((y[i] - Complex.FromPolarCoordinates(1, k * Message[i])).Magnitude <= 1e-15);
+        Near(Message, Modulation.PmDemodulate(y, k), 1e-15);
+    }
+
+    [Fact]
+    public void PmDemodulateRangeAndZeros()
+    {
+        Complex[] y = [new(-1, 0), new(-1, -0.0), Complex.Zero, new(-0.0, -0.0), new(0, -2)];
+        Assert.Equal([Math.PI / 2, Math.PI / 2, 0.0, 0.0, -Math.PI / 4], Modulation.PmDemodulate(y, 2.0));
+    }
+
+    [Fact]
+    public void FmDemodulateZeroSamplesAndHalfTurns()
+    {
+        double[] got = Modulation.FmDemodulate([new(0.6, 0.8), Complex.Zero, Complex.ImaginaryOne, new(-0.0, -0.0), new(-1, 0)], 1.0, 4.0);
+        Assert.Equal([0.0, 0.0, 0.0, 0.0], got[1..]);
+        Assert.Equal([1.0, 1.0, 1.0], Modulation.FmDemodulate([new(-1, 0), new(1, 0), new(-1, -0.0)], 1.0, 2.0));
+    }
+
+    [Fact]
+    public void Empty()
+    {
+        Assert.Empty(Modulation.AmModulate([], 1.0));
+        Assert.Empty(Modulation.AmDemodulate([], 1.0));
+        Assert.Empty(Modulation.FmModulate([], 1.0, 1.0));
+        Assert.Empty(Modulation.FmDemodulate([], 1.0, 1.0));
+        Assert.Empty(Modulation.PmModulate([], 1.0));
+        Assert.Empty(Modulation.PmDemodulate([], 1.0));
+    }
+
+    [Fact]
+    public void RejectsBadArguments()
+    {
+        foreach (double bad in new[] { 0.0, -1.0, double.PositiveInfinity, double.NaN })
+        {
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.AmModulate([0.5], bad));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.AmDemodulate([Complex.One], bad));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.PmModulate([0.5], bad));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.PmDemodulate([Complex.One], bad));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.FmModulate([0.5], bad, 1.0));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.FmModulate([0.5], 1.0, bad));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDemodulate([Complex.One], bad, 1.0));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDemodulate([Complex.One], 1.0, bad));
+        }
+        foreach (double bad in new[] { double.NaN, double.NegativeInfinity })
+        {
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.AmModulate([0.5, bad], 1.0));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.FmModulate([bad], 1.0, 1.0));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.PmModulate([bad], 1.0));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.AmDemodulate([new(1, bad)], 1.0));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDemodulate([new(bad, 0)], 1.0, 1.0));
+            Assert.ThrowsAny<ArgumentException>(() => Modulation.PmDemodulate([new(1, bad)], 1.0));
+        }
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.FmModulate([0.5], 1e308, 1e-10));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.FmDemodulate([Complex.One], double.Epsilon, 10.0));
+    }
+
+    [Fact]
+    public void PastTheDoubles()
+    {
+        static void Past(Action f) => Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(f).Message, StringComparison.Ordinal);
+        Past(() => Modulation.AmModulate([1e10], 1e300));
+        Past(() => Modulation.AmDemodulate([new(1e308, 0)], 1e-10));
+        Past(() => Modulation.FmModulate([1e308, 1e308], 1.0, 1.0));
+        Past(() => Modulation.FmDemodulate([Complex.ImaginaryOne], 1e-300, 1e10));
+        Past(() => Modulation.PmModulate([1e10], 1e300));
+        Past(() => Modulation.PmDemodulate([Complex.ImaginaryOne], 1e-310));
+    }
+}

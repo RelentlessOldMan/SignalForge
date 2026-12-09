@@ -650,10 +650,16 @@ from .metrics import (
     qpsk_ber_theory,
 )
 from .modulation import (
+    am_demodulate,
+    am_modulate,
+    fm_demodulate,
+    fm_modulate,
     fsk_demod_noncoherent,
     fsk_modulate,
     ofdm_demodulate,
     ofdm_modulate,
+    pm_demodulate,
+    pm_modulate,
     psk8_demap_hard,
     psk8_demap_llr,
     psk8_map,
@@ -866,7 +872,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.18"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.19"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -983,6 +989,8 @@ __all__ = [
     "allpass_first_order",
     "allpass_second_order",
     "am_am_pm",
+    "am_demodulate",
+    "am_modulate",
     "amp_to_db",
     "analytic_signal",
     "anderberg_d",
@@ -1210,6 +1218,8 @@ __all__ = [
     "fisher_information",
     "flanger",
     "fleiss_kappa",
+    "fm_demodulate",
+    "fm_modulate",
     "fm_tone",
     "forbes_coefficient",
     "fossum_coefficient",
@@ -1463,6 +1473,8 @@ __all__ = [
     "pielou_nonrandomness",
     "ping_pong_delay",
     "pitch_shift",
+    "pm_demodulate",
+    "pm_modulate",
     "podani_nestedness",
     "podani_replacement",
     "podani_richness_difference",

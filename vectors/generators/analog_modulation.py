@@ -1,0 +1,345 @@
+"""Writes vectors/cases/analog_modulation.json, stdlib only.
+
+Analog modulation at complex baseband: AM with carrier, FM and PM, each with its demodulator
+(conventions: Analog modulation; ADR 0764). The expected values come from the definitions:
+1 + mu*x and the FM phase in exact rational arithmetic (fractions), rounded once; the FM
+remainder's cosine and sine, envelopes and angles in 60-digit decimal arithmetic, with pi to 60
+digits written out below. The fs/4 FM tone and the PM quarter turns are checked by hand against
+j, -1, -j, 1.
+
+Run from the repo root: python vectors/generators/analog_modulation.py [--check]
+With --check it writes nothing and exits 1 unless the file matches what it would write.
+"""
+
+import json
+import math
+import pathlib
+import sys
+from decimal import Decimal, localcontext
+from fractions import Fraction
+
+PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494")
+TOL = {"abs": 1e-14, "rel": 1e-13}
+cases = []
+
+
+def dec(q):
+    return Decimal(q.numerator) / Decimal(q.denominator)
+
+
+def cos_sin(theta):
+    # theta in radians, |theta| <= 4; Taylor series to 60 digits
+    with localcontext() as ctx:
+        ctx.prec = 70
+        c, s, term, k = Decimal(0), Decimal(0), Decimal(1), 0
+        while True:
+            if k % 4 == 0:
+                c += term
+            elif k % 4 == 1:
+                s += term
+            elif k % 4 == 2:
+                c -= term
+            else:
+                s -= term
+            k += 1
+            term = term * theta / k
+            if abs(term) < Decimal("1e-65"):
+                break
+    return float(c), float(s)
+
+
+def atan(x):
+    # |x| <= 1: halve the argument three times, then the series
+    with localcontext() as ctx:
+        ctx.prec = 70
+        for _ in range(3):
+            x = x / (1 + (1 + x * x).sqrt())
+        total, term, k = Decimal(0), x, 0
+        while abs(term) > Decimal("1e-68"):
+            total += term / (2 * k + 1)
+            term = -term * x * x
+            k += 1
+        return total * 8
+
+
+def angle(im, re):
+    # atan2 of exact rationals, in (-pi, pi], to 60 digits
+    if re == 0 and im == 0:
+        return Decimal(0)
+    with localcontext() as ctx:
+        ctx.prec = 70
+        y, x = dec(im), dec(re)
+        if abs(y) <= abs(x):
+            a = atan(y / x)
+            if x > 0:
+                return a
+            return a + PI if y >= 0 else a - PI
+        a = PI / 2 - atan(x / y)
+        return a if y > 0 else a - PI
+
+
+def enc_c(zs):
+    return {"re": [z[0] for z in zs], "im": [z[1] for z in zs]}
+
+
+def add(cid, op, args, expected, why, tol=TOL):
+    cases.append({"id": f"{op}.{cid}", "op": op, "args": args, "expected": expected, "tol": tol,
+                  "source": why})
+
+
+def err(cid, op, why, args):
+    cases.append({"id": f"{op}.{cid}", "op": op, "args": args, "error": "invalid_argument",
+                  "source": why})
+
+
+# AM: 1 + mu x, and the envelope (|y| - 1)/mu
+
+def am(x, mu):
+    return [float(1 + Fraction(mu) * Fraction(v)) for v in x]
+
+
+def am_env(zs, mu):
+    with localcontext() as ctx:
+        ctx.prec = 70
+        return [float(((dec(Fraction(a)) ** 2 + dec(Fraction(b)) ** 2).sqrt() - 1)
+                      / dec(Fraction(mu))) for a, b in zs]
+
+
+MSG = [0.25, -0.5, 1.0, 0.75, -1.0, 0.1, 0.0, -0.3]
+y = am(MSG, 0.5)
+assert y[:5] == [1.125, 0.75, 1.5, 1.375, 0.5]
+add("half", "am_modulate", {"message": MSG, "modulation_index": 0.5},
+    {"re": y, "im": [0.0] * len(y)}, "1 + 0.5 x, exact for the dyadic samples, Q = 0")
+add("overmodulated", "am_modulate", {"message": [1.0, -3.0, 2.5], "modulation_index": 0.8},
+    {"re": am([1.0, -3.0, 2.5], 0.8), "im": [0.0] * 3},
+    "mu = 0.8, x = -3: 1 + mu x = -1.4, allowed (overmodulation); fractions, rounded once")
+add("empty", "am_modulate", {"message": [], "modulation_index": 1.0}, {"re": [], "im": []},
+    "an empty message gives no samples")
+add("tiny_index", "am_modulate", {"message": [1e300, -2e300], "modulation_index": 1e-300},
+    {"re": am([1e300, -2e300], 1e-300), "im": [0.0, 0.0]},
+    "mu x near 1 from a tiny index and a huge message; fractions, rounded once")
+for name, mu, why in (("zero_index", 0.0, "modulation_index must be positive"),
+                      ("negative_index", -0.5, "modulation_index must be positive"),
+                      ("inf_index", "inf", "modulation_index must be finite"),
+                      ("nan_index", "nan", "modulation_index must be finite")):
+    err(name, "am_modulate", why, {"message": [0.5], "modulation_index": mu})
+err("nan_message", "am_modulate", "message must be finite",
+    {"message": [0.5, "nan"], "modulation_index": 0.5})
+err("inf_message", "am_modulate", "message must be finite",
+    {"message": ["-inf"], "modulation_index": 0.5})
+err("past_the_doubles", "am_modulate", "1 + mu x = 1e310 is past the doubles",
+    {"message": [1e10], "modulation_index": 1e300})
+
+ROT = [(0.6, 0.8), (-0.28, 0.96), (0.0, -1.5), (1.25, 0.0), (-0.5, 0.0), (0.3, -0.4)]
+add("rotated", "am_demodulate", {"samples": enc_c(ROT), "modulation_index": 0.5},
+    am_env(ROT, 0.5),
+    "envelopes 1, 1, 1.5, 1.25, 0.5, 0.5 (3-4-5 and 7-24-25 triangles) whatever the phase: "
+    "(|y| - 1)/0.5 = 0, 0, 1, 0.5, -1, -1; decimal")
+assert all(abs(a - b) < 1e-15 for a, b in zip(am_env(ROT, 0.5), [0, 0, 1, 0.5, -1, -1]))
+add("real_samples", "am_demodulate",
+    {"samples": [1.125, 0.75, 1.5, 0.0, -0.25], "modulation_index": 0.5},
+    am_env([(v, 0.0) for v in [1.125, 0.75, 1.5, 0.0, -0.25]], 0.5),
+    "real samples: |y| folds a negative sample (overmodulation is not undone); decimal")
+add("general", "am_demodulate",
+    {"samples": enc_c([(1.1, 0.3), (-0.7, 0.9), (0.2, -1.3)]), "modulation_index": 0.7},
+    am_env([(1.1, 0.3), (-0.7, 0.9), (0.2, -1.3)], 0.7), "general envelopes; decimal")
+HUGE = [(1e308, 1e308), (-1.5e308, 5e307)]
+add("huge_samples", "am_demodulate", {"samples": enc_c(HUGE), "modulation_index": 1e10},
+    am_env(HUGE, 1e10), "|y| near the largest double without overflow (hypot); decimal")
+add("empty", "am_demodulate", {"samples": [], "modulation_index": 0.5}, [],
+    "no samples, no message")
+err("zero_index", "am_demodulate", "modulation_index must be positive",
+    {"samples": [1.0], "modulation_index": 0.0})
+err("nan_sample", "am_demodulate", "samples must be finite",
+    {"samples": {"re": [1.0, 1.0], "im": [0.0, "nan"]}, "modulation_index": 0.5})
+err("past_the_doubles", "am_demodulate", "(|y| - 1)/mu = 1e308/1e-10 is past the doubles",
+    {"samples": [1e308], "modulation_index": 1e-10})
+
+
+# FM: the phase S[n] r in cycles, reduced exactly; S and r exact here, the library rounds
+# r = fd/fs once
+
+def fm(x, fd, fs):
+    out, s = [], Fraction(0)
+    for v in x:
+        s += Fraction(v)
+        nu = s * Fraction(fd) / Fraction(fs)
+        frac = nu - round(nu)
+        out.append(cos_sin(2 * PI * dec(frac)))
+    return out
+
+
+z = fm([1.0, 1.0, 1.0, 1.0], 250.0, 1000.0)
+assert all(abs(a - b) < 1e-15 and abs(c - d) < 1e-15
+           for (a, c), (b, d) in zip(z, [(0, 1), (-1, 0), (0, -1), (1, 0)]))
+add("quarter", "fm_modulate", {"message": [1.0, 1.0, 1.0, 1.0], "deviation": 250.0,
+                               "sample_rate": 1000.0}, enc_c(z),
+    "a constant 1 at fd = fs/4 is a tone at fs/4: j, -1, -j, 1 (sample 0 already carries x[0]); "
+    "decimal")
+FMSG = [0.25, -0.5, 1.0, 0.75, -1.0, 0.125, 0.0, -0.375, 2.0, 1.5]
+add("general", "fm_modulate", {"message": FMSG, "deviation": 64.0, "sample_rate": 1024.0},
+    enc_c(fm(FMSG, 64.0, 1024.0)),
+    "fd/fs = 1/16 exactly, dyadic message: the running sums are exact; decimal cosine and sine")
+add("decimal_rate", "fm_modulate", {"message": FMSG, "deviation": 300.0, "sample_rate": 8000.0},
+    enc_c(fm(FMSG, 300.0, 8000.0)),
+    "fd/fs = 3/80, which the library rounds once; decimal cosine and sine of the exact phase")
+LONG = [1.0] * 40
+add("wraps", "fm_modulate", {"message": LONG, "deviation": 0.375, "sample_rate": 1.0},
+    enc_c(fm(LONG, 0.375, 1.0)),
+    "the phase passes 15 cycles and is reduced by its exact remainder; decimal")
+BIGSUM = [2.0 ** 60, 1.0, -(2.0 ** 60)]
+add("large_phase", "fm_modulate", {"message": [2.0 ** 60, 2.0 ** 60], "deviation": 0.25,
+                                   "sample_rate": 1.0},
+    enc_c(fm([2.0 ** 60, 2.0 ** 60], 0.25, 1.0)),
+    "a phase of 2^58 and 2^59 cycles: whole numbers, so the remainder is 0 and the samples 1")
+add("empty", "fm_modulate", {"message": [], "deviation": 1.0, "sample_rate": 1.0},
+    {"re": [], "im": []}, "no message, no samples")
+for name, a, why in (
+        ("zero_deviation", {"deviation": 0.0}, "deviation must be positive"),
+        ("negative_deviation", {"deviation": -1.0}, "deviation must be positive"),
+        ("zero_sample_rate", {"sample_rate": 0.0}, "sample_rate must be positive"),
+        ("inf_sample_rate", {"sample_rate": "inf"}, "sample_rate must be finite"),
+        ("rate_overflows", {"deviation": 1e308, "sample_rate": 1e-10},
+         "deviation/sample_rate = 1e318 is past the doubles"),
+        ("rate_underflows", {"deviation": 5e-324, "sample_rate": 10.0},
+         "deviation/sample_rate rounds to 0"),
+        ("nan_message", {"message": [1.0, "nan"]}, "message must be finite"),
+        ("phase_past_the_doubles", {"message": [1e308, 1e308]},
+         "the running sum 2e308 is past the doubles")):
+    err(name, "fm_modulate", why, {"message": [1.0], "deviation": 100.0, "sample_rate": 1000.0,
+                                   **a})
+
+
+def fm_demod(zs, fd, fs):
+    out, prev = [], (Fraction(1), Fraction(0))
+    with localcontext() as ctx:
+        ctx.prec = 70
+        r = dec(Fraction(fd) / Fraction(fs))
+        for a, b in zs:
+            i, q = Fraction(a), Fraction(b)
+            if (i, q) == (0, 0) or prev == (0, 0):
+                theta = Decimal(0)
+            else:
+                theta = angle(q * prev[0] - i * prev[1], i * prev[0] + q * prev[1])
+            out.append(float(theta / (2 * PI) / r))
+            prev = (i, q)
+    return out
+
+
+TONE = [(0.0, 1.0), (-1.0, 0.0), (0.0, -1.0), (1.0, 0.0)]
+d = fm_demod(TONE, 250.0, 1000.0)
+assert d == [1.0, 1.0, 1.0, 1.0]
+add("quarter", "fm_demodulate", {"samples": enc_c(TONE), "deviation": 250.0,
+                                 "sample_rate": 1000.0}, d,
+    "quarter turns each sample from y[-1] = 1 at fd = fs/4: 1, 1, 1, 1; decimal")
+PH = [(0.6, 0.8), (-0.28, 0.96), (0.96, 0.28), (0.8, -0.6), (-1.0, 0.0), (0.0, -1.0)]
+add("general", "fm_demodulate", {"samples": enc_c(PH), "deviation": 100.0,
+                                 "sample_rate": 1000.0}, fm_demod(PH, 100.0, 1000.0),
+    "angles between neighbouring unit samples over 2 pi and fd/fs; decimal atan2 of the exact "
+    "products")
+HALF = [(-1.0, 0.0), (1.0, 0.0), (-1.0, -0.0)]
+add("half_turn", "fm_demodulate", {"samples": enc_c(HALF), "deviation": 1.0, "sample_rate": 2.0},
+    fm_demod(HALF, 1.0, 2.0),
+    "a half turn is +pi, never -pi (the product's -0 imaginary part taken as +0): 1, 1, 1")
+assert fm_demod(HALF, 1.0, 2.0) == [1.0, 1.0, 1.0]
+SC = [(3e300, 4e300), (-2.8e-310, 9.6e-310), (1e308, 0.0), (0.0, -1e-320), (1.5, 2.0)]
+add("scaled", "fm_demodulate", {"samples": enc_c(SC), "deviation": 125.0, "sample_rate": 1000.0},
+    fm_demod(SC, 125.0, 1000.0),
+    "huge, subnormal and ordinary samples: only the angles matter, so each is scaled by a power "
+    "of 2 first and no product overflows or underflows; decimal")
+ZERO = [(0.6, 0.8), (0.0, 0.0), (0.0, 1.0), (-0.0, -0.0), (-1.0, 0.0)]
+add("zero_sample", "fm_demodulate", {"samples": enc_c(ZERO), "deviation": 1.0,
+                                     "sample_rate": 4.0}, fm_demod(ZERO, 1.0, 4.0),
+    "theta = 0 where a sample or the one before it is 0 (signed zeros too)")
+REAL = [1.0, -2.0, -0.5, 3.0, 3.0]
+add("real_samples", "fm_demodulate", {"samples": REAL, "deviation": 1.0, "sample_rate": 2.0},
+    fm_demod([(v, 0.0) for v in REAL], 1.0, 2.0),
+    "real samples: half turns at each sign change (+1), none otherwise (0)")
+add("empty", "fm_demodulate", {"samples": [], "deviation": 1.0, "sample_rate": 1.0}, [],
+    "no samples, no message")
+err("zero_deviation", "fm_demodulate", "deviation must be positive",
+    {"samples": [1.0], "deviation": 0.0, "sample_rate": 1.0})
+err("nan_sample_rate", "fm_demodulate", "sample_rate must be finite",
+    {"samples": [1.0], "deviation": 1.0, "sample_rate": "nan"})
+err("inf_sample", "fm_demodulate", "samples must be finite",
+    {"samples": [1.0, "inf"], "deviation": 1.0, "sample_rate": 1.0})
+err("past_the_doubles", "fm_demodulate",
+    "fd/fs = 1e-310 (subnormal, positive); a quarter turn over it is past the doubles",
+    {"samples": {"re": [0.0], "im": [1.0]}, "deviation": 1e-300, "sample_rate": 1e10})
+
+
+# PM: e^{j k x} and the angle over k
+
+def pm(x, k):
+    with localcontext() as ctx:
+        ctx.prec = 70
+        out = []
+        for v in x:
+            phi = Fraction(k) * Fraction(v)
+            n = round(dec(phi) / PI)  # bring the argument near 0 by a multiple of pi
+            c, s = cos_sin(dec(phi) - n * PI)
+            out.append((c, s) if n % 2 == 0 else (-c, -s))
+        return out
+
+
+q = pm([1.0, 2.0, -1.0, 0.0], math.pi / 2)
+assert all(abs(a - b) < 1e-15 and abs(c - d) < 1e-15
+           for (a, c), (b, d) in zip(q, [(0, 1), (-1, 0), (0, -1), (1, 0)]))
+add("quarter_turns", "pm_modulate", {"message": [1.0, 2.0, -1.0, 0.0], "deviation": math.pi / 2},
+    enc_c(q), "k = pi/2 (rounded): j, -1, -j, 1 to rounding; decimal")
+add("general", "pm_modulate", {"message": FMSG, "deviation": 1.3}, enc_c(pm(FMSG, 1.3)),
+    "e^{j 1.3 x}; decimal cosine and sine of the exact product")
+add("large_phase", "pm_modulate", {"message": [1e6, -3e7], "deviation": 7.0},
+    enc_c(pm([1e6, -3e7], 7.0)),
+    "phases of 7e6 and -2.1e8 radians, reduced in decimal by a multiple of pi")
+add("empty", "pm_modulate", {"message": [], "deviation": 1.0}, {"re": [], "im": []},
+    "no message, no samples")
+err("zero_deviation", "pm_modulate", "deviation must be positive",
+    {"message": [1.0], "deviation": 0.0})
+err("nan_message", "pm_modulate", "message must be finite",
+    {"message": ["nan"], "deviation": 1.0})
+err("phase_past_the_doubles", "pm_modulate", "k x = 1e310 is past the doubles",
+    {"message": [1e10], "deviation": 1e300})
+
+
+def pm_demod(zs, k):
+    with localcontext() as ctx:
+        ctx.prec = 70
+        return [float(angle(Fraction(b), Fraction(a)) / dec(Fraction(k))) for a, b in zs]
+
+
+add("general", "pm_demodulate", {"samples": enc_c(PH), "deviation": 2.0}, pm_demod(PH, 2.0),
+    "the angle of each sample over k = 2; decimal atan2")
+SIGNS = [(-1.0, 0.0), (-1.0, -0.0), (0.0, 0.0), (-0.0, 0.0), (-0.0, -0.0), (0.0, -2.0)]
+add("signed_zeros", "pm_demodulate", {"samples": enc_c(SIGNS), "deviation": 1.0},
+    pm_demod(SIGNS, 1.0),
+    "-1 with Q = +0 or -0 is +pi; a sample of 0, signed or not, is 0; -2j is -pi/2")
+add("scaled", "pm_demodulate", {"samples": enc_c(SC), "deviation": 0.5}, pm_demod(SC, 0.5),
+    "huge and subnormal samples: atan2 needs no scaling; decimal")
+add("empty", "pm_demodulate", {"samples": [], "deviation": 1.0}, [], "no samples, no message")
+err("negative_deviation", "pm_demodulate", "deviation must be positive",
+    {"samples": [1.0], "deviation": -1.0})
+err("nan_sample", "pm_demodulate", "samples must be finite",
+    {"samples": [1.0, "nan"], "deviation": 1.0})
+err("past_the_doubles", "pm_demodulate", "pi/2 over k = 1e-310 is past the doubles",
+    {"samples": {"re": [0.0], "im": [1.0]}, "deviation": 1e-310})
+
+
+doc = {
+    "schema": 1,
+    "suite": "analog_modulation",
+    "description": "AM with carrier, FM and PM at complex baseband and their demodulators "
+                   "(conventions: Analog modulation; ADR 0764).",
+    "cases": cases,
+}
+out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "analog_modulation.json"
+lines = ",\n".join("    " + json.dumps(c) for c in cases)
+head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, indent=2)[:-2]
+text = head + ',\n  "cases": [\n' + lines + "\n  ]\n}\n"
+if "--check" in sys.argv[1:]:
+    if json.loads(out.read_text(encoding="utf-8")) != json.loads(text):
+        sys.exit(f"{out} is out of date: run python vectors/generators/analog_modulation.py")
+    print(f"{out} is up to date")
+    sys.exit(0)
+out.write_text(text, encoding="utf-8", newline="\n")
+print(f"wrote {out} ({len(cases)} cases)")

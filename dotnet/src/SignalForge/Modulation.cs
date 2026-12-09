@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace SignalForge;
 
-/// <summary>Symbol mapping, FSK and OFDM. Definitions in docs/conventions.md.</summary>
+/// <summary>Symbol mapping, FSK, OFDM and analog modulation. Definitions in docs/conventions.md.</summary>
 public static class Modulation
 {
     private static readonly double InvSqrt2 = 1.0 / Math.Sqrt(2.0);
@@ -438,6 +438,151 @@ public static class Modulation
         if (subcarriers.Distinct().Count() != subcarriers.Length)
             throw new ArgumentException("subcarriers must be distinct", nameof(subcarriers));
         return [.. subcarriers.Select(k => ((k % nfft) + nfft) % nfft)];
+    }
+
+    /// <summary>Double-sideband AM with carrier at complex baseband, <c>1 + μ·x[n]</c> (conventions: Analog
+    /// modulation; ADR 0764).</summary>
+    /// <param name="message">The message, real and finite; may be empty.</param>
+    /// <param name="modulationIndex">The modulation index μ, positive and finite.</param>
+    /// <returns>The complex baseband samples, the imaginary parts 0.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a sample is past the doubles.</exception>
+    public static Complex[] AmModulate(ReadOnlySpan<double> message, double modulationIndex)
+    {
+        double mu = PositiveScale(modulationIndex, nameof(modulationIndex));
+        CheckMessage(message);
+        var y = new Complex[message.Length];
+        for (int n = 0; n < y.Length; n++)
+            y[n] = new Complex(FiniteResult(1.0 + (mu * message[n]), "1 + modulationIndex·message"), 0);
+        return y;
+    }
+
+    /// <summary>Envelope detection of AM, <c>(|y[n]| − 1)/μ</c> (conventions: Analog modulation; ADR 0764).</summary>
+    /// <param name="samples">The samples, finite; may be empty.</param>
+    /// <param name="modulationIndex">The modulation index μ, positive and finite.</param>
+    /// <returns>The message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a result is past the doubles.</exception>
+    public static double[] AmDemodulate(ReadOnlySpan<Complex> samples, double modulationIndex)
+    {
+        double mu = PositiveScale(modulationIndex, nameof(modulationIndex));
+        CheckFinite(samples, nameof(samples));
+        var x = new double[samples.Length];
+        for (int n = 0; n < x.Length; n++)
+            x[n] = FiniteResult((double.Hypot(samples[n].Real, samples[n].Imaginary) - 1.0) / mu, "the demodulated message");
+        return x;
+    }
+
+    /// <summary>FM of unit amplitude: the phase in cycles is the running sum of the message times
+    /// <c>deviation/sampleRate</c>, reduced by its exact remainder (conventions: Analog modulation; ADR 0764).</summary>
+    /// <param name="message">The message, real and finite; may be empty.</param>
+    /// <param name="deviation">The frequency deviation in Hz per unit of message, positive and finite.</param>
+    /// <param name="sampleRate">The sample rate in Hz, positive and finite.</param>
+    /// <returns>The complex baseband samples.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the phase is past the doubles.</exception>
+    public static Complex[] FmModulate(ReadOnlySpan<double> message, double deviation, double sampleRate)
+    {
+        double r = CyclesPerSample(deviation, sampleRate);
+        CheckMessage(message);
+        var y = new Complex[message.Length];
+        double sum = 0;
+        for (int n = 0; n < y.Length; n++)
+        {
+            sum += message[n];
+            double nu = FiniteResult(sum * r, "the phase");
+            double phi = 2.0 * Math.PI * (nu - Math.Round(nu));
+            y[n] = new Complex(Math.Cos(phi), Math.Sin(phi));
+        }
+        return y;
+    }
+
+    /// <summary>FM discriminator: the angle between neighbouring samples over 2π and <c>deviation/sampleRate</c>,
+    /// the sample before the first 1 (conventions: Analog modulation; ADR 0764).</summary>
+    /// <param name="samples">The samples, finite; may be empty.</param>
+    /// <param name="deviation">The frequency deviation in Hz per unit of message, positive and finite.</param>
+    /// <param name="sampleRate">The sample rate in Hz, positive and finite.</param>
+    /// <returns>The message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a result is past the doubles.</exception>
+    public static double[] FmDemodulate(ReadOnlySpan<Complex> samples, double deviation, double sampleRate)
+    {
+        double r = CyclesPerSample(deviation, sampleRate);
+        CheckFinite(samples, nameof(samples));
+        var x = new double[samples.Length];
+        (double pi, double pq) = (1.0, 0.0);
+        bool previousZero = false;
+        for (int n = 0; n < x.Length; n++)
+        {
+            (double i, double q) = UnitScaled(samples[n]);
+            bool zero = samples[n] == Complex.Zero;
+            double theta = zero || previousZero ? 0.0 : Math.Atan2(((q * pi) - (i * pq)) + 0.0, (i * pi) + (q * pq));
+            x[n] = FiniteResult(theta / (2.0 * Math.PI) / r, "the demodulated message");
+            (pi, pq, previousZero) = (i, q, zero);
+        }
+        return x;
+    }
+
+    /// <summary>PM of unit amplitude, <c>e^{j·k·x[n]}</c>, <c>k</c> in radians per unit (conventions: Analog
+    /// modulation; ADR 0764).</summary>
+    /// <param name="message">The message, real and finite; may be empty.</param>
+    /// <param name="deviation">The phase deviation <c>k</c> in radians per unit of message, positive and finite.</param>
+    /// <returns>The complex baseband samples.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a phase is past the doubles.</exception>
+    public static Complex[] PmModulate(ReadOnlySpan<double> message, double deviation)
+    {
+        double k = PositiveScale(deviation, nameof(deviation));
+        CheckMessage(message);
+        var y = new Complex[message.Length];
+        for (int n = 0; n < y.Length; n++)
+        {
+            double phi = FiniteResult(k * message[n], "the phase");
+            y[n] = new Complex(Math.Cos(phi), Math.Sin(phi));
+        }
+        return y;
+    }
+
+    /// <summary>PM detection: the angle of each sample in (−π, π] over <c>k</c>, 0 for a sample of 0
+    /// (conventions: Analog modulation; ADR 0764).</summary>
+    /// <param name="samples">The samples, finite; may be empty.</param>
+    /// <param name="deviation">The phase deviation <c>k</c> in radians per unit of message, positive and finite.</param>
+    /// <returns>The message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a result is past the doubles.</exception>
+    public static double[] PmDemodulate(ReadOnlySpan<Complex> samples, double deviation)
+    {
+        double k = PositiveScale(deviation, nameof(deviation));
+        CheckFinite(samples, nameof(samples));
+        var x = new double[samples.Length];
+        for (int n = 0; n < x.Length; n++)
+        {
+            double theta = samples[n] == Complex.Zero ? 0.0 : Math.Atan2(samples[n].Imaginary + 0.0, samples[n].Real);
+            x[n] = FiniteResult(theta / k, "the demodulated message");
+        }
+        return x;
+    }
+
+    private static double PositiveScale(double v, string paramName) =>
+        double.IsFinite(v) && v > 0 ? v : throw new ArgumentException($"{paramName} must be positive and finite", paramName);
+
+    private static double CyclesPerSample(double deviation, double sampleRate)
+    {
+        double r = PositiveScale(deviation, nameof(deviation)) / PositiveScale(sampleRate, nameof(sampleRate));
+        return double.IsFinite(r) && r > 0 ? r
+            : throw new ArgumentException("deviation/sampleRate must be positive and finite", nameof(deviation));
+    }
+
+    private static void CheckMessage(ReadOnlySpan<double> message)
+    {
+        foreach (double v in message)
+            if (!double.IsFinite(v))
+                throw new ArgumentException("message must be finite", nameof(message));
+    }
+
+    private static double FiniteResult(double v, string what) =>
+        double.IsFinite(v) ? v : throw new ArgumentException($"{what} is past the doubles");
+
+    private static (double I, double Q) UnitScaled(Complex z)
+    {
+        // the sample times the power of 2 that puts its larger part in [1/2, 1); 0 stays 0
+        double m = Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary));
+        int e = m == 0 ? 0 : Math.ILogB(m) + 1;
+        return (Math.ScaleB(z.Real, -e), Math.ScaleB(z.Imaginary, -e));
     }
 
     private static void CheckFinite(ReadOnlySpan<Complex> x, string paramName)
