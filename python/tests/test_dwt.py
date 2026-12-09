@@ -1,5 +1,6 @@
 """Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741), and the
-stationary wavelet transform (ADR 0757)."""
+stationary wavelet transform (ADR 0757), the packet transform (ADR 0759) and the
+two-dimensional transform (ADR 0760)."""
 
 from __future__ import annotations
 
@@ -465,3 +466,124 @@ def test_wpt_rounds_subnormal_levels_once() -> None:
     # ulps rounds to 2 (each level rounded would give 5, 4, 3)
     tiny = 5e-324
     assert sf.wpt([7 * tiny] + [0.0] * 7, "haar", 3)[0][0] == 2 * tiny
+
+
+def _parts(w: sf.Dwt2) -> list[np.ndarray]:
+    return [w.approximation, w.horizontal, w.vertical, w.diagonal]
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_idwt2_inverts_dwt2(wavelet: str) -> None:
+    x = np.random.default_rng(31).standard_normal((8, 12))
+    aa, ha, av, hd = _parts(sf.dwt2(x, wavelet))
+    assert sf.idwt2(aa, ha, av, hd, wavelet) == pytest.approx(x, abs=2e-14)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_dwt2_keeps_the_energy(wavelet: str) -> None:
+    x = np.random.default_rng(32).standard_normal((6, 10))
+    e = sum(float(np.sum(v**2)) for v in _parts(sf.dwt2(x, wavelet)))
+    assert e == pytest.approx(float(np.sum(x**2)), rel=1e-13, abs=0)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_dwt2_is_dwt_along_rows_then_columns(wavelet: str) -> None:
+    x = np.random.default_rng(33).standard_normal((10, 6))
+    rows = [sf.dwt(r, wavelet) for r in x]
+    parts = []
+    for m in (np.array([t.approximation for t in rows]), np.array([t.detail for t in rows])):
+        cols = [sf.dwt(c, wavelet) for c in m.T]
+        parts += [np.array([t.approximation for t in cols]).T, np.array([t.detail for t in cols]).T]
+    aa, ha, av, hd = parts
+    w = sf.dwt2(x, wavelet)
+    for got, want in zip(_parts(w), (aa, ha, av, hd), strict=True):
+        assert np.array_equal(got, want)
+
+
+def test_dwt2_of_an_outer_product_names_the_details() -> None:
+    # x = u v^T: approximation a_u a_v^T, horizontal (high down the columns) d_u a_v^T, vertical
+    # a_u d_v^T, diagonal d_u d_v^T
+    rng = np.random.default_rng(34)
+    u, v = rng.standard_normal(8), rng.standard_normal(6)
+    wu, wv = sf.dwt(u, "db3"), sf.dwt(v, "db3")
+    w = sf.dwt2(np.outer(u, v), "db3")
+    assert w.approximation == pytest.approx(np.outer(wu.approximation, wv.approximation), abs=1e-14)
+    assert w.horizontal == pytest.approx(np.outer(wu.detail, wv.approximation), abs=1e-14)
+    assert w.vertical == pytest.approx(np.outer(wu.approximation, wv.detail), abs=1e-14)
+    assert w.diagonal == pytest.approx(np.outer(wu.detail, wv.detail), abs=1e-14)
+
+
+@pytest.mark.parametrize(
+    "x",
+    [
+        [[1.0, 2.0]] * 3,
+        [[1.0, 2.0, 3.0]] * 2,
+        [1.0, 2.0, 3.0, 4.0],
+        [[[1.0, 2.0], [3.0, 4.0]]] * 2,
+        [],
+        [[], []],
+        [[1.0, 2.0], [3.0]],
+        [[1.0, np.nan], [3.0, 4.0]],
+        [[1.0, 2.0], [3.0, 4j]],
+        [["a", "b"], ["c", "d"]],
+    ],
+)
+def test_dwt2_rejects_bad_samples(x: object) -> None:
+    with pytest.raises(ValueError):
+        sf.dwt2(x, "haar")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "c",
+    [
+        ([[1.0]], [[2.0]], [[3.0]], [[4.0, 5.0]]),
+        ([[1.0]], [[2.0]], [[3.0], [3.0]], [[4.0]]),
+        ([], [], [], []),
+        ([1.0], [2.0], [3.0], [4.0]),
+        ([[1.0]], [[np.inf]], [[3.0]], [[4.0]]),
+        ([[1.0], [1.0, 2.0]], [[2.0]], [[3.0]], [[4.0]]),
+    ],
+)
+def test_idwt2_rejects_bad_coefficients(c: tuple[object, ...]) -> None:
+    with pytest.raises(ValueError):
+        sf.idwt2(c[0], c[1], c[2], c[3], "haar")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        sf.idwt2([[1.0]], [[2.0]], [[3.0]], [[4.0]], "db11")
+
+
+def test_dwt2_scales_near_the_largest_double() -> None:
+    big = np.finfo(float).max
+    w = sf.dwt2([[0.4 * big] * 2] * 2, "haar")
+    assert w.approximation[0][0] == pytest.approx(0.8 * big, rel=1e-15, abs=0)
+    y = sf.idwt2([[0.8 * big]], [[0.0]], [[0.0]], [[0.0]], "haar")
+    assert y == pytest.approx(np.full((2, 2), 0.4 * big), rel=1e-15, abs=0)
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        assert sf.dwt2([[0.6 * big] * 2] * 2, "haar").approximation[0][0] == np.inf
+
+
+def test_dwt2_rounds_subnormals_once() -> None:
+    # haar of [[5, 0], [5, 0]] ulps of the smallest subnormal: approximation and vertical 10/2 = 5
+    # ulps exactly; rounding each pass gives 5/sqrt2 = 3.54 -> 4, then 8/sqrt2 = 5.66 -> 6
+    tiny = 5e-324
+    w = sf.dwt2([[5 * tiny, 0.0], [5 * tiny, 0.0]], "haar")
+    assert w.approximation[0][0] == 5 * tiny
+    assert w.vertical[0][0] == 5 * tiny
+    assert w.horizontal[0][0] == 0.0
+    assert w.diagonal[0][0] == 0.0
+
+
+def test_dwt2_partial_sums_past_the_doubles_are_not_lost() -> None:
+    # t p q^T with db10, q the signs of the taps, p the same for 5 rows and opposite after: down
+    # column 0 the partial sums reach 1.71 sum|h| t > the largest double, the sum 0.89 sum|h| t
+    h = sf.dsp._wavelet_filters("db10")[0]
+    q = np.sign(h)
+    p = np.where(np.arange(20) < 5, q, -q)
+    t = 0.99 * 2.0**1022
+    w = sf.dwt2(np.outer(t * p, q), "db10")
+    want = sf.dwt(t * p, "db10").approximation[0] * sf.dwt(q, "db10").approximation[0]
+    assert w.approximation[0][0] == pytest.approx(want, rel=1e-14, abs=0)
+
+
+def test_idwt2_names_a_shape_mismatch() -> None:
+    with pytest.raises(ValueError, match="same shape"):
+        sf.idwt2([[1.0, 2.0]], [[2.0, 1.0]], [[3.0, 1.0]], [[4.0]], "haar")

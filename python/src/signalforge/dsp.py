@@ -1971,6 +1971,118 @@ def idwt_multilevel(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[
     return np.ldexp(a, s)
 
 
+@dataclass(frozen=True, eq=False)
+class Dwt2:
+    """One level of a two-dimensional discrete wavelet transform: low or high along axis 0
+    (down the columns) then axis 1 (along the rows), approximation low-low, horizontal
+    high-low, vertical low-high, diagonal high-high (conventions: Two-dimensional discrete
+    wavelet transform; ADR 0760)."""
+
+    approximation: NDArray[np.float64]
+    horizontal: NDArray[np.float64]
+    vertical: NDArray[np.float64]
+    diagonal: NDArray[np.float64]
+
+
+def _matrix_coefficients(values: ArrayLike, what: str) -> NDArray[np.float64]:
+    try:
+        m = np.asarray(values)
+    except ValueError:
+        raise ValueError(f"{what} must be a rectangular array of rows") from None
+    if m.ndim != 2 or m.dtype == object:
+        raise ValueError(f"{what} must be a rectangular array of rows")
+    if not (np.issubdtype(m.dtype, np.number) or m.dtype == np.bool_) or np.iscomplexobj(m):
+        raise ValueError(f"{what} must be real")
+    m = m.astype(np.float64)
+    if m.size == 0:
+        raise ValueError(f"{what} must not be empty")
+    if not np.all(np.isfinite(m)):
+        raise ValueError(f"{what} must be finite")
+    return m
+
+
+def _exponent_2d(*arrays: NDArray[np.float64]) -> int:
+    # the power of 2 to scale by: up to a largest magnitude in [1, 2) below 1, exact; down to
+    # below 2^1021 above, so neither pass's partial sums, at most (sum |h|)^2 < 6.4 times the
+    # top, leave the doubles (ADR 0760)
+    top = max(float(np.max(np.abs(a))) for a in arrays)
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    return min(e, 0) + max(e - 1020, 0)
+
+
+def _dwt_axis(
+    x: NDArray[np.float64], h: Sequence[float], g: Sequence[float]
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    # dwt's sums along axis 0, every column at once
+    n = x.shape[0]
+    k2 = 2 * np.arange(n // 2)
+    a = np.zeros((n // 2, x.shape[1]))
+    d = np.zeros((n // 2, x.shape[1]))
+    for j in range(len(h)):
+        v = x[(k2 + j) % n]
+        a = a + h[j] * v
+        d = d + g[j] * v
+    return a, d
+
+
+def _idwt_axis(
+    a: NDArray[np.float64], d: NDArray[np.float64], h: Sequence[float], g: Sequence[float]
+) -> NDArray[np.float64]:
+    # idwt's sums along axis 0, every column at once
+    n = 2 * a.shape[0]
+    k2 = 2 * np.arange(a.shape[0])
+    y = np.zeros((n, a.shape[1]))
+    for j in range(len(h)):
+        i = (k2 + j) % n
+        y[i] = y[i] + (h[j] * a + g[j] * d)
+    return y
+
+
+def dwt2(samples: ArrayLike, wavelet: str) -> Dwt2:
+    """One level of the two-dimensional orthonormal discrete wavelet transform, periodic and
+    separable: ``dwt``'s sums along axis 1 (each row), then along axis 0 (each column), on the
+    samples scaled once by a power of 2, their largest magnitude below 2^1021 and, below 1,
+    into [1, 2) (conventions: Two-dimensional discrete wavelet transform; ADR 0760)."""
+    h, g = _wavelet_filters(wavelet)
+    x = _matrix_coefficients(samples, "samples")
+    if x.shape[0] % 2 or x.shape[1] % 2:
+        raise ValueError("samples must have an even number of rows and of columns")
+    s = _exponent_2d(x)
+    lo, hi = _dwt_axis(np.ldexp(x, -s).T, h, g)
+    aa, ha = _dwt_axis(lo.T, h, g)
+    av, hd = _dwt_axis(hi.T, h, g)
+    return Dwt2(*(np.ldexp(v, s) for v in (aa, ha, av, hd)))
+
+
+def idwt2(
+    approximation: ArrayLike,
+    horizontal: ArrayLike,
+    vertical: ArrayLike,
+    diagonal: ArrayLike,
+    wavelet: str,
+) -> NDArray[np.float64]:
+    """The samples whose ``dwt2`` is the four arrays: ``idwt``'s sums along axis 0, then along
+    axis 1, scaled as ``dwt2`` (conventions: Two-dimensional discrete wavelet transform;
+    ADR 0760)."""
+    h, g = _wavelet_filters(wavelet)
+    c = [
+        _matrix_coefficients(v, what)
+        for v, what in (
+            (approximation, "approximation"),
+            (horizontal, "horizontal"),
+            (vertical, "vertical"),
+            (diagonal, "diagonal"),
+        )
+    ]
+    if any(v.shape != c[0].shape for v in c):
+        raise ValueError("the four coefficient arrays must have the same shape")
+    s = _exponent_2d(*c)
+    aa, ha, av, hd = (np.ldexp(v, -s) for v in c)
+    lo = _idwt_axis(aa, ha, h, g)
+    hi = _idwt_axis(av, hd, h, g)
+    return np.ldexp(_idwt_axis(lo.T, hi.T, h, g).T, s)
+
+
 def _packet_order(order: object) -> bool:
     # True for frequency order
     if not isinstance(order, str) or order not in ("natural", "frequency"):

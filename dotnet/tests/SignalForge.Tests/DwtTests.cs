@@ -634,4 +634,186 @@ public class DwtTests
         x[0] = 7 * double.Epsilon;
         Assert.Equal(2 * double.Epsilon, Dsp.Wpt(x, Wavelet.Haar, 3)[0][0]);
     }
+
+    private static double[][] RandomMatrix(int seed, int rows, int cols)
+    {
+        Random rng = new(seed);
+        double[][] m = new double[rows][];
+        for (int r = 0; r < rows; r++)
+        {
+            m[r] = new double[cols];
+            for (int c = 0; c < cols; c++)
+                m[r][c] = (2 * rng.NextDouble()) - 1;
+        }
+        return m;
+    }
+
+    private static double[][] Column(double[][] m, Func<double[], double[]> f)
+    {
+        // f applied to each column of m, the results as columns
+        double[][] cols = new double[m[0].Length][];
+        for (int c = 0; c < cols.Length; c++)
+            cols[c] = f([.. m.Select(row => row[c])]);
+        return [.. Enumerable.Range(0, cols[0].Length).Select(r => cols.Select(col => col[r]).ToArray())];
+    }
+
+    public static TheoryData<Wavelet> AllWavelets() =>
+        [Wavelet.Haar, Wavelet.Db2, Wavelet.Db3, Wavelet.Db4, Wavelet.Db5, Wavelet.Db6, Wavelet.Db7, Wavelet.Db8,
+            Wavelet.Db9, Wavelet.Db10];
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Idwt2InvertsDwt2(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(31, 8, 12);
+        Dwt2 w = Dsp.Dwt2(x, wavelet);
+        double[][] y = Dsp.Idwt2(w.Approximation, w.Horizontal, w.Vertical, w.Diagonal, wavelet);
+        Assert.Equal(8, y.Length);
+        for (int r = 0; r < 8; r++)
+        {
+            for (int c = 0; c < 12; c++)
+                Assert.True(Math.Abs(y[r][c] - x[r][c]) < 2e-14, $"{r},{c}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Dwt2KeepsTheEnergy(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(32, 6, 10);
+        Dwt2 w = Dsp.Dwt2(x, wavelet);
+        double e = new[] { w.Approximation, w.Horizontal, w.Vertical, w.Diagonal }
+            .Sum(m => m.Sum(row => row.Sum(v => v * v)));
+        double want = x.Sum(row => row.Sum(v => v * v));
+        Assert.True(Math.Abs(e - want) <= 1e-13 * want);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Dwt2IsDwtAlongRowsThenColumns(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(33, 10, 6);
+        double[][] lo = [.. x.Select(r => Dsp.Dwt(r, wavelet).Approximation)];
+        double[][] hi = [.. x.Select(r => Dsp.Dwt(r, wavelet).Detail)];
+        Dwt2 w = Dsp.Dwt2(x, wavelet);
+        Assert.Equal(Column(lo, c => Dsp.Dwt(c, wavelet).Approximation), w.Approximation);
+        Assert.Equal(Column(lo, c => Dsp.Dwt(c, wavelet).Detail), w.Horizontal);
+        Assert.Equal(Column(hi, c => Dsp.Dwt(c, wavelet).Approximation), w.Vertical);
+        Assert.Equal(Column(hi, c => Dsp.Dwt(c, wavelet).Detail), w.Diagonal);
+    }
+
+    [Fact]
+    public void Dwt2OfAnOuterProductNamesTheDetails()
+    {
+        // x = u v^T: approximation a_u a_v^T, horizontal (high down the columns) d_u a_v^T, vertical a_u d_v^T,
+        // diagonal d_u d_v^T
+        double[] u = RandomMatrix(34, 1, 8)[0], v = RandomMatrix(35, 1, 6)[0];
+        double[][] x = [.. u.Select(p => v.Select(q => p * q).ToArray())];
+        Dwt wu = Dsp.Dwt(u, Wavelet.Db3), wv = Dsp.Dwt(v, Wavelet.Db3);
+        Dwt2 w = Dsp.Dwt2(x, Wavelet.Db3);
+        (double[][] Got, double[] Rows, double[] Cols)[] checks =
+        [
+            (w.Approximation, wu.Approximation, wv.Approximation),
+            (w.Horizontal, wu.Detail, wv.Approximation),
+            (w.Vertical, wu.Approximation, wv.Detail),
+            (w.Diagonal, wu.Detail, wv.Detail),
+        ];
+        foreach ((double[][] got, double[] rows, double[] cols) in checks)
+        {
+            for (int r = 0; r < rows.Length; r++)
+            {
+                for (int c = 0; c < cols.Length; c++)
+                    Assert.True(Math.Abs(got[r][c] - (rows[r] * cols[c])) < 1e-14, $"{r},{c}");
+            }
+        }
+    }
+
+    public static TheoryData<double[][]> BadMatrices() =>
+    [
+        [[1.0, 2.0], [1.0, 2.0], [1.0, 2.0]],
+        [[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]],
+        [],
+        [[], []],
+        [[1.0, 2.0], [3.0]],
+        [[1.0, double.NaN], [3.0, 4.0]],
+    ];
+
+    [Theory]
+    [MemberData(nameof(BadMatrices))]
+    public void Dwt2RejectsBadSamples(double[][] x)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt2(x, Wavelet.Haar));
+    }
+
+    [Fact]
+    public void Dwt2RejectsNullsAndUnknownWavelets()
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt2(null!, Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt2([[1.0, 2.0], null!], Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt2([[1.0, 2.0], [3.0, 4.0]], (Wavelet)10));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Idwt2([[1.0]], [[2.0]], [[3.0]], [[4.0]], (Wavelet)(-1)));
+    }
+
+    public static TheoryData<double[][], double[][], double[][], double[][]> BadCoefficients2() => new()
+    {
+        { [[1.0]], [[2.0]], [[3.0]], [[4.0, 5.0]] },
+        { [[1.0]], [[2.0]], [[3.0], [3.0]], [[4.0]] },
+        { [], [], [], [] },
+        { [[1.0]], [[double.PositiveInfinity]], [[3.0]], [[4.0]] },
+        { [[1.0], [1.0, 2.0]], [[2.0]], [[3.0]], [[4.0]] },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadCoefficients2))]
+    public void Idwt2RejectsBadCoefficients(double[][] a, double[][] h, double[][] v, double[][] d)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Idwt2(a, h, v, d, Wavelet.Haar));
+    }
+
+    [Fact]
+    public void Dwt2ScalesNearTheLargestDouble()
+    {
+        double big = double.MaxValue;
+        double a = Dsp.Dwt2([[0.4 * big, 0.4 * big], [0.4 * big, 0.4 * big]], Wavelet.Haar).Approximation[0][0];
+        Assert.True(Math.Abs(a - (0.8 * big)) <= 1e-15 * 0.8 * big);
+        foreach (double[] row in Dsp.Idwt2([[0.8 * big]], [[0.0]], [[0.0]], [[0.0]], Wavelet.Haar))
+        {
+            foreach (double y in row)
+                Assert.True(Math.Abs(y - (0.4 * big)) <= 1e-15 * 0.4 * big);
+        }
+        Assert.Equal(double.PositiveInfinity,
+            Dsp.Dwt2([[0.6 * big, 0.6 * big], [0.6 * big, 0.6 * big]], Wavelet.Haar).Approximation[0][0]);
+    }
+
+    [Fact]
+    public void Dwt2RoundsSubnormalsOnce()
+    {
+        // haar of [[5, 0], [5, 0]] ulps of the smallest subnormal: approximation and vertical 10/2 = 5 ulps exactly;
+        // rounding each pass gives 5/sqrt2 = 3.54 -> 4, then 8/sqrt2 = 5.66 -> 6
+        double t = double.Epsilon;
+        Dwt2 w = Dsp.Dwt2([[5 * t, 0.0], [5 * t, 0.0]], Wavelet.Haar);
+        Assert.Equal(5 * t, w.Approximation[0][0]);
+        Assert.Equal(5 * t, w.Vertical[0][0]);
+        Assert.Equal(0.0, w.Horizontal[0][0]);
+        Assert.Equal(0.0, w.Diagonal[0][0]);
+    }
+
+    [Fact]
+    public void Dwt2PartialSumsPastTheDoublesAreNotLost()
+    {
+        // t p q^T with db10, q the signs of the taps, p the same for 5 rows and opposite after: down column 0 the
+        // partial sums reach 1.71 sum|h| t > the largest double, the sum 0.89 sum|h| t; the taps are idwt of an
+        // impulse approximation
+        double[] unit = new double[10];
+        unit[0] = 1;
+        double[] h = Dsp.Idwt(unit, new double[10], Wavelet.Db10);
+        double[] q = [.. h.Select(v => (double)Math.Sign(v))];
+        double[] p = [.. q.Select((v, j) => j < 5 ? v : -v)];
+        double t = 0.99 * Math.ScaleB(1.0, 1022);
+        double[][] x = [.. p.Select(pr => q.Select(qc => t * pr * qc).ToArray())];
+        double want = Dsp.Dwt([.. p.Select(v => t * v)], Wavelet.Db10).Approximation[0]
+            * Dsp.Dwt(q, Wavelet.Db10).Approximation[0];
+        double got = Dsp.Dwt2(x, Wavelet.Db10).Approximation[0][0];
+        Assert.True(Math.Abs(got - want) <= 1e-14 * Math.Abs(want), $"{got} {want}");
+    }
 }

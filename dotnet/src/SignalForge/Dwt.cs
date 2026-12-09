@@ -41,6 +41,14 @@ public enum Wavelet
 /// <param name="Detail">The wavelet filter's coefficients, half as many as the samples.</param>
 public sealed record Dwt(double[] Approximation, double[] Detail);
 
+/// <summary>One level of a two-dimensional discrete wavelet transform: low or high down the columns, then along
+/// the rows (conventions: Two-dimensional discrete wavelet transform; ADR 0760).</summary>
+/// <param name="Approximation">Low, low.</param>
+/// <param name="Horizontal">High down the columns, low along the rows: horizontal edges.</param>
+/// <param name="Vertical">Low down the columns, high along the rows: vertical edges.</param>
+/// <param name="Diagonal">High, high.</param>
+public sealed record Dwt2(double[][] Approximation, double[][] Horizontal, double[][] Vertical, double[][] Diagonal);
+
 /// <summary>How <see cref="Dsp.WaveletDenoise"/> shrinks a detail coefficient (conventions: Wavelet
 /// denoising; ADR 0744).</summary>
 public enum ThresholdMode
@@ -390,6 +398,176 @@ public static partial class Dsp
             nodes = joined;
         }
         return ScaleAll(nodes[0], s);
+    }
+
+    /// <summary>One level of the two-dimensional orthonormal discrete wavelet transform, periodic and separable:
+    /// <see cref="Dwt(ReadOnlySpan{double}, Wavelet)"/>'s sums along each row, then down each column, on the samples
+    /// scaled once by a power of 2, their largest magnitude below <c>2^1021</c> and, below 1, into <c>[1, 2)</c>
+    /// (conventions: Two-dimensional discrete wavelet transform; ADR 0760).</summary>
+    /// <param name="samples">Real, finite samples, a rectangular array of rows, an even nonzero number of rows and of
+    /// columns.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The approximation and the horizontal, vertical and diagonal details.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static Dwt2 Dwt2(IReadOnlyList<double[]> samples, Wavelet wavelet)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        double[][] x = Matrix(samples, nameof(samples));
+        int rows = x.Length, cols = x[0].Length;
+        if (rows % 2 != 0 || cols % 2 != 0)
+            throw new ArgumentException("samples must have an even number of rows and of columns", nameof(samples));
+        int s = Exponent2D(x);
+        double[][] scaled = new double[cols][];
+        for (int c = 0; c < cols; c++)
+        {
+            scaled[c] = new double[rows];
+            for (int r = 0; r < rows; r++)
+                scaled[c][r] = Math.ScaleB(x[r][c], -s);
+        }
+        (double[][] lo, double[][] hi) = DwtAxis(scaled, h, g);
+        (double[][] aa, double[][] ha) = DwtAxis(Transpose(lo), h, g);
+        (double[][] av, double[][] hd) = DwtAxis(Transpose(hi), h, g);
+        return new Dwt2(ScaleRows(aa, s), ScaleRows(ha, s), ScaleRows(av, s), ScaleRows(hd, s));
+    }
+
+    /// <summary>The samples whose <see cref="Dwt2(IReadOnlyList{double[]}, Wavelet)"/> is the four arrays:
+    /// <see cref="Idwt"/>'s sums down each column, then along each row, scaled as
+    /// <see cref="Dwt2(IReadOnlyList{double[]}, Wavelet)"/> (conventions: Two-dimensional discrete wavelet transform;
+    /// ADR 0760).</summary>
+    /// <param name="approximation">The approximation, a rectangular array of real, finite rows, not empty.</param>
+    /// <param name="horizontal">The horizontal detail, the same shape.</param>
+    /// <param name="vertical">The vertical detail, the same shape.</param>
+    /// <param name="diagonal">The diagonal detail, the same shape.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The samples, twice as many rows and columns.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[][] Idwt2(IReadOnlyList<double[]> approximation, IReadOnlyList<double[]> horizontal,
+        IReadOnlyList<double[]> vertical, IReadOnlyList<double[]> diagonal, Wavelet wavelet)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        double[][][] c =
+        [
+            Matrix(approximation, nameof(approximation)),
+            Matrix(horizontal, nameof(horizontal)),
+            Matrix(vertical, nameof(vertical)),
+            Matrix(diagonal, nameof(diagonal)),
+        ];
+        foreach (double[][] m in c)
+        {
+            if (m.Length != c[0].Length || m[0].Length != c[0][0].Length)
+                throw new ArgumentException("the four coefficient arrays must have the same shape", nameof(horizontal));
+        }
+        if (c[0].Length > Array.MaxLength / 2 || c[0][0].Length > Array.MaxLength / 2)
+            throw new ArgumentException("approximation is too large: the samples would not fit in an array", nameof(approximation));
+        int s = Exponent2D(c);
+        double[][] lo = IdwtAxis(ScaleRows(c[0], -s), ScaleRows(c[1], -s), h, g);
+        double[][] hi = IdwtAxis(ScaleRows(c[2], -s), ScaleRows(c[3], -s), h, g);
+        return ScaleRows(Transpose(IdwtAxis(Transpose(lo), Transpose(hi), h, g)), s);
+    }
+
+    private static double[][] Matrix(IReadOnlyList<double[]> values, string name)
+    {
+        ArgumentNullException.ThrowIfNull(values, name);
+        if (values.Count == 0)
+            throw new ArgumentException($"{name} must not be empty", name);
+        for (int r = 0; r < values.Count; r++)
+        {
+            if (values[r] is null)
+                throw new ArgumentNullException(name, $"{name} must not hold null");
+            if (values[r].Length != values[0].Length)
+                throw new ArgumentException($"{name} must be a rectangular array of rows", name);
+        }
+        if (values[0].Length == 0)
+            throw new ArgumentException($"{name} must not be empty", name);
+        double[][] m = new double[values.Count][];
+        for (int r = 0; r < m.Length; r++)
+        {
+            WaveletFinite(values[r], name);
+            m[r] = (double[])values[r].Clone();
+        }
+        return m;
+    }
+
+    private static int Exponent2D(params double[][][] arrays)
+    {
+        // the power of 2 to scale by: up to a largest magnitude in [1, 2) below 1, exact; down to below 2^1021
+        // above, so neither pass's partial sums, at most (sum |h|)^2 < 6.4 times the top, leave the doubles
+        // (ADR 0760)
+        double top = 0;
+        foreach (double[][] m in arrays)
+        {
+            foreach (double[] row in m)
+            {
+                foreach (double v in row)
+                    top = Math.Max(top, Math.Abs(v));
+            }
+        }
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        return Math.Min(e, 0) + Math.Max(e - 1020, 0);
+    }
+
+    private static (double[][] A, double[][] D) DwtAxis(double[][] x, double[] h, double[] g)
+    {
+        // dwt's sums along axis 0, every column at once
+        int n = x.Length, cols = x[0].Length;
+        double[][] a = new double[n / 2][], d = new double[n / 2][];
+        for (int k = 0; k < n / 2; k++)
+        {
+            a[k] = new double[cols];
+            d[k] = new double[cols];
+        }
+        for (int j = 0; j < h.Length; j++)
+        {
+            for (int k = 0; k < n / 2; k++)
+            {
+                double[] v = x[((2 * k) + j) % n];
+                for (int c = 0; c < cols; c++)
+                {
+                    a[k][c] += h[j] * v[c];
+                    d[k][c] += g[j] * v[c];
+                }
+            }
+        }
+        return (a, d);
+    }
+
+    private static double[][] IdwtAxis(double[][] a, double[][] d, double[] h, double[] g)
+    {
+        // idwt's sums along axis 0, every column at once
+        int half = a.Length, n = 2 * half, cols = a[0].Length;
+        double[][] y = new double[n][];
+        for (int i = 0; i < n; i++)
+            y[i] = new double[cols];
+        for (int j = 0; j < h.Length; j++)
+        {
+            for (int k = 0; k < half; k++)
+            {
+                double[] row = y[((2 * k) + j) % n];
+                for (int c = 0; c < cols; c++)
+                    row[c] += (h[j] * a[k][c]) + (g[j] * d[k][c]);
+            }
+        }
+        return y;
+    }
+
+    private static double[][] Transpose(double[][] m)
+    {
+        double[][] t = new double[m[0].Length][];
+        for (int c = 0; c < t.Length; c++)
+        {
+            t[c] = new double[m.Length];
+            for (int r = 0; r < m.Length; r++)
+                t[c][r] = m[r][c];
+        }
+        return t;
+    }
+
+    private static double[][] ScaleRows(double[][] m, int e)
+    {
+        double[][] t = new double[m.Length][];
+        for (int r = 0; r < m.Length; r++)
+            t[r] = ScaleAll(m[r], e);
+        return t;
     }
 
     private static bool IsFrequencyOrder(PacketOrder order) => order switch

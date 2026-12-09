@@ -22,7 +22,7 @@ picks from.
 - `order="frequency"` puts the bands from low to high: position `p` holds natural node
   `p XOR (p >> 1)`, its Gray code. A detail step mirrors the spectrum of the band it splits, so
   the natural order of the bands below a detail is reversed; the Gray code undoes that.
-  Other libraries offer the same two orders under the same names.
+  Other libraries offer the same two orders under similar names.
 - `iwpt(coefficients, wavelet, *, order="natural")` (C# `Dsp.Iwpt`) undoes it: the nodes put
   back into natural order, then neighbours `2n` and `2n + 1` joined by `idwt` until one array
   remains. The levels are read from the count.
@@ -49,5 +49,4 @@ picks from.
   argument rules. With db10 at 3 levels a tone keeps at least 0.96 of its energy in its band,
   except bands 3 and 4, which share 0.19 across a quarter of the rate.
 - Mutants 14 of 14.
-- Cost `O(N · N_taps · L)`, as the stationary transform's per level but with `N` coefficients a
-  level, not `N` per band.
+- Cost `O(N · N_taps · L)`: each level transforms `N` coefficients in all, across its nodes.

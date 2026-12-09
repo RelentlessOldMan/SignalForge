@@ -992,6 +992,8 @@ public static class Conformance
             "swt" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels")), t => Dsp.Swt(t.Item1, t.Item2, t.Item3)),
             "iswt" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet"))), t => Dsp.Iswt(t.Item1, t.Item2)),
             "wpt" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), PacketOrderOf(a)), t => Dsp.Wpt(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "dwt2" => Bind((Rows(a.Get("samples")), WaveletName(a.Get("wavelet"))), t => Dsp.Dwt2(t.Item1, t.Item2)),
+            "idwt2" => Bind((Rows(a.Get("approximation")), Rows(a.Get("horizontal")), Rows(a.Get("vertical")), Rows(a.Get("diagonal")), WaveletName(a.Get("wavelet"))), t => Dsp.Idwt2(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "iwpt" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet")), PacketOrderOf(a)), t => Dsp.Iwpt(t.Item1, t.Item2, t.Item3)),
             "wavelet_denoise" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), a.Has("threshold") ? a.D("threshold") : (double?)null, DenoiseMode(a), a.Flag("stationary")),
                 t => Dsp.WaveletDenoise(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),

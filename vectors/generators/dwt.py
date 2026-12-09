@@ -486,6 +486,106 @@ add_iwpt("iwpt_last_level_overflow", [[BIG], [BIG]], "haar",
 
 
 
+# Two-dimensional transform (ADR 0760): the one-level transform along each row, then down each
+# column; exact sums, the order of the axes immaterial, rounded once
+def dwt2_exact(xs, wavelet):
+    def cols(m):
+        return [list(c) for c in zip(*m)]
+    lo, hi = [], []
+    for row in xs:
+        a, d = forward_exact(row, wavelet)
+        lo.append(a)
+        hi.append(d)
+    parts = []
+    for m in (lo, hi):
+        ac, dc = zip(*(forward_exact(c, wavelet) for c in cols(m)))
+        parts.append((cols(ac), cols(dc)))
+    (aa, ha), (av, hd) = parts
+    return aa, ha, av, hd
+
+
+def idwt2_exact(aa, ha, av, hd, wavelet):
+    def cols(m):
+        return [list(c) for c in zip(*m)]
+    lo = cols([inverse_exact(a, d, wavelet) for a, d in zip(cols(aa), cols(ha))])
+    hi = cols([inverse_exact(a, d, wavelet) for a, d in zip(cols(av), cols(hd))])
+    return [inverse_exact(a, d, wavelet) for a, d in zip(lo, hi)]
+
+
+def matrix(m):
+    return [[enc(float(v)) for v in row] for row in m]
+
+
+def add_dwt2(cid, x, wavelet, why, tol=TOL):
+    aa, ha, av, hd = dwt2_exact([[Decimal(v) for v in row] for row in x], wavelet)
+    no_ties([v for m in (aa, ha, av, hd) for row in m for v in row])
+    cases.append({"id": f"dwt.{cid}", "op": "dwt2", "args": {"samples": x, "wavelet": wavelet},
+                  "expected": {"approximation": matrix(aa), "horizontal": matrix(ha),
+                               "vertical": matrix(av), "diagonal": matrix(hd)},
+                  "tol": tol, "source": why})
+
+
+def add_idwt2(cid, aa, ha, av, hd, wavelet, why, tol=TOL):
+    y = idwt2_exact(*([[Decimal(v) for v in row] for row in m] for m in (aa, ha, av, hd)),
+                    wavelet)
+    no_ties([v for row in y for v in row])
+    cases.append({"id": f"dwt.{cid}", "op": "idwt2",
+                  "args": {"approximation": aa, "horizontal": ha, "vertical": av,
+                           "diagonal": hd, "wavelet": wavelet},
+                  "expected": matrix(y), "tol": tol, "source": why})
+
+
+M4 = [X[0:4], X[4:8], X[8:12], X16[12:16]]
+M6x8 = [[round(0.37 * ((3 * r + 5 * c) % 11) - 1.1 + 0.013 * r * c, 6) for c in range(8)]
+        for r in range(6)]
+SUB2 = [[k * 5e-324 for k in row] for row in ((7, 3, -5, 11), (2, -8, 4, 6), (9, -1, 5, 3),
+                                               (-4, 10, 1, -7))]
+add_dwt2("dwt2_haar_hand", [[1.0, 2.0], [3.0, 5.0]], "haar",
+         "Haar of [[a, b], [c, d]]: (a + b + c + d)/2, horizontal (a + b - c - d)/2, vertical "
+         "(a - b + c - d)/2, diagonal (a - b - c + d)/2: 5.5, -2.5, -1.5, 0.5 by hand")
+add_dwt2("dwt2_haar_2x4", [[1.0, 2.0, 3.0, 5.0], [-2.0, 0.5, 4.0, 1.0]], "haar",
+         "Haar, 2 rows of 4: each 2 by 2 block by hand as above")
+add_dwt2("dwt2_db2", M4, "db2", "Daubechies 2 of 4 by 4, the taps wrapping both ways")
+add_dwt2("dwt2_db4_6x8", M6x8, "db4",
+         "Daubechies 4 of 6 rows by 8 columns: 8 taps wrap the 6 rows more than once")
+add_dwt2("dwt2_db10", M4, "db10", "Daubechies 10 of 4 by 4: 20 taps wrap many times each way",
+         {"abs": 2e-15, "rel": 2e-15})
+add_dwt2("dwt2_subnormal", SUB2, "db2",
+         "Daubechies 2 of subnormals: scaled up, each sum rounded once to a subnormal",
+         {"abs": 0.0, "rel": 0.0})
+add_dwt2("dwt2_near_largest", [[0.4 * BIG] * 2] * 2, "haar",
+         "Haar of a constant 0.4 times the largest double: approximation 0.8 times it, finite, "
+         "the others 0; scaled down before the first pass")
+add_dwt2("dwt2_overflow", [[0.6 * BIG] * 2] * 2, "haar",
+         "Haar of a constant 0.6 times the largest double: approximation 1.2 times it, past the "
+         "doubles, inf; the others 0")
+H10 = [1 if v > 0 else -1 for v in filters("db10")[0]]
+PEAK = [s if j < 5 else -s for j, s in enumerate(H10)]
+T21 = 0.99 * 2.0**1022
+PEAK_X = [[T21 * pr * q for q in H10] for pr in PEAK]
+for row in dwt2_exact([[Decimal(v) for v in r] for r in PEAK_X], "db10"):
+    for m in row:
+        for v in m:
+            assert abs(abs(v) / Decimal(BIG) - 1) > Decimal("1e-10"), v
+add_dwt2("dwt2_partial_sums_near_largest", PEAK_X, "db10",
+         "Daubechies 10 of t p q^T, t = 0.99 2^1022, q the signs of the taps, p the same for the "
+         "first 5 rows and opposite after: down column 0 the partial sums reach 1.71 times "
+         "sum|h| t, past the doubles, then fall to 0.89 times it; the samples halved, nothing "
+         "spurious is lost; entries truly past the doubles are inf; cancelled entries within "
+         "50 ulps of the partial sums near 1e308", {"abs": 1e294, "rel": 1e-15})
+add_idwt2("idwt2_haar_hand", [[5.5]], [[-2.5]], [[-1.5]], [[0.5]], "haar",
+          "Haar: the inverse of dwt2_haar_hand, [[1, 2], [3, 5]]")
+add_idwt2("idwt2_db3", [X[0:3], X[3:6]], [X[6:9], X[9:12]], [X16[12:15], X[0:3]],
+          [X[3:6], X16[13:16]], "db3", "Daubechies 3, 2 by 3 coefficients each, to 4 by 6")
+add_idwt2("idwt2_db10", M4, M4[::-1], [r[::-1] for r in M4], M4, "db10",
+          "Daubechies 10, 4 by 4 coefficients each, to 8 by 8", {"abs": 2e-15, "rel": 2e-15})
+add_idwt2("idwt2_subnormal", SUB2, [[0.0] * 4] * 4, [[0.0] * 4] * 4, [[0.0] * 4] * 4, "db2",
+          "Daubechies 2 of subnormals: scaled up, each sum rounded once", {"abs": 0.0, "rel": 0.0})
+add_idwt2("idwt2_near_largest", [[0.6 * BIG]], [[0.0]], [[0.0]], [[0.0]], "haar",
+          "Haar: a 0.6 times the largest double approximation alone is 0.3 times it everywhere, "
+          "finite, scaled down before the first pass")
+
+
 def err(cid, why, op="dwt", **args):
     base = ({"samples": [1.0, 2.0], "wavelet": "haar"} if op == "dwt"
             else {"approximation": [1.0], "detail": [2.0], "wavelet": "haar"})
@@ -614,13 +714,41 @@ err_wpt("iwpt_intermediate_overflow",
         "last level", op="iwpt", coefficients=[[0.0], [0.0], [BIG], [BIG]])
 
 
+def err_dwt2(cid, why, op="dwt2", **args):
+    base = ({"samples": [[1.0, 2.0], [3.0, 4.0]], "wavelet": "haar"} if op == "dwt2"
+            else {"approximation": [[1.0]], "horizontal": [[2.0]], "vertical": [[3.0]],
+                  "diagonal": [[4.0]], "wavelet": "haar"})
+    base.update(args)
+    cases.append({"id": f"dwt.{cid}", "op": op, "args": base, "error": "invalid_argument",
+                  "source": why})
+
+
+err_dwt2("dwt2_odd_rows", "3 rows: the rows must be even", samples=[[1.0, 2.0]] * 3)
+err_dwt2("dwt2_odd_columns", "3 columns: the columns must be even", samples=[[1.0, 2.0, 3.0]] * 2)
+err_dwt2("dwt2_empty", "samples must not be empty", samples=[])
+err_dwt2("dwt2_empty_rows", "rows of no samples", samples=[[], []])
+err_dwt2("dwt2_ragged", "rows of different lengths", samples=[[1.0, 2.0], [3.0, 4.0, 5.0, 6.0]])
+err_dwt2("dwt2_not_finite", "samples must be finite", samples=[[1.0, "nan"], [3.0, 4.0]])
+err_dwt2("dwt2_unknown_wavelet", "only haar and db2 to db10", wavelet="db11")
+err_dwt2("idwt2_shape", "the four arrays must have the same shape", op="idwt2",
+         diagonal=[[4.0, 5.0]])
+err_dwt2("idwt2_rows", "the four arrays must have the same number of rows", op="idwt2",
+         vertical=[[3.0], [3.0]])
+err_dwt2("idwt2_empty", "the arrays must not be empty", op="idwt2", approximation=[])
+err_dwt2("idwt2_ragged", "rows of different lengths", op="idwt2",
+         approximation=[[1.0], [1.0, 2.0]])
+err_dwt2("idwt2_not_finite", "coefficients must be finite", op="idwt2", horizontal=[["-inf"]])
+err_dwt2("idwt2_unknown_wavelet", "only haar and db2 to db10", op="idwt2", wavelet="db1")
+
+
 doc = {
     "schema": 1,
     "suite": "dwt",
-    "description": "Discrete wavelet transform, periodic, one level and multilevel, and the "
-                   "stationary and packet wavelet transforms (conventions: Discrete wavelet "
-                   "transform, Stationary wavelet transform, Wavelet packet transform; ADRs "
-                   "0736, 0741, 0743, 0756, 0757 and 0759).",
+    "description": "Discrete wavelet transform, periodic, one level, multilevel and in two "
+                   "dimensions, and the stationary and packet wavelet transforms "
+                   "(conventions: Discrete wavelet transform, Two-dimensional discrete "
+                   "wavelet transform, Stationary wavelet transform, Wavelet packet "
+                   "transform; ADRs 0736, 0741, 0743, 0756, 0757, 0759 and 0760).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dwt.json"

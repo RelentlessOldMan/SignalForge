@@ -14,10 +14,10 @@ Updated with every chunk of work. Dates are absolute.
      greatest-of and smallest-of are not: their halves have no single natural split in 2-D.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
-     periodic, one level (ADR 0736), multilevel (ADR 0741), stationary (ADR 0757) and packet
-     (ADR 0759), and wavelet denoising decimated or stationary (ADR 0758). A best-basis search
-     is not: it needs a cost function, a choice with no single answer. Symlets and Coiflets
-     are not.
+     periodic, one level (ADR 0736), multilevel (ADR 0741), stationary (ADR 0757), packet
+     (ADR 0759) and one level in two dimensions (ADR 0760), and wavelet denoising decimated
+     or stationary (ADR 0758). A best-basis search is not: it needs a cost function, a choice
+     with no single answer. Symlets and Coiflets are not.
      Symlets pick other zeros of the same factorization, but the published tables follow no
      stated rule: sym4 is one of two time-reversed choices that tie in phase nonlinearity, and
      sym8 is not the choice with the least nonlinearity (0.76 rad against 0.56), so a rule
@@ -6200,6 +6200,17 @@ Updated with every chunk of work. Dates are absolute.
   Gray code, and a tone landing in its band. 106 Python tests fail on the old code; mutants 14
   of 14. Python 16733 passed, 2 skipped; .NET 13281 passed; conformance 9562/9562 in both. Version
   2026.12.8.14.
+- **Two-dimensional discrete wavelet transform (ADR 0760).** `dwt2` and `idwt2` (C#
+  `Dsp.Dwt2`, `Dsp.Idwt2`): one level, `dwt` along each row then down each column, giving an
+  approximation and horizontal, vertical and diagonal details; the inverse by `idwt` down the
+  columns then along the rows. The input scaled once below `2^1021`, so a second pass's
+  partial sums cannot leave the doubles while the result does not (`dwt`'s limit could: a
+  db10 vector shows it). 27 vectors against the exact transform in `decimal`; tests in both
+  languages for inversion, energy, equality with `dwt` by rows then columns, an outer
+  product naming the details, and subnormals rounded once. 75 Python tests fail on the old
+  code; mutants 17 of 17; a review fix to ADR 0759's wording.
+  Python 16811 passed, 2 skipped; .NET 13354 passed; conformance 9589/9589 in both. Version
+  2026.12.8.15.
 
 ## Not built
 
