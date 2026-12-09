@@ -143,6 +143,35 @@ def qam64_ser_theory(eb_n0_db: float) -> float:
     return p * (2 - p)
 
 
+_QAM256_BER_TERMS = (
+    (15, 1),
+    (14, 3),
+    (-1, 5),
+    (5, 9),
+    (4, 11),
+    (-5, 13),
+    (-4, 15),
+    (5, 17),
+    (4, 19),
+    (-3, 21),
+    (-2, 23),
+    (1, 25),
+    (-1, 29),
+)  # (coefficient, multiple of r)
+
+
+def qam256_ber_theory(eb_n0_db: float) -> float:
+    """Exact bit error rate of Gray 256-QAM in AWGN (conventions: EVM and BER; ADR 0777)."""
+    r = math.sqrt(4 * _eb_n0(eb_n0_db) / 85)
+    return sum(c * math.erfc(m * r) for c, m in _QAM256_BER_TERMS) / 64
+
+
+def qam256_ser_theory(eb_n0_db: float) -> float:
+    """Exact symbol error rate of 256-QAM in AWGN: ``p*(2 - p)``, ``p = (15/16)*erfc(r)``."""
+    p = 0.9375 * math.erfc(math.sqrt(4 * _eb_n0(eb_n0_db) / 85))
+    return p * (2 - p)
+
+
 def fsk_ser_theory(eb_n0_db: float, order: int = 2) -> float:
     """Symbol error rate of noncoherent orthogonal M-FSK in AWGN (conventions: EVM and BER;
     ADR 0054)."""

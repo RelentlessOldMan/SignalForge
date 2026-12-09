@@ -136,6 +136,32 @@ public static class Metrics
             + SpecialFunctions.Erfc(9 * r) - SpecialFunctions.Erfc(13 * r)) / 24;
     }
 
+    // (coefficient, multiple of r)
+    private static readonly (int C, int M)[] Qam256BerTerms =
+    [
+        (15, 1), (14, 3), (-1, 5), (5, 9), (4, 11), (-5, 13), (-4, 15),
+        (5, 17), (4, 19), (-3, 21), (-2, 23), (1, 25), (-1, 29),
+    ];
+
+    /// <summary>Exact bit error rate of Gray 256-QAM in AWGN (conventions: EVM and BER; ADR 0777).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    public static double Qam256BerTheory(double ebN0Db)
+    {
+        double r = Math.Sqrt(4 * EbN0(ebN0Db) / 85);
+        double sum = 0;
+        foreach (var (c, m) in Qam256BerTerms)
+            sum += c * SpecialFunctions.Erfc(m * r);
+        return sum / 64;
+    }
+
+    /// <summary>Exact symbol error rate of 256-QAM in AWGN: p·(2 − p), p = (15/16)·erfc(r).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    public static double Qam256SerTheory(double ebN0Db)
+    {
+        double p = 0.9375 * SpecialFunctions.Erfc(Math.Sqrt(4 * EbN0(ebN0Db) / 85));
+        return p * (2 - p);
+    }
+
     /// <summary>Symbol error rate of noncoherent orthogonal M-FSK in AWGN (conventions: EVM and BER;
     /// ADR 0054).</summary>
     /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>

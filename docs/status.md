@@ -6348,6 +6348,15 @@ Updated with every chunk of work. Dates are absolute.
   fail on the old code; mutants 20 of 20. BER and SER theory not yet.
   Python 17428 passed, 2 skipped; .NET 13895 passed; conformance 9928/9928 in both. Version
   2026.12.8.31.
+- **256-QAM BER and SER theory, qam256_ber_theory and qam256_ser_theory (ADR 0777).** Exact Gray
+  256-QAM in AWGN, `r = √(4·Eb/N0/85)`. The BER is a 13-term erfc sum over 64, its coefficients
+  counted from the 16-PAM decision intervals (the same count reproduces 64-QAM's). The SER is
+  `p·(2 − p)` with `p = (15/16)·erfc(r)`. There are 20 vectors from −20 to 24 dB, checked in the
+  generator against the Gaussian integrated over the decision intervals. Tested in both: a
+  Monte-Carlo run through the modem, the limits, and the order against 64-QAM. The 20 vectors fail
+  on the old code; mutants 10 of 10, after adding low-Eb/N0 points for the last term.
+  Python 17450 passed, 2 skipped; .NET 13917 passed; conformance 9948/9948 in both. Version
+  2026.12.8.32.
 
 ## Not built
 

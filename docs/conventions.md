@@ -5082,6 +5082,13 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
     8-PAM axes: the square-QAM bit error sum of Cho and Yoon (IEEE Trans. Commun. 50(7), 2002)
     for `√M = 8`, written out; the same sum for `√M = 4` gives the 16-QAM form above.
   - `qam64_ser_theory`: `p = ⅞·erfc(r)` per axis, `Ps = p·(2 − p)`.
+  - `qam256_ber_theory` ([ADR 0777](adr/0777-qam256-theory.md)): `k = 8`, `r = √(4·Eb/N0 / 85)`
+    (half the spacing `1/√170` over `√N0`),
+    `Pb = (15·e(r) + 14·e(3r) − e(5r) + 5·e(9r) + 4·e(11r) − 5·e(13r) − 4·e(15r) + 5·e(17r)
+    + 4·e(19r) − 3·e(21r) − 2·e(23r) + e(25r) − e(29r)) / 64` with `e = erfc`, exact for the Gray
+    16-PAM axes: the same square-QAM bit error sum for `√M = 16`, written out (the coefficients sum
+    to 32, so `Pb = ½` at `Eb/N0 = 0`).
+  - `qam256_ser_theory`: `p = (15/16)·erfc(r)` per axis, `Ps = p·(2 − p)`.
   - `psk8_ser_theory`: `Ps = 2·T(π/8)`, and `psk8_ber_theory`: `Pb = ⅔·(T(π/8) + T(3π/8))`,
     exact for this Gray labeling (the mean bit distance is 1 to the next sector and 2 to each
     one further). `T(ψ)` is the probability that the received phase lies beyond `ψ` on one side,

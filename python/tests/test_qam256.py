@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
 import pytest
 
-from signalforge import qam256_demap_hard, qam256_demap_llr, qam256_map
+from signalforge import (
+    qam64_ber_theory,
+    qam256_ber_theory,
+    qam256_demap_hard,
+    qam256_demap_llr,
+    qam256_map,
+    qam256_ser_theory,
+)
 
 ALL = ((np.arange(256)[:, None] >> np.arange(7, -1, -1)) & 1).astype(np.uint8).reshape(-1)
 
@@ -77,6 +85,39 @@ def test_threshold_ties_and_signed_zeros() -> None:
     want = [0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 0, 1]
     assert got.tolist() == want
     assert qam256_demap_hard(np.zeros(0)).dtype == np.uint8
+
+
+def test_ber_and_ser_match_monte_carlo() -> None:
+    rng = np.random.default_rng(16)
+    eb = 16.0
+    n = 100_000
+    bits = rng.integers(0, 2, 8 * n).astype(np.uint8)
+    z = qam256_map(bits)
+    sigma = math.sqrt(10 ** (-(eb + 10 * math.log10(8)) / 10) / 2)
+    y = z + sigma * (rng.standard_normal(n) + 1j * rng.standard_normal(n))
+    got = qam256_demap_hard(y)
+    ber = np.mean(got != bits)
+    ser = np.mean(np.any(got.reshape(n, 8) != bits.reshape(n, 8), axis=1))
+    assert ber == pytest.approx(qam256_ber_theory(eb), rel=0.05, abs=0)
+    assert ser == pytest.approx(qam256_ser_theory(eb), rel=0.05, abs=0)
+
+
+def test_theory_limits_and_order() -> None:
+    assert qam256_ber_theory(-math.inf) == pytest.approx(0.5, abs=1e-15)
+    assert qam256_ser_theory(-math.inf) == 255 / 256
+    assert qam256_ber_theory(math.inf) == 0.0
+    assert qam256_ser_theory(math.inf) == 0.0
+    for eb in (0.0, 8.0, 16.0, 24.0):
+        assert qam256_ber_theory(eb) > qam64_ber_theory(eb)
+    curve = [qam256_ber_theory(eb) for eb in range(0, 31, 2)]
+    assert all(a > b for a, b in itertools.pairwise(curve))
+    # high Eb/N0: the nearest-neighbour term (15/64) erfc(r) dominates
+    r = math.sqrt(4 * 10**2.6 / 85)
+    assert qam256_ber_theory(26.0) == pytest.approx(15 / 64 * math.erfc(r), rel=1e-6, abs=0)
+    with pytest.raises(ValueError):
+        qam256_ber_theory(math.nan)
+    with pytest.raises(ValueError):
+        qam256_ser_theory(math.nan)
 
 
 @pytest.mark.parametrize(

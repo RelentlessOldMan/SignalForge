@@ -91,6 +91,41 @@ public class Qam256Tests
     }
 
     [Fact]
+    public void BerAndSerMatchMonteCarlo()
+    {
+        var rng = new Random(16);
+        const double eb = 16;
+        const int n = 100_000;
+        byte[] bits = [.. Enumerable.Range(0, 8 * n).Select(_ => (byte)rng.Next(2))];
+        Complex[] z = Modulation.Qam256Map(bits);
+        double sigma = Math.Sqrt(Math.Pow(10, -(eb + 10 * Math.Log10(8)) / 10) / 2);
+        Complex[] y = [.. z.Select(v => v + new Complex(sigma * Normal(rng), sigma * Normal(rng)))];
+        byte[] got = Modulation.Qam256DemapHard(y);
+        double ber = Enumerable.Range(0, 8 * n).Count(i => got[i] != bits[i]) / (8.0 * n);
+        double ser = Enumerable.Range(0, n).Count(s => Enumerable.Range(0, 8).Any(i => got[8 * s + i] != bits[8 * s + i])) / (double)n;
+        Assert.Equal(1.0, ber / Metrics.Qam256BerTheory(eb), 0.05);
+        Assert.Equal(1.0, ser / Metrics.Qam256SerTheory(eb), 0.05);
+    }
+
+    [Fact]
+    public void TheoryLimitsAndOrder()
+    {
+        Assert.Equal(0.5, Metrics.Qam256BerTheory(double.NegativeInfinity), 1e-15);
+        Assert.Equal(255.0 / 256, Metrics.Qam256SerTheory(double.NegativeInfinity));
+        Assert.Equal(0.0, Metrics.Qam256BerTheory(double.PositiveInfinity));
+        Assert.Equal(0.0, Metrics.Qam256SerTheory(double.PositiveInfinity));
+        foreach (double eb in new[] { 0.0, 8, 16, 24 })
+            Assert.True(Metrics.Qam256BerTheory(eb) > Metrics.Qam64BerTheory(eb));
+        double[] curve = [.. Enumerable.Range(0, 16).Select(k => Metrics.Qam256BerTheory(2 * k))];
+        for (int k = 1; k < curve.Length; k++)
+            Assert.True(curve[k] < curve[k - 1]);
+        // high Eb/N0: only the nearest-neighbour terms count, (15/64) erfc(r) and Ps = (15/8) erfc(r)
+        Assert.Equal(1.0, 8 * Metrics.Qam256BerTheory(26) / Metrics.Qam256SerTheory(26), 1e-6);
+        Assert.ThrowsAny<ArgumentException>(() => Metrics.Qam256BerTheory(double.NaN));
+        Assert.ThrowsAny<ArgumentException>(() => Metrics.Qam256SerTheory(double.NaN));
+    }
+
+    [Fact]
     public void BadArgumentsThrow()
     {
         Assert.ThrowsAny<ArgumentException>(() => Modulation.Qam256Map([0, 1, 1]));

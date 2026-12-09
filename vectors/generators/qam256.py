@@ -6,7 +6,8 @@ sqrt 170; the map's expected values are those quotients correctly rounded, from 
 The hard decisions are by hand against the thresholds k/sqrt 170, each the quotient in double
 precision as the convention says. The LLRs are the definition, min over bit 1 of |y - s|^2 minus
 min over bit 0, taken over all 256 exact points in 60-digit decimal in units of 1/sqrt 170, and
-rounded once; a hand check confirms one of them.
+rounded once; a hand check confirms one of them. The BER and SER theory is the closed form,
+checked against a numerical integral over the 16-PAM decision intervals (ADR 0777).
 
 Run from the repo root: python vectors/generators/qam256.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -126,11 +127,80 @@ err("zero_noise", "qam256_demap_llr", "noise variance must be positive",
 err("nan_symbol", "qam256_demap_llr", "symbols must be finite",
     {"symbols": {"re": ["nan"], "im": [0.0]}, "noise_variance": 1.0})
 
+
+# BER and SER theory: the closed form (conventions: EVM and BER), checked against the Gaussian
+# integrated over the decision intervals of one 16-PAM axis (piecewise Simpson with one Richardson
+# step), as error_rates.py checks 64-QAM
+def simpson(f, a, b, n):
+    h = (b - a) / n
+    s = f(a) + f(b)
+    for i in range(1, n):
+        s += (4 if i % 2 else 2) * f(a + i * h)
+    return s * h / 3
+
+
+def richardson(f, a, b, n):
+    coarse, fine = simpson(f, a, b, n), simpson(f, a, b, 2 * n)
+    return fine + (fine - coarse) / 15
+
+
+TERMS = [(15, 1), (14, 3), (-1, 5), (5, 9), (4, 11), (-5, 13), (-4, 15), (5, 17), (4, 19),
+         (-3, 21), (-2, 23), (1, 25), (-1, 29)]
+
+
+def closed(eb_n0):
+    r = math.sqrt(4 * eb_n0 / 85)
+    p = 0.9375 * math.erfc(r)
+    return sum(c * math.erfc(m * r) for c, m in TERMS) / 64, p * (2 - p)
+
+
+def by_integral(eb_n0):
+    """One 16-PAM axis, levels -15..15 step 2 with the Gray labels above, noise sigma^2 =
+    85/(8 Eb/N0) in level units."""
+    sigma = math.sqrt(85 / (8 * eb_n0))
+    labels = {level(*g): tuple(g) for g in (label(m)[4:] for m in range(16))}
+    edges = [float(e) for e in range(-14, 15, 2)]
+    region_bits = [labels[-15 + 2 * j] for j in range(16)]
+    bit_err = sym_err = 0.0
+    for lv, own in labels.items():
+        lo, hi = lv - 40 * sigma, lv + 40 * sigma
+        cuts = [lo] + [e for e in edges if lo < e < hi] + [hi]
+        for x0, x1 in zip(cuts, cuts[1:]):
+            region = sum((x0 + x1) / 2 > e for e in edges)
+            wrong = sum(b != o for b, o in zip(region_bits[region], own))
+            if wrong:
+                mass = richardson(lambda v, c=lv: math.exp(-((v - c) ** 2) / (2 * sigma**2))
+                                  / (sigma * math.sqrt(2 * math.pi)), x0, x1, 2000)
+                bit_err += wrong * mass / 4
+                sym_err += mass
+    p = sym_err / 16
+    return bit_err / 16, 2 * p - p * p
+
+
+assert closed(0.0) == (0.5, 255 / 256)  # coefficients sum to 32, p = 15/16, by hand
+SRC = ("closed form (conventions: EVM and BER; the square-QAM bit error sum for sqrt M = 16, "
+       "its coefficients counted by hand from the Gray 16-PAM decision intervals), checked here "
+       "against the Gaussian integrated over those intervals by Simpson, agreeing to 1e-10")
+for db in (-20.0, -10.0, 0.0, 6.0, 12.0, 18.0, 24.0):
+    g = 10 ** (db / 10)
+    b, s = closed(g)
+    ib, iser = by_integral(g)
+    assert abs(ib / b - 1) < 1e-10 and abs(iser / s - 1) < 1e-10, (db, b, ib, s, iser)
+    add(f"db_{db:g}", "qam256_ber_theory", {"eb_n0_db": db}, b, SRC, {"abs": 0, "rel": 1e-12})
+    add(f"db_{db:g}", "qam256_ser_theory", {"eb_n0_db": db}, s, SRC, {"abs": 0, "rel": 1e-12})
+for op, v, why in (("qam256_ber_theory", 0.5, "half the bits"),
+                   ("qam256_ser_theory", 255 / 256, "255 of 256 points wrong")):
+    add("minus_inf", op, {"eb_n0_db": "-inf"}, v,
+        f"by hand: Eb/N0 = 0 makes every decision a fair guess: {why}", {"abs": 1e-15, "rel": 0})
+    add("inf", op, {"eb_n0_db": "inf"}, 0.0, "by hand: no noise, no errors", {"abs": 0, "rel": 0})
+    err("nan", op, "Eb/N0 must not be NaN", {"eb_n0_db": "nan"})
+
 doc = {
     "schema": 1,
     "suite": "qam256",
-    "description": "Gray 256-QAM mapping, hard decisions and max-log LLRs (conventions: Bits and "
-                   "symbols, Soft demapping; ADR 0776).",
+    "description": "Gray 256-QAM mapping, hard decisions, max-log LLRs and AWGN error rates "
+                   "(conventions: Bits and symbols, Soft demapping, EVM and BER; ADR 0776, "
+                   "ADR 0777).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "qam256.json"
