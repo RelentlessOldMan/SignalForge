@@ -139,6 +139,37 @@ public class DpskTests
     }
 
     [Fact]
+    public void DqpskBerTheoryLimitsAndDbpsk()
+    {
+        Assert.Equal(0.5, Metrics.DqpskBerTheory(double.NegativeInfinity), 1e-15);
+        Assert.Equal(0.0, Metrics.DqpskBerTheory(double.PositiveInfinity));
+        Assert.Equal(0.0, Metrics.DqpskBerTheory(5000));
+        for (double db = -10; db < 19.5; db += 0.5)
+            Assert.True(Metrics.DqpskBerTheory(db) > Metrics.DqpskBerTheory(db + 0.5), $"at {db} dB");
+        foreach (double db in new[] { 3.0, 6.0, 10.0, 13.0 })
+        {
+            // about 2.3 dB behind DBPSK at high Eb/N0, so above it but below it 3 dB later
+            Assert.True(Metrics.DbpskBerTheory(db) < Metrics.DqpskBerTheory(db));
+            Assert.True(Metrics.DqpskBerTheory(db) < Metrics.DbpskBerTheory(db - 3));
+        }
+        Assert.ThrowsAny<ArgumentException>(() => Metrics.DqpskBerTheory(double.NaN));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DqpskBerMonteCarlo(bool pi4)
+    {
+        const double ebN0Db = 6;
+        byte[] bits = Waveforms.Prbs(23, 250_000);
+        Complex[] tx = pi4 ? Modulation.Pi4DqpskModulate(bits) : Modulation.DqpskModulate(bits);
+        Complex[] rx = Channel.Awgn(tx, ebN0Db + 10 * Math.Log10(2), 1, 11, 1.0);
+        byte[] got = pi4 ? Modulation.Pi4DqpskDemodulate(rx) : Modulation.DqpskDemodulate(rx);
+        // about 4300 errors, though they come in pairs and bursts
+        Assert.Equal(1, Metrics.BitErrors(bits, got).Rate / Metrics.DqpskBerTheory(ebN0Db), 0.08);
+    }
+
+    [Fact]
     public void Pi4DqpskSymbolsAlternateAxesAndDiagonals()
     {
         byte[] bits = Waveforms.Prbs(9, 510);

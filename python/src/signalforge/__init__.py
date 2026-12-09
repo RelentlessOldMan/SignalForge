@@ -638,6 +638,7 @@ from .metrics import (
     Evm,
     bit_errors,
     dbpsk_ber_theory,
+    dqpsk_ber_theory,
     evm,
     fsk_ber_theory,
     fsk_ser_theory,
@@ -887,7 +888,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.27"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.28"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1186,6 +1187,7 @@ __all__ = [
     "doolittle_coefficient",
     "dpss_tapers",
     "dpw_sawtooth",
+    "dqpsk_ber_theory",
     "dqpsk_demodulate",
     "dqpsk_modulate",
     "duck",

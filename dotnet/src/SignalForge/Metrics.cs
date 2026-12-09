@@ -86,6 +86,22 @@ public static class Metrics
     /// <returns>The bit error rate, ½ at −∞ dB and 0 where Eb/N0 overflows.</returns>
     public static double DbpskBerTheory(double ebN0Db) => 0.5 * Math.Exp(-EbN0(ebN0Db));
 
+    /// <summary>Bit error rate of Gray DQPSK (and π/4-DQPSK) in AWGN with differential detection, by the
+    /// trapezoid rule on Simon and Divsalar's integral (conventions: DQPSK BER theory; ADR 0773).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    /// <returns>The bit error rate, ½ at −∞ dB and 0 at +∞.</returns>
+    public static double DqpskBerTheory(double ebN0Db)
+    {
+        double g = EbN0(ebN0Db); // infinite: every exponential is 0
+        double r = Math.Sqrt(2), total = 0;
+        for (int i = 0; i < TailPanels; i++)
+        {
+            double s = Math.Sin(2 * Math.PI / TailPanels * i);
+            total += Math.Exp(-g * (2 + r * s)) / (r + s);
+        }
+        return total / (2 * TailPanels);
+    }
+
     /// <summary>Bit error rate of Gray QPSK in Rayleigh fading with a coherent receiver, mean Eb/N0 in
     /// dB: ½·(1 − √(γ/(1+γ))) (conventions: EVM and BER).</summary>
     /// <param name="ebN0Db">Mean Eb/N0 in dB, not NaN.</param>

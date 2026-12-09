@@ -114,6 +114,31 @@ def test_dbpsk_ber_monte_carlo() -> None:
     assert rate == pytest.approx(sf.dbpsk_ber_theory(eb_n0_db), rel=0.08, abs=0)
 
 
+def test_dqpsk_ber_theory_limits_and_dbpsk() -> None:
+    assert sf.dqpsk_ber_theory(-math.inf) == pytest.approx(0.5, abs=1e-15)
+    assert sf.dqpsk_ber_theory(math.inf) == 0.0 and sf.dqpsk_ber_theory(5000.0) == 0.0
+    curve = [sf.dqpsk_ber_theory(db) for db in np.arange(-10.0, 20.0, 0.5)]
+    assert all(a > b for a, b in itertools.pairwise(curve))
+    for db in (3.0, 6.0, 10.0, 13.0):
+        # about 2.3 dB behind DBPSK at high Eb/N0, so above it but below it 3 dB later
+        assert sf.dbpsk_ber_theory(db) < sf.dqpsk_ber_theory(db) < sf.dbpsk_ber_theory(db - 3)
+    with pytest.raises(ValueError):
+        sf.dqpsk_ber_theory(math.nan)
+
+
+@pytest.mark.parametrize("pi4", [False, True])
+def test_dqpsk_ber_monte_carlo(pi4: bool) -> None:
+    eb_n0_db = 6.0
+    bits = sf.prbs(23, 250_000)
+    tx = sf.pi4_dqpsk_modulate(bits) if pi4 else sf.dqpsk_modulate(bits)
+    rx = sf.awgn(tx, eb_n0_db + 10 * math.log10(2), seed=11, signal_power=1.0)
+    got = sf.pi4_dqpsk_demodulate(rx) if pi4 else sf.dqpsk_demodulate(rx)
+    # about 4300 errors, though they come in pairs and bursts
+    assert sf.bit_errors(bits, got).rate == pytest.approx(
+        sf.dqpsk_ber_theory(eb_n0_db), rel=0.08, abs=0
+    )
+
+
 def test_pi4_dqpsk_symbols_alternate_axes_and_diagonals() -> None:
     bits = sf.prbs(9, 510)
     s = sf.pi4_dqpsk_modulate(bits)

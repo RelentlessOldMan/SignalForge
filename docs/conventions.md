@@ -5029,6 +5029,15 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
   QPSK: NaN rejected, `−∞` dB gives ½, overflow is infinite and gives 0. It is the binary
   noncoherent FSK curve `½·exp(−Eb/(2N0))` moved 3 dB (a factor 2 in Eb/N0) to the left.
   **(implemented)**
+- **DQPSK BER theory** (`dqpsk_ber_theory(eb_n0_db)`, [ADR 0773](adr/0773-dqpsk-ber-theory.md)):
+  Gray DQPSK in AWGN with the differential detector of `dqpsk_demodulate`, and π/4-DQPSK with
+  `pi4_dqpsk_demodulate` (the same decision regions turned by π/4), `Pb = Q1(a, b) −
+  ½·I0(ab)·exp(−(a² + b²)/2)` with `a² = 2γ(1 − 1/√2)`, `b² = 2γ(1 + 1/√2)`, `γ = Eb/N0`
+  (Proakis, *Digital Communications*). Computed from Simon and Divsalar's single integral, which
+  for these `a` and `b` reduces to `Pb = (1/4π)∫_{−π}^{π} exp(−γ(2 + √2·sin θ))/(√2 + sin θ) dθ`:
+  a smooth periodic integrand, taken by the trapezoid rule on 4096 equal steps from θ = 0 (exact
+  to rounding wherever the result is a normal double). Eb/N0 from dB as for QPSK: NaN rejected,
+  `−∞` dB gives ½, an infinite Eb/N0 gives 0. **(implemented)**
 - **16-QAM and 8-PSK error rates** ([ADR 0037](adr/0037-error-rate-theory.md)): Gray mapping as
   in Bits and symbols, AWGN, hard decisions, Eb/N0 in dB taken as for QPSK (NaN rejected, `−∞`
   gives the fair-guess rates, overflow is infinite and gives 0). `Es = k·Eb` with `k = 4` and 3.

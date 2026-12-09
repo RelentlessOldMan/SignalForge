@@ -6316,6 +6316,14 @@ Updated with every chunk of work. Dates are absolute.
   8 Python tests and 13 vectors fail on the old code; mutants 11 of 11.
   Python 17329 passed, 2 skipped; .NET 13816 passed; conformance 9867/9867 in both. Version
   2026.12.8.27.
+- **DQPSK BER theory, dqpsk_ber_theory (ADR 0773).** Gray DQPSK and π/4-DQPSK with the
+  differential detector in AWGN, without Marcum Q: Simon and Divsalar's integral simplifies to
+  `(1/4π)∫ exp(−γ(2 + √2 sin θ))/(√2 + sin θ) dθ`, taken by the trapezoid rule on 4096 steps.
+  14 vectors from Marcum's Q and I0 as positive series in 90-digit decimal. Monte-Carlo runs
+  through both modems land within 1 %. 3 Python tests fail on the old code; mutants 9 of 10, the
+  10th equivalent.
+  Python 17346 passed, 2 skipped; .NET 13833 passed; conformance 9881/9881 in both. Version
+  2026.12.8.28.
 
 ## Not built
 

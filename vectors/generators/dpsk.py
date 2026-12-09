@@ -14,6 +14,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import sys
 from decimal import Decimal, getcontext
@@ -218,12 +219,47 @@ add("underflow", "dbpsk_ber_theory", {"eb_n0_db": 30.0}, 0.0,
 assert dber(30.0) == 0.0
 err("nan", "dbpsk_ber_theory", "eb_n0_db must not be NaN", {"eb_n0_db": "nan"})
 
+# Gray DQPSK bit error rate: Q1(a, b) - I0(ab) exp(-(a^2 + b^2)/2) / 2 with x = a^2/2 and
+# y = b^2/2, Marcum's Q as exp(-x-y) sum_m x^m/m! sum_{k<=m} y^k/k! and I0(ab) as
+# sum_k (xy)^k/k!^2; the k = m terms of the first sum are the second, so every term left is
+# positive: Pb = exp(-2g) [sum_{k<m} x^m y^k/(m! k!) + sum_m (xy)^m/(2 m!^2)]
+getcontext().prec = 90
+
+
+def dqber(db):
+    g = Decimal(10) ** (Decimal(repr(db)) / 10)
+    r = Decimal(2).sqrt() / 2
+    x, y = g * (1 - r), g * (1 + r)
+    terms = int(float(y) + 40 * math.sqrt(float(y) + 1) + 60)
+    total, xm, ym, cum = Decimal(0), Decimal(1), Decimal(1), Decimal(0)
+    for m in range(terms):
+        if m:
+            xm, ym = xm * x / m, ym * y / m
+        total += xm * cum + xm * ym / 2
+        cum += ym
+    return float(total * (-2 * g).exp())
+
+
+assert dqber(-1000.0) == 0.5  # Eb/N0 = 1e-100: the half term of m = 0 alone
+for db in (-10.0, -3.0, 0.0, 3.0, 6.0, 10.0, 13.0, 16.0, 20.0, 25.0):
+    add(f"{db:g}db", "dqpsk_ber_theory", {"eb_n0_db": db}, dqber(db),
+        "Marcum's Q and I0 as series of positive terms in 90-digit decimal (Proakis, Gray DQPSK), "
+        "independent of the libraries' Simon-Divsalar integral; rel 1e-12 covers exp's rounding "
+        "at exponents up to 2 Eb/N0")
+    cases[-1]["tol"] = {"abs": 0.0, "rel": 1e-12}
+add("minus_inf", "dqpsk_ber_theory", {"eb_n0_db": "-inf"}, 0.5, "Eb/N0 = 0: a fair guess, 1/2")
+cases[-1]["tol"] = {"abs": 1e-15, "rel": 0.0}
+add("plus_inf", "dqpsk_ber_theory", {"eb_n0_db": "inf"}, 0.0, "infinite Eb/N0: no errors")
+add("underflow", "dqpsk_ber_theory", {"eb_n0_db": 40.0}, 0.0,
+    "about exp(-(2 - sqrt 2) 10^4) is below the smallest subnormal: 0")
+err("nan", "dqpsk_ber_theory", "eb_n0_db must not be NaN", {"eb_n0_db": "nan"})
+
 doc = {
     "schema": 1,
     "suite": "dpsk",
-    "description": "Differential BPSK, QPSK and pi/4-QPSK modulation and detection, and the DBPSK bit "
-                   "error rate (conventions: Differential PSK, DBPSK BER theory; ADR 0770 to "
-                   "0772).",
+    "description": "Differential BPSK, QPSK and pi/4-QPSK modulation and detection, and the DBPSK and "
+                   "DQPSK bit error rates (conventions: Differential PSK, DBPSK BER theory, DQPSK "
+                   "BER theory; ADR 0770 to 0773).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dpsk.json"
