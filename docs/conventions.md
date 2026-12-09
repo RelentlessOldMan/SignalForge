@@ -4320,6 +4320,17 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `s = min(e, 0) + max(e − 1020, 0)` over every array, the outputs scaled back, `inf` where
   past the doubles. Rules: rectangular arrays of real, finite rows, not empty; samples an even
   number of rows and of columns; the four coefficient arrays the same shape. **(implemented)**
+- **Multilevel two-dimensional discrete wavelet transform** (`dwt2_multilevel(samples, wavelet,
+  levels)` and `idwt2_multilevel(approximation, horizontal, vertical, diagonal, wavelet)`, C#
+  `Dsp.Dwt2Multilevel` and `Dsp.Idwt2Multilevel`,
+  [ADR 0761](adr/0761-multilevel-two-dimensional-dwt.md)): result
+  `Dwt2Multilevel(approximation, horizontal, vertical, diagonal)`, the details lists coarsest
+  first; level 1 is `dwt2(samples)`, each later level `dwt2` of the last approximation. The
+  inverse applies `idwt2` from the approximation with each level's details in turn. Scaled as
+  the multilevel pair, `2^−min(e, 0)` over every array. Rules: integer `levels ≥ 1`; samples
+  rectangular, real, finite, rows and columns nonzero and divisible by `2^levels`; the three
+  lists the same nonzero count, level `i` the approximation's shape times `2^i`; an
+  approximation past the doubles before the last level is `invalid_argument`. **(implemented)**
 - **Wavelet denoising** (`wavelet_denoise(samples, wavelet, levels, *, threshold=None,
   mode="soft", stationary=False)`, C# `Dsp.WaveletDenoise`,
   [ADR 0744](adr/0744-wavelet-denoise.md)): result

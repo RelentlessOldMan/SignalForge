@@ -816,4 +816,107 @@ public class DwtTests
         double got = Dsp.Dwt2(x, Wavelet.Db10).Approximation[0][0];
         Assert.True(Math.Abs(got - want) <= 1e-14 * Math.Abs(want), $"{got} {want}");
     }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Idwt2MultilevelInverts(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(41, 16, 24);
+        Dwt2Multilevel w = Dsp.Dwt2Multilevel(x, wavelet, 3);
+        double[][] y = Dsp.Idwt2Multilevel(w.Approximation, w.Horizontal, w.Vertical, w.Diagonal, wavelet);
+        Assert.Equal(16, y.Length);
+        for (int r = 0; r < 16; r++)
+        {
+            for (int c = 0; c < 24; c++)
+                Assert.True(Math.Abs(y[r][c] - x[r][c]) < 4e-14, $"{r},{c}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Dwt2MultilevelKeepsTheEnergy(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(42, 8, 16);
+        Dwt2Multilevel w = Dsp.Dwt2Multilevel(x, wavelet, 3);
+        double e = new[] { w.Approximation }.Concat(w.Horizontal).Concat(w.Vertical).Concat(w.Diagonal)
+            .Sum(m => m.Sum(row => row.Sum(v => v * v)));
+        double want = x.Sum(row => row.Sum(v => v * v));
+        Assert.True(Math.Abs(e - want) <= 1e-13 * want);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Dwt2MultilevelIsDwt2LevelByLevel(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(43, 16, 8);
+        x[0][0] = 1.5; // the top at least 1, so nothing is scaled
+        Dwt2Multilevel w = Dsp.Dwt2Multilevel(x, wavelet, 3);
+        double[][] a = x;
+        for (int level = 0; level < 3; level++)
+        {
+            Dwt2 t = Dsp.Dwt2(a, wavelet);
+            Assert.Equal(t.Horizontal, w.Horizontal[2 - level]);
+            Assert.Equal(t.Vertical, w.Vertical[2 - level]);
+            Assert.Equal(t.Diagonal, w.Diagonal[2 - level]);
+            a = t.Approximation;
+        }
+        Assert.Equal(a, w.Approximation);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(31)]
+    [InlineData(3)]
+    public void Dwt2MultilevelRejectsBadLevels(int levels)
+    {
+        double[][] x = [.. Enumerable.Range(0, 4).Select(_ => new double[4])];
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt2Multilevel(x, Wavelet.Haar, levels));
+    }
+
+    [Theory]
+    [InlineData(4, 6)]
+    [InlineData(6, 4)]
+    public void Dwt2MultilevelNeedsShapesDivisible(int rows, int cols)
+    {
+        double[][] x = [.. Enumerable.Range(0, rows).Select(_ => new double[cols])];
+        Assert.Contains("divisible by 2", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.Dwt2Multilevel(x, Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Idwt2MultilevelRejectsBadCoefficients()
+    {
+        double[][] a = [[1.0]], one = [[2.0]], two = [[2.0, 2.0], [2.0, 2.0]];
+        double[][][] good = [one, two];
+        (double[][][] H, double[][][] V, double[][][] D, string Message)[] bad =
+        [
+            ([one], good, good, "same nonzero count"),
+            ([], [], [], "same nonzero count"),
+            (good, [one, [[2.0, 2.0], [2.0, 2.0], [2.0, 2.0]]], good, "times 2"),
+            (good, good, [[[2.0, 2.0]], two], "times 2"),
+            (good, good, [one, [[2.0, double.NaN], [2.0, 2.0]]], "finite"),
+        ];
+        foreach ((double[][][] h, double[][][] v, double[][][] d, string message) in bad)
+        {
+            Assert.Contains(message, Assert.ThrowsAny<ArgumentException>(
+                () => Dsp.Idwt2Multilevel(a, h, v, d, Wavelet.Haar)).Message, StringComparison.Ordinal);
+        }
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Idwt2Multilevel(a, null!, good, good, Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Idwt2Multilevel(a, good, good, good, (Wavelet)(-1)));
+    }
+
+    [Fact]
+    public void Dwt2MultilevelRefusesAnApproximationPastTheDoubles()
+    {
+        double big = double.MaxValue;
+        double[][] Fill(double v, int n) => [.. Enumerable.Range(0, n).Select(_ => Enumerable.Repeat(v, n).ToArray())];
+        Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.Dwt2Multilevel(Fill(0.6 * big, 4), Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+        double[][] z = Fill(0, 2);
+        Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.Idwt2Multilevel([[big]], [[[big]], z], [[[big]], z], [[[big]], z], Wavelet.Haar)).Message,
+            StringComparison.Ordinal);
+        Assert.Equal(double.PositiveInfinity, Dsp.Dwt2Multilevel(Fill(0.3 * big, 4), Wavelet.Haar, 2).Approximation[0][0]);
+    }
 }

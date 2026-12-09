@@ -15,9 +15,9 @@ Updated with every chunk of work. Dates are absolute.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
      periodic, one level (ADR 0736), multilevel (ADR 0741), stationary (ADR 0757), packet
-     (ADR 0759) and one level in two dimensions (ADR 0760), and wavelet denoising decimated
-     or stationary (ADR 0758). A best-basis search is not: it needs a cost function, a choice
-     with no single answer. Symlets and Coiflets are not.
+     (ADR 0759) and in two dimensions, one level and multilevel (ADRs 0760 and 0761), and
+     wavelet denoising decimated or stationary (ADR 0758). A best-basis search is not: it
+     needs a cost function, a choice with no single answer. Symlets and Coiflets are not.
      Symlets pick other zeros of the same factorization, but the published tables follow no
      stated rule: sym4 is one of two time-reversed choices that tie in phase nonlinearity, and
      sym8 is not the choice with the least nonlinearity (0.76 rad against 0.56), so a rule
@@ -6211,6 +6211,17 @@ Updated with every chunk of work. Dates are absolute.
   code; mutants 17 of 17; a review fix to ADR 0759's wording.
   Python 16811 passed, 2 skipped; .NET 13354 passed; conformance 9589/9589 in both. Version
   2026.12.8.15.
+- **Multilevel two-dimensional discrete wavelet transform (ADR 0761).** `dwt2_multilevel` and
+  `idwt2_multilevel` (C# `Dsp.Dwt2Multilevel`, `Dsp.Idwt2Multilevel`): `dwt2` repeated on the
+  approximation, the details coarsest first; the inverse by `idwt2` level by level. Scaled
+  once as the 1-D multilevel pair, so no level rounds to the subnormals; an approximation past
+  the doubles before the last level refused. The C# runner now decodes lists of 2-D arrays.
+  28 vectors against the exact transform in `decimal`, two of them subnormal cases where
+  rounding level 1 first changes the result; tests in both languages for inversion, energy,
+  exact equality with `dwt2` level by level, shapes and the rules. 67 Python tests fail on
+  the old code; mutants 20 of 20.
+  Python 16880 passed, 2 skipped; .NET 13420 passed; conformance 9617/9617 in both. Version
+  2026.12.8.16.
 
 ## Not built
 

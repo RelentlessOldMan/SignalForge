@@ -1,6 +1,6 @@
 """Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741), and the
 stationary wavelet transform (ADR 0757), the packet transform (ADR 0759) and the
-two-dimensional transform (ADR 0760)."""
+two-dimensional transform, one level and multilevel (ADRs 0760 and 0761)."""
 
 from __future__ import annotations
 
@@ -587,3 +587,86 @@ def test_dwt2_partial_sums_past_the_doubles_are_not_lost() -> None:
 def test_idwt2_names_a_shape_mismatch() -> None:
     with pytest.raises(ValueError, match="same shape"):
         sf.idwt2([[1.0, 2.0]], [[2.0, 1.0]], [[3.0, 1.0]], [[4.0]], "haar")
+
+
+def _multi(w: sf.Dwt2Multilevel) -> list[np.ndarray]:
+    return [w.approximation, *w.horizontal, *w.vertical, *w.diagonal]
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_idwt2_multilevel_inverts(wavelet: str) -> None:
+    x = np.random.default_rng(41).standard_normal((16, 24))
+    w = sf.dwt2_multilevel(x, wavelet, 3)
+    y = sf.idwt2_multilevel(w.approximation, w.horizontal, w.vertical, w.diagonal, wavelet)
+    assert y == pytest.approx(x, abs=4e-14)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_dwt2_multilevel_keeps_the_energy(wavelet: str) -> None:
+    x = np.random.default_rng(42).standard_normal((8, 16))
+    e = sum(float(np.sum(v**2)) for v in _multi(sf.dwt2_multilevel(x, wavelet, 3)))
+    assert e == pytest.approx(float(np.sum(x**2)), rel=1e-13, abs=0)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_dwt2_multilevel_is_dwt2_level_by_level(wavelet: str) -> None:
+    x = np.random.default_rng(43).standard_normal((16, 8))
+    x[0][0] = 1.5  # the top at least 1, so nothing is scaled
+    w = sf.dwt2_multilevel(x, wavelet, 3)
+    a = x
+    for level in range(3):
+        t = sf.dwt2(a, wavelet)
+        assert np.array_equal(w.horizontal[2 - level], t.horizontal)
+        assert np.array_equal(w.vertical[2 - level], t.vertical)
+        assert np.array_equal(w.diagonal[2 - level], t.diagonal)
+        a = t.approximation
+    assert np.array_equal(w.approximation, a)
+
+
+def test_dwt2_multilevel_shapes_coarsest_first() -> None:
+    w = sf.dwt2_multilevel(np.ones((8, 16)), "db2", 3)
+    assert w.approximation.shape == (1, 2)
+    for m in (w.horizontal, w.vertical, w.diagonal):
+        assert [v.shape for v in m] == [(1, 2), (2, 4), (4, 8)]
+
+
+@pytest.mark.parametrize("levels", [0, -1, True, 1.0, 63])
+def test_dwt2_multilevel_rejects_bad_levels(levels: object) -> None:
+    with pytest.raises(ValueError, match="levels"):
+        sf.dwt2_multilevel(np.ones((4, 4)), "haar", levels)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("shape", [(4, 6), (6, 4), (2, 4)])
+def test_dwt2_multilevel_needs_shapes_divisible(shape: tuple[int, int]) -> None:
+    with pytest.raises(ValueError, match="divisible by 2"):
+        sf.dwt2_multilevel(np.ones(shape), "haar", 2)
+
+
+def test_idwt2_multilevel_rejects_bad_coefficients() -> None:
+    a, one, two = [[1.0]], [[2.0]], [[2.0] * 2] * 2
+    good = [one, two]
+    for h, v, d, message in [
+        ([one], good, good, "same nonzero count"),
+        ([], [], [], "same nonzero count"),
+        (good, [one, [[2.0] * 2] * 3], good, "times 2"),
+        (good, good, [[[2.0, 2.0]], two], "times 2"),
+        (good, good, [one, [[2.0, np.nan]] * 2], "finite"),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            sf.idwt2_multilevel(a, h, v, d, "haar")
+    with pytest.raises(ValueError, match="sequence"):
+        sf.idwt2_multilevel(a, "ab", good, good, "haar")
+    with pytest.raises(ValueError):
+        sf.idwt2_multilevel(a, good, good, good, "db1")
+
+
+def test_dwt2_multilevel_refuses_an_approximation_past_the_doubles() -> None:
+    big = np.finfo(float).max
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.dwt2_multilevel([[0.6 * big] * 4] * 4, "haar", 2)
+    z = [[0.0] * 2] * 2
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.idwt2_multilevel([[big]], [[[big]], z], [[[big]], z], [[[big]], z], "haar")
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        w = sf.dwt2_multilevel([[0.3 * big] * 4] * 4, "haar", 2)
+    assert w.approximation[0][0] == np.inf

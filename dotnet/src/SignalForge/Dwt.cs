@@ -49,6 +49,15 @@ public sealed record Dwt(double[] Approximation, double[] Detail);
 /// <param name="Diagonal">High, high.</param>
 public sealed record Dwt2(double[][] Approximation, double[][] Horizontal, double[][] Vertical, double[][] Diagonal);
 
+/// <summary>Several levels of a two-dimensional discrete wavelet transform (conventions: Multilevel
+/// two-dimensional discrete wavelet transform; ADR 0761).</summary>
+/// <param name="Approximation">The coarsest approximation.</param>
+/// <param name="Horizontal">Each level's horizontal detail, coarsest first.</param>
+/// <param name="Vertical">Each level's vertical detail, coarsest first.</param>
+/// <param name="Diagonal">Each level's diagonal detail, coarsest first.</param>
+public sealed record Dwt2Multilevel(double[][] Approximation, double[][][] Horizontal, double[][][] Vertical,
+    double[][][] Diagonal);
+
 /// <summary>How <see cref="Dsp.WaveletDenoise"/> shrinks a detail coefficient (conventions: Wavelet
 /// denoising; ADR 0744).</summary>
 public enum ThresholdMode
@@ -463,6 +472,98 @@ public static partial class Dsp
         double[][] lo = IdwtAxis(ScaleRows(c[0], -s), ScaleRows(c[1], -s), h, g);
         double[][] hi = IdwtAxis(ScaleRows(c[2], -s), ScaleRows(c[3], -s), h, g);
         return ScaleRows(Transpose(IdwtAxis(Transpose(lo), Transpose(hi), h, g)), s);
+    }
+
+    /// <summary><paramref name="levels"/> levels of <see cref="Dwt2(IReadOnlyList{double[]}, Wavelet)"/>, each on the
+    /// last level's approximation, the details coarsest first, on samples below 1 scaled by a power of 2 so no level
+    /// rounds to the subnormals (conventions: Multilevel two-dimensional discrete wavelet transform; ADR 0761).</summary>
+    /// <param name="samples">Real, finite samples, a rectangular array of rows, a nonzero number of rows and of columns
+    /// divisible by <c>2^levels</c>.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <param name="levels">The number of levels, at least 1.</param>
+    /// <returns>The coarsest approximation and each level's details, coarsest first.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level
+    /// is past the doubles.</exception>
+    public static Dwt2Multilevel Dwt2Multilevel(IReadOnlyList<double[]> samples, Wavelet wavelet, int levels)
+    {
+        _ = WaveletFilters(wavelet);
+        double[][] x = Matrix(samples, nameof(samples));
+        if (levels < 1)
+            throw new ArgumentOutOfRangeException(nameof(levels), levels, "levels must be at least 1");
+        if (levels >= 31 || x.Length % (1 << levels) != 0 || x[0].Length % (1 << levels) != 0)
+            throw new ArgumentException("samples must have a number of rows and of columns divisible by 2^levels", nameof(samples));
+        int s = MultilevelExponent(x);
+        double[][] a = ScaleRows(x, -s);
+        Dwt2[] details = new Dwt2[levels];
+        for (int level = 0; level < levels; level++)
+        {
+            if (level > 0)
+            {
+                foreach (double[] row in a)
+                    PastTheDoubles(row);
+            }
+            Dwt2 t = Dwt2(a, wavelet);
+            a = t.Approximation;
+            details[levels - 1 - level] = t;
+        }
+        return new Dwt2Multilevel(ScaleRows(a, s), [.. details.Select(t => ScaleRows(t.Horizontal, s))],
+            [.. details.Select(t => ScaleRows(t.Vertical, s))], [.. details.Select(t => ScaleRows(t.Diagonal, s))]);
+    }
+
+    /// <summary>The samples whose <see cref="Dwt2Multilevel(IReadOnlyList{double[]}, Wavelet, int)"/> is the arrays:
+    /// from <c>a = approximation</c>, <c>a = Idwt2(a, h, v, d)</c> for each level's details in turn, coarsest first,
+    /// scaled as <see cref="Dwt2Multilevel(IReadOnlyList{double[]}, Wavelet, int)"/> (conventions: Multilevel
+    /// two-dimensional discrete wavelet transform; ADR 0761).</summary>
+    /// <param name="approximation">The coarsest approximation, a rectangular array of real, finite rows, not
+    /// empty.</param>
+    /// <param name="horizontal">The horizontal details, coarsest first, level <c>i</c> (from 0) the approximation's
+    /// shape times <c>2^i</c>.</param>
+    /// <param name="vertical">The vertical details, the same count and shapes.</param>
+    /// <param name="diagonal">The diagonal details, the same count and shapes.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The samples.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level
+    /// is past the doubles.</exception>
+    public static double[][] Idwt2Multilevel(IReadOnlyList<double[]> approximation,
+        IReadOnlyList<IReadOnlyList<double[]>> horizontal, IReadOnlyList<IReadOnlyList<double[]>> vertical,
+        IReadOnlyList<IReadOnlyList<double[]>> diagonal, Wavelet wavelet)
+    {
+        _ = WaveletFilters(wavelet);
+        double[][] a0 = Matrix(approximation, nameof(approximation));
+        ArgumentNullException.ThrowIfNull(horizontal);
+        ArgumentNullException.ThrowIfNull(vertical);
+        ArgumentNullException.ThrowIfNull(diagonal);
+        if (horizontal.Count == 0 || vertical.Count != horizontal.Count || diagonal.Count != horizontal.Count)
+            throw new ArgumentException("horizontal, vertical and diagonal must hold the same nonzero count", nameof(horizontal));
+        int count = horizontal.Count;
+        if (count >= 31 || a0.Length > (Array.MaxLength >> count) || a0[0].Length > (Array.MaxLength >> count))
+            throw new ArgumentException("approximation is too large: the samples would not fit in an array", nameof(approximation));
+        double[][][] hs = new double[count][][], vs = new double[count][][], ds = new double[count][][];
+        List<double[]> all = [.. a0];
+        for (int i = 0; i < count; i++)
+        {
+            hs[i] = Matrix(horizontal[i], nameof(horizontal));
+            vs[i] = Matrix(vertical[i], nameof(vertical));
+            ds[i] = Matrix(diagonal[i], nameof(diagonal));
+            foreach (double[][] m in (double[][][])[hs[i], vs[i], ds[i]])
+            {
+                if (m.Length != a0.Length << i || m[0].Length != a0[0].Length << i)
+                    throw new ArgumentException("each level's details must be the approximation's shape times 2^level", nameof(horizontal));
+                all.AddRange(m);
+            }
+        }
+        int s = MultilevelExponent(all);
+        double[][] a = ScaleRows(a0, -s);
+        for (int i = 0; i < count; i++)
+        {
+            if (i > 0)
+            {
+                foreach (double[] row in a)
+                    PastTheDoubles(row);
+            }
+            a = Idwt2(a, ScaleRows(hs[i], -s), ScaleRows(vs[i], -s), ScaleRows(ds[i], -s), wavelet);
+        }
+        return ScaleRows(a, s);
     }
 
     private static double[][] Matrix(IReadOnlyList<double[]> values, string name)

@@ -30,6 +30,7 @@ from .dsp import (
     Crossover,
     Dwt,
     Dwt2,
+    Dwt2Multilevel,
     FirFilter,
     IirFilter,
     LeftRight,
@@ -96,6 +97,7 @@ from .dsp import (
     duck,
     dwt,
     dwt2,
+    dwt2_multilevel,
     dwt_multilevel,
     elliptic_bandpass,
     elliptic_bandstop,
@@ -124,6 +126,7 @@ from .dsp import (
     hodrick_prescott,
     idwt,
     idwt2,
+    idwt2_multilevel,
     idwt_multilevel,
     interpolate,
     iswt,
@@ -858,7 +861,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.15"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.16"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -886,6 +889,7 @@ __all__ = [
     "DfeTaps",
     "Dwt",
     "Dwt2",
+    "Dwt2Multilevel",
     "EnergySeparation",
     "Equalization",
     "ErrorCount",
@@ -1148,6 +1152,7 @@ __all__ = [
     "duck",
     "dwt",
     "dwt2",
+    "dwt2_multilevel",
     "dwt_multilevel",
     "early_decay_time",
     "eberhardt_index",
@@ -1279,6 +1284,7 @@ __all__ = [
     "idct",
     "idwt",
     "idwt2",
+    "idwt2_multilevel",
     "idwt_multilevel",
     "ifft",
     "increment_entropy",

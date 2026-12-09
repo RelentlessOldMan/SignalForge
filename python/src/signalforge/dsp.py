@@ -2083,6 +2083,81 @@ def idwt2(
     return np.ldexp(_idwt_axis(lo.T, hi.T, h, g).T, s)
 
 
+@dataclass(frozen=True, eq=False)
+class Dwt2Multilevel:
+    """Several levels of the two-dimensional discrete wavelet transform: the coarsest
+    approximation and each kind of detail, coarsest level first (conventions: Multilevel
+    two-dimensional discrete wavelet transform; ADR 0761)."""
+
+    approximation: NDArray[np.float64]
+    horizontal: list[NDArray[np.float64]]
+    vertical: list[NDArray[np.float64]]
+    diagonal: list[NDArray[np.float64]]
+
+
+def dwt2_multilevel(samples: ArrayLike, wavelet: str, levels: int) -> Dwt2Multilevel:
+    """``levels`` levels of ``dwt2``, each on the last level's approximation, the details
+    coarsest first, on samples below 1 scaled by a power of 2 so no level rounds to the
+    subnormals (conventions: Multilevel two-dimensional discrete wavelet transform; ADR 0761)."""
+    _wavelet_filters(wavelet)
+    x = _matrix_coefficients(samples, "samples")
+    if isinstance(levels, bool | np.bool_) or not isinstance(levels, int | np.integer):
+        raise ValueError("levels must be an integer")
+    if levels < 1:
+        raise ValueError("levels must be at least 1")
+    if levels >= 63 or x.shape[0] % (1 << int(levels)) or x.shape[1] % (1 << int(levels)):
+        raise ValueError("samples must have a number of rows and of columns divisible by 2^levels")
+    s = _multilevel_exponent(x)
+    a = np.ldexp(x, -s)
+    details: list[Dwt2] = []
+    for level in range(int(levels)):
+        if level:
+            _past_the_doubles(a)
+        t = dwt2(a, wavelet)
+        a = t.approximation
+        details.insert(0, t)
+    return Dwt2Multilevel(
+        np.ldexp(a, s),
+        [np.ldexp(t.horizontal, s) for t in details],
+        [np.ldexp(t.vertical, s) for t in details],
+        [np.ldexp(t.diagonal, s) for t in details],
+    )
+
+
+def idwt2_multilevel(
+    approximation: ArrayLike,
+    horizontal: Sequence[ArrayLike],
+    vertical: Sequence[ArrayLike],
+    diagonal: Sequence[ArrayLike],
+    wavelet: str,
+) -> NDArray[np.float64]:
+    """The samples whose ``dwt2_multilevel`` is the arrays: from ``a = approximation``,
+    ``a = idwt2(a, h, v, d)`` for each level's details in turn, coarsest first, scaled as
+    ``dwt2_multilevel`` (conventions: Multilevel two-dimensional discrete wavelet transform;
+    ADR 0761)."""
+    _wavelet_filters(wavelet)
+    a0 = _matrix_coefficients(approximation, "approximation")
+    lists = []
+    for given, what in ((horizontal, "horizontal"), (vertical, "vertical"), (diagonal, "diagonal")):
+        if isinstance(given, str | bytes) or not isinstance(given, Sequence | np.ndarray):
+            raise ValueError(f"{what} must be a sequence of arrays")
+        lists.append([_matrix_coefficients(m, what) for m in given])
+    hs, vs, ds = lists
+    if not hs or len(vs) != len(hs) or len(ds) != len(hs):
+        raise ValueError("horizontal, vertical and diagonal must hold the same nonzero count")
+    for i, (h, v, d) in enumerate(zip(hs, vs, ds, strict=True)):
+        shape = (a0.shape[0] << i, a0.shape[1] << i)
+        if h.shape != shape or v.shape != shape or d.shape != shape:
+            raise ValueError("each level's details must be the approximation's shape times 2^level")
+    s = _multilevel_exponent(a0, *hs, *vs, *ds)
+    a = np.ldexp(a0, -s)
+    for i, (h, v, d) in enumerate(zip(hs, vs, ds, strict=True)):
+        if i:
+            _past_the_doubles(a)
+        a = idwt2(a, np.ldexp(h, -s), np.ldexp(v, -s), np.ldexp(d, -s), wavelet)
+    return np.ldexp(a, s)
+
+
 def _packet_order(order: object) -> bool:
     # True for frequency order
     if not isinstance(order, str) or order not in ("natural", "frequency"):

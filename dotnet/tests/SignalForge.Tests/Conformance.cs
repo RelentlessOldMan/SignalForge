@@ -994,6 +994,8 @@ public static class Conformance
             "wpt" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), PacketOrderOf(a)), t => Dsp.Wpt(t.Item1, t.Item2, t.Item3, t.Item4)),
             "dwt2" => Bind((Rows(a.Get("samples")), WaveletName(a.Get("wavelet"))), t => Dsp.Dwt2(t.Item1, t.Item2)),
             "idwt2" => Bind((Rows(a.Get("approximation")), Rows(a.Get("horizontal")), Rows(a.Get("vertical")), Rows(a.Get("diagonal")), WaveletName(a.Get("wavelet"))), t => Dsp.Idwt2(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
+            "dwt2_multilevel" => Bind((Rows(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels")), t => Dsp.Dwt2Multilevel(t.Item1, t.Item2, t.Item3)),
+            "idwt2_multilevel" => Bind((Rows(a.Get("approximation")), Matrices(a.Get("horizontal")), Matrices(a.Get("vertical")), Matrices(a.Get("diagonal")), WaveletName(a.Get("wavelet"))), t => Dsp.Idwt2Multilevel(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "iwpt" => Bind((Rows(a.Get("coefficients")), WaveletName(a.Get("wavelet")), PacketOrderOf(a)), t => Dsp.Iwpt(t.Item1, t.Item2, t.Item3)),
             "wavelet_denoise" => Bind((Reals(a.Get("samples")), WaveletName(a.Get("wavelet")), a.I("levels"), a.Has("threshold") ? a.D("threshold") : (double?)null, DenoiseMode(a), a.Flag("stationary")),
                 t => Dsp.WaveletDenoise(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
@@ -2025,6 +2027,14 @@ public static class Conformance
     private static WindowType FirWindow(Args a) => a.Has("window") ? WindowName(a.Get("window")) : WindowType.Hamming;
 
     /// <summary>A 2-D vector argument as rows.</summary>
+    private static double[][][] Matrices(object? v) =>
+        v switch
+        {
+            List<object?> list => [.. list.Select(Rows)],
+            Array { Length: 0 } => [],
+            _ => throw new InvalidDataException("expected a list of arrays of rows"),
+        };
+
     private static double[][] Rows(object? v) =>
         v switch
         {
@@ -2179,6 +2189,9 @@ public static class Conformance
                     return v.EnumerateArray().Select(Decode).ToList();
                 if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Object)
                     return v.EnumerateArray().Select(e => (Complex[])Decode(e)!).ToArray(); // complex rows
+                if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Array && v[0].GetArrayLength() > 0
+                    && v[0][0].ValueKind == JsonValueKind.Array)
+                    return v.EnumerateArray().Select(Decode).ToList(); // a list of 2-D arrays
                 if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Array)
                     return v.EnumerateArray().Select(e => (double[])Decode(e)!).ToArray(); // rows of a 2-D result
                 return v.EnumerateArray().Select(e => (double)Decode(e)!).ToArray();
@@ -2216,6 +2229,7 @@ public static class Conformance
     {
         null => null,
         double or Complex or Complex[] or double[] or double[][] or Complex[][] or bool or string => v,
+        double[][][] m => m.Select(x => (object?)x).ToList(),
         long l => (double)l,
         Dictionary<string, object?> m => m.ToDictionary(kv => kv.Key, kv => Canonical(kv.Value)),
         List<object?> l when l.All(x => x is long or double) => l.Select(x => Convert.ToDouble(x, CultureInfo.InvariantCulture)).ToArray(),
