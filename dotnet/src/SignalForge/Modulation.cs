@@ -51,6 +51,46 @@ public static class Modulation
         return bits;
     }
 
+    /// <summary>Gray-coded 4-PAM: (b0, b1) to (1 − 2·b0)·(3 − 2·b1)/√5, imaginary part +0 (conventions: Bits
+    /// and symbols; ADR 0775).</summary>
+    /// <param name="bits">The bits, each 0 or 1, an even number.</param>
+    /// <returns>One symbol per bit pair.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1, or the count is odd.</exception>
+    public static Complex[] Pam4Map(ReadOnlySpan<byte> bits)
+    {
+        if (bits.Length % 2 != 0)
+            throw new ArgumentException("4-PAM needs a multiple of 2 bits", nameof(bits));
+        var symbols = new Complex[bits.Length / 2];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            byte b0 = bits[2 * s], b1 = bits[2 * s + 1];
+            if (b0 > 1 || b1 > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+            double level = (1 - 2 * b0) * (3 - 2 * b1);
+            symbols[s] = new Complex(level * InvSqrt5, 0.0);
+        }
+        return symbols;
+    }
+
+    /// <summary>Hard-decision 4-PAM on v = Re y: first bit v &lt; 0, second |v| &lt; 2/√5; Q is ignored and a
+    /// NaN refused (conventions: Bits and symbols; ADR 0775).</summary>
+    /// <param name="symbols">Received symbols, not NaN.</param>
+    /// <returns>Two bits per symbol.</returns>
+    /// <exception cref="ArgumentException">A symbol has a NaN part.</exception>
+    public static byte[] Pam4DemapHard(ReadOnlySpan<Complex> symbols)
+    {
+        var bits = new byte[2 * symbols.Length];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            double v = symbols[s].Real;
+            if (double.IsNaN(v) || double.IsNaN(symbols[s].Imaginary))
+                throw new ArgumentException("symbols must not be NaN", nameof(symbols));
+            bits[2 * s] = v < 0 ? (byte)1 : (byte)0;
+            bits[2 * s + 1] = Math.Abs(v) < Pam4Threshold ? (byte)1 : (byte)0;
+        }
+        return bits;
+    }
+
     /// <summary>Gray-coded QPSK: bit pair (b0, b1) to ((1−2·b0) + j·(1−2·b1)) / √2.</summary>
     public static Complex[] QpskMap(ReadOnlySpan<byte> bits)
     {
@@ -81,6 +121,8 @@ public static class Modulation
 
     private static readonly double InvSqrt10 = 1.0 / Math.Sqrt(10.0);
     private static readonly double Qam16Threshold = 2.0 / Math.Sqrt(10.0);
+    private static readonly double InvSqrt5 = 1.0 / Math.Sqrt(5.0);
+    private static readonly double Pam4Threshold = 2.0 / Math.Sqrt(5.0);
     private static readonly double InvSqrt42 = 1.0 / Math.Sqrt(42.0);
     private static readonly double Qam64T2 = 2.0 / Math.Sqrt(42.0);
     private static readonly double Qam64T4 = 4.0 / Math.Sqrt(42.0);
@@ -227,6 +269,7 @@ public static class Modulation
     }
 
     private static readonly Complex[] BpskPoints = BpskMap(LabelBits(1));
+    private static readonly Complex[] Pam4Points = Pam4Map(LabelBits(2));
     private static readonly Complex[] QpskPoints = QpskMap(LabelBits(2));
     private static readonly Complex[] Psk8Points = Psk8Map(LabelBits(3));
     private static readonly Complex[] Qam16Points = Qam16Map(LabelBits(4));
@@ -239,6 +282,14 @@ public static class Modulation
     /// <returns>One LLR per symbol.</returns>
     public static double[] BpskDemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance) =>
         DemapLlr(symbols, noiseVariance, BpskPoints, 1);
+
+    /// <summary>Max-log LLRs of 4-PAM, positive for bit 0 (conventions: Bits and symbols, Soft demapping;
+    /// ADR 0775).</summary>
+    /// <param name="symbols">Received symbols, finite.</param>
+    /// <param name="noiseVariance">N0 = E|n|² of the complex noise, positive and finite.</param>
+    /// <returns>Two LLRs per symbol.</returns>
+    public static double[] Pam4DemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance) =>
+        DemapLlr(symbols, noiseVariance, Pam4Points, 2);
 
     /// <summary>Max-log LLRs of QPSK, positive for bit 0 (conventions: Bits and symbols, Soft
     /// demapping).</summary>

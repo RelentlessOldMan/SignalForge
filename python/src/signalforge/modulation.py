@@ -14,6 +14,8 @@ from .spectral import analytic_signal
 _INV_SQRT2 = 1.0 / np.sqrt(2.0)
 _INV_SQRT10 = 1.0 / math.sqrt(10.0)
 _QAM16_THRESHOLD = 2.0 / math.sqrt(10.0)
+_INV_SQRT5 = 1.0 / math.sqrt(5.0)
+_PAM4_THRESHOLD = 2.0 / math.sqrt(5.0)
 _INV_SQRT42 = 1.0 / math.sqrt(42.0)
 _QAM64_T2 = 2.0 / math.sqrt(42.0)
 _QAM64_T4 = 4.0 / math.sqrt(42.0)
@@ -46,6 +48,29 @@ def bpsk_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     if np.isnan(s).any():
         raise ValueError("symbols must not be NaN")
     out: NDArray[np.uint8] = (s.real < 0).astype(np.uint8)
+    return out
+
+
+def pam4_map(bits: ArrayLike) -> NDArray[np.complex128]:
+    """Gray-coded 4-PAM: ``(b0, b1)`` to ``(1 - 2*b0)*(3 - 2*b1)/sqrt(5)``, imaginary part +0
+    (conventions: Bits and symbols; ADR 0775)."""
+    g = _groups(bits, 2, "4-PAM").astype(np.float64)
+    level = (1 - 2 * g[:, 0]) * (3 - 2 * g[:, 1])
+    symbols = ((level * _INV_SQRT5) + 0j).astype(np.complex128)
+    return symbols
+
+
+def pam4_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Hard-decision 4-PAM on ``v = Re y``: first bit ``v < 0``, second ``|v| < 2/sqrt(5)``; Q is
+    ignored and a NaN refused (conventions: Bits and symbols; ADR 0775)."""
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
+    if s.ndim != 1:
+        raise ValueError("symbols must be one-dimensional")
+    if np.isnan(s).any():
+        raise ValueError("symbols must not be NaN")
+    out = np.empty(2 * s.size, dtype=np.uint8)
+    out[0::2] = s.real < 0
+    out[1::2] = np.abs(s.real) < _PAM4_THRESHOLD
     return out
 
 
@@ -197,6 +222,7 @@ def _demap_llr(
 
 
 _BPSK_POINTS = bpsk_map(_label_bits(1))
+_PAM4_POINTS = pam4_map(_label_bits(2))
 _QPSK_POINTS = qpsk_map(_label_bits(2))
 _PSK8_POINTS = psk8_map(_label_bits(3))
 _QAM16_POINTS = qam16_map(_label_bits(4))
@@ -207,6 +233,12 @@ def bpsk_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.floa
     """Max-log LLRs of BPSK, exact and equal to ``4 Re(y)/N0``, positive for bit 0 (conventions:
     Bits and symbols, Soft demapping; ADR 0769)."""
     return _demap_llr(symbols, noise_variance, _BPSK_POINTS, 1)
+
+
+def pam4_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:
+    """Max-log LLRs of 4-PAM, positive for bit 0 (conventions: Bits and symbols, Soft demapping;
+    ADR 0775)."""
+    return _demap_llr(symbols, noise_variance, _PAM4_POINTS, 2)
 
 
 def qpsk_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:

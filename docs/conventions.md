@@ -3125,6 +3125,15 @@ C#: `Measurements.AmAmPm`.
   (`bpsk_demap_llr`) is the max-log LLR below, which for BPSK is exact and equals `4·Re(y)/N0`.
   Its AWGN bit error rate is QPSK's, `½·erfc(√(Eb/N0))`, so `qpsk_ber_theory` serves both and
   there is no separate BPSK function. **(implemented)**
+- **4-PAM (Gray)** ([ADR 0775](adr/0775-pam4.md)): a bit pair `(b0, b1)` maps to the real level
+  `(1 − 2·b0)·(3 − 2·b1)/√5`, one axis of 16-QAM at energy 1: `00 → 3`, `01 → 1`, `11 → −1`,
+  `10 → −3` over `√5`, as a complex sample with imaginary part +0. Hard decision
+  (`pam4_demap_hard`) on `v = Re y`: first bit `v < 0`, second bit `|v| < 2/√5` (that quotient
+  evaluated in double precision), so 0 of either sign decides `01` and `±2/√5` the outer level;
+  Q is ignored, but a NaN in either part is `invalid_argument`. Soft demapping (`pam4_demap_llr`)
+  is the max-log LLR below over the four points. With complex noise of `N0` (so `N0/2` on I) its
+  bit error rate is 16-QAM's at the same Eb/N0, `(3·erfc(r) + 2·erfc(3r) − erfc(5r))/8` with
+  `r = √(2Eb/(5N0))`, so `qam16_ber_theory` serves both. **(implemented)**
 - **QPSK (Gray):** a bit pair `(b0, b1)` maps to `((1 − 2·b0) + j·(1 − 2·b1)) / √2`. So
   `00 → (+1+j)/√2`, `01 → (+1−j)/√2`, `10 → (−1+j)/√2`, `11 → (−1−j)/√2`. Average symbol energy is 1.
   Hard decision takes the sign of I for `b0` and the sign of Q for `b1`; a value of exactly 0 decides
@@ -3153,7 +3162,7 @@ C#: `Measurements.AmAmPm`.
   strictly inside its region, so a value on a threshold decides bit 0: 0 decides `010`, `T₂`
   decides `010`, `T₄` decides `001`, `T₆` decides `000`. A NaN in either part is
   `invalid_argument`. **(implemented)**
-- **Soft demapping** (`bpsk_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, each
+- **Soft demapping** (`bpsk_demap_llr`, `pam4_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, each
   `(symbols, noise_variance)`, [ADR 0039](adr/0039-soft-demapping.md)): max-log LLRs, one per
   bit in the hard demapper's order. For bit `i` of a received `y`,
   `LLR = (min_{s: bᵢ=1} |y − s|² − min_{s: bᵢ=0} |y − s|²) / noise_variance` over the

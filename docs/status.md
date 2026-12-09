@@ -6331,6 +6331,15 @@ Updated with every chunk of work. Dates are absolute.
   with `psk8_demap_hard` tested in both. 9 Python tests fail on the old code; mutants 12 of 12.
   Python 17369 passed, 2 skipped; .NET 13852 passed; conformance 9895/9895 in both. Version
   2026.12.8.29.
+- **4-PAM, pam4_map, pam4_demap_hard and pam4_demap_llr (ADR 0775).** Gray pairs to
+  `(1 − 2·b0)·(3 − 2·b1)/√5`, one axis of 16-QAM at energy 1, imaginary part +0; hard decision on
+  Re y against 0 and `2/√5`, Q ignored and a NaN refused; the shared max-log demapper on the four
+  levels. `qam16_ber_theory` serves 4-PAM too. 18 vectors in a new generator, the LLRs in 60-digit
+  decimal against the exact levels. The soft-demapping tests run 4-PAM in both, with equality to
+  16-QAM's I bits and a Monte-Carlo run against `qam16_ber_theory`. 18 vectors fail on the old
+  code; mutants 15 of 15.
+  Python 17398 passed, 2 skipped; .NET 13874 passed; conformance 9913/9913 in both. Version
+  2026.12.8.30.
 
 ## Not built
 

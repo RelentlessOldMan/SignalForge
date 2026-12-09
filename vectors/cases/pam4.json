@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "suite": "pam4",
+  "description": "Gray 4-PAM mapping, hard decisions and max-log LLRs (conventions: Bits and symbols, Soft demapping; ADR 0775).",
+  "cases": [
+    {"id": "pam4_map.levels", "op": "pam4_map", "args": {"bits": [0, 0, 0, 1, 1, 1, 1, 0]}, "expected": {"re": [1.3416407864998738, 0.4472135954999579, -0.4472135954999579, -1.3416407864998738], "im": [0.0, 0.0, 0.0, 0.0]}, "source": "00, 01, 11, 10 to 3, 1, -1, -3 over sqrt 5, correctly rounded from 60-digit decimal"},
+    {"id": "pam4_map.empty", "op": "pam4_map", "args": {"bits": []}, "expected": {"re": [], "im": []}, "source": "no bits, no symbols"},
+    {"id": "pam4_map.sequence", "op": "pam4_map", "args": {"bits": [1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 1]}, "expected": {"re": [-1.3416407864998738, -1.3416407864998738, 0.4472135954999579, -0.4472135954999579, 1.3416407864998738, 0.4472135954999579], "im": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, "source": "pairs taken MSB first, in order"},
+    {"id": "pam4_map.odd", "op": "pam4_map", "args": {"bits": [0, 1, 1]}, "error": "invalid_argument", "source": "4-PAM needs a multiple of 2 bits"},
+    {"id": "pam4_map.bit_2", "op": "pam4_map", "args": {"bits": [0, 2]}, "error": "invalid_argument", "source": "bits must be 0 or 1"},
+    {"id": "pam4_map.bit_2_first", "op": "pam4_map", "args": {"bits": [2, 0]}, "error": "invalid_argument", "source": "bits must be 0 or 1"},
+    {"id": "pam4_demap_hard.levels", "op": "pam4_demap_hard", "args": {"symbols": {"re": [1.3416407864998738, 0.4472135954999579, -0.4472135954999579, -1.3416407864998738], "im": [0.0, 0.0, 0.0, 0.0]}}, "expected": [0, 0, 0, 1, 1, 1, 1, 0], "source": "each level decides its own pair"},
+    {"id": "pam4_demap_hard.noisy_and_ties", "op": "pam4_demap_hard", "args": {"symbols": {"re": [0.9, -0.1, 0.0, -0.0, -2.0, 0.8944271909999159, -0.8944271909999159, 0.8944271909999157, -1e-300, 1e+300], "im": [-5.0, 0.7, 0.0, 1.0, -0.5, 0.0, 0.0, 3.0, 0.0, 0.0]}}, "expected": [0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 0], "source": "by hand: thresholds 0 and 2/sqrt 5 = 0.894...; 0 of either sign decides 01, exactly the threshold decides the outer level and one ulp below it the inner; Q is ignored"},
+    {"id": "pam4_demap_hard.empty", "op": "pam4_demap_hard", "args": {"symbols": {"re": [], "im": []}}, "expected": [], "source": "no symbols, no bits"},
+    {"id": "pam4_demap_hard.nan", "op": "pam4_demap_hard", "args": {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}}, "error": "invalid_argument", "source": "a NaN symbol has no nearest level"},
+    {"id": "pam4_demap_hard.nan_q", "op": "pam4_demap_hard", "args": {"symbols": {"re": [1.0], "im": ["nan"]}}, "error": "invalid_argument", "source": "a NaN in Q is refused though Q is ignored"},
+    {"id": "pam4_demap_llr.by_hand", "op": "pam4_demap_llr", "args": {"symbols": {"re": [1.118033988749895], "im": [0.3]}, "noise_variance": 0.25}, "expected": [9.600000000000001, 1.6000000000000003], "source": "by hand, in units of 1/sqrt 5: x = 2.5 is 0.5 from 3 and 3.5 from -1 (b0: (12.25 - 0.25)/5/0.25 = 9.6), 1.5 from 1 (b1: (2.25 - 0.25)/5/0.25 = 1.6)", "tol": {"abs": 1e-13, "rel": 1e-13}},
+    {"id": "pam4_demap_llr.spread", "op": "pam4_demap_llr", "args": {"symbols": {"re": [-1.7, 0.2, -0.3, 0.0, 1.9, -0.95, 5.0], "im": [0.0, -0.4, 9.0, 0.0, 0.0, 0.0, 0.0]}, "noise_variance": 0.1}, "expected": [-44.821048987994274, 14.410524493997139, 3.5777087639996634, -12.422291236000335, -5.3665631459994945, -10.633436854000504, 0.0, -16.0, 51.9764665159936, 17.9882332579968, -17.9882332579968, 0.9941166289984008, 162.88543819998316, 73.44271909999158], "source": "outer, inner, between and beyond the levels, against the exact levels in 60-digit decimal", "tol": {"abs": 1e-13, "rel": 1e-13}},
+    {"id": "pam4_demap_llr.levels", "op": "pam4_demap_llr", "args": {"symbols": {"re": [1.3416407864998738, 0.4472135954999579, -0.4472135954999579, -1.3416407864998738], "im": [0.0, 0.0, 0.0, 0.0]}, "noise_variance": 2.0}, "expected": [1.6, 0.4, 0.39999999999999997, -0.4, -0.39999999999999997, -0.4, -1.6, 0.4], "source": "each level: its own pair's signs, magnitudes from the exact levels", "tol": {"abs": 1e-13, "rel": 1e-13}},
+    {"id": "pam4_demap_llr.empty", "op": "pam4_demap_llr", "args": {"symbols": {"re": [], "im": []}, "noise_variance": 1.0}, "expected": [], "source": "no symbols, no LLRs"},
+    {"id": "pam4_demap_llr.n0_zero", "op": "pam4_demap_llr", "args": {"symbols": [1.0], "noise_variance": 0.0}, "error": "invalid_argument", "source": "noise variance must be positive"},
+    {"id": "pam4_demap_llr.n0_nan", "op": "pam4_demap_llr", "args": {"symbols": [1.0], "noise_variance": "nan"}, "error": "invalid_argument", "source": "noise variance must be finite"},
+    {"id": "pam4_demap_llr.inf_symbol", "op": "pam4_demap_llr", "args": {"symbols": {"re": ["inf"], "im": [0.0]}, "noise_variance": 1.0}, "error": "invalid_argument", "source": "symbols must be finite"}
+  ]
+}
