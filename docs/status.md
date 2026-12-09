@@ -6506,6 +6506,19 @@ Updated with every chunk of work. Dates are absolute.
   Python 17784 passed, 2 skipped; .NET 14230 passed; conformance 10116/10116 in both. Version
   2026.12.9.12.
 
+- **Seventh-order intermodulation and IP7 (ADR 0791).** `two_tone_ip7` and
+  `Measurements.TwoToneIp7`: the products `4f₁ − 3f₂` then `4f₂ − 3f₁`, grouped as IP3 and IP5
+  group theirs, and `ip7_db = 10·log10 P_t − worst_imd_dbc/6`. 9 vectors in a new generator, the
+  expansions of `x + a₇x⁷` on two cosines and `x + a₇|x|⁶x` on two exponentials worked exactly in
+  fractions there. Tested in both: the intercept against the expansion (products
+  `(35/64)a₇A⁷`, tones `A(1 + (1225/64)a₇A⁶)`), the textbook `A_IP7⁶ = 64/(35|a₇|)` at small
+  drive, a quintic making no seventh-order products, the complex envelope, a linear input, and
+  rejected tones.
+
+  13 Python tests fail on the old code and the C# tests do not build on it; mutants 9 of 9.
+  Python 17806 passed, 2 skipped; .NET 14250 passed; conformance 10125/10125 in both. Version
+  2026.12.9.13.
+
 ## Not built
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to
@@ -6538,7 +6551,7 @@ Updated with every chunk of work. Dates are absolute.
 
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
-beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, other modulation indices beyond MSK's ½), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB, PLL FM demodulators)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, tracking loops for modulations beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third and fifth order, ACPR channel filters beyond RRC,
+beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, other modulation indices beyond MSK's ½), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB, PLL FM demodulators)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, tracking loops for modulations beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
 NF beyond the Y-factor method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads and writes,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.

@@ -2979,6 +2979,11 @@ C#: `Measurements.TwoToneImd`. Same spectrum, half-width and groups as the tone 
   `3f₂ − 2f₁` (aliased; third-order products not claimed). Result `TwoToneIp5`: the fields above
   with `ip5_db = 10·log10 P_t − worst_imd_dbc/4` (`+∞` for no product power) in place of
   `ip3_db`. **(implemented)**
+- **Seventh order** ([ADR 0791](adr/0791-two-tone-ip7.md); `two_tone_ip7`, C#
+  `Measurements.TwoToneIp7`): same call, arguments and groups, with the products `4f₁ − 3f₂` then
+  `4f₂ − 3f₁` (aliased; third- and fifth-order products not claimed). Result `TwoToneIp7`: the
+  fields above with `ip7_db = 10·log10 P_t − worst_imd_dbc/6` (`+∞` for no product power) in
+  place of `ip3_db`. **(implemented)**
 
 ## Phase noise measurement
 

@@ -284,6 +284,7 @@ from .measurements import (
     TwoToneImd,
     TwoToneIp2,
     TwoToneIp5,
+    TwoToneIp7,
     ace_richness,
     aggregated_variance,
     alatalo_evenness,
@@ -614,6 +615,7 @@ from .measurements import (
     two_tone_imd,
     two_tone_ip2,
     two_tone_ip5,
+    two_tone_ip7,
     vanderploeg_scavia_electivity,
     vargha_delaney_a,
     variance_dissimilarity,
@@ -917,7 +919,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.12"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.13"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1016,6 +1018,7 @@ __all__ = [
     "TwoToneImd",
     "TwoToneIp2",
     "TwoToneIp5",
+    "TwoToneIp7",
     "WaveletDenoise",
     "WaveletDenoise2",
     "WindowStats",
@@ -1776,6 +1779,7 @@ __all__ = [
     "two_tone_imd",
     "two_tone_ip2",
     "two_tone_ip5",
+    "two_tone_ip7",
     "upsample",
     "vanderploeg_scavia_electivity",
     "vargha_delaney_a",

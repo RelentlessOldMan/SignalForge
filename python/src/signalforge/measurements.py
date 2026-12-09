@@ -10078,6 +10078,50 @@ def two_tone_ip5(
     return TwoToneIp5(*t[:6], ip5_db=t[6] - t[5] / 4)
 
 
+@dataclass(frozen=True, eq=False)
+class TwoToneIp7:
+    """Seventh-order intermodulation of two tones (conventions: Two-tone intermodulation).
+
+    The products come lower ``4*f1 - 3*f2`` first, then upper ``4*f2 - 3*f1``. ``imd_dbc`` is
+    each relative to the mean tone power; ``ip7_db`` is the seventh-order intercept from the worse
+    product, in dB of sample units squared.
+    """
+
+    tone_frequencies: NDArray[np.float64]
+    tone_powers: NDArray[np.float64]
+    imd_frequencies: NDArray[np.float64]
+    imd_powers: NDArray[np.float64]
+    imd_dbc: NDArray[np.float64]
+    worst_imd_dbc: float
+    ip7_db: float
+
+
+def two_tone_ip7(
+    samples: ArrayLike,
+    sample_rate: float,
+    f1: float,
+    f2: float,
+    *,
+    window: str = "blackman_harris",
+    beta: float | None = None,
+    width: int | None = None,
+) -> TwoToneIp7:
+    """The tones at ``f1 < f2`` and their seventh-order products ``4*f1 - 3*f2`` and
+    ``4*f2 - 3*f1``, grouped as for :func:`two_tone_imd` (conventions: Two-tone intermodulation;
+    ADR 0791)."""
+    t = _two_tones(
+        samples,
+        sample_rate,
+        f1,
+        f2,
+        window,
+        beta,
+        width,
+        lambda a, b: (4 * a - 3 * b, 4 * b - 3 * a),
+    )
+    return TwoToneIp7(*t[:6], ip7_db=t[6] - t[5] / 6)
+
+
 def _two_tones(
     samples: ArrayLike,
     sample_rate: float,
