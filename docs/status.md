@@ -6425,6 +6425,18 @@ Updated with every chunk of work. Dates are absolute.
   22 vectors and 29 tests fail on the old code; mutants 18 of 18.
   Python 17685 passed, 2 skipped; .NET 14138 passed; conformance 10101/10101 in both. Version
   2026.12.9.6.
+- **16-PSK decisions in the equalizers (ADR 0785).** `decision="psk16"` is accepted by the LMS,
+  RLS and decision-feedback equalizers, with the reference `psk16_map(psk16_demap_hard(y))`. The
+  pilots correct slips in steps of π/8. 5 vectors were added to the equalizer and DFE generators.
+  Tested in both:
+  - the decisions near and off the points;
+  - RLS against the DFE;
+  - a π/8 slip, and larger slips;
+  - the phase loop through an echo at 32 dB.
+
+  5 vectors and 8 tests fail on the old code; mutants 8 of 8.
+  Python 17696 passed, 2 skipped; .NET 14151 passed; conformance 10106/10106 in both. Version
+  2026.12.9.7.
 
 ## Not built
 

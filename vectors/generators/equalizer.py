@@ -30,6 +30,11 @@ def psk8(y):
     return cmath.exp(1j * (math.pi / 4) * p)
 
 
+def psk16(y):
+    p = int(math.floor(math.atan2(y.imag, y.real) / (math.pi / 8) + 0.5)) % 16
+    return cmath.exp(1j * (math.pi / 8) * p)
+
+
 def qam16(y):
     def level(v):
         m = 1.0 if abs(v) < T10 else 3.0
@@ -45,7 +50,7 @@ def qam64(y):
     return complex(level(y.real), level(y.imag))
 
 
-DECIDE = {"qpsk": qpsk, "psk8": psk8, "qam16": qam16, "qam64": qam64}
+DECIDE = {"qpsk": qpsk, "psk8": psk8, "psk16": psk16, "qam16": qam16, "qam64": qam64}
 
 
 def lms(x, t, taps, mu, sps=1, center=None, decision=None, initial_taps=None):
@@ -94,6 +99,7 @@ def points(order, n, seed):
     """A fixed pseudo-random sequence of the modulation's points, from a linear congruence."""
     pts = {"qpsk": [qpsk(complex(re, im)) for re in (1, -1) for im in (1, -1)],
            "psk8": [cmath.exp(1j * math.pi / 4 * p) for p in range(8)],
+           "psk16": [cmath.exp(1j * math.pi / 8 * p) for p in range(16)],
            "qam16": [complex(i * R10, q * R10) for i in (-3, -1, 1, 3) for q in (-3, -1, 1, 3)],
            "qam64": [complex(i * R42, q * R42) for i in range(-7, 8, 2) for q in range(-7, 8, 2)]}
     out, s = [], seed
@@ -147,6 +153,8 @@ A = points("qam16", 60, 11)
 add("qam16_fractional", channel(A, HF, 2), A[:40], 9, 0.2, sps=2, decision="qam16")
 A = points("psk8", 50, 13)
 add("psk8_center_given", channel(A, H2), A[:30], 6, 0.4, center=1, decision="psk8")
+A = points("psk16", 60, 23)
+add("psk16_center_given", channel(A, H2), A[:30], 6, 0.4, center=1, decision="psk16")
 A = points("qam64", 70, 17)
 add("qam64_fractional", channel(A, HF, 2), A[:50], 8, 0.1, sps=2, decision="qam64")
 add("sps_not_dividing", channel(points("qpsk", 7, 19), H2, 3)[:-1], points("qpsk", 3, 19), 4,

@@ -440,6 +440,7 @@ class Equalization:
 _DECISIONS: dict[str, tuple[Callable[[ArrayLike], NDArray[np.uint8]], Callable[..., Any]]] = {
     "qpsk": (_mod.qpsk_demap_hard, _mod.qpsk_map),
     "psk8": (_mod.psk8_demap_hard, _mod.psk8_map),
+    "psk16": (_mod.psk16_demap_hard, _mod.psk16_map),
     "qam16": (_mod.qam16_demap_hard, _mod.qam16_map),
     "qam64": (_mod.qam64_demap_hard, _mod.qam64_map),
 }
@@ -784,7 +785,7 @@ def _equalize(
     window = count(slip_window, "slip_window")
     if window < 1:
         raise ValueError("slip_window must be at least 1")
-    sigma = math.pi / 4 if decision == "psk8" else math.pi / 2
+    sigma = {"psk8": math.pi / 4, "psk16": math.pi / 8}.get(decision or "", math.pi / 2)
     if pilots is not None and pilot_interval is not None:
         k_p = count(pilot_interval, "pilot_interval")
         if k_p < 1:

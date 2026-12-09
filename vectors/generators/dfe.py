@@ -30,6 +30,11 @@ def psk8(y):
     return cmath.exp(1j * (math.pi / 4) * p)
 
 
+def psk16(y):
+    p = int(math.floor(math.atan2(y.imag, y.real) / (math.pi / 8) + 0.5)) % 16
+    return cmath.exp(1j * (math.pi / 8) * p)
+
+
 def qam16(y):
     def level(v):
         m = 1.0 if abs(v) < T10 else 3.0
@@ -45,7 +50,7 @@ def qam64(y):
     return complex(level(y.real), level(y.imag))
 
 
-DECIDE = {"qpsk": qpsk, "psk8": psk8, "qam16": qam16, "qam64": qam64}
+DECIDE = {"qpsk": qpsk, "psk8": psk8, "psk16": psk16, "qam16": qam16, "qam64": qam64}
 
 
 def dfe(x, t, taps, m, mu, sps=1, center=None, decision=None, initial_taps=None,
@@ -64,7 +69,7 @@ def dfe(x, t, taps, m, mu, sps=1, center=None, decision=None, initial_taps=None,
     past = [0j] * m  # past[j - 1] is d_{n-j}
     theta = nu = 0.0
     kp_ = pilot_interval or 0
-    sigma = math.pi / 4 if decision == "psk8" else math.pi / 2
+    sigma = {"psk8": math.pi / 4, "psk16": math.pi / 8}.get(decision, math.pi / 2)
     s_p, c_p = 0j, 0
     ys, es = [], []
     for n in range(-(-len(x) // sps)):
@@ -145,6 +150,7 @@ def points(order, n, seed):
     """A fixed pseudo-random sequence of the modulation's points, from a linear congruence."""
     pts = {"qpsk": [qpsk(complex(re, im)) for re in (1, -1) for im in (1, -1)],
            "psk8": [cmath.exp(1j * math.pi / 4 * p) for p in range(8)],
+           "psk16": [cmath.exp(1j * math.pi / 8 * p) for p in range(16)],
            "qam16": [complex(i * R10, q * R10) for i in (-3, -1, 1, 3) for q in (-3, -1, 1, 3)],
            "qam64": [complex(i * R42, q * R42) for i in range(-7, 8, 2) for q in range(-7, 8, 2)]}
     out, s = [], seed
@@ -207,6 +213,8 @@ A = points("qam16", 60, 11)
 add("qam16_fractional", channel(A, HF, 2), A[:40], 7, 2, 0.2, sps=2, decision="qam16")
 A = points("psk8", 50, 13)
 add("psk8_center_given", channel(A, H2), A[:30], 4, 2, 0.4, center=1, decision="psk8")
+A = points("psk16", 60, 23)
+add("psk16_center_given", channel(A, H2), A[:30], 4, 2, 0.4, center=1, decision="psk16")
 A = points("qam64", 70, 17)
 add("qam64_fractional", channel(A, HF, 2), A[:50], 8, 3, 0.1, sps=2, decision="qam64")
 A = points("qpsk", 40, 23)
@@ -268,6 +276,20 @@ ys, es, w, b = add("pilots_undo_a_slip_by_hand", X, A[:4], 1, 0, 0.0, decision="
 assert all(abs(ys[n] - A[n]) < 1e-15 for n in range(4))
 assert all(abs(ys[n] - A[n] * T8) < 1e-15 for n in range(4, 10))
 assert all(abs(ys[n] - A[n]) < 1e-14 for n in range(10, 20))
+A = points("psk16", 20, 59)
+T16 = cmath.exp(1j * math.pi / 8)
+X = [z * (T16 if n >= 4 else 1) for n, z in enumerate(A)]
+PIL = [A[n] for n in range(6, 20, 3)]
+ys, es, w, b = add("pilots_undo_a_psk16_slip_by_hand", X, A[:4], 1, 0, 0.0, decision="psk16",
+                   phase_loop_gains=[0.0, 0.0], pilots=PIL, pilot_interval=3,
+                   tol={"abs": 1e-14, "rel": 0},
+                   source="by hand: the input jumps by pi/8 after the 4 training symbols, which "
+                   "16-PSK decides as other points with no error, so nothing adapts; the first two "
+                   "pilots (outputs 6 and 9) each give y conj(g) = e^{j pi/8}, so theta steps by "
+                   "pi/8 (the 16-PSK step) after output 9 and every later output is the symbol")
+assert all(abs(ys[n] - A[n]) < 1e-15 for n in range(4))
+assert all(abs(ys[n] - A[n] * T16) < 1e-15 for n in range(4, 10))
+assert all(abs(ys[n] - A[n]) < 1e-14 for n in range(10, 20))
 A = points("qpsk", 200, 47)
 X = [z * cmath.exp(0.01j * n) for n, z in enumerate(channel(A, H2, 2))]
 add("pilots_qpsk_fractional", X, A[:30], 6, 2, 0.1, sps=2, decision="qpsk",
@@ -276,6 +298,11 @@ add("pilots_qpsk_fractional", X, A[:30], 6, 2, 0.1, sps=2, decision="qpsk",
 A = points("psk8", 150, 53)
 X = [z * cmath.exp(0.03j * n) for n, z in enumerate(channel(A, H2))]
 add("pilots_psk8_window_one", X, A[:20], 5, 1, 0.1, decision="psk8",
+    phase_loop_gains=[0.01, 0.0001], pilots=[A[n] for n in range(24, 150, 5)], pilot_interval=5,
+    slip_window=1, tol={"abs": 1e-10, "rel": 0})
+A = points("psk16", 150, 61)
+X = [z * cmath.exp(0.01j * n) for n, z in enumerate(channel(A, H2))]
+add("pilots_psk16_window_one", X, A[:20], 5, 1, 0.1, decision="psk16",
     phase_loop_gains=[0.01, 0.0001], pilots=[A[n] for n in range(24, 150, 5)], pilot_interval=5,
     slip_window=1, tol={"abs": 1e-10, "rel": 0})
 
@@ -332,6 +359,11 @@ add("rls_phase_loop_qpsk_fractional", X, A[:30], 6, 2, 0.0, sps=2, decision="qps
 A = points("psk8", 150, 67)
 X = [z * cmath.exp(0.03j * n) for n, z in enumerate(channel(A, H2))]
 add("rls_psk8_pilots", X, A[:20], 5, 1, 0.1, decision="psk8", phase_loop_gains=[0.01, 0.0001],
+    pilots=[A[n] for n in range(24, 150, 5)], pilot_interval=5, forgetting=0.99, delta=0.1,
+    tol={"abs": 1e-10, "rel": 0})
+A = points("psk16", 150, 71)
+X = [z * cmath.exp(0.01j * n) for n, z in enumerate(channel(A, H2))]
+add("rls_psk16_pilots", X, A[:20], 5, 1, 0.1, decision="psk16", phase_loop_gains=[0.01, 0.0001],
     pilots=[A[n] for n in range(24, 150, 5)], pilot_interval=5, forgetting=0.99, delta=0.1,
     tol={"abs": 1e-10, "rel": 0})
 
