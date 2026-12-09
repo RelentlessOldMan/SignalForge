@@ -3228,6 +3228,16 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
   - `pm_demodulate(samples, deviation)`: `atan2(Q + 0, I)/k`, in `(−π/k, π/k]`; 0 for a sample
     of 0. So `pm_demodulate` of `pm_modulate` returns the message while `|k·x[n]| < π`.
     **(implemented)**
+- **SSB** (single sideband, suppressed carrier, [ADR 0765](adr/0765-single-sideband.md)):
+  - `ssb_modulate(message, sideband="upper")` (C# `Sideband.Upper` or `Sideband.Lower`):
+    `y = analytic_signal(x)` for `"upper"`, its conjugate for `"lower"`, so `Re y = x` (to
+    rounding) and the spectrum holds only the message's positive (upper) or negative (lower)
+    frequencies. Circular, as the analytic signal's FFT is. An empty message gives no samples;
+    a Hilbert part past the doubles is `invalid_argument`.
+  - `ssb_demodulate(samples, phase=0.0)`: coherent detection of either sideband,
+    `I·cos φ + Q·sin φ` (`Re(y·e^{−jφ})`), `φ` the carrier phase in radians, finite. So
+    `ssb_demodulate` of `ssb_modulate` returns the message, and of the samples rotated by `φ`
+    when given that `φ`. **(implemented)**
 
 ## Pulse shaping
 

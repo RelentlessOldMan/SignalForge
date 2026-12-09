@@ -3,8 +3,8 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>AM, FM and PM at complex baseband and their demodulators (conventions: Analog modulation;
-/// ADR 0764).</summary>
+/// <summary>AM, FM, PM and single-sideband AM at complex baseband and their demodulators (conventions:
+/// Analog modulation; ADRs 0764 and 0765).</summary>
 public class AnalogModulationTests
 {
     private static readonly double[] Message = MakeMessage();
@@ -186,5 +186,56 @@ public class AnalogModulationTests
         Past(() => Modulation.FmDemodulate([Complex.ImaginaryOne], 1e-300, 1e10));
         Past(() => Modulation.PmModulate([1e10], 1e300));
         Past(() => Modulation.PmDemodulate([Complex.ImaginaryOne], 1e-310));
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(17)]
+    [InlineData(200)]
+    public void SsbKeepsOneSideband(int n)
+    {
+        double[] x = Message[..n];
+        Complex[] up = Modulation.SsbModulate(x);
+        Complex[] lo = Modulation.SsbModulate(x, Sideband.Lower);
+        for (int i = 0; i < n; i++)
+        {
+            Assert.Equal(Complex.Conjugate(up[i]), lo[i]);
+            Assert.True(Math.Abs(up[i].Real - x[i]) <= 1e-14, $"{i}: {up[i].Real} against {x[i]}");
+        }
+        // the negative frequencies of the upper sideband vanish, by a direct DFT; N/2 is kept
+        for (int k = (n / 2) + 1; k < n; k++)
+        {
+            Complex s = Complex.Zero;
+            for (int m = 0; m < n; m++)
+                s += up[m] * Complex.FromPolarCoordinates(1, -2 * Math.PI * k * m / n);
+            Assert.True(s.Magnitude <= 1e-13 * n, $"{k}: {s.Magnitude}");
+        }
+    }
+    [Theory]
+    [InlineData(0.0, Sideband.Upper)]
+    [InlineData(0.4, Sideband.Lower)]
+    [InlineData(-2.9, Sideband.Upper)]
+    [InlineData(Math.PI, Sideband.Lower)]
+    public void SsbCoherentRoundTrip(double phase, Sideband sideband)
+    {
+        Complex rot = Complex.FromPolarCoordinates(1, phase);
+        Complex[] y = [.. Modulation.SsbModulate(Message, sideband).Select(v => v * rot)];
+        Near(Message, Modulation.SsbDemodulate(y, phase), 1e-14);
+        Assert.Equal(y.Select(v => v.Real), Modulation.SsbDemodulate(y));
+    }
+
+    [Fact]
+    public void SsbEmptyAndBadArguments()
+    {
+        Assert.Empty(Modulation.SsbModulate([]));
+        Assert.Empty(Modulation.SsbDemodulate([], 1.0));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.SsbModulate([1.0], (Sideband)2));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.SsbModulate([1.0, double.NaN]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.SsbDemodulate([Complex.One], double.NaN));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.SsbDemodulate([new(1, double.PositiveInfinity)]));
+        double big = 0.9 * double.MaxValue;
+        static void Past(Action f) => Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(f).Message, StringComparison.Ordinal);
+        Past(() => Modulation.SsbModulate([.. Enumerable.Range(0, 64).Select(m => m < 32 ? big : -big)]));
+        Past(() => Modulation.SsbDemodulate([new(big, big)], Math.PI / 4));
     }
 }

@@ -1,5 +1,5 @@
-"""AM, FM and PM at complex baseband and their demodulators (conventions: Analog modulation;
-ADR 0764)."""
+"""AM, FM, PM and single-sideband AM at complex baseband and their demodulators (conventions:
+Analog modulation; ADRs 0764 and 0765)."""
 
 from __future__ import annotations
 
@@ -160,3 +160,51 @@ def test_past_the_doubles() -> None:
         sf.pm_modulate([1e10], 1e300)
     with pytest.raises(ValueError, match="past the doubles"):
         sf.pm_demodulate([1j], 1e-310)
+
+
+@pytest.mark.parametrize("n", [16, 17, 200])
+def test_ssb_keeps_one_sideband(n: int) -> None:
+    x = MSG[:n]
+    up, lo = sf.ssb_modulate(x), sf.ssb_modulate(x, "lower")
+    assert np.array_equal(lo, np.conj(up))
+    np.testing.assert_allclose(up.real, x, rtol=0, atol=1e-14)
+    k = np.fft.fftfreq(n)
+    k[np.abs(k) == 0.5] = 0.0  # the half-rate bin is kept, weight 1
+    big = np.max(np.abs(np.fft.fft(x)))
+    assert np.max(np.abs(np.fft.fft(up)[k < 0])) <= 1e-13 * big
+    assert np.max(np.abs(np.fft.fft(lo)[k > 0])) <= 1e-13 * big
+
+
+def test_ssb_tone_moves_to_one_side() -> None:
+    m = np.arange(32)
+    up = sf.ssb_modulate(np.cos(2 * np.pi * 5 * m / 32))
+    np.testing.assert_allclose(up, np.exp(2j * np.pi * 5 * m / 32), rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("phase", [0.0, 0.4, -2.9, math.pi])
+@pytest.mark.parametrize("sideband", ["upper", "lower"])
+def test_ssb_coherent_round_trip(phase: float, sideband: str) -> None:
+    y = sf.ssb_modulate(MSG, sideband) * np.exp(1j * phase)
+    np.testing.assert_allclose(sf.ssb_demodulate(y, phase), MSG, rtol=0, atol=1e-14)
+    assert np.array_equal(sf.ssb_demodulate(y), y.real)
+
+
+def test_ssb_empty_and_bad_arguments() -> None:
+    assert sf.ssb_modulate([]).size == 0
+    assert sf.ssb_demodulate([], 1.0).size == 0
+    for bad in ("middle", "Upper", ""):
+        with pytest.raises(ValueError):
+            sf.ssb_modulate([1.0], bad)
+    for msg in ([1.0, math.nan], [math.inf], [[0.5]], [0.5j]):
+        with pytest.raises(ValueError):
+            sf.ssb_modulate(msg)
+    for phase in (math.nan, math.inf):
+        with pytest.raises(ValueError):
+            sf.ssb_demodulate([1.0], phase)
+    with pytest.raises(ValueError):
+        sf.ssb_demodulate([complex(1, math.nan)])
+    big = 0.9 * np.finfo(float).max
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.ssb_modulate(np.where(np.arange(64) < 32, big, -big))
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.ssb_demodulate([complex(big, big)], math.pi / 4)

@@ -2,6 +2,17 @@ using System.Numerics;
 
 namespace SignalForge;
 
+/// <summary>Which sideband <see cref="Modulation.SsbModulate"/> keeps (conventions: Analog modulation;
+/// ADR 0765).</summary>
+public enum Sideband
+{
+    /// <summary>The message's positive frequencies: the analytic signal.</summary>
+    Upper,
+
+    /// <summary>The message's negative frequencies: the analytic signal's conjugate.</summary>
+    Lower,
+}
+
 /// <summary>Symbol mapping, FSK, OFDM and analog modulation. Definitions in docs/conventions.md.</summary>
 public static class Modulation
 {
@@ -554,6 +565,48 @@ public static class Modulation
             double theta = samples[n] == Complex.Zero ? 0.0 : Math.Atan2(samples[n].Imaginary + 0.0, samples[n].Real);
             x[n] = FiniteResult(theta / k, "the demodulated message");
         }
+        return x;
+    }
+
+    /// <summary>Single-sideband AM, suppressed carrier: the analytic signal of the message for the upper sideband,
+    /// its conjugate for the lower (conventions: Analog modulation; ADR 0765).</summary>
+    /// <param name="message">The message, real and finite; may be empty.</param>
+    /// <param name="sideband">The sideband kept.</param>
+    /// <returns>The complex baseband samples, their real parts the message to rounding.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or the Hilbert part is past the
+    /// doubles.</exception>
+    public static Complex[] SsbModulate(ReadOnlySpan<double> message, Sideband sideband = Sideband.Upper)
+    {
+        if (sideband is not (Sideband.Upper or Sideband.Lower))
+            throw new ArgumentException("sideband must be Upper or Lower", nameof(sideband));
+        CheckMessage(message);
+        if (message.IsEmpty)
+            return [];
+        Complex[] z = Spectral.AnalyticSignal(message);
+        for (int n = 0; n < z.Length; n++)
+        {
+            _ = FiniteResult(z[n].Imaginary, "the Hilbert transform");
+            if (sideband == Sideband.Lower)
+                z[n] = Complex.Conjugate(z[n]);
+        }
+        return z;
+    }
+
+    /// <summary>Coherent detection of single-sideband AM, <c>I·cos φ + Q·sin φ</c> (conventions: Analog
+    /// modulation; ADR 0765).</summary>
+    /// <param name="samples">The samples, finite; may be empty.</param>
+    /// <param name="phase">The carrier phase φ in radians, finite.</param>
+    /// <returns>The message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a result is past the doubles.</exception>
+    public static double[] SsbDemodulate(ReadOnlySpan<Complex> samples, double phase = 0.0)
+    {
+        if (!double.IsFinite(phase))
+            throw new ArgumentException("phase must be finite", nameof(phase));
+        CheckFinite(samples, nameof(samples));
+        (double c, double s) = (Math.Cos(phase), Math.Sin(phase));
+        var x = new double[samples.Length];
+        for (int n = 0; n < x.Length; n++)
+            x[n] = FiniteResult((samples[n].Real * c) + (samples[n].Imaginary * s), "the demodulated message");
         return x;
     }
 

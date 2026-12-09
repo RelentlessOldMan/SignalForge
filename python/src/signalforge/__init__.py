@@ -672,6 +672,8 @@ from .modulation import (
     qpsk_demap_hard,
     qpsk_demap_llr,
     qpsk_map,
+    ssb_demodulate,
+    ssb_modulate,
 )
 from .spectral import (
     Acpr,
@@ -872,7 +874,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.19"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.20"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1639,6 +1641,8 @@ __all__ = [
     "spectrogram",
     "speech_transmission_index",
     "square",
+    "ssb_demodulate",
+    "ssb_modulate",
     "stage_support",
     "state_levels",
     "step_response",

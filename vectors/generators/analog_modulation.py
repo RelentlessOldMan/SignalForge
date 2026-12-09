@@ -1,7 +1,8 @@
 """Writes vectors/cases/analog_modulation.json, stdlib only.
 
 Analog modulation at complex baseband: AM with carrier, FM and PM, each with its demodulator
-(conventions: Analog modulation; ADR 0764). The expected values come from the definitions:
+(conventions: Analog modulation; ADR 0764), and single-sideband AM, its analytic signal by a
+60-digit decimal DFT with Marple's weights (ADR 0765). The expected values come from the definitions:
 1 + mu*x and the FM phase in exact rational arithmetic (fractions), rounded once; the FM
 remainder's cosine and sine, envelopes and angles in 60-digit decimal arithmetic, with pi to 60
 digits written out below. The fs/4 FM tone and the PM quarter turns are checked by hand against
@@ -20,6 +21,7 @@ from fractions import Fraction
 
 PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494")
 TOL = {"abs": 1e-14, "rel": 1e-13}
+BIG = 1.7976931348623157e308
 cases = []
 
 
@@ -325,11 +327,150 @@ err("past_the_doubles", "pm_demodulate", "pi/2 over k = 1e-310 is past the doubl
     {"samples": {"re": [0.0], "im": [1.0]}, "deviation": 1e-310})
 
 
+# SSB (ADR 0765): the analytic signal by a 60-digit decimal DFT with Marple's weights
+
+def analytic(x):
+    n = len(x)
+    with localcontext() as ctx:
+        ctx.prec = 70
+        # e^{-j 2 pi m / n} for m in (-n/2, n/2], so the series argument stays small
+        tw = [twiddle(m, n) for m in range(n)]
+        xs = [dec(Fraction(v)) for v in x]
+        spec = []
+        for k in range(n):
+            re = sum(xs[m] * tw[(k * m) % n][0] for m in range(n))
+            im = sum(xs[m] * tw[(k * m) % n][1] for m in range(n))
+            w = 1 if k == 0 or 2 * k == n else (2 if 2 * k < n else 0)
+            spec.append((re * w, im * w))
+        out = []
+        for m in range(n):
+            re = sum(spec[k][0] * tw[(k * m) % n][0] + spec[k][1] * tw[(k * m) % n][1]
+                     for k in range(n)) / n
+            im = sum(spec[k][1] * tw[(k * m) % n][0] - spec[k][0] * tw[(k * m) % n][1]
+                     for k in range(n)) / n
+            out.append((re, im))
+        return out
+
+
+def dcos_sin(theta):
+    # cos and sin of a decimal angle, |theta| <= pi, by the Taylor series, left in decimal
+    with localcontext() as ctx:
+        ctx.prec = 70
+        c, s, term, k = Decimal(0), Decimal(0), Decimal(1), 0
+        while abs(term) >= Decimal("1e-68"):
+            if k % 4 == 0:
+                c += term
+            elif k % 4 == 1:
+                s += term
+            elif k % 4 == 2:
+                c -= term
+            else:
+                s -= term
+            k += 1
+            term = term * theta / k
+        return c, s
+
+
+def twiddle(m, n):
+    # e^{-j 2 pi m/n}, the angle taken in (-pi, pi]
+    mm = m if 2 * m <= n else m - n
+    with localcontext() as ctx:
+        ctx.prec = 70
+        return dcos_sin(-2 * PI * mm / n)
+
+
+def exact(v):
+    # the 70-digit sums leave residues near 1e-68 where the exact value is 0
+    return 0.0 if abs(v) < Decimal("1e-50") else float(v)
+
+
+def ssb(x, sideband):
+    z = analytic(x)
+    sign = 1 if sideband == "upper" else -1
+    return {"re": [exact(a) for a, _ in z], "im": [exact(sign * b) for _, b in z]}
+
+
+def ssb_add(cid, x, why, sideband=None):
+    args = {"message": x}
+    if sideband is not None:
+        args["sideband"] = sideband
+    add(cid, "ssb_modulate", args, ssb(x, sideband or "upper"), why)
+
+
+N16 = range(16)
+COS3 = [math.cos(2 * math.pi * 3 * m / 16) for m in N16]
+up = ssb(COS3, "upper")
+assert all(abs(a - math.cos(2 * math.pi * 3 * m / 16)) < 1e-15
+           and abs(b - math.sin(2 * math.pi * 3 * m / 16)) < 1e-14
+           for m, a, b in zip(N16, up["re"], up["im"]))
+ssb_add("tone_upper", COS3, "cos at 3 cycles in 16: the upper sideband is e^{+j theta}; decimal "
+        "DFT with Marple's weights", sideband="upper")
+ssb_add("tone_lower", COS3, "the lower sideband of the same tone is e^{-j theta}: the conjugate",
+        sideband="lower")
+ssb_add("default_upper", COS3, "sideband omitted: upper")
+SIN5 = [math.sin(2 * math.pi * 5 * m / 16) for m in N16]
+up = ssb(SIN5, "upper")
+assert all(abs(b + math.cos(2 * math.pi * 5 * m / 16)) < 1e-14 for m, b in zip(N16, up["im"]))
+ssb_add("sine", SIN5, "sin at 5 cycles in 16: -j e^{j theta}, its Hilbert part -cos; decimal")
+DCNY = [1.5 + (-1) ** m * 0.25 for m in range(8)]
+assert ssb(DCNY, "upper")["im"] == [0.0] * 8
+ssb_add("dc_and_half_rate", DCNY, "DC and fs/2 have weight 1 and no Hilbert part: the samples "
+        "come back with Q = 0")
+GEN = [0.25, -1.5, 2.0, 0.75, -0.5, 1.25, 3.0, -2.25, 0.125, 1.0]
+ssb_add("general", GEN, "a general message of 10; decimal DFT", sideband="lower")
+ssb_add("odd_length", GEN[:7], "7 samples: no half-rate bin; decimal DFT")
+add("empty", "ssb_modulate", {"message": []}, {"re": [], "im": []},
+    "an empty message gives no samples (analytic_signal itself refuses one)")
+SQ = [0.9 * BIG if (m // 32) % 2 == 0 else -0.9 * BIG for m in range(64)]
+assert max(abs(b) for _, b in analytic([v / BIG for v in SQ])) * Decimal(BIG) > Decimal(BIG)
+err("hilbert_past_the_doubles", "ssb_modulate",
+    "a square wave of 0.9 BIG, 64 samples: its Hilbert part peaks near (2/pi) ln 32 times 0.9 "
+    "BIG, past the doubles (checked in decimal)", {"message": SQ})
+err("unknown_sideband", "ssb_modulate", "sideband must be upper or lower",
+    {"message": [1.0], "sideband": "middle"})
+err("nan_message", "ssb_modulate", "message must be finite", {"message": [1.0, "nan"]})
+
+ROT4 = [(0.6, 0.8), (-0.28, 0.96), (0.0, -1.5), (1.25, 0.0)]
+
+
+def ssb_demod(zs, phase):
+    with localcontext() as ctx:
+        ctx.prec = 70
+        c, s = twiddle_angle(Fraction(phase))
+        return [float(dec(Fraction(a)) * c + dec(Fraction(b)) * s) for a, b in zs]
+
+
+def twiddle_angle(phi):
+    # cos and sin of a rational angle in radians, reduced by a multiple of pi in decimal
+    with localcontext() as ctx:
+        ctx.prec = 70
+        n = round(dec(phi) / PI)
+        c, s = dcos_sin(dec(phi) - n * PI)
+        return (c, s) if n % 2 == 0 else (-c, -s)
+
+
+add("zero_phase", "ssb_demodulate", {"samples": enc_c(ROT4)}, [0.6, -0.28, 0.0, 1.25],
+    "phase omitted: the real parts")
+add("phase", "ssb_demodulate", {"samples": enc_c(ROT4), "phase": 0.9},
+    ssb_demod(ROT4, 0.9), "I cos 0.9 + Q sin 0.9; decimal")
+add("negative_phase", "ssb_demodulate", {"samples": enc_c(ROT4), "phase": -2.5},
+    ssb_demod(ROT4, -2.5), "I cos(-2.5) + Q sin(-2.5); decimal")
+add("real_samples", "ssb_demodulate", {"samples": [1.0, -2.0, 0.5], "phase": 0.3},
+    ssb_demod([(1.0, 0.0), (-2.0, 0.0), (0.5, 0.0)], 0.3), "real samples: I cos 0.3; decimal")
+add("empty", "ssb_demodulate", {"samples": [], "phase": 1.0}, [], "no samples, no message")
+err("nan_phase", "ssb_demodulate", "phase must be finite", {"samples": [1.0], "phase": "nan"})
+err("inf_sample", "ssb_demodulate", "samples must be finite",
+    {"samples": {"re": [1.0], "im": ["inf"]}})
+err("past_the_doubles", "ssb_demodulate",
+    "BIG (cos + sin) at pi/4 is sqrt(2) BIG, past the doubles",
+    {"samples": {"re": [BIG], "im": [BIG]}, "phase": math.pi / 4})
+
+
 doc = {
     "schema": 1,
     "suite": "analog_modulation",
-    "description": "AM with carrier, FM and PM at complex baseband and their demodulators "
-                   "(conventions: Analog modulation; ADR 0764).",
+    "description": "AM with carrier, FM, PM and single-sideband AM at complex baseband and "
+                   "their demodulators (conventions: Analog modulation; ADRs 0764 and 0765).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "analog_modulation.json"

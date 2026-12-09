@@ -667,6 +667,8 @@ public static class Conformance
             "fm_demodulate" => Bind((Complexes(a.Get("samples")), a.D("deviation"), a.D("sample_rate")), t => Modulation.FmDemodulate(t.Item1, t.Item2, t.Item3)),
             "pm_modulate" => Bind((Reals(a.Get("message")), a.D("deviation")), t => Modulation.PmModulate(t.Item1, t.Item2)),
             "pm_demodulate" => Bind((Complexes(a.Get("samples")), a.D("deviation")), t => Modulation.PmDemodulate(t.Item1, t.Item2)),
+            "ssb_modulate" => Bind((Reals(a.Get("message")), SidebandName(a)), t => Modulation.SsbModulate(t.Item1, t.Item2)),
+            "ssb_demodulate" => Bind((Complexes(a.Get("samples")), a.Opt("phase", 0)), t => Modulation.SsbDemodulate(t.Item1, t.Item2)),
             "fsk_demod_noncoherent" => Bind((Complexes(a.Get("samples")), a.I("order"), a.I("samples_per_symbol"), a.D("modulation_index")),
                 t => Modulation.FskDemodNoncoherent(t.Item1, t.Item2, t.Item3, t.Item4)),
             "bit_errors" => Bind((Bits(a.Get("reference")), Bits(a.Get("received"))), t => Metrics.BitErrors(t.Item1, t.Item2)),
@@ -1735,6 +1737,13 @@ public static class Conformance
         "frequency" => PacketOrder.Frequency,
         _ => (PacketOrder)(-1), // the library rejects it, as Python does
     } : PacketOrder.Natural;
+
+    private static Sideband SidebandName(Args a) => a.Has("sideband") ? Str(a, "sideband") switch
+    {
+        "upper" => Sideband.Upper,
+        "lower" => Sideband.Lower,
+        _ => (Sideband)(-1), // the library rejects it, as Python does
+    } : Sideband.Upper;
 
     private static ThresholdMode DenoiseMode(Args a) => a.Has("mode") ? Str(a, "mode") switch
     {

@@ -9,6 +9,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count, real, reals, sample_values
+from .spectral import analytic_signal
 
 _INV_SQRT2 = 1.0 / np.sqrt(2.0)
 _INV_SQRT10 = 1.0 / math.sqrt(10.0)
@@ -438,5 +439,30 @@ def pm_demodulate(samples: ArrayLike, deviation: float) -> NDArray[np.float64]:
     theta[y == 0] = 0.0
     with np.errstate(over="ignore"):
         out: NDArray[np.float64] = theta / k
+    _finite_result(out, "the demodulated message")
+    return out
+
+
+def ssb_modulate(message: ArrayLike, sideband: str = "upper") -> NDArray[np.complex128]:
+    """Single-sideband AM, suppressed carrier: the analytic signal of the message for the upper
+    sideband, its conjugate for the lower (conventions: Analog modulation; ADR 0765)."""
+    if sideband not in ("upper", "lower"):
+        raise ValueError('sideband must be "upper" or "lower"')
+    x = _message(message)
+    if x.size == 0:
+        return np.zeros(0, np.complex128)
+    z = analytic_signal(x)
+    _finite_result(z, "the Hilbert transform")
+    out: NDArray[np.complex128] = z if sideband == "upper" else np.conj(z)
+    return out
+
+
+def ssb_demodulate(samples: ArrayLike, phase: float = 0.0) -> NDArray[np.float64]:
+    """Coherent detection of single-sideband AM, ``I cos(phase) + Q sin(phase)`` (conventions:
+    Analog modulation; ADR 0765)."""
+    phi = real(phase, "phase")
+    y = _received(samples)
+    with np.errstate(over="ignore", invalid="ignore"):
+        out: NDArray[np.float64] = y.real * math.cos(phi) + y.imag * math.sin(phi)
     _finite_result(out, "the demodulated message")
     return out
