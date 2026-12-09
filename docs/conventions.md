@@ -3164,6 +3164,22 @@ C#: `Measurements.AmAmPm`.
   ([ADR 0636](adr/0636-soft-demap-distances-against-the-nearest-point.md)).
   The exact LLR, `ln(Σ_{bᵢ=0} e^{−|y−s|²/N0} / Σ_{bᵢ=1} e^{−|y−s|²/N0})`, differs from this by at
   most `ln(M/2)`; for QPSK they are equal, `2√2·Re(y)/N0` and `2√2·Im(y)/N0`. **(implemented)**
+- **Differential PSK** ([ADR 0770](adr/0770-differential-psk.md)): the bits ride on the phase
+  change from one symbol to the next, so the receiver needs no carrier phase.
+  - `dbpsk_modulate(bits)`: `N` bits give `N + 1` symbols, a reference `s[0] = 1` then
+    `s[n] = s[n−1]·(1 − 2·b[n−1])`; every symbol is exactly +1 or −1, imaginary part +0.
+  - `dqpsk_modulate(bits)`: an even number `2N` of bits give `N + 1` symbols. Each pair, MSB
+    first, picks a Gray phase step `k` in quarter turns, `00 → 0`, `01 → 1`, `11 → 2`, `10 → 3`;
+    `s[0] = 1` and `s[n]` is `s[n−1]` turned by `k` quarter turns, so every symbol is exactly one
+    of `1, j, −1, −j` (the zero part +0).
+  - `dbpsk_demodulate(symbols)` and `dqpsk_demodulate(symbols)`: differential detection. For
+    `n ≥ 1`, `z = y[n]·conj(y[n−1])`, both samples first scaled each by the power of 2 that puts
+    its larger part in [1/2, 1) (as the FM discriminator does), so `re = i₁i₀ + q₁q₀` and
+    `im = q₁i₀ − i₁q₀` in doubles. DBPSK: bit 1 where `re < 0`. DQPSK: if `|re| ≥ |im|`, `k = 0`
+    where `re ≥ 0`, else 2; otherwise `k = 1` where `im > 0`, else 3; `k` back to its Gray pair.
+    So a tie, and a zero sample (whose products are 0), decides `k = 0`, bits `00`, whatever the
+    zeros' signs. `N + 1` symbols give `N` bits (DBPSK) or `2N` (DQPSK); at least 1 symbol, all
+    finite. **(implemented)**
 - **FSK** ([ADR 0054](adr/0054-fsk.md)): `order` `M` is 2, 4, 8 or 16, `k = log2 M` bits per
   symbol, MSB first, form the label `m` (natural binary), and the label's tone level is
   `a = 2m − (M − 1)` (so −1, +1 for `M = 2`; −3, −1, +1, +3 for `M = 4`).

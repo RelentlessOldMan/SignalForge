@@ -6294,6 +6294,15 @@ Updated with every chunk of work. Dates are absolute.
   old code; mutants 12 of 13, the 13th equivalent.
   Python 17252 passed, 2 skipped; .NET 13751 passed; conformance 9818/9818 in both. Version
   2026.12.8.24.
+- **Differential PSK, dbpsk_modulate, dqpsk_modulate, dbpsk_demodulate and dqpsk_demodulate
+  (ADR 0770).** A reference symbol 1, then DBPSK times `1 − 2·b` and DQPSK turned by a Gray step
+  of quarter turns, the symbols exact from a table with +0 zero parts; detection on
+  `y[n]·conj(y[n−1])` from power-of-2-scaled samples, DQPSK by comparing `|re|` and `|im|`, a
+  tie to the lower step. 25 vectors from integer quarter-turn counts and exact fractions;
+  round trips under any phase and scale, a phase drift and the plain product tested in both. 18
+  Python tests fail on the old code; mutants 19 of 19.
+  Python 17295 passed, 2 skipped; .NET 13786 passed; conformance 9843/9843 in both. Version
+  2026.12.8.25.
 
 ## Not built
 

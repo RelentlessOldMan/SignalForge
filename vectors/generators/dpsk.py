@@ -1,0 +1,161 @@
+"""Writes vectors/cases/dpsk.json, stdlib only.
+
+Differential BPSK and QPSK (conventions: Differential PSK; ADR 0770). The modulators' expected
+symbols come from counting quarter turns in integers: DBPSK adds 2 per 1 bit, DQPSK adds the Gray
+step 00 -> 0, 01 -> 1, 11 -> 2, 10 -> 3, and the symbol is j to that count. The detectors'
+expected bits come from z = y[n] conj(y[n-1]) taken in exact rational arithmetic (fractions):
+scaling each sample by a positive power of 2 changes neither the signs of Re z and Im z nor
+which of |Re z| and |Im z| is larger, so the exact unscaled product decides as the convention
+does. Every case below either decides with a wide margin or ties exactly.
+
+Run from the repo root: python vectors/generators/dpsk.py [--check]
+With --check it writes nothing and exits 1 unless the file matches what it would write.
+"""
+
+import json
+import pathlib
+import sys
+from fractions import Fraction
+
+TINY = 5e-324
+BIG = 1.7976931348623157e308
+GRAY_STEP = {(0, 0): 0, (0, 1): 1, (1, 1): 2, (1, 0): 3}
+STEP_PAIR = {v: k for k, v in GRAY_STEP.items()}
+TURN = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)]
+cases = []
+
+
+def add(cid, op, args, expected, why):
+    cases.append({"id": f"{op}.{cid}", "op": op, "args": args, "expected": expected,
+                  "source": why})
+
+
+def err(cid, op, why, args):
+    cases.append({"id": f"{op}.{cid}", "op": op, "args": args, "error": "invalid_argument",
+                  "source": why})
+
+
+def enc_c(zs):
+    return {"re": [z[0] for z in zs], "im": [z[1] for z in zs]}
+
+
+def dbpsk(bits):
+    p, out = 0, [TURN[0]]
+    for b in bits:
+        p = (p + 2 * b) % 4
+        out.append(TURN[p])
+    return enc_c(out)
+
+
+def dqpsk(bits):
+    p, out = 0, [TURN[0]]
+    for n in range(0, len(bits), 2):
+        p = (p + GRAY_STEP[(bits[n], bits[n + 1])]) % 4
+        out.append(TURN[p])
+    return enc_c(out)
+
+
+def products(zs):
+    out = []
+    for (a0, b0), (a1, b1) in zip(zs, zs[1:]):
+        i0, q0, i1, q1 = Fraction(a0), Fraction(b0), Fraction(a1), Fraction(b1)
+        out.append((i1 * i0 + q1 * q0, q1 * i0 - i1 * q0))
+    return out
+
+
+def dbpsk_bits(zs):
+    return [1 if re < 0 else 0 for re, _ in products(zs)]
+
+
+def dqpsk_bits(zs):
+    out = []
+    for re, im in products(zs):
+        k = (0 if re >= 0 else 2) if abs(re) >= abs(im) else (1 if im > 0 else 3)
+        out.extend(STEP_PAIR[k])
+    return out
+
+
+# modulators
+add("reference_only", "dbpsk_modulate", {"bits": []}, dbpsk([]), "no bits: the reference 1 alone")
+add("stream", "dbpsk_modulate", {"bits": [1, 0, 1, 1, 0]}, dbpsk([1, 0, 1, 1, 0]),
+    "a 1 flips the sign, a 0 keeps it: 1, -1, -1, 1, -1, -1 by hand")
+assert dbpsk([1, 0, 1, 1, 0])["re"] == [1.0, -1.0, -1.0, 1.0, -1.0, -1.0]
+err("bit_2", "dbpsk_modulate", "bits must be 0 or 1", {"bits": [0, 2]})
+add("reference_only", "dqpsk_modulate", {"bits": []}, dqpsk([]), "no bits: the reference 1 alone")
+add("each_step", "dqpsk_modulate", {"bits": [0, 0, 0, 1, 1, 1, 1, 0]},
+    dqpsk([0, 0, 0, 1, 1, 1, 1, 0]),
+    "steps 0, 1, 2, 3 quarter turns: 1, 1, j, -j, -1 by hand")
+assert dqpsk([0, 0, 0, 1, 1, 1, 1, 0]) == enc_c([(1.0, 0.0), (1.0, 0.0), (0.0, 1.0),
+                                                 (0.0, -1.0), (-1.0, 0.0)])
+SEQ = [1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1]
+add("wraps", "dqpsk_modulate", {"bits": SEQ}, dqpsk(SEQ),
+    "half turns twice, then 1, 3, 1, 1 quarter turns, counted modulo 4")
+err("odd", "dqpsk_modulate", "DQPSK needs an even number of bits", {"bits": [0, 1, 1]})
+err("bit_2", "dqpsk_modulate", "bits must be 0 or 1", {"bits": [0, 2]})
+
+# DBPSK detection
+R = [(1.0, 0.0), (-1.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (-1.0, 0.0)]
+add("round_trip", "dbpsk_demodulate", {"symbols": enc_c(R)}, [1, 0, 1, 1, 0],
+    "the modulator's own symbols for 1, 0, 1, 1, 0")
+assert dbpsk_bits(R) == [1, 0, 1, 1, 0]
+P = [(0.6, 0.8), (-0.8, 0.6), (-0.9, -0.2), (0.1, -2.0), (3.0, 0.5)]
+add("phase_free", "dbpsk_demodulate", {"symbols": enc_c(P)}, dbpsk_bits(P),
+    "the sign of Re(y[n] conj(y[n-1])) in exact fractions; no carrier phase needed")
+W = [(1e300, -1e300), (-3e299, 2e300), (TINY, 0.0), (-3 * TINY, TINY), (1e-310, 4e-310)]
+add("extremes", "dbpsk_demodulate", {"symbols": enc_c(W)}, dbpsk_bits(W),
+    "products of 1e300 and of subnormals, past or under the doubles unscaled, in exact fractions")
+Z = [(1.0, 0.0), (0.0, 0.0), (-1.0, 0.0), (-0.0, -0.0)]
+add("zeros", "dbpsk_demodulate", {"symbols": enc_c(Z)}, [0, 0, 0],
+    "a zero sample makes both products 0: bit 0 whatever the zeros' signs")
+add("reference_only", "dbpsk_demodulate", {"symbols": [2.5]}, [], "one symbol, no bits")
+err("empty", "dbpsk_demodulate", "symbols must not be empty", {"symbols": []})
+err("nan", "dbpsk_demodulate", "symbols must be finite", {"symbols": [1.0, "nan"]})
+err("inf", "dbpsk_demodulate", "symbols must be finite",
+    {"symbols": {"re": [1.0, 1.0], "im": [0.0, "inf"]}})
+
+# DQPSK detection
+Q = dqpsk(SEQ)
+add("round_trip", "dqpsk_demodulate", {"symbols": Q}, SEQ, "the modulator's own symbols")
+QZ = list(zip(Q["re"], Q["im"]))
+assert dqpsk_bits(QZ) == SEQ
+ROT = [(0.6 * a - 0.8 * b, 0.8 * a + 0.6 * b) for a, b in QZ]
+add("rotated", "dqpsk_demodulate", {"symbols": enc_c(ROT)}, dqpsk_bits(ROT),
+    "the round trip turned by a constant phase of about 53 degrees: the same steps, "
+    "decided in exact fractions")
+assert dqpsk_bits(ROT) == SEQ
+T = [(1.0, 0.0), (1.0, 1.0), (0.0, 2.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0)]
+add("ties", "dqpsk_demodulate", {"symbols": enc_c(T)}, dqpsk_bits(T),
+    "steps of exactly +-45 and 90 degrees: a tie |re| = |im| decides the lower step")
+assert dqpsk_bits(T) == [0, 0, 0, 0, 0, 0, 0, 1, 0, 1]
+D = [(1.0, 0.0), (0.4, 1.0), (-1.0, 0.3), (0.2, -1.0), (1.0, 0.1), (1.0, 0.1)]
+add("near_axes", "dqpsk_demodulate", {"symbols": enc_c(D)}, dqpsk_bits(D),
+    "steps a little off the quarter turns, decided in exact fractions")
+X = [(1e300, 1e300), (-1e300, 3e299), (TINY, 2 * TINY), (-1e-310, -0.0), (1.0, -1e-300)]
+add("extremes", "dqpsk_demodulate", {"symbols": enc_c(X)}, dqpsk_bits(X),
+    "products of 1e300 and of subnormals in exact fractions")
+add("zeros", "dqpsk_demodulate", {"symbols": enc_c([(1.0, 1.0), (-0.0, 0.0), (0.0, -1.0)])},
+    [0, 0, 0, 0], "a zero sample makes both products 0: a tie, step 0, bits 00")
+add("reference_only", "dqpsk_demodulate", {"symbols": enc_c([(0.0, -1.0)])}, [],
+    "one symbol, no bits")
+err("empty", "dqpsk_demodulate", "symbols must not be empty", {"symbols": []})
+err("nan", "dqpsk_demodulate", "symbols must be finite",
+    {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}})
+
+doc = {
+    "schema": 1,
+    "suite": "dpsk",
+    "description": "Differential BPSK and QPSK modulation and detection (conventions: "
+                   "Differential PSK; ADR 0770).",
+    "cases": cases,
+}
+out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dpsk.json"
+lines = ",\n".join("    " + json.dumps(c) for c in cases)
+head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, indent=2)[:-2]
+text = head + ',\n  "cases": [\n' + lines + "\n  ]\n}\n"
+if "--check" in sys.argv[1:]:
+    if json.loads(out.read_text(encoding="utf-8")) != json.loads(text):
+        sys.exit(f"{out} is out of date: run python vectors/generators/dpsk.py")
+    print(f"{out} is up to date")
+    sys.exit(0)
+out.write_text(text, encoding="utf-8", newline="\n")
+print(f"wrote {out} ({len(cases)} cases)")

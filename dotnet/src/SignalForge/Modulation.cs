@@ -336,6 +336,102 @@ public static class Modulation
         return k;
     }
 
+    private static readonly Complex[] QuarterTurns = [Complex.One, Complex.ImaginaryOne, new(-1, 0), new(0, -1)];
+
+    /// <summary>Differential BPSK: a reference 1, then each symbol the last times 1 − 2·b (conventions:
+    /// Differential PSK; ADR 0770).</summary>
+    /// <param name="bits">The bits, each 0 or 1.</param>
+    /// <returns>One symbol more than there are bits.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1.</exception>
+    public static Complex[] DbpskModulate(ReadOnlySpan<byte> bits)
+    {
+        var symbols = new Complex[bits.Length + 1];
+        int p = 0;
+        symbols[0] = QuarterTurns[0];
+        for (int n = 0; n < bits.Length; n++)
+        {
+            if (bits[n] > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+            p = (p + 2 * bits[n]) % 4;
+            symbols[n + 1] = QuarterTurns[p];
+        }
+        return symbols;
+    }
+
+    /// <summary>Differential QPSK: a reference 1, then each symbol the last turned by the bit pair's Gray
+    /// step of 0 to 3 quarter turns, 00 → 0, 01 → 1, 11 → 2, 10 → 3 (conventions: Differential PSK;
+    /// ADR 0770).</summary>
+    /// <param name="bits">The bits, each 0 or 1, an even number.</param>
+    /// <returns>One symbol more than there are bit pairs.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1, or the count is odd.</exception>
+    public static Complex[] DqpskModulate(ReadOnlySpan<byte> bits)
+    {
+        if (bits.Length % 2 != 0)
+            throw new ArgumentException("DQPSK needs an even number of bits", nameof(bits));
+        var symbols = new Complex[bits.Length / 2 + 1];
+        int p = 0;
+        symbols[0] = QuarterTurns[0];
+        for (int n = 1; n < symbols.Length; n++)
+        {
+            byte b0 = bits[2 * n - 2], b1 = bits[2 * n - 1];
+            if (b0 > 1 || b1 > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+            int k = b0 == 0 ? b1 : 3 - b1;
+            p = (p + k) % 4;
+            symbols[n] = QuarterTurns[p];
+        }
+        return symbols;
+    }
+
+    private static (double Re, double Im)[] Differential(ReadOnlySpan<Complex> symbols)
+    {
+        if (symbols.IsEmpty)
+            throw new ArgumentException("symbols must not be empty", nameof(symbols));
+        CheckFinite(symbols, nameof(symbols));
+        var z = new (double Re, double Im)[symbols.Length - 1];
+        (double pi, double pq) = UnitScaled(symbols[0]);
+        for (int n = 1; n < symbols.Length; n++)
+        {
+            (double i, double q) = UnitScaled(symbols[n]);
+            z[n - 1] = ((i * pi) + (q * pq), (q * pi) - (i * pq));
+            (pi, pq) = (i, q);
+        }
+        return z;
+    }
+
+    /// <summary>Differential BPSK detection: bit 1 where Re(y[n]·conj(y[n−1])) &lt; 0 (conventions:
+    /// Differential PSK; ADR 0770).</summary>
+    /// <param name="symbols">The symbols, finite, at least 1.</param>
+    /// <returns>One bit fewer than there are symbols.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] DbpskDemodulate(ReadOnlySpan<Complex> symbols)
+    {
+        (double Re, double Im)[] z = Differential(symbols);
+        var bits = new byte[z.Length];
+        for (int n = 0; n < z.Length; n++)
+            bits[n] = z[n].Re < 0 ? (byte)1 : (byte)0;
+        return bits;
+    }
+
+    /// <summary>Differential QPSK detection: y[n]·conj(y[n−1]) to the nearest quarter turn, a tie to the
+    /// lower step, then to its Gray pair (conventions: Differential PSK; ADR 0770).</summary>
+    /// <param name="symbols">The symbols, finite, at least 1.</param>
+    /// <returns>Two bits for each symbol after the first.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] DqpskDemodulate(ReadOnlySpan<Complex> symbols)
+    {
+        (double Re, double Im)[] z = Differential(symbols);
+        var bits = new byte[2 * z.Length];
+        for (int n = 0; n < z.Length; n++)
+        {
+            (double re, double im) = z[n];
+            int k = Math.Abs(re) >= Math.Abs(im) ? (re >= 0 ? 0 : 2) : (im > 0 ? 1 : 3);
+            bits[2 * n] = k >= 2 ? (byte)1 : (byte)0;
+            bits[2 * n + 1] = k is 1 or 2 ? (byte)1 : (byte)0;
+        }
+        return bits;
+    }
+
     /// <summary>Continuous-phase M-FSK, natural binary labels, tone levels 2m − (M − 1) at a·h/2 cycles
     /// per symbol (conventions: Bits and symbols, FSK; ADR 0054).</summary>
     /// <param name="bits">Bits, 0 or 1, a multiple of log2(order).</param>

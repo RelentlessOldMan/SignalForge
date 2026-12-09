@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "suite": "dpsk",
+  "description": "Differential BPSK and QPSK modulation and detection (conventions: Differential PSK; ADR 0770).",
+  "cases": [
+    {"id": "dbpsk_modulate.reference_only", "op": "dbpsk_modulate", "args": {"bits": []}, "expected": {"re": [1.0], "im": [0.0]}, "source": "no bits: the reference 1 alone"},
+    {"id": "dbpsk_modulate.stream", "op": "dbpsk_modulate", "args": {"bits": [1, 0, 1, 1, 0]}, "expected": {"re": [1.0, -1.0, -1.0, 1.0, -1.0, -1.0], "im": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, "source": "a 1 flips the sign, a 0 keeps it: 1, -1, -1, 1, -1, -1 by hand"},
+    {"id": "dbpsk_modulate.bit_2", "op": "dbpsk_modulate", "args": {"bits": [0, 2]}, "error": "invalid_argument", "source": "bits must be 0 or 1"},
+    {"id": "dqpsk_modulate.reference_only", "op": "dqpsk_modulate", "args": {"bits": []}, "expected": {"re": [1.0], "im": [0.0]}, "source": "no bits: the reference 1 alone"},
+    {"id": "dqpsk_modulate.each_step", "op": "dqpsk_modulate", "args": {"bits": [0, 0, 0, 1, 1, 1, 1, 0]}, "expected": {"re": [1.0, 1.0, 0.0, 0.0, -1.0], "im": [0.0, 0.0, 1.0, -1.0, 0.0]}, "source": "steps 0, 1, 2, 3 quarter turns: 1, 1, j, -j, -1 by hand"},
+    {"id": "dqpsk_modulate.wraps", "op": "dqpsk_modulate", "args": {"bits": [1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1]}, "expected": {"re": [1.0, -1.0, 1.0, 0.0, 1.0, 0.0, -1.0], "im": [0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0]}, "source": "half turns twice, then 1, 3, 1, 1 quarter turns, counted modulo 4"},
+    {"id": "dqpsk_modulate.odd", "op": "dqpsk_modulate", "args": {"bits": [0, 1, 1]}, "error": "invalid_argument", "source": "DQPSK needs an even number of bits"},
+    {"id": "dqpsk_modulate.bit_2", "op": "dqpsk_modulate", "args": {"bits": [0, 2]}, "error": "invalid_argument", "source": "bits must be 0 or 1"},
+    {"id": "dbpsk_demodulate.round_trip", "op": "dbpsk_demodulate", "args": {"symbols": {"re": [1.0, -1.0, -1.0, 1.0, -1.0, -1.0], "im": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}}, "expected": [1, 0, 1, 1, 0], "source": "the modulator's own symbols for 1, 0, 1, 1, 0"},
+    {"id": "dbpsk_demodulate.phase_free", "op": "dbpsk_demodulate", "args": {"symbols": {"re": [0.6, -0.8, -0.9, 0.1, 3.0], "im": [0.8, 0.6, -0.2, -2.0, 0.5]}}, "expected": [0, 0, 0, 1], "source": "the sign of Re(y[n] conj(y[n-1])) in exact fractions; no carrier phase needed"},
+    {"id": "dbpsk_demodulate.extremes", "op": "dbpsk_demodulate", "args": {"symbols": {"re": [1e+300, -3e+299, 5e-324, -1.5e-323, 1e-310], "im": [-1e+300, 2e+300, 0.0, 5e-324, 4e-310]}}, "expected": [1, 1, 1, 0], "source": "products of 1e300 and of subnormals, past or under the doubles unscaled, in exact fractions"},
+    {"id": "dbpsk_demodulate.zeros", "op": "dbpsk_demodulate", "args": {"symbols": {"re": [1.0, 0.0, -1.0, -0.0], "im": [0.0, 0.0, 0.0, -0.0]}}, "expected": [0, 0, 0], "source": "a zero sample makes both products 0: bit 0 whatever the zeros' signs"},
+    {"id": "dbpsk_demodulate.reference_only", "op": "dbpsk_demodulate", "args": {"symbols": [2.5]}, "expected": [], "source": "one symbol, no bits"},
+    {"id": "dbpsk_demodulate.empty", "op": "dbpsk_demodulate", "args": {"symbols": []}, "error": "invalid_argument", "source": "symbols must not be empty"},
+    {"id": "dbpsk_demodulate.nan", "op": "dbpsk_demodulate", "args": {"symbols": [1.0, "nan"]}, "error": "invalid_argument", "source": "symbols must be finite"},
+    {"id": "dbpsk_demodulate.inf", "op": "dbpsk_demodulate", "args": {"symbols": {"re": [1.0, 1.0], "im": [0.0, "inf"]}}, "error": "invalid_argument", "source": "symbols must be finite"},
+    {"id": "dqpsk_demodulate.round_trip", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, -1.0, 1.0, 0.0, 1.0, 0.0, -1.0], "im": [0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0]}}, "expected": [1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1], "source": "the modulator's own symbols"},
+    {"id": "dqpsk_demodulate.rotated", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [0.6, -0.6, 0.6, -0.8, 0.6, -0.8, -0.6], "im": [0.8, -0.8, 0.8, 0.6, 0.8, 0.6, -0.8]}}, "expected": [1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1], "source": "the round trip turned by a constant phase of about 53 degrees: the same steps, decided in exact fractions"},
+    {"id": "dqpsk_demodulate.ties", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, 1.0, 0.0, -1.0, -1.0, 1.0], "im": [0.0, 1.0, 2.0, 1.0, -1.0, -1.0]}}, "expected": [0, 0, 0, 0, 0, 0, 0, 1, 0, 1], "source": "steps of exactly +-45 and 90 degrees: a tie |re| = |im| decides the lower step"},
+    {"id": "dqpsk_demodulate.near_axes", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, 0.4, -1.0, 0.2, 1.0, 1.0], "im": [0.0, 1.0, 0.3, -1.0, 0.1, 0.1]}}, "expected": [0, 1, 0, 1, 0, 1, 0, 1, 0, 0], "source": "steps a little off the quarter turns, decided in exact fractions"},
+    {"id": "dqpsk_demodulate.extremes", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1e+300, -1e+300, 5e-324, -1e-310, 1.0], "im": [1e+300, 3e+299, 1e-323, -0.0, -1e-300]}}, "expected": [0, 1, 1, 0, 0, 1, 1, 1], "source": "products of 1e300 and of subnormals in exact fractions"},
+    {"id": "dqpsk_demodulate.zeros", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, -0.0, 0.0], "im": [1.0, 0.0, -1.0]}}, "expected": [0, 0, 0, 0], "source": "a zero sample makes both products 0: a tie, step 0, bits 00"},
+    {"id": "dqpsk_demodulate.reference_only", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [0.0], "im": [-1.0]}}, "expected": [], "source": "one symbol, no bits"},
+    {"id": "dqpsk_demodulate.empty", "op": "dqpsk_demodulate", "args": {"symbols": []}, "error": "invalid_argument", "source": "symbols must not be empty"},
+    {"id": "dqpsk_demodulate.nan", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}}, "error": "invalid_argument", "source": "symbols must be finite"}
+  ]
+}

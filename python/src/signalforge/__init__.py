@@ -656,6 +656,10 @@ from .modulation import (
     bpsk_demap_hard,
     bpsk_demap_llr,
     bpsk_map,
+    dbpsk_demodulate,
+    dbpsk_modulate,
+    dqpsk_demodulate,
+    dqpsk_modulate,
     fm_demodulate,
     fm_deviation,
     fm_modulate,
@@ -880,7 +884,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.24"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.25"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1152,6 +1156,8 @@ __all__ = [
     "db_to_lin",
     "dbm_to_vrms",
     "dbm_to_w",
+    "dbpsk_demodulate",
+    "dbpsk_modulate",
     "dc_blocker",
     "dc_offset",
     "dct",
@@ -1176,6 +1182,8 @@ __all__ = [
     "doolittle_coefficient",
     "dpss_tapers",
     "dpw_sawtooth",
+    "dqpsk_demodulate",
+    "dqpsk_modulate",
     "duck",
     "dwt",
     "dwt2",

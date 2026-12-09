@@ -248,6 +248,59 @@ def _fsk_args(
     return _FSK_ORDERS[int(order)], sps, h
 
 
+_QUARTER_TURNS = np.array([1, 1j, -1, complex(0, -1)], np.complex128)  # every zero part +0
+_DQPSK_STEP = np.array([0, 1, 3, 2])  # the pair's value 2*b0 + b1 to its Gray step in quarter turns
+_DQPSK_PAIR = np.array([[0, 0], [0, 1], [1, 1], [1, 0]], np.uint8)  # the step back to its pair
+
+
+def dbpsk_modulate(bits: ArrayLike) -> NDArray[np.complex128]:
+    """Differential BPSK: a reference 1, then each symbol the last times ``1 - 2*b``
+    (conventions: Differential PSK; ADR 0770)."""
+    b = _bits(bits).astype(np.int64)
+    p = np.concatenate(([0], np.cumsum(2 * b) % 4))
+    out: NDArray[np.complex128] = _QUARTER_TURNS[p]
+    return out
+
+
+def dqpsk_modulate(bits: ArrayLike) -> NDArray[np.complex128]:
+    """Differential QPSK: a reference 1, then each symbol the last turned by the bit pair's Gray
+    step of 0 to 3 quarter turns (conventions: Differential PSK; ADR 0770)."""
+    g = _groups(bits, 2, "DQPSK")
+    k = _DQPSK_STEP[2 * g[:, 0] + g[:, 1]]
+    p = np.concatenate(([0], np.cumsum(k) % 4))
+    out: NDArray[np.complex128] = _QUARTER_TURNS[p]
+    return out
+
+
+def _differential(symbols: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    y = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
+    if y.ndim != 1:
+        raise ValueError("symbols must be one-dimensional")
+    if y.size == 0:
+        raise ValueError("symbols must not be empty")
+    if not np.isfinite(y).all():
+        raise ValueError("symbols must be finite")
+    i, q = _unit_scaled(y)
+    return i[1:] * i[:-1] + q[1:] * q[:-1], q[1:] * i[:-1] - i[1:] * q[:-1]
+
+
+def dbpsk_demodulate(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Differential BPSK detection: bit 1 where ``Re(y[n] conj(y[n-1])) < 0`` (conventions:
+    Differential PSK; ADR 0770)."""
+    re, _ = _differential(symbols)
+    out: NDArray[np.uint8] = (re < 0).astype(np.uint8)
+    return out
+
+
+def dqpsk_demodulate(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Differential QPSK detection: ``y[n] conj(y[n-1])`` to the nearest quarter turn, a tie to
+    the lower step, then to its Gray pair (conventions: Differential PSK; ADR 0770)."""
+    re, im = _differential(symbols)
+    k = np.where(np.abs(re) >= np.abs(im), np.where(re >= 0, 0, 2), np.where(im > 0, 1, 3))
+    out: NDArray[np.uint8] = _DQPSK_PAIR[k].reshape(-1)
+    return out
+
+
 def fsk_modulate(
     bits: ArrayLike, order: int, samples_per_symbol: int, modulation_index: float
 ) -> NDArray[np.complex128]:
