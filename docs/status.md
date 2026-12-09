@@ -6384,6 +6384,14 @@ Updated with every chunk of work. Dates are absolute.
   run at 6 dB. 33 vectors fail on the old code; mutants 20 of 20.
   Python 17546 passed, 2 skipped; .NET 14006 passed; conformance 10017/10017 in both. Version
   2026.12.9.2.
+- **Offset QPSK, oqpsk_modulate and oqpsk_demodulate (ADR 0781).** QPSK's symbols with
+  rectangular pulses, Q half a symbol after I, `n·sps + sps/2` samples (none for no bits); an
+  integrate-and-dump detector on each rail, 0 deciding bit 0; `qpsk_ber_theory` serves its BER.
+  21 vectors in a new generator. Tested in both: the rails against `qpsk_map`, the half symbols at each end, the unit
+  envelope, round trips, plain QPSK read as OQPSK going wrong, ties and a Monte-Carlo run at 6 dB.
+  21 vectors fail on the old code; mutants 20 of 20.
+  Python 17578 passed, 2 skipped; .NET 14038 passed; conformance 10038/10038 in both. Version
+  2026.12.9.3.
 
 ## Not built
 

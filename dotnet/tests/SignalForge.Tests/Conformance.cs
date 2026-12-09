@@ -695,6 +695,8 @@ public static class Conformance
             "fsk_demod_noncoherent" => Bind((Complexes(a.Get("samples")), a.I("order"), a.I("samples_per_symbol"), a.D("modulation_index")),
                 t => Modulation.FskDemodNoncoherent(t.Item1, t.Item2, t.Item3, t.Item4)),
             "msk_modulate" => Bind((Bits(a.Get("bits")), a.I("samples_per_symbol")), t => Modulation.MskModulate(t.Item1, t.Item2)),
+            "oqpsk_modulate" => Bind((Bits(a.Get("bits")), a.I("samples_per_symbol")), t => Modulation.OqpskModulate(t.Item1, t.Item2)),
+            "oqpsk_demodulate" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol")), t => Modulation.OqpskDemodulate(t.Item1, t.Item2)),
             "msk_demodulate" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol")), t => Modulation.MskDemodulate(t.Item1, t.Item2)),
             "bit_errors" => Bind((Bits(a.Get("reference")), Bits(a.Get("received"))), t => Metrics.BitErrors(t.Item1, t.Item2)),
             "fft" => a.Get("samples") is Complex[] fc

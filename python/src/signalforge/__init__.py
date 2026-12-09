@@ -678,6 +678,8 @@ from .modulation import (
     msk_modulate,
     ofdm_demodulate,
     ofdm_modulate,
+    oqpsk_demodulate,
+    oqpsk_modulate,
     pam4_demap_hard,
     pam4_demap_llr,
     pam4_map,
@@ -906,7 +908,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.2"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.3"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1497,6 +1499,8 @@ __all__ = [
     "odd_even_ratio",
     "ofdm_demodulate",
     "ofdm_modulate",
+    "oqpsk_demodulate",
+    "oqpsk_modulate",
     "os_cfar",
     "os_cfar_2d",
     "overlap_coefficient",

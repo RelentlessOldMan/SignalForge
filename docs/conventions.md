@@ -3260,6 +3260,17 @@ C#: `Measurements.AmAmPm`.
     `d_k·d_{k+1}·(−1)^k > 0`, else 0. One wrong decision makes two bit errors. The sample count
     must be a multiple of `sps`; samples must be finite.
   **(implemented)**
+- **OQPSK** ([ADR 0781](adr/0781-oqpsk.md)): offset QPSK with rectangular pulses; `sps` even and
+  at least 2, `d = sps/2`.
+  - `oqpsk_modulate(bits, samples_per_symbol)`: `s = qpsk_map(bits)`, `n` symbols. None gives no
+    samples; otherwise `n·sps + d` samples, sample `t` with real part `Re s[⌊t/sps⌋]` for
+    `t < n·sps` (else +0) and imaginary part `Im s[⌊(t − d)/sps⌋]` for `t ≥ d` (else +0), the
+    parts set directly.
+  - `oqpsk_demodulate(samples, samples_per_symbol)`: no samples, or `n·sps + d` with `n ≥ 1`;
+    finite. Bit `2i` is 1 when `Σ Re x[i·sps + m] < 0` and bit `2i + 1` when
+    `Σ Im x[d + i·sps + m] < 0`, `m = 0 … sps − 1`; a sum of 0 is bit 0. Its BER in AWGN is
+    `qpsk_ber_theory`.
+  **(implemented)**
 - **OFDM** ([ADR 0060](adr/0060-ofdm.md)): `nfft` `N ≥ 1`, `cp_len` `L` with `0 ≤ L ≤ N`.
   `subcarriers` are distinct integers in `−⌊N/2⌋ … N − 1 − ⌊N/2⌋`, at least one; subcarrier `k`
   is DFT bin `k mod N`, at `k·fs/N`. The default is all `N`, ascending from `−⌊N/2⌋`. With `U`

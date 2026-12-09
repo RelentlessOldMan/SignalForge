@@ -540,6 +540,50 @@ def msk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.ui
     return (a > 0).astype(np.uint8)
 
 
+def _oqpsk_sps(samples_per_symbol: int) -> int:
+    sps = count(samples_per_symbol, "samples_per_symbol")
+    if sps < 2 or sps % 2:
+        raise ValueError("samples_per_symbol must be even and at least 2")
+    return sps
+
+
+def oqpsk_modulate(bits: ArrayLike, samples_per_symbol: int) -> NDArray[np.complex128]:
+    """Offset QPSK with rectangular pulses: the QPSK symbols' I held for ``sps`` samples from
+    ``i*sps``, Q from ``i*sps + sps/2``; ``n*sps + sps/2`` samples, none for no bits
+    (conventions: Bits and symbols, OQPSK; ADR 0781)."""
+    sps = _oqpsk_sps(samples_per_symbol)
+    s = qpsk_map(bits)
+    if s.size == 0:
+        return np.zeros(0, np.complex128)
+    half = sps // 2
+    out = np.zeros(s.size * sps + half, np.complex128)
+    out.real[: s.size * sps] = np.repeat(s.real, sps)
+    out.imag[half:] = np.repeat(s.imag, sps)
+    return out
+
+
+def oqpsk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.uint8]:
+    """Offset QPSK integrate-and-dump: each symbol's I summed over its ``sps`` samples and Q over
+    its offset ones, bit 1 where a sum is negative (conventions: Bits and symbols, OQPSK; ADR
+    0781)."""
+    sps = _oqpsk_sps(samples_per_symbol)
+    x = sample_values(np.asarray(samples), "samples").astype(np.complex128)
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    half = sps // 2
+    if x.size and (x.size <= half or (x.size - half) % sps):
+        raise ValueError("samples must be a whole number of symbols plus samples_per_symbol/2")
+    if not np.isfinite(x).all():
+        raise ValueError("samples must be finite")
+    n = (x.size - half) // sps if x.size else 0
+    zi = x.real[: n * sps].reshape(n, sps).sum(axis=1)
+    zq = x.imag[half : half + n * sps].reshape(n, sps).sum(axis=1)
+    out = np.empty(2 * n, np.uint8)
+    out[0::2] = zi < 0
+    out[1::2] = zq < 0
+    return out
+
+
 def _ofdm_args(
     nfft: int, cp_len: int, subcarriers: ArrayLike | None
 ) -> tuple[int, int, NDArray[np.int64]]:

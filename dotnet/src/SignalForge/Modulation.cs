@@ -814,6 +814,69 @@ public static class Modulation
         return bits;
     }
 
+    private static int OqpskSps(int samplesPerSymbol) =>
+        samplesPerSymbol < 2 || samplesPerSymbol % 2 != 0
+            ? throw new ArgumentOutOfRangeException(nameof(samplesPerSymbol), "samplesPerSymbol must be even and at least 2")
+            : samplesPerSymbol;
+
+    /// <summary>Offset QPSK with rectangular pulses: the QPSK symbols' I held for samplesPerSymbol samples
+    /// from i·sps, Q from i·sps + sps/2 (conventions: Bits and symbols, OQPSK; ADR 0781).</summary>
+    /// <param name="bits">Bits, 0 or 1, an even number.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, even and at least 2.</param>
+    /// <returns>n·sps + sps/2 samples for n symbols, none for no bits.</returns>
+    public static Complex[] OqpskModulate(ReadOnlySpan<byte> bits, int samplesPerSymbol)
+    {
+        int sps = OqpskSps(samplesPerSymbol);
+        Complex[] s = QpskMap(bits);
+        if (s.Length == 0)
+            return [];
+        int half = sps / 2;
+        var re = new double[s.Length * sps + half];
+        var im = new double[re.Length];
+        for (int i = 0; i < s.Length; i++)
+            for (int n = 0; n < sps; n++)
+            {
+                re[i * sps + n] = s[i].Real;
+                im[half + i * sps + n] = s[i].Imaginary;
+            }
+        var samples = new Complex[re.Length];
+        for (int n = 0; n < re.Length; n++)
+            samples[n] = new Complex(re[n], im[n]);
+        return samples;
+    }
+
+    /// <summary>Offset QPSK integrate-and-dump: each symbol's I summed over its samplesPerSymbol samples and
+    /// Q over its offset ones, bit 1 where a sum is negative (conventions: Bits and symbols, OQPSK; ADR
+    /// 0781).</summary>
+    /// <param name="samples">Samples, finite, n·sps + sps/2 of them for n ≥ 1, or none.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, even and at least 2.</param>
+    /// <returns>Two bits per symbol.</returns>
+    /// <exception cref="ArgumentException">samplesPerSymbol is odd or below 2, or the samples are not
+    /// finite or not a whole number of symbols plus half a symbol.</exception>
+    public static byte[] OqpskDemodulate(ReadOnlySpan<Complex> samples, int samplesPerSymbol)
+    {
+        int sps = OqpskSps(samplesPerSymbol), half = sps / 2;
+        if (samples.Length != 0 && (samples.Length <= half || (samples.Length - half) % sps != 0))
+            throw new ArgumentException("samples must be a whole number of symbols plus samplesPerSymbol/2", nameof(samples));
+        foreach (Complex x in samples)
+            if (!double.IsFinite(x.Real) || !double.IsFinite(x.Imaginary))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+        int count = samples.Length == 0 ? 0 : (samples.Length - half) / sps;
+        var bits = new byte[2 * count];
+        for (int i = 0; i < count; i++)
+        {
+            double zi = 0, zq = 0;
+            for (int n = 0; n < sps; n++)
+            {
+                zi += samples[i * sps + n].Real;
+                zq += samples[half + i * sps + n].Imaginary;
+            }
+            bits[2 * i] = zi < 0 ? (byte)1 : (byte)0;
+            bits[2 * i + 1] = zq < 0 ? (byte)1 : (byte)0;
+        }
+        return bits;
+    }
+
     /// <summary>OFDM blocks: symbols on the listed subcarriers, unitary inverse DFT of <paramref name="nfft"/>,
     /// cyclic prefix of <paramref name="cpLen"/> (conventions: Bits and symbols, OFDM; ADR 0060).</summary>
     /// <param name="symbols">Finite symbols, a whole number of blocks of the used subcarriers.</param>
