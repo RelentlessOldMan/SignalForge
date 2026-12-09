@@ -6366,6 +6366,15 @@ Updated with every chunk of work. Dates are absolute.
   code; mutants 12 of 12.
   Python 17470 passed, 2 skipped; .NET 13937 passed; conformance 9966/9966 in both. Version
   2026.12.9.0.
+- **8-PAM, pam8_map, pam8_demap_hard and pam8_demap_llr (ADR 0779).** Three bits to
+  `(1 − 2a)·(4 + (1 − 2b)·(3 − 2c))/√21`, one axis of 64-QAM at energy 1; hard decision on `|Re y|`
+  against `k/√21`, 0 on a threshold; the shared max-log demapper on the eight points;
+  `qam64_ber_theory` serves its BER. 18 vectors in a new generator, the LLRs in 60-digit decimal
+  against the exact levels. Tested in both: the soft-demapping properties, Gray neighbours, ties,
+  equality with 64-QAM's I bits, and a Monte-Carlo run at 12 dB. 18 vectors fail on the old code;
+  mutants 21 of 21.
+  Python 17499 passed, 2 skipped; .NET 13959 passed; conformance 9984/9984 in both. Version
+  2026.12.9.1.
 
 ## Not built
 

@@ -678,6 +678,9 @@ from .modulation import (
     pam4_demap_hard,
     pam4_demap_llr,
     pam4_map,
+    pam8_demap_hard,
+    pam8_demap_llr,
+    pam8_map,
     pi4_dqpsk_demodulate,
     pi4_dqpsk_modulate,
     pm_demodulate,
@@ -900,7 +903,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.0"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.1"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1495,6 +1498,9 @@ __all__ = [
     "pam4_demap_hard",
     "pam4_demap_llr",
     "pam4_map",
+    "pam8_demap_hard",
+    "pam8_demap_llr",
+    "pam8_map",
     "pan",
     "patil_taillie_diversity",
     "pattern_difference",

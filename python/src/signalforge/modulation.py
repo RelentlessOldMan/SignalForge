@@ -16,6 +16,10 @@ _INV_SQRT10 = 1.0 / math.sqrt(10.0)
 _QAM16_THRESHOLD = 2.0 / math.sqrt(10.0)
 _INV_SQRT5 = 1.0 / math.sqrt(5.0)
 _PAM4_THRESHOLD = 2.0 / math.sqrt(5.0)
+_INV_SQRT21 = 1.0 / math.sqrt(21.0)
+_PAM8_T2 = 2.0 / math.sqrt(21.0)
+_PAM8_T4 = 4.0 / math.sqrt(21.0)
+_PAM8_T6 = 6.0 / math.sqrt(21.0)
 _INV_SQRT42 = 1.0 / math.sqrt(42.0)
 _INV_SQRT170 = 1.0 / math.sqrt(170.0)
 _QAM256_T = [k / math.sqrt(170.0) for k in range(15)]  # index k holds k/sqrt(170)
@@ -73,6 +77,33 @@ def pam4_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     out = np.empty(2 * s.size, dtype=np.uint8)
     out[0::2] = s.real < 0
     out[1::2] = np.abs(s.real) < _PAM4_THRESHOLD
+    return out
+
+
+def pam8_map(bits: ArrayLike) -> NDArray[np.complex128]:
+    """Gray-coded 8-PAM: ``(a, b, c)`` to ``(1 - 2*a)*(4 + (1 - 2*b)*(3 - 2*c))/sqrt(21)``,
+    imaginary part +0 (conventions: Bits and symbols; ADR 0779)."""
+    g = _groups(bits, 3, "8-PAM").astype(np.float64)
+    level = (1 - 2 * g[:, 0]) * (4 + (1 - 2 * g[:, 1]) * (3 - 2 * g[:, 2]))
+    symbols = ((level * _INV_SQRT21) + 0j).astype(np.complex128)
+    return symbols
+
+
+def pam8_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Hard-decision 8-PAM on ``v = Re y`` with ``a = |v|``: bits ``v < 0``, ``a < 4/sqrt(21)``
+    and ``2/sqrt(21) < a < 6/sqrt(21)``; Q is ignored and a NaN refused (conventions: Bits and
+    symbols; ADR 0779)."""
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
+    if s.ndim != 1:
+        raise ValueError("symbols must be one-dimensional")
+    if np.isnan(s).any():
+        raise ValueError("symbols must not be NaN")
+    v = s.real
+    a = np.abs(v)
+    out = np.empty(3 * s.size, dtype=np.uint8)
+    out[0::3] = v < 0
+    out[1::3] = a < _PAM8_T4
+    out[2::3] = (a > _PAM8_T2) & (a < _PAM8_T6)
     return out
 
 
@@ -259,6 +290,7 @@ def _demap_llr(
 
 _BPSK_POINTS = bpsk_map(_label_bits(1))
 _PAM4_POINTS = pam4_map(_label_bits(2))
+_PAM8_POINTS = pam8_map(_label_bits(3))
 _QPSK_POINTS = qpsk_map(_label_bits(2))
 _PSK8_POINTS = psk8_map(_label_bits(3))
 _QAM16_POINTS = qam16_map(_label_bits(4))
@@ -276,6 +308,12 @@ def pam4_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.floa
     """Max-log LLRs of 4-PAM, positive for bit 0 (conventions: Bits and symbols, Soft demapping;
     ADR 0775)."""
     return _demap_llr(symbols, noise_variance, _PAM4_POINTS, 2)
+
+
+def pam8_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:
+    """Max-log LLRs of 8-PAM, positive for bit 0 (conventions: Bits and symbols, Soft demapping;
+    ADR 0779)."""
+    return _demap_llr(symbols, noise_variance, _PAM8_POINTS, 3)
 
 
 def qpsk_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:

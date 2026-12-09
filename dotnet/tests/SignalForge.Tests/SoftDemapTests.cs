@@ -8,13 +8,14 @@ namespace SignalForge.Tests;
 /// demapping).</summary>
 public class SoftDemapTests
 {
-    // scheme 1 to 4: BPSK, QPSK, 8-PSK, 16-QAM, k = scheme bits a symbol; 5: 4-PAM, 2 bits
-    private static int Width(int scheme) => scheme == 5 ? 2 : scheme;
+    // scheme 1 to 4: BPSK, QPSK, 8-PSK, 16-QAM, k = scheme bits a symbol; 5: 4-PAM, 2 bits; 6: 8-PAM, 3 bits
+    private static int Width(int scheme) => scheme switch { 5 => 2, 6 => 3, _ => scheme };
 
     private static Complex[] Map(int k, byte[] b) => k switch
     {
         1 => Modulation.BpskMap(b),
         5 => Modulation.Pam4Map(b),
+        6 => Modulation.Pam8Map(b),
         2 => Modulation.QpskMap(b),
         3 => Modulation.Psk8Map(b),
         _ => Modulation.Qam16Map(b),
@@ -24,6 +25,7 @@ public class SoftDemapTests
     {
         1 => Modulation.BpskDemapHard(y),
         5 => Modulation.Pam4DemapHard(y),
+        6 => Modulation.Pam8DemapHard(y),
         2 => Modulation.QpskDemapHard(y),
         3 => Modulation.Psk8DemapHard(y),
         _ => Modulation.Qam16DemapHard(y),
@@ -33,6 +35,7 @@ public class SoftDemapTests
     {
         1 => Modulation.BpskDemapLlr(y, n0),
         5 => Modulation.Pam4DemapLlr(y, n0),
+        6 => Modulation.Pam8DemapLlr(y, n0),
         2 => Modulation.QpskDemapLlr(y, n0),
         3 => Modulation.Psk8DemapLlr(y, n0),
         _ => Modulation.Qam16DemapLlr(y, n0),
@@ -47,6 +50,7 @@ public class SoftDemapTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
+    [InlineData(6)]
     public void SignIsTheHardDecision(int scheme)
     {
         int k = Width(scheme);
@@ -72,6 +76,7 @@ public class SoftDemapTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
+    [InlineData(6)]
     public void WithinTheBoundOfTheExactLlr(int scheme)
     {
         const double n0 = 0.3;
@@ -98,7 +103,7 @@ public class SoftDemapTests
         if (scheme <= 2)
             Assert.True(worst < 1e-9, $"{worst}"); // max-log is exact for BPSK and QPSK
         else
-            Assert.True(worst > 1e-3, $"{worst}"); // and not for the others, 4-PAM among them
+            Assert.True(worst > 1e-3, $"{worst}"); // and not for the others, 4-PAM and 8-PAM among them
     }
 
     [Fact]
@@ -164,6 +169,71 @@ public class SoftDemapTests
         Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam4DemapHard([new(double.NaN, 0)]));
         Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam4DemapLlr([Complex.ImaginaryOne], 0.0));
         Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam4DemapLlr([new(double.NaN, 0)], 1.0));
+    }
+
+    [Fact]
+    public void Pam8LevelsDecisionsAndQam64Axis()
+    {
+        byte[] bits = Waveforms.Prbs(9, 3 * 511);
+        Complex[] s = Modulation.Pam8Map(bits);
+        Assert.Equal(511, s.Length);
+        double energy = 0;
+        var seen = new SortedSet<int>();
+        for (int n = 0; n < s.Length; n++)
+        {
+            int level = (1 - 2 * bits[3 * n]) * (4 + (1 - 2 * bits[3 * n + 1]) * (3 - 2 * bits[3 * n + 2]));
+            seen.Add(level);
+            Assert.True(Math.Abs(s[n].Real - level / Math.Sqrt(21)) <= 2.3e-16 * Math.Abs(level / Math.Sqrt(21)), $"{n}");
+            Assert.True(s[n].Imaginary == 0 && !double.IsNegative(s[n].Imaginary));
+            energy += s[n].Real * s[n].Real;
+        }
+        Assert.Equal(new[] { -7, -5, -3, -1, 1, 3, 5, 7 }, seen);
+        Assert.Equal(1, energy / s.Length, 0.05);
+        Assert.Equal(bits, Modulation.Pam8DemapHard([.. s.Select((v, n) => new Complex(v.Real, 0.4 * s[^(n + 1)].Real))]));
+        // Gray: neighbouring levels differ in one bit
+        Complex[] points = Modulation.Pam8Map([0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1]);
+        int[] order = [.. Enumerable.Range(0, 8).OrderBy(p => points[p].Real)];
+        for (int i = 1; i < 8; i++)
+            Assert.Equal(1, BitOperations.PopCount((uint)(order[i] ^ order[i - 1])));
+        double t2 = 2 / Math.Sqrt(21), t4 = 4 / Math.Sqrt(21), t6 = 6 / Math.Sqrt(21);
+        Assert.Equal(new byte[] { 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1 },
+            Modulation.Pam8DemapHard([new(-0.0, 0), Complex.Zero, new(-double.Epsilon, 0), new(t2, 0), new(t4, 0), new(-t6, 0), new(Math.BitDecrement(t6), 0)]));
+        Assert.Empty(Modulation.Pam8DemapHard([]));
+        // one axis of 64-QAM: at sqrt 2 times the amplitude and twice the noise, its I bits
+        var rng = new Random(7);
+        Complex[] x = [.. Enumerable.Range(0, 300).Select(_ => new Complex(rng.NextDouble() * 6 - 3, rng.NextDouble() * 6 - 3))];
+        foreach (int k in new[] { 2, 4, 6 })
+            Assert.DoesNotContain(x, v => Math.Abs(Math.Abs(v.Real) - k / Math.Sqrt(42)) < 1e-9);
+        Complex[] y = [.. x.Select(v => new Complex(Math.Sqrt(2) * v.Real, 5))];
+        byte[] qamHard = Modulation.Qam64DemapHard(x), pamHard = Modulation.Pam8DemapHard(y);
+        double[] qamLlr = Modulation.Qam64DemapLlr(x, 0.3), pamLlr = Modulation.Pam8DemapLlr(y, 0.6);
+        for (int n = 0; n < x.Length; n++)
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.Equal(qamHard[6 * n + i], pamHard[3 * n + i]);
+                Assert.Equal(qamLlr[6 * n + i], pamLlr[3 * n + i], 1e-12);
+            }
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam8Map([0, 1]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam8Map([2, 0, 0]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam8Map([0, 0, 2]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam8DemapHard([new(1, double.NaN)]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam8DemapHard([new(double.NaN, 0)]));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam8DemapLlr([Complex.ImaginaryOne], 0.0));
+        Assert.ThrowsAny<ArgumentException>(() => Modulation.Pam8DemapLlr([new(double.PositiveInfinity, 0)], 1.0));
+    }
+
+    [Fact]
+    public void Pam8MonteCarloIsQam64Ber()
+    {
+        const double ebN0Db = 12;
+        byte[] bits = Waveforms.Prbs(23, 3 * 150_000);
+        Complex[] rx = Channel.Awgn(Modulation.Pam8Map(bits), ebN0Db + 10 * Math.Log10(3), 1, 14, 1.0);
+        byte[] got = Modulation.Pam8DemapHard(rx);
+        int wrong = 0;
+        for (int i = 0; i < bits.Length; i++)
+            wrong += got[i] != bits[i] ? 1 : 0;
+        // about 4300 errors: 3 sigma is under 5 %
+        Assert.Equal(1, wrong / (double)bits.Length / Metrics.Qam64BerTheory(ebN0Db), 0.08);
     }
 
     [Fact]

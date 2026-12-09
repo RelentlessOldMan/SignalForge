@@ -3,6 +3,7 @@ log-sum LLR, and scaling with the noise variance (conventions: Bits and symbols,
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Callable
 
@@ -16,6 +17,7 @@ SoftDemap = Callable[[np.ndarray, float], np.ndarray]
 CASES = [
     (1, sf.bpsk_map, sf.bpsk_demap_hard, sf.bpsk_demap_llr),
     (2, sf.pam4_map, sf.pam4_demap_hard, sf.pam4_demap_llr),
+    (3, sf.pam8_map, sf.pam8_demap_hard, sf.pam8_demap_llr),
     (2, sf.qpsk_map, sf.qpsk_demap_hard, sf.qpsk_demap_llr),
     (3, sf.psk8_map, sf.psk8_demap_hard, sf.psk8_demap_llr),
     (4, sf.qam16_map, sf.qam16_demap_hard, sf.qam16_demap_llr),
@@ -57,7 +59,7 @@ def test_within_the_bound_of_the_exact_llr(
     if mapper in (sf.bpsk_map, sf.qpsk_map):
         assert diff.max() < 1e-9  # max-log is exact for BPSK and QPSK
     else:
-        assert diff.max() > 1e-3  # and not for the others, 4-PAM among them
+        assert diff.max() > 1e-3  # and not for the others, 4-PAM and 8-PAM among them
 
 
 def test_qpsk_closed_form_and_scaling() -> None:
@@ -119,9 +121,58 @@ def test_pam4_monte_carlo_is_qam16_ber() -> None:
     assert wrong.mean() == pytest.approx(sf.qam16_ber_theory(eb_n0_db), rel=0.08, abs=0)
 
 
+def test_pam8_levels_decisions_and_qam64_axis() -> None:
+    bits = sf.prbs(9, 3 * 511)
+    s = sf.pam8_map(bits)
+    assert s.dtype == np.complex128 and s.size == 511
+    b = bits.astype(np.int64)
+    level = (1 - 2 * b[0::3]) * (4 + (1 - 2 * b[1::3]) * (3 - 2 * b[2::3]))
+    np.testing.assert_allclose(s.real, level / math.sqrt(21), rtol=2.3e-16, atol=0)
+    assert sorted(set(level.tolist())) == [-7, -5, -3, -1, 1, 3, 5, 7]
+    assert not np.signbit(s.imag).any() and not s.imag.any()
+    assert np.mean(np.abs(s) ** 2) == pytest.approx(1.0, rel=0.05, abs=0)
+    np.testing.assert_array_equal(sf.pam8_demap_hard(s + 0.4 * s[::-1].real * 1j), bits)
+    # Gray: neighbouring levels differ in one bit
+    points = sf.pam8_map(((np.arange(8)[:, None] >> np.arange(2, -1, -1)) & 1).reshape(-1))
+    order = np.argsort(points.real)
+    assert all(bin(int(p) ^ int(q)).count("1") == 1 for p, q in itertools.pairwise(order))
+    t2, t4, t6 = (k / math.sqrt(21) for k in (2, 4, 6))
+    np.testing.assert_array_equal(
+        sf.pam8_demap_hard([-0.0, 0.0, -5e-324, t2, t4, -t6, math.nextafter(t6, 0)]),
+        [0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1],
+    )
+    assert sf.pam8_demap_hard(np.zeros(0)).dtype == np.uint8
+    # one axis of 64-QAM: at sqrt 2 times the amplitude and twice the noise, its I bits
+    rng = np.random.default_rng(7)
+    x = rng.standard_normal(300) + 1j * rng.standard_normal(300)
+    qam_hard = sf.qam64_demap_hard(x).reshape(-1, 6)[:, :3].reshape(-1)
+    for k in (2, 4, 6):
+        assert not (np.abs(np.abs(x.real) - k / math.sqrt(42)) < 1e-9).any()
+    np.testing.assert_array_equal(sf.pam8_demap_hard(math.sqrt(2) * x.real), qam_hard)
+    qam_llr = sf.qam64_demap_llr(x, 0.3).reshape(-1, 6)[:, :3].reshape(-1)
+    pam_llr = sf.pam8_demap_llr(math.sqrt(2) * x.real + 5j, 0.6)
+    np.testing.assert_allclose(pam_llr, qam_llr, rtol=1e-12, atol=1e-12)
+
+
+def test_pam8_monte_carlo_is_qam64_ber() -> None:
+    eb_n0_db = 12.0
+    bits = sf.prbs(23, 3 * 150_000)
+    rx = sf.awgn(sf.pam8_map(bits), eb_n0_db + 10 * math.log10(3), seed=14, signal_power=1.0)
+    wrong = sf.pam8_demap_hard(rx) != bits
+    # about 4300 errors: 3 sigma is under 5 %
+    assert wrong.mean() == pytest.approx(sf.qam64_ber_theory(eb_n0_db), rel=0.08, abs=0)
+
+
 @pytest.mark.parametrize(
     "call",
     [
+        lambda: sf.pam8_map([0, 1]),
+        lambda: sf.pam8_map([2, 0, 0]),
+        lambda: sf.pam8_map([[0, 1, 0]]),
+        lambda: sf.pam8_demap_hard([complex(1, math.nan)]),
+        lambda: sf.pam8_demap_hard([[1.0]]),
+        lambda: sf.pam8_demap_llr([1j], 0.0),
+        lambda: sf.pam8_demap_llr([complex(math.inf, 0)], 1.0),
         lambda: sf.pam4_map([0, 1, 1]),
         lambda: sf.pam4_map([2, 0]),
         lambda: sf.pam4_map([[0, 1]]),

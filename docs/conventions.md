@@ -3134,6 +3134,16 @@ C#: `Measurements.AmAmPm`.
   is the max-log LLR below over the four points. With complex noise of `N0` (so `N0/2` on I) its
   bit error rate is 16-QAM's at the same Eb/N0, `(3·erfc(r) + 2·erfc(3r) − erfc(5r))/8` with
   `r = √(2Eb/(5N0))`, so `qam16_ber_theory` serves both. **(implemented)**
+- **8-PAM (Gray)** ([ADR 0779](adr/0779-pam8.md)): three bits `(a, b, c)` map to the real level
+  `(1 − 2·a)·(4 + (1 − 2·b)·(3 − 2·c))/√21`, one axis of 64-QAM at energy 1: `000 → 7`, `001 → 5`,
+  `011 → 3`, `010 → 1`, `110 → −1`, `111 → −3`, `101 → −5`, `100 → −7` over `√21`, as a complex
+  sample with imaginary part +0. Hard decision (`pam8_demap_hard`) on `v = Re y` with `a = |v|` and
+  `Tₖ = k/√21` in double precision: bits `v < 0`, `a < T₄` and `T₂ < a < T₆`, each 1 only strictly
+  inside its regions, so 0 of either sign decides `010`, `T₂` decides `010`, `T₄` decides `001` and
+  `T₆` decides `000`; Q is ignored, but a NaN in either part is `invalid_argument`. Soft demapping
+  (`pam8_demap_llr`) is the max-log LLR below over the eight points. With complex noise of `N0` its
+  bit error rate is 64-QAM's at the same Eb/N0, so `qam64_ber_theory` serves both.
+  **(implemented)**
 - **QPSK (Gray):** a bit pair `(b0, b1)` maps to `((1 − 2·b0) + j·(1 − 2·b1)) / √2`. So
   `00 → (+1+j)/√2`, `01 → (+1−j)/√2`, `10 → (−1+j)/√2`, `11 → (−1−j)/√2`. Average symbol energy is 1.
   Hard decision takes the sign of I for `b0` and the sign of Q for `b1`; a value of exactly 0 decides
@@ -3174,7 +3184,7 @@ C#: `Measurements.AmAmPm`.
   `0100`, `T₂` decides `0100`, `T₈` decides `0010`, `T₁₄` decides `0000`. A NaN in either part is
   `invalid_argument`. Soft demapping (`qam256_demap_llr`) is the max-log LLR below.
   **(implemented)**
-- **Soft demapping** (`bpsk_demap_llr`, `pam4_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, `qam256_demap_llr`, each
+- **Soft demapping** (`bpsk_demap_llr`, `pam4_demap_llr`, `pam8_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, `qam256_demap_llr`, each
   `(symbols, noise_variance)`, [ADR 0039](adr/0039-soft-demapping.md)): max-log LLRs, one per
   bit in the hard demapper's order. For bit `i` of a received `y`,
   `LLR = (min_{s: bᵢ=1} |y − s|² − min_{s: bᵢ=0} |y − s|²) / noise_variance` over the
