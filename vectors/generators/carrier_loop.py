@@ -1,7 +1,7 @@
 """Writes vectors/cases/carrier_loop.json from the definition, using only the Python standard library.
 
-It does not import NumPy or SignalForge. It runs the decision-directed QPSK, 8-PSK, 16-QAM and 64-QAM
-carrier loops in the conventions (Synchronization, Tracking loops) step by step. The by-hand cases are checked here
+It does not import NumPy or SignalForge. It runs the decision-directed QPSK, 8-PSK, 16-QAM, 64-QAM and
+256-QAM carrier loops in the conventions (Synchronization, Tracking loops) step by step. The by-hand cases are checked here
 against the closed forms they rely on.
 
 Run from the repo root: python vectors/generators/carrier_loop.py [--check]
@@ -50,6 +50,23 @@ def qam64(re, im):
         b1, b2 = a < T4, T2 < a < T6
         m = {(False, False): 7.0, (False, True): 5.0, (True, True): 3.0, (True, False): 1.0}[(b1, b2)]
         return (-m if v < 0 else m) * INV42
+    return (level(re), level(im))
+
+
+INV170 = 1.0 / math.sqrt(170.0)
+T256 = [k / math.sqrt(170.0) for k in range(15)]
+
+
+def qam256(re, im):
+    """The point qam256_demap_hard decides, from its bit rules (bit 1 strictly inside), mapped
+    back by qam256_map's PAM-16 rule (1 - 2b)(8 + (1 - 2c)(4 + (1 - 2d)(3 - 2e)))."""
+    def level(v):
+        a, t = abs(v), T256
+        b = 1 if v < 0 else 0
+        c = 1 if a < t[8] else 0
+        d = 1 if t[4] < a < t[12] else 0
+        e = 1 if t[2] < a < t[6] or t[10] < a < t[14] else 0
+        return (1 - 2 * b) * (8 + (1 - 2 * c) * (4 + (1 - 2 * d) * (3 - 2 * e))) * INV170
     return (level(re), level(im))
 
 
@@ -186,7 +203,30 @@ add_m(op, qam64, "ties_by_hand", [0, T4, 1j * T6], 0.0, 0.0,
       tol={"abs": 1e-15, "rel": 0})
 _, _, e = loop([0, T4, 1j * T6], 0, 0, 0.0, qam64)
 assert e[0] == 0 and abs(e[1] + 4 / 42) < 1e-15 and abs(e[2] - 6 / 42) < 1e-15, e
-for op in ("psk8_carrier_tracking", "qam16_carrier_tracking", "qam64_carrier_tracking"):
+Q256 = [complex(a, b) * INV170 for a, b in
+        [((3 * k) % 16 * 2 - 15, (5 * k + k // 16) % 16 * 2 - 15) for k in range(128)]]
+op = "qam256_carrier_tracking"
+s, p, e = add_m(op, qam256, "one_symbol_by_hand", [complex(15, 15) * INV170 * cmath.rect(1, 0.03)],
+                0.5, 0.1, source="by hand: (15+15j)/sqrt170 turned 0.03 decides itself, so "
+                "e = |s|^2*sin(0.03) = (450/170)*sin(0.03)", tol={"abs": 1e-15, "rel": 0})
+assert abs(e[0] - 450 / 170 * math.sin(0.03)) < 1e-15
+add_m(op, qam256, "static_rotation", [z * cmath.rect(1, 0.03) for z in Q256], 0.2, 0.01)
+add_m(op, qam256, "frequency_offset", [z * cmath.rect(1.01, -0.01 + 0.0003 * k) for k, z in
+                                       enumerate(Q256)], 0.1, 0.003, phase=0.005)
+TIES = [0, 5j * INV170, T256[8] + 3j * INV170, T256[4] + 5j * INV170, -T256[2] + 7j * INV170,
+        3 * INV170 + 1j * T256[6]]
+add_m(op, qam256, "ties_by_hand", TIES, 0.0, 0.0,
+      source="by hand, e = d.re*im - d.im*re: 0 decides (1+j)/sqrt170, so e = 0; 5j/sqrt170 decides "
+      "(1+5j)/sqrt170 (0 is positive), so e = 5/170; (8+3j)/sqrt170 "
+      "decides (9+3j)/sqrt170, so e = 3/170; (4+5j)/sqrt170 decides (3+5j)/sqrt170, so "
+      "e = -5/170; (-2+7j)/sqrt170 decides (-1+7j)/sqrt170, so e = 7/170, and (3+6j)/sqrt170 "
+      "decides (3+7j)/sqrt170, so e = -3/170", tol={"abs": 1e-15, "rel": 0})
+_, _, e = loop(TIES, 0, 0, 0.0, qam256)
+assert e[0] == 0, e
+for got, want in zip(e[1:], (5, 3, -5, 7, -3)):
+    assert abs(got - want / 170) < 1e-15, e
+for op in ("psk8_carrier_tracking", "qam16_carrier_tracking", "qam64_carrier_tracking",
+           "qam256_carrier_tracking"):
     for name, args, why in (("negative_ki", {"ki": -0.1}, "ki must not be negative"),
                             ("nan_symbol", {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}},
                              "symbols must be finite")):
@@ -197,7 +237,7 @@ for op in ("psk8_carrier_tracking", "qam16_carrier_tracking", "qam64_carrier_tra
 doc = {
     "schema": 1,
     "suite": "carrier_loop",
-    "description": "Decision-directed QPSK, 8-PSK, 16-QAM and 64-QAM carrier tracking (conventions: "
+    "description": "Decision-directed QPSK, 8-PSK, 16-QAM, 64-QAM and 256-QAM carrier tracking (conventions: "
     "Synchronization, Tracking loops).",
     "cases": cases,
 }

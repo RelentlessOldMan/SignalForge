@@ -182,6 +182,7 @@ COMPLEX: dict[str, tuple[Callable[[Any], object], object]] = {
     "psk8_carrier_tracking": (lambda v: sf.psk8_carrier_tracking(v, 0.1, 0.01), _S),
     "qam16_carrier_tracking": (lambda v: sf.qam16_carrier_tracking(v, 0.1, 0.01), _S),
     "qam64_carrier_tracking": (lambda v: sf.qam64_carrier_tracking(v, 0.1, 0.01), _S),
+    "qam256_carrier_tracking": (lambda v: sf.qam256_carrier_tracking(v, 0.1, 0.01), _S),
     "cma_equalizer": (lambda v: sf.cma_equalizer(v, 3, 0.01), _S),
     "cma_equalizer.initial_taps": (
         lambda v: sf.cma_equalizer(_S, 3, 0.01, initial_taps=v),

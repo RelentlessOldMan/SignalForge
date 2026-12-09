@@ -4951,6 +4951,14 @@ multiplies the block by the power of two that brings its largest real or imagina
     `4 + (1 − 2·[a < T₄])·(3 − 2·[T₂ < a < T₆])` with `a = |v|`, negative when `v < 0`), times
     `1/√42` (computed once, as in `qam64_map`). Mean slope `A`, locks to a multiple of π/2.
     **(implemented)**
+  - `qam256_carrier_tracking` ([ADR 0787](adr/0787-qam256-carrier-loop.md)): the same, each
+    part of `r` decided as in `qam256_demap_hard`, so the ties go the same way. With `a = |v|`
+    and `Tₖ = k/√170`, the signs `s_b = −1` when `a < T₈`, `s_c = −1` when `T₄ < a < T₁₂`, and
+    `s_d = −1` when `T₂ < a < T₆` or `T₁₀ < a < T₁₄` (each `+1` otherwise) give the magnitude
+    `8 + s_b·(4 + s_c·(2 + s_d))`, negative when `v < 0`, times `1/√170` (computed once, as in
+    `qam256_map`). Mean slope `A`; it locks to a multiple of π/2. An outer point turned by more
+    than about 0.047 rad decides a neighbour, so the loop wants a small starting error.
+    **(implemented)**
   - `psk16_carrier_tracking` ([ADR 0784](adr/0784-psk16-sync.md)): the same, with
     `p = ⌊atan2(r.im, r.re)/(π/8) + 1/2⌋ mod 16` as in `psk16_demap_hard`, and `d` the table entry
     at `p`. The table's first quadrant is `(1, 0), (c, s), (h, h), (s, c)`, with

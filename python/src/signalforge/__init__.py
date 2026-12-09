@@ -859,6 +859,7 @@ from .sync import (
     psk16_phase_offset,
     qam16_carrier_tracking,
     qam64_carrier_tracking,
+    qam256_carrier_tracking,
     qpsk_block_phases,
     qpsk_carrier_tracking,
     qpsk_frequency_offset,
@@ -916,7 +917,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.8"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.9"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1599,6 +1600,7 @@ __all__ = [
     "qam64_map",
     "qam64_ser_theory",
     "qam256_ber_theory",
+    "qam256_carrier_tracking",
     "qam256_demap_hard",
     "qam256_demap_llr",
     "qam256_map",

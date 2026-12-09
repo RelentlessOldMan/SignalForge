@@ -391,6 +391,24 @@ def _qam64_decision(re: float, im: float) -> tuple[float, float]:
     return (_qam64_level(re), _qam64_level(im))
 
 
+_INV_SQRT170 = 1.0 / math.sqrt(170.0)
+_QAM256_T = [k / math.sqrt(170.0) for k in range(15)]  # index k holds k/sqrt(170)
+
+
+def _qam256_level(v: float) -> float:
+    # the bits qam256_demap_hard gives, then the level qam256_map gives them
+    a, t = abs(v), _QAM256_T
+    sb = -1.0 if a < t[8] else 1.0
+    sc = -1.0 if t[4] < a < t[12] else 1.0
+    sd = -1.0 if t[2] < a < t[6] or t[10] < a < t[14] else 1.0
+    m = 8.0 + sb * (4.0 + sc * (2.0 + sd))
+    return (-m if v < 0 else m) * _INV_SQRT170
+
+
+def _qam256_decision(re: float, im: float) -> tuple[float, float]:
+    return (_qam256_level(re), _qam256_level(im))
+
+
 def qpsk_carrier_tracking(
     symbols: ArrayLike, kp: float, ki: float, *, phase: float = 0.0
 ) -> CarrierRecovery:
@@ -426,6 +444,14 @@ def qam64_carrier_tracking(
 ) -> CarrierRecovery:
     """Decision-directed 64-QAM carrier loop (conventions: Synchronization, Tracking loops)."""
     return _carrier_loop(symbols, kp, ki, phase, _qam64_decision)
+
+
+def qam256_carrier_tracking(
+    symbols: ArrayLike, kp: float, ki: float, *, phase: float = 0.0
+) -> CarrierRecovery:
+    """Decision-directed 256-QAM carrier loop (conventions: Synchronization, Tracking loops;
+    ADR 0787)."""
+    return _carrier_loop(symbols, kp, ki, phase, _qam256_decision)
 
 
 @dataclass(frozen=True)

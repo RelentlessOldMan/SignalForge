@@ -146,6 +146,15 @@ public static class Sync
     public static CarrierRecovery Qam64CarrierTracking(ReadOnlySpan<Complex> symbols, double kp, double ki, double phase = 0) =>
         CarrierLoop(symbols, kp, ki, phase, static (re, im) => (Qam64Level(re), Qam64Level(im)));
 
+    /// <summary>Decision-directed 256-QAM carrier loop (conventions: Synchronization, Tracking
+    /// loops; ADR 0787).</summary>
+    /// <param name="symbols">256-QAM symbols, all finite.</param>
+    /// <param name="kp">Proportional gain, finite, not negative.</param>
+    /// <param name="ki">Integral gain, finite, not negative.</param>
+    /// <param name="phase">Phase removed from the first symbol, in radians, finite.</param>
+    public static CarrierRecovery Qam256CarrierTracking(ReadOnlySpan<Complex> symbols, double kp, double ki, double phase = 0) =>
+        CarrierLoop(symbols, kp, ki, phase, static (re, im) => (Qam256Level(re), Qam256Level(im)));
+
     /// <summary>Normalized LMS equalizer, fractionally spaced, trained on known symbols and then on
     /// its own decisions (conventions: Synchronization, LMS equalizer; ADR 0066).</summary>
     /// <param name="samples">The input, at least one sample, all finite.</param>
@@ -677,6 +686,21 @@ public static class Sync
         double a = Math.Abs(v);
         double m = 4.0 + (a < Qam64T4 ? -1.0 : 1.0) * (a > Qam64T2 && a < Qam64T6 ? 1.0 : 3.0);
         return (v < 0 ? -m : m) * InvSqrt42;
+    }
+
+    private static readonly double InvSqrt170 = 1.0 / Math.Sqrt(170.0);
+    private static readonly double[] Qam256T = [.. Enumerable.Range(0, 15).Select(k => k / Math.Sqrt(170.0))]; // index k holds k/√170
+
+    // the bits Qam256DemapHard gives, then the level Qam256Map gives them
+    private static double Qam256Level(double v)
+    {
+        double a = Math.Abs(v);
+        double[] t = Qam256T;
+        double sb = a < t[8] ? -1.0 : 1.0;
+        double sc = a > t[4] && a < t[12] ? -1.0 : 1.0;
+        double sd = (a > t[2] && a < t[6]) || (a > t[10] && a < t[14]) ? -1.0 : 1.0;
+        double m = 8.0 + sb * (4.0 + sc * (2.0 + sd));
+        return (v < 0 ? -m : m) * InvSqrt170;
     }
 
     private static readonly double C8 = 1 / Math.Sqrt(2);
