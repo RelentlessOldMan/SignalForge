@@ -1,5 +1,5 @@
-"""End-to-end link (QPSK, QAM, 8-PSK, FSK, OFDM): bits, shaping, channel, recovery, EVM and BER,
-with a JSON report.
+"""End-to-end link (QPSK, QAM, 8-PSK, 16-PSK, FSK, OFDM): bits, shaping, channel, recovery, EVM
+and BER, with a JSON report.
 
 Definitions are in docs/conventions.md (QPSK link) and docs/adr/0009-qpsk-link-report.md.
 """
@@ -24,6 +24,7 @@ from .metrics import (
     evm,
     fsk_ber_theory,
     psk8_ber_theory,
+    psk16_ber_theory,
     qam16_ber_theory,
     qam64_ber_theory,
     qpsk_ber_theory,
@@ -36,6 +37,8 @@ from .modulation import (
     ofdm_modulate,
     psk8_demap_hard,
     psk8_map,
+    psk16_demap_hard,
+    psk16_map,
     qam16_demap_hard,
     qam16_map,
     qam64_demap_hard,
@@ -50,6 +53,8 @@ from .sync import (
     power_frequency_offset,
     psk8_block_phases,
     psk8_carrier_tracking,
+    psk16_block_phases,
+    psk16_carrier_tracking,
     qam16_carrier_tracking,
     qam64_carrier_tracking,
     qpsk_block_phases,
@@ -170,6 +175,16 @@ _MODULATIONS: dict[str, tuple[int, Any, Any, Any, Any, Any, Any, float]] = {
         _coarse(8),
         psk8_block_phases,
         math.pi / 4,
+    ),
+    "psk16": (
+        4,
+        psk16_map,
+        psk16_demap_hard,
+        psk16_carrier_tracking,
+        psk16_ber_theory,
+        _coarse(16),
+        psk16_block_phases,
+        math.pi / 8,
     ),
     "qam64": (
         6,
@@ -368,7 +383,7 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
         slope = float(np.sum((x - xm) * (ph - ym)) / np.sum((x - xm) ** 2))
         phi = ym - slope * xm
     nu += slope / (2 * math.pi)
-    # the preamble resolves the pi/2 (8-PSK: pi/4) ambiguity
+    # the preamble resolves the pi/2 (8-PSK: pi/4, 16-PSK: pi/8) ambiguity
     c_pre = complex(np.sum(ref * frequency_offset(z[:pre], -slope / (2 * math.pi), 1.0, -phi)))
     phi = _wrap(phi + step * round(math.atan2(c_pre.imag, c_pre.real) / step))
     if c.equalizer_taps is not None:

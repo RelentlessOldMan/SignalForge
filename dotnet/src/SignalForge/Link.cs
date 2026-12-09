@@ -47,7 +47,7 @@ public sealed record QpskLinkConfig
     /// <summary>Noise seed.</summary>
     public int Seed { get; init; }
 
-    /// <summary>"qpsk", "qam16", "psk8", "qam64", "fsk2", "fsk4" or "ofdm".</summary>
+    /// <summary>"qpsk", "qam16", "psk8", "psk16", "qam64", "fsk2", "fsk4" or "ofdm".</summary>
     public string Modulation { get; init; } = "qpsk";
 
     /// <summary>Wiener phase noise linewidth in Hz, at least 0; 0 adds none.</summary>
@@ -167,7 +167,7 @@ public sealed record QpskLinkReport(
     }
 }
 
-/// <summary>End-to-end link (QPSK, QAM, 8-PSK, FSK, OFDM): bits, shaping, channel, recovery, EVM and
+/// <summary>End-to-end link (QPSK, QAM, 8-PSK, 16-PSK, FSK, OFDM): bits, shaping, channel, recovery, EVM and
 /// BER.</summary>
 public static class Link
 {
@@ -191,7 +191,7 @@ public static class Link
         double rs = Check.PositiveFinite(c.SymbolRate, nameof(config));
         if (!double.IsFinite(c.FrequencyOffsetHz) || !double.IsFinite(c.Phase) || c.EbN0Db is { } e && !double.IsFinite(e))
             throw new ArgumentOutOfRangeException(nameof(config), "numbers must be finite");
-        // 0 QPSK, 1 16-QAM, 2 8-PSK, 3 64-QAM, 4 2-FSK, 5 4-FSK
+        // 0 QPSK, 1 16-QAM, 2 8-PSK, 3 64-QAM, 4 2-FSK, 5 4-FSK, 6 OFDM, 7 16-PSK
         int mod = c.Modulation switch
         {
             "qpsk" => 0,
@@ -201,11 +201,12 @@ public static class Link
             "fsk2" => 4,
             "fsk4" => 5,
             "ofdm" => 6,
+            "psk16" => 7,
             _ => throw new ArgumentException(
-                "Modulation must be \"fsk2\", \"fsk4\", \"ofdm\", \"psk8\", \"qam16\", \"qam64\" or \"qpsk\"", nameof(config)),
+                "Modulation must be \"fsk2\", \"fsk4\", \"ofdm\", \"psk16\", \"psk8\", \"qam16\", \"qam64\" or \"qpsk\"", nameof(config)),
         };
-        int bps = mod switch { 1 => 4, 2 => 3, 3 => 6, _ => 2 };
-        double step = mod == 2 ? Math.PI / 4 : Math.PI / 2;
+        int bps = mod switch { 1 or 7 => 4, 2 => 3, 3 => 6, _ => 2 };
+        double step = mod switch { 2 => Math.PI / 4, 7 => Math.PI / 8, _ => Math.PI / 2 };
         if (!(c.PhaseNoiseLinewidthHz >= 0) || !double.IsFinite(c.PhaseNoiseLinewidthHz))
             throw new ArgumentOutOfRangeException(nameof(config), c.PhaseNoiseLinewidthHz, "PhaseNoiseLinewidthHz must be finite and at least 0");
         if (!(Math.Abs(c.ClockOffsetPpm) <= 1e5))
@@ -239,7 +240,7 @@ public static class Link
             ArgumentOutOfRangeException.ThrowIfLessThan(et, 1, nameof(config));
             if (!(c.EqualizerStep >= 0 && c.EqualizerStep <= 2))
                 throw new ArgumentOutOfRangeException(nameof(config), c.EqualizerStep, "EqualizerStep must be between 0 and 2");
-            if (mod >= 4)
+            if (mod is 4 or 5 or 6)
                 throw new ArgumentException("EqualizerTaps is for the single-carrier modulations only", nameof(config));
             if (sps % 2 != 0)
                 throw new ArgumentException("the equalizer needs an even SamplesPerSymbol", nameof(config));
@@ -257,7 +258,7 @@ public static class Link
         }
         if (mod == 6)
             return OfdmLink(c, subcarriers);
-        if (mod >= 4)
+        if (mod is 4 or 5)
             return FskLink(c, mod == 4 ? 2 : 4);
 
         // transmitter
@@ -266,6 +267,7 @@ public static class Link
         {
             1 => SignalForge.Modulation.Qam16Map(bits),
             2 => SignalForge.Modulation.Psk8Map(bits),
+            7 => SignalForge.Modulation.Psk16Map(bits),
             3 => SignalForge.Modulation.Qam64Map(bits),
             _ => SignalForge.Modulation.QpskMap(bits),
         };
@@ -295,6 +297,7 @@ public static class Link
         {
             1 or 3 => Sync.PowerFrequencyOffset(r, 1, 4),
             2 => Sync.PowerFrequencyOffset(r, 1, 8),
+            7 => Sync.PowerFrequencyOffset(r, 1, 16),
             _ => Sync.QpskFrequencyOffset(r, 1),
         };
         double nu1 = nu;
@@ -318,7 +321,7 @@ public static class Link
         }
         // fine frequency and phase: a line through the unwrapped block phases at each block's middle
         Complex[] z = Channel.FrequencyOffset(r.AsSpan(k0, n), -nu, 1);
-        double[] ph = mod == 2 ? Sync.Psk8BlockPhases(z, blk) : Sync.QpskBlockPhases(z, blk);
+        double[] ph = mod switch { 2 => Sync.Psk8BlockPhases(z, blk), 7 => Sync.Psk16BlockPhases(z, blk), _ => Sync.QpskBlockPhases(z, blk) };
         double slope = 0, phi = ph[0];
         if (ph.Length > 1)
         {
@@ -335,7 +338,7 @@ public static class Link
             phi = ym - slope * xm;
         }
         nu += slope / (2 * Math.PI);
-        // the preamble resolves the π/2 (8-PSK: π/4) ambiguity
+        // the preamble resolves the π/2 (8-PSK: π/4, 16-PSK: π/8) ambiguity
         Complex[] zp = Channel.FrequencyOffset(z.AsSpan(0, pre), -slope / (2 * Math.PI), 1, -phi);
         Complex cp = Complex.Zero;
         for (int i = 0; i < pre; i++)
@@ -421,6 +424,7 @@ public static class Link
             {
                 1 => Sync.Qam16CarrierTracking(w, cg[0], cg[1], start),
                 2 => Sync.Psk8CarrierTracking(w, cg[0], cg[1], start),
+                7 => Sync.Psk16CarrierTracking(w, cg[0], cg[1], start),
                 3 => Sync.Qam64CarrierTracking(w, cg[0], cg[1], start),
                 _ => Sync.QpskCarrierTracking(w, cg[0], cg[1], start),
             }).Symbols;
@@ -432,6 +436,7 @@ public static class Link
         {
             1 => SignalForge.Modulation.Qam16DemapHard(z),
             2 => SignalForge.Modulation.Psk8DemapHard(z),
+            7 => SignalForge.Modulation.Psk16DemapHard(z),
             3 => SignalForge.Modulation.Qam64DemapHard(z),
             _ => SignalForge.Modulation.QpskDemapHard(z),
         };
@@ -440,6 +445,7 @@ public static class Link
         {
             1 => Metrics.Qam16BerTheory(eb + 10 * Math.Log10(eh)),
             2 => Metrics.Psk8BerTheory(eb + 10 * Math.Log10(eh)),
+            7 => Metrics.Psk16BerTheory(eb + 10 * Math.Log10(eh)),
             3 => Metrics.Qam64BerTheory(eb + 10 * Math.Log10(eh)),
             _ => Metrics.QpskBerTheory(eb + 10 * Math.Log10(eh)),
         };

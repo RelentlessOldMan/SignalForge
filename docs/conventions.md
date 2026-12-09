@@ -5193,8 +5193,8 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   noise], `symbol_rate` [1000] Hz, `samples_per_symbol` [4] (≥ 2), `rolloff` [0.35],
   `span_symbols` [10], `delay_samples` [0], `frequency_offset_hz` [0], `phase` [0] rad,
   `preamble_symbols` [32] (1 to `num_symbols`), `phase_block_symbols` [32] (≥ 1; 64-QAM wants 64 or more, [ADR 0053](adr/0053-qam64-link.md)), `prbs_order`
-  [15], `seed` [0], `modulation` [`"qpsk"`] (`"qpsk"`, `"qam16"`, `"psk8"`, `"qam64"`, `"fsk2"`,
-  `"fsk4"` or `"ofdm"`, [ADR 0063](adr/0063-ofdm-link.md), [ADR 0051](adr/0051-psk8-link.md), [ADR 0053](adr/0053-qam64-link.md),
+  [15], `seed` [0], `modulation` [`"qpsk"`] (`"qpsk"`, `"qam16"`, `"psk8"`, `"psk16"`, `"qam64"`,
+  `"fsk2"`, `"fsk4"` or `"ofdm"`, [ADR 0786](adr/0786-psk16-link.md), [ADR 0063](adr/0063-ofdm-link.md), [ADR 0051](adr/0051-psk8-link.md), [ADR 0053](adr/0053-qam64-link.md),
   [ADR 0057](adr/0057-fsk-link.md),
   [ADR 0050](adr/0050-link-modulation.md)), `phase_noise_linewidth_hz` [0] (`≥ 0`,
   [ADR 0047](adr/0047-link-phase-noise.md)), `clock_offset_ppm` [0] (`|·| ≤ 1e5`),
@@ -5299,9 +5299,9 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
     leakage between subcarriers is not modeled). Noiseless and flat, `d₀ = delay_samples`, `f̂` is the
     channel offset to rounding, `phase_offset = phase + 2π·f·delay_samples/fs` wrapped, and there
     are no bit errors. **(implemented)**
-- **Transmitter:** with `k` bits per symbol (2 for QPSK, 4 for 16-QAM, 3 for 8-PSK, 6 for
-  64-QAM), `bits = prbs(prbs_order, k·num_symbols)`, `a = qpsk_map(bits)`, `qam16_map(bits)`,
-  `psk8_map(bits)` or `qam64_map(bits)`,
+- **Transmitter:** with `k` bits per symbol (2 for QPSK, 4 for 16-QAM and 16-PSK, 3 for
+  8-PSK, 6 for 64-QAM), `bits = prbs(prbs_order, k·num_symbols)`, `a = qpsk_map(bits)`,
+  `qam16_map(bits)`, `psk8_map(bits)`, `psk16_map(bits)` or `qam64_map(bits)`,
   `h = rrc_taps(rolloff, sps, span_symbols)`, `tx` = `delay_samples` zeros followed by
   `pulse_shape(a, h, sps)`, and with multipath `max(multipath_delays)` zeros after that.
   **(implemented)**
@@ -5327,7 +5327,9 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
      is a negative real (−0.68) as QPSK's is (−1), so the block phases and their π/2 ambiguity are
      the same, and so are they for 64-QAM (`E[s⁴] = 2·E[I⁴] − 6·E[I²]² = −0.62`), which uses
      power 4 like 16-QAM. For 8-PSK, `f₁ = power_frequency_offset(r, symbol_rate, 8)`, step 4 uses
-     `psk8_block_phases`, and step 6 rounds to multiples of π/4 instead of π/2.
+     `psk8_block_phases`, and step 6 rounds to multiples of π/4 instead of π/2. For 16-PSK, power
+     16, `psk16_block_phases` and multiples of π/8: the coarse estimate covers only `|f| < Rs/32`,
+     and the block phases need the residual to turn less than π/16 per block.
      With `equalizer_taps` and `P ≥ 2`, `f₁` is instead data-aided, for every modulation: with
      `d[i] = r[i+1]·conj(r[i])` and `e[i] = a[i+1]·conj(a[i])`, `D(k) = Σ_{i=0}^{P−2}
      conj(e[i])·d[k+i]` for `k = 0 … len(r) − N`, `k₁` the first `k` with the
@@ -5353,10 +5355,10 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   7. The symbols are `frequency_offset(r[k₀ : k₀+N], −f, symbol_rate, −φ)`. With
      `carrier_loop_gains = [kp, ki]` they are instead `qpsk_carrier_tracking(w, kp, ki,
      phase=φ_p).symbols` (`qam16_carrier_tracking` for 16-QAM, `psk8_carrier_tracking` for
-     8-PSK, `qam64_carrier_tracking` for 64-QAM) with `w = frequency_offset(r[k₀ : k₀+N], −f, symbol_rate)` and
+     8-PSK, `psk16_carrier_tracking` for 16-PSK, `qam64_carrier_tracking` for 64-QAM) with `w = frequency_offset(r[k₀ : k₀+N], −f, symbol_rate)` and
      `φ_p = arg(Σ_{i<P} conj(a[i])·w[i])`, the preamble's own phase (no π/2 ambiguity, and local
      to the frame start). Either way they are compared with
-     `a` by `evm` and, after `qpsk_demap_hard` (`qam16_demap_hard`, `psk8_demap_hard`, `qam64_demap_hard`), with `bits` by `bit_errors`.
+     `a` by `evm` and, after `qpsk_demap_hard` (`qam16_demap_hard`, `psk8_demap_hard`, `psk16_demap_hard`, `qam64_demap_hard`), with `bits` by `bit_errors`.
      The preamble counts.
      With `equalizer_taps = L` they are instead `dfe_equalizer(x, a[:P], L, M, equalizer_step,
      samples_per_symbol=2, decision=modulation).symbols` with `M = equalizer_feedback` (`M = 0`
@@ -5379,8 +5381,8 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   runs), `frame_start` (`k₀`,
   symbols into `r`), `frequency_offset_hz` (`f`), `phase_offset` (`φ`, rad: the carrier phase at the
   frame's first symbol), `evm` (an EVM record), `bit_errors` (an error-count record), `ber_theory`
-  (`qpsk_ber_theory`, `qam16_ber_theory`, `psk8_ber_theory` or `qam64_ber_theory` of
-  `eb_n0_db`, or none without noise). With multipath it is the matched-filter bound, that theory
+  (`qpsk_ber_theory`, `qam16_ber_theory`, `psk8_ber_theory`, `psk16_ber_theory` or
+  `qam64_ber_theory` of `eb_n0_db`, or none without noise). With multipath it is the matched-filter bound, that theory
   at `eb_n0_db + 10·log10 E_h` (`1/2` if `E_h = 0`), `E_h = Σᵢ Σⱼ gᵢ·conj(gⱼ)·ρ((dⱼ − dᵢ)/sps)`
   over the paths (its real part, summed in order of `i` then `j`), `ρ(t) = sinc(t)·cos(πβt)/(1 −
   (2βt)²)` the raised cosine of `β = rolloff` (`(π/4)·sinc(1/(2β))` where `|t| = 1/(2β)`,
