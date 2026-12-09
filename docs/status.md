@@ -6392,6 +6392,14 @@ Updated with every chunk of work. Dates are absolute.
   21 vectors fail on the old code; mutants 20 of 20.
   Python 17578 passed, 2 skipped; .NET 14038 passed; conformance 10038/10038 in both. Version
   2026.12.9.3.
+- **16-PSK, psk16_map, psk16_demap_hard and psk16_demap_llr (ADR 0782).** Four bits, MSB first,
+  to `e^{jπp/8}` with the Gray label `p ⊕ (p >> 1)`; hard decision on the angle in sixteenths,
+  0 deciding `0000`; the shared max-log demapper on the 16 points. 17 vectors in a new generator. Tested in both: the
+  positions, Gray neighbours across the wrap, the first three bits against 8-PSK, the nearest
+  point, edges and signed zeros, the LLR sign, scaling and max-log bound, and a Monte-Carlo SER at
+  18 dB. 17 vectors fail on the old code; mutants 16 of 16.
+  Python 17604 passed, 2 skipped; .NET 14063 passed; conformance 10055/10055 in both. Version
+  2026.12.9.4.
 
 ## Not built
 
@@ -6425,7 +6433,7 @@ Updated with every chunk of work. Dates are absolute.
 
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
-beyond QPSK, 8-PSK, 16-QAM and 64-QAM, FSK beyond 2- and 4-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, other modulation indices beyond MSK's ½), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB, PLL FM demodulators)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, tracking loops for modulations beyond QPSK, 8-PSK, 16-QAM and 64-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third and fifth order, ACPR channel filters beyond RRC,
+beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2- and 4-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, other modulation indices beyond MSK's ½), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB, PLL FM demodulators)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, tracking loops for modulations beyond QPSK, 8-PSK, 16-QAM and 64-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third and fifth order, ACPR channel filters beyond RRC,
 NF beyond the Y-factor method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads and writes,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.

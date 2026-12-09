@@ -694,6 +694,9 @@ from .modulation import (
     psk8_demap_hard,
     psk8_demap_llr,
     psk8_map,
+    psk16_demap_hard,
+    psk16_demap_llr,
+    psk16_map,
     qam16_demap_hard,
     qam16_demap_llr,
     qam16_map,
@@ -908,7 +911,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.3"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.4"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1565,6 +1568,9 @@ __all__ = [
     "psk8_map",
     "psk8_phase_offset",
     "psk8_ser_theory",
+    "psk16_demap_hard",
+    "psk16_demap_llr",
+    "psk16_map",
     "pulse_metrics",
     "pulse_shape",
     "pulse_train",

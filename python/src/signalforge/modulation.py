@@ -163,6 +163,27 @@ def psk8_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     return _bits_of(p ^ (p >> 1), 3)
 
 
+def psk16_map(bits: ArrayLike) -> NDArray[np.complex128]:
+    """Gray-coded 16-PSK: label ``m`` (4 bits, MSB first) to ``exp(j*pi*p/8)`` where
+    ``p ^ (p >> 1) == m`` (conventions: Bits and symbols, 16-PSK; ADR 0782)."""
+    g = _groups(bits, 4, "16-PSK")
+    m = 8 * g[:, 0] + 4 * g[:, 1] + 2 * g[:, 2] + g[:, 3]
+    p = m ^ (m >> 1) ^ (m >> 2) ^ (m >> 3)
+    symbols = np.asarray(np.exp(1j * (np.pi / 8) * p), dtype=np.complex128)
+    return symbols
+
+
+def psk16_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Hard-decision 16-PSK: the nearest point's label; 0 decides ``0000`` (ADR 0782)."""
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
+    if s.ndim != 1:
+        raise ValueError("symbols must be one-dimensional")
+    if np.isnan(s).any():
+        raise ValueError("symbols must not be NaN")
+    p = np.mod(np.floor(np.arctan2(s.imag, s.real) / (np.pi / 8) + 0.5), 16).astype(np.int64)
+    return _bits_of(p ^ (p >> 1), 4)
+
+
 def qam16_map(bits: ArrayLike) -> NDArray[np.complex128]:
     """Gray-coded 16-QAM: ``I`` from ``(b0, b1)``, ``Q`` from ``(b2, b3)``, each
     ``(1 - 2*first)*(3 - 2*second)``, over ``sqrt(10)`` (conventions: Bits and symbols)."""
@@ -293,6 +314,7 @@ _PAM4_POINTS = pam4_map(_label_bits(2))
 _PAM8_POINTS = pam8_map(_label_bits(3))
 _QPSK_POINTS = qpsk_map(_label_bits(2))
 _PSK8_POINTS = psk8_map(_label_bits(3))
+_PSK16_POINTS = psk16_map(_label_bits(4))
 _QAM16_POINTS = qam16_map(_label_bits(4))
 _QAM64_POINTS = qam64_map(_label_bits(6))
 _QAM256_POINTS = qam256_map(_label_bits(8))
@@ -324,6 +346,12 @@ def qpsk_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.floa
 def psk8_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:
     """Max-log LLRs of 8-PSK, positive for bit 0 (conventions: Bits and symbols, Soft demapping)."""
     return _demap_llr(symbols, noise_variance, _PSK8_POINTS, 3)
+
+
+def psk16_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:
+    """Max-log LLRs of 16-PSK, positive for bit 0 (conventions: Bits and symbols, Soft
+    demapping; ADR 0782)."""
+    return _demap_llr(symbols, noise_variance, _PSK16_POINTS, 4)
 
 
 def qam16_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:

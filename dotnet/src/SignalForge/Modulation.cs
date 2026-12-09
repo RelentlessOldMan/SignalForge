@@ -235,6 +235,39 @@ public static class Modulation
         return bits;
     }
 
+    /// <summary>Gray-coded 16-PSK: label m (4 bits, MSB first) to exp(jπp/8) where p ⊕ (p &gt;&gt; 1) = m
+    /// (conventions: Bits and symbols, 16-PSK; ADR 0782).</summary>
+    /// <param name="bits">Bits, 0 or 1, a multiple of 4.</param>
+    public static Complex[] Psk16Map(ReadOnlySpan<byte> bits)
+    {
+        CheckLength(bits, 4, "16-PSK");
+        var symbols = new Complex[bits.Length / 4];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            int m = Label(bits, 4 * s, 4);
+            int p = m ^ (m >> 1) ^ (m >> 2) ^ (m >> 3);
+            symbols[s] = Complex.FromPolarCoordinates(1, Math.PI / 8 * p);
+        }
+        return symbols;
+    }
+
+    /// <summary>Hard-decision 16-PSK: the nearest point's label; 0 decides 0000 (ADR 0782).</summary>
+    /// <param name="symbols">Received symbols, not NaN.</param>
+    public static byte[] Psk16DemapHard(ReadOnlySpan<Complex> symbols)
+    {
+        NotNaN(symbols);
+        var bits = new byte[4 * symbols.Length];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            double sector = Math.Floor(Math.Atan2(symbols[s].Imaginary, symbols[s].Real) / (Math.PI / 8) + 0.5);
+            int p = (((int)sector % 16) + 16) % 16;
+            int m = p ^ (p >> 1);
+            for (int i = 0; i < 4; i++)
+                bits[4 * s + i] = (byte)((m >> (3 - i)) & 1);
+        }
+        return bits;
+    }
+
     /// <summary>Gray-coded 16-QAM: I from (b0, b1), Q from (b2, b3), each (1 − 2·first)·(3 − 2·second),
     /// over √10 (conventions: Bits and symbols).</summary>
     /// <param name="bits">Bits, 0 or 1, a multiple of 4.</param>
@@ -366,6 +399,7 @@ public static class Modulation
     private static readonly Complex[] Pam8Points = Pam8Map(LabelBits(3));
     private static readonly Complex[] QpskPoints = QpskMap(LabelBits(2));
     private static readonly Complex[] Psk8Points = Psk8Map(LabelBits(3));
+    private static readonly Complex[] Psk16Points = Psk16Map(LabelBits(4));
     private static readonly Complex[] Qam16Points = Qam16Map(LabelBits(4));
     private static readonly Complex[] Qam64Points = Qam64Map(LabelBits(6));
     private static readonly Complex[] Qam256Points = Qam256Map(LabelBits(8));
@@ -407,6 +441,13 @@ public static class Modulation
     /// <param name="noiseVariance">N0 = E|n|² of the complex noise, positive and finite.</param>
     public static double[] Psk8DemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance) =>
         DemapLlr(symbols, noiseVariance, Psk8Points, 3);
+
+    /// <summary>Max-log LLRs of 16-PSK, positive for bit 0 (conventions: Bits and symbols, Soft
+    /// demapping; ADR 0782).</summary>
+    /// <param name="symbols">Received symbols, finite.</param>
+    /// <param name="noiseVariance">N0 = E|n|² of the complex noise, positive and finite.</param>
+    public static double[] Psk16DemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance) =>
+        DemapLlr(symbols, noiseVariance, Psk16Points, 4);
 
     /// <summary>Max-log LLRs of 16-QAM, positive for bit 0 (conventions: Bits and symbols, Soft
     /// demapping).</summary>

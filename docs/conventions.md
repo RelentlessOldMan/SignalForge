@@ -3155,6 +3155,13 @@ C#: `Measurements.AmAmPm`.
   `p = ⌊atan2(Q, I)/(π/4) + 1/2⌋ mod 8`; 0 decides `000`. A symbol on a boundary between two
   sectors may decide either way within the rounding of `atan2`. A NaN in either part is
   `invalid_argument`. **(implemented)**
+- **16-PSK (Gray)** ([ADR 0782](adr/0782-psk16.md)): four bits, MSB first, form the label `m`.
+  Point `p` (0…15) is `e^{jπp/8}` and carries the label `p ⊕ (p >> 1)`, so neighbours differ in
+  one bit, around the circle too: `0000 → 1`, `0001 → e^{jπ/8}`, `0011 → e^{jπ/4}`,
+  `1100 → −1`, `1000 → e^{−jπ/8}`. Positions `2q` and `2q + 1` carry 8-PSK's label of `q` in
+  their first three bits. Hard decision takes `p = ⌊atan2(Q, I)/(π/8) + 1/2⌋ mod 16`; 0 decides `0000`. A symbol
+  on a sector edge may decide either way within the rounding of `atan2`. A NaN in either part is
+  `invalid_argument`. The LLRs are the max-log demapper on the 16 points. **(implemented)**
 - **16-QAM (Gray)**: four bits `(b0, b1, b2, b3)`, `I` from `(b0, b1)` and `Q` from `(b2, b3)`,
   each `(1 − 2·first)·(3 − 2·second)`: `00 → 3`, `01 → 1`, `11 → −1`, `10 → −3`, divided by `√10`
   for unit average symbol energy. As for QPSK, a first bit of 0 is the positive side. Hard
