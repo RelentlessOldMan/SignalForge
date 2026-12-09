@@ -58,6 +58,15 @@ public sealed record Dwt2(double[][] Approximation, double[][] Horizontal, doubl
 public sealed record Dwt2Multilevel(double[][] Approximation, double[][][] Horizontal, double[][][] Vertical,
     double[][][] Diagonal);
 
+/// <summary>Several levels of a two-dimensional stationary wavelet transform, every array the samples' shape
+/// (conventions: Two-dimensional stationary wavelet transform; ADR 0762).</summary>
+/// <param name="Approximation">The coarsest approximation.</param>
+/// <param name="Horizontal">Each level's horizontal detail, coarsest first.</param>
+/// <param name="Vertical">Each level's vertical detail, coarsest first.</param>
+/// <param name="Diagonal">Each level's diagonal detail, coarsest first.</param>
+public sealed record Swt2(double[][] Approximation, double[][][] Horizontal, double[][][] Vertical,
+    double[][][] Diagonal);
+
 /// <summary>How <see cref="Dsp.WaveletDenoise"/> shrinks a detail coefficient (conventions: Wavelet
 /// denoising; ADR 0744).</summary>
 public enum ThresholdMode
@@ -587,6 +596,167 @@ public static partial class Dsp
             m[r] = (double[])values[r].Clone();
         }
         return m;
+    }
+
+    /// <summary><paramref name="levels"/> levels of the two-dimensional stationary (undecimated) wavelet transform,
+    /// periodic and separable: at level <c>l</c> <see cref="Swt"/>'s sums with the taps <c>2^(l−1)</c> apart along each
+    /// row of the last approximation, then down each column; every array the samples' shape, the details coarsest
+    /// first; each level scaled as <see cref="Dwt2(IReadOnlyList{double[]}, Wavelet)"/> and the whole as
+    /// <see cref="DwtMultilevel"/> (conventions: Two-dimensional stationary wavelet transform; ADR 0762).</summary>
+    /// <param name="samples">Real, finite samples, a rectangular array of rows, a nonzero number of rows and of columns
+    /// divisible by <c>2^levels</c>.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <param name="levels">The number of levels, at least 1.</param>
+    /// <returns>The coarsest approximation and each level's details, coarsest first.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level
+    /// is past the doubles.</exception>
+    public static Swt2 Swt2(IReadOnlyList<double[]> samples, Wavelet wavelet, int levels)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        double[][] x = Matrix(samples, nameof(samples));
+        if (levels < 1)
+            throw new ArgumentOutOfRangeException(nameof(levels), levels, "levels must be at least 1");
+        if (levels >= 31 || x.Length % (1 << levels) != 0 || x[0].Length % (1 << levels) != 0)
+            throw new ArgumentException("samples must have a number of rows and of columns divisible by 2^levels", nameof(samples));
+        int s = MultilevelExponent(x);
+        double[][] a = ScaleRows(x, -s);
+        double[][][] hs = new double[levels][][], vs = new double[levels][][], ds = new double[levels][][];
+        for (int level = 0; level < levels; level++)
+        {
+            if (level > 0)
+            {
+                foreach (double[] row in a)
+                    PastTheDoubles(row);
+            }
+            (a, double[][] ha, double[][] av, double[][] hd) = Swt2Step(a, h, g, 1 << level);
+            hs[levels - 1 - level] = ScaleRows(ha, s);
+            vs[levels - 1 - level] = ScaleRows(av, s);
+            ds[levels - 1 - level] = ScaleRows(hd, s);
+        }
+        return new Swt2(ScaleRows(a, s), hs, vs, ds);
+    }
+
+    /// <summary>The samples whose <see cref="Swt2(IReadOnlyList{double[]}, Wavelet, int)"/> is the arrays: from
+    /// <c>a = approximation</c>, for each level's details in turn, coarsest first, <see cref="Iswt"/>'s sums down each
+    /// column, then along each row; each level scaled as <see cref="Idwt2"/> and the whole as
+    /// <see cref="IdwtMultilevel"/> (conventions: Two-dimensional stationary wavelet transform; ADR 0762).</summary>
+    /// <param name="approximation">The coarsest approximation, a rectangular array of real, finite rows, not empty,
+    /// the number of rows and of columns divisible by <c>2^L</c> for <c>L</c> the number of levels.</param>
+    /// <param name="horizontal">The horizontal details, coarsest first, each the approximation's shape.</param>
+    /// <param name="vertical">The vertical details, the same count and shape.</param>
+    /// <param name="diagonal">The diagonal details, the same count and shape.</param>
+    /// <param name="wavelet">The wavelet.</param>
+    /// <returns>The samples, the approximation's shape.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or an approximation before the last level
+    /// is past the doubles.</exception>
+    public static double[][] Iswt2(IReadOnlyList<double[]> approximation,
+        IReadOnlyList<IReadOnlyList<double[]>> horizontal, IReadOnlyList<IReadOnlyList<double[]>> vertical,
+        IReadOnlyList<IReadOnlyList<double[]>> diagonal, Wavelet wavelet)
+    {
+        (double[] h, double[] g) = WaveletFilters(wavelet);
+        double[][] a0 = Matrix(approximation, nameof(approximation));
+        ArgumentNullException.ThrowIfNull(horizontal);
+        ArgumentNullException.ThrowIfNull(vertical);
+        ArgumentNullException.ThrowIfNull(diagonal);
+        if (horizontal.Count == 0 || vertical.Count != horizontal.Count || diagonal.Count != horizontal.Count)
+            throw new ArgumentException("horizontal, vertical and diagonal must hold the same nonzero count", nameof(horizontal));
+        int levels = horizontal.Count;
+        double[][][] hs = new double[levels][][], vs = new double[levels][][], ds = new double[levels][][];
+        List<double[]> all = [.. a0];
+        for (int i = 0; i < levels; i++)
+        {
+            hs[i] = Matrix(horizontal[i], nameof(horizontal));
+            vs[i] = Matrix(vertical[i], nameof(vertical));
+            ds[i] = Matrix(diagonal[i], nameof(diagonal));
+            foreach (double[][] m in (double[][][])[hs[i], vs[i], ds[i]])
+            {
+                if (m.Length != a0.Length || m[0].Length != a0[0].Length)
+                    throw new ArgumentException("every coefficient array must have the approximation's shape", nameof(horizontal));
+                all.AddRange(m);
+            }
+        }
+        if (levels >= 31 || a0.Length % (1 << levels) != 0 || a0[0].Length % (1 << levels) != 0)
+            throw new ArgumentException("the arrays' rows and columns must be divisible by 2^levels", nameof(approximation));
+        int s = MultilevelExponent(all);
+        double[][] a = ScaleRows(a0, -s);
+        for (int i = 0; i < levels; i++)
+        {
+            if (i > 0)
+            {
+                foreach (double[] row in a)
+                    PastTheDoubles(row);
+            }
+            a = Iswt2Step(a, ScaleRows(hs[i], -s), ScaleRows(vs[i], -s), ScaleRows(ds[i], -s), h, g, 1 << (levels - 1 - i));
+        }
+        return ScaleRows(a, s);
+    }
+
+    private static (double[][] A, double[][] H, double[][] V, double[][] D) Swt2Step(double[][] x, double[] h,
+        double[] g, int step)
+    {
+        // along each row, then down each column, scaled as Dwt2 (ADR 0760)
+        int s = Exponent2D(x);
+        (double[][] lo, double[][] hi) = SwtAxis(Transpose(ScaleRows(x, -s)), h, g, step);
+        (double[][] aa, double[][] ha) = SwtAxis(Transpose(lo), h, g, step);
+        (double[][] av, double[][] hd) = SwtAxis(Transpose(hi), h, g, step);
+        return (ScaleRows(aa, s), ScaleRows(ha, s), ScaleRows(av, s), ScaleRows(hd, s));
+    }
+
+    private static double[][] Iswt2Step(double[][] aa, double[][] ha, double[][] av, double[][] hd, double[] h,
+        double[] g, int step)
+    {
+        // down each column, then along each row, scaled as Idwt2; the halved taps sum to sum |h|
+        int s = Exponent2D(aa, ha, av, hd);
+        double[][] lo = IswtAxis(ScaleRows(aa, -s), ScaleRows(ha, -s), h, g, step);
+        double[][] hi = IswtAxis(ScaleRows(av, -s), ScaleRows(hd, -s), h, g, step);
+        return ScaleRows(Transpose(IswtAxis(Transpose(lo), Transpose(hi), h, g, step)), s);
+    }
+
+    private static (double[][] A, double[][] D) SwtAxis(double[][] x, double[] h, double[] g, int step)
+    {
+        // Swt's sums along axis 0, every column at once
+        int n = x.Length, cols = x[0].Length;
+        double[][] a = new double[n][], d = new double[n][];
+        for (int k = 0; k < n; k++)
+        {
+            a[k] = new double[cols];
+            d[k] = new double[cols];
+        }
+        for (int j = 0; j < h.Length; j++)
+        {
+            int shift = (int)((long)step * j % n);
+            for (int k = 0; k < n; k++)
+            {
+                double[] v = x[(k + shift) % n];
+                for (int c = 0; c < cols; c++)
+                {
+                    a[k][c] += h[j] * v[c];
+                    d[k][c] += g[j] * v[c];
+                }
+            }
+        }
+        return (a, d);
+    }
+
+    private static double[][] IswtAxis(double[][] a, double[][] d, double[] h, double[] g, int step)
+    {
+        // Iswt's sums along axis 0, every column at once, the taps halved
+        int n = a.Length, cols = a[0].Length;
+        double[][] y = new double[n][];
+        for (int k = 0; k < n; k++)
+            y[k] = new double[cols];
+        for (int j = 0; j < h.Length; j++)
+        {
+            int back = n - (int)((long)step * j % n);
+            double hj = 0.5 * h[j], gj = 0.5 * g[j];
+            for (int k = 0; k < n; k++)
+            {
+                int i = (k + back) % n;
+                for (int c = 0; c < cols; c++)
+                    y[k][c] += (hj * a[i][c]) + (gj * d[i][c]);
+            }
+        }
+        return y;
     }
 
     private static int Exponent2D(params double[][][] arrays)

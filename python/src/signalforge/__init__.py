@@ -38,6 +38,7 @@ from .dsp import (
     MidSide,
     Resampler,
     Schur,
+    Swt2,
     WaveletDenoise,
     a_law_compress,
     a_law_expand,
@@ -130,6 +131,7 @@ from .dsp import (
     idwt_multilevel,
     interpolate,
     iswt,
+    iswt2,
     itakura_saito,
     iwpt,
     kaiser_parameters,
@@ -203,6 +205,7 @@ from .dsp import (
     stutter,
     svf,
     swt,
+    swt2,
     tape_stop,
     thiran_allpass,
     tilt_eq,
@@ -861,7 +864,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.16"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.17"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -948,6 +951,7 @@ __all__ = [
     "StateLevels",
     "StepResponse",
     "Stft",
+    "Swt2",
     "TaperSet",
     "TemporalCentroid",
     "TimingRecovery",
@@ -1297,6 +1301,7 @@ __all__ = [
     "iq_imbalance",
     "istft",
     "iswt",
+    "iswt2",
     "itakura_saito",
     "ivlev_electivity",
     "iwpt",
@@ -1632,6 +1637,7 @@ __all__ = [
     "svd_entropy",
     "svf",
     "swt",
+    "swt2",
     "symmetric_extremal_dependence_index",
     "tape_stop",
     "tarwid_coefficient",

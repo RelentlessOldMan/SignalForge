@@ -1303,6 +1303,270 @@ add_idwt2m(
 )
 
 
+# Two-dimensional stationary transform (ADR 0762): at level l swt's sums, the taps 2^(l-1) apart,
+# along each row of the last exact approximation, then down each column; rounded once at the end
+def swt_axis_exact(xs, wavelet, step):
+    h, g = filters(wavelet)
+    n = len(xs)
+    return tuple(
+        [sum(f[j] * xs[(k + step * j) % n] for j in range(len(h))) for k in range(n)]
+        for f in (h, g)
+    )
+
+
+def iswt_axis_exact(a, d, wavelet, step):
+    h, g = filters(wavelet)
+    n = len(a)
+    return [
+        sum(
+            h[j] / 2 * a[(k - step * j) % n] + g[j] / 2 * d[(k - step * j) % n]
+            for j in range(len(h))
+        )
+        for k in range(n)
+    ]
+
+
+def cols(m):
+    return [list(c) for c in zip(*m)]
+
+
+def swt2_exact(xs, wavelet, levels):
+    a, hs, vs, ds = xs, [], [], []
+    for level in range(levels):
+        step = 1 << level
+        lo, hi = zip(*(swt_axis_exact(row, wavelet, step) for row in a))
+        a, h = (
+            cols(m) for m in zip(*(swt_axis_exact(c, wavelet, step) for c in cols(lo)))
+        )
+        v, d = (
+            cols(m) for m in zip(*(swt_axis_exact(c, wavelet, step) for c in cols(hi)))
+        )
+        hs.insert(0, h)
+        vs.insert(0, v)
+        ds.insert(0, d)
+    return a, hs, vs, ds
+
+
+def iswt2_exact(a, hs, vs, ds, wavelet):
+    levels = len(hs)
+    for i, (h, v, d) in enumerate(zip(hs, vs, ds)):
+        step = 1 << (levels - 1 - i)
+        lo = cols(
+            [iswt_axis_exact(x, y, wavelet, step) for x, y in zip(cols(a), cols(h))]
+        )
+        hi = cols(
+            [iswt_axis_exact(x, y, wavelet, step) for x, y in zip(cols(v), cols(d))]
+        )
+        a = [iswt_axis_exact(x, y, wavelet, step) for x, y in zip(lo, hi)]
+    return a
+
+
+def add_swt2(cid, x, wavelet, levels, why, tol=TOL):
+    a, hs, vs, ds = swt2_exact(
+        [[Decimal(v) for v in row] for row in x], wavelet, levels
+    )
+    no_ties([v for m in [a, *hs, *vs, *ds] for row in m for v in row])
+    cases.append(
+        {
+            "id": f"dwt.{cid}",
+            "op": "swt2",
+            "args": {"samples": x, "wavelet": wavelet, "levels": levels},
+            "expected": {
+                "approximation": matrix(a),
+                "horizontal": [matrix(m) for m in hs],
+                "vertical": [matrix(m) for m in vs],
+                "diagonal": [matrix(m) for m in ds],
+            },
+            "tol": tol,
+            "source": why,
+        }
+    )
+
+
+def add_iswt2(cid, a, hs, vs, ds, wavelet, why, tol=TOL):
+    def dec(m):
+        return [[Decimal(v) for v in row] for row in m]
+
+    y = iswt2_exact(
+        dec(a),
+        [dec(m) for m in hs],
+        [dec(m) for m in vs],
+        [dec(m) for m in ds],
+        wavelet,
+    )
+    no_ties([v for row in y for v in row])
+    cases.append(
+        {
+            "id": f"dwt.{cid}",
+            "op": "iswt2",
+            "args": {
+                "approximation": a,
+                "horizontal": hs,
+                "vertical": vs,
+                "diagonal": ds,
+                "wavelet": wavelet,
+            },
+            "expected": matrix(y),
+            "tol": tol,
+            "source": why,
+        }
+    )
+
+
+SWT2_UNITS = [[28, 11, 1, -19], [-16, -37, -34, -39], [-26, 25, 12, 33], [0, 9, 38, 19]]
+SWT2_INV_UNITS = [
+    [[-2, 1, 21, 36], [-38, -29, 26, 36], [-20, -15, 30, -6], [-18, 27, -20, -7]],
+    [[12, 4, -34, -38], [30, 21, 27, 3], [26, -14, -4, 23], [-30, -16, -30, -4]],
+    [[39, -30, -9, -8], [33, -24, 0, -19], [-39, 20, -35, -18], [0, -1, -31, 39]],
+    [[20, 37, -33, 18], [-17, 3, 34, -18], [18, -27, -14, 38], [-6, 1, -17, -31]],
+    [[-6, 10, -4, 22], [-11, 9, 22, 34], [-6, -37, 18, 2], [30, -3, -11, -35]],
+    [[-3, 11, 22, 29], [-23, 8, 25, -19], [-13, 28, 7, 1], [14, 1, 39, 20]],
+    [[-36, -29, 4, 26], [-35, 15, 21, 23], [30, -25, 4, 24], [-12, -25, -2, -34]],
+]
+EXACT = {"abs": 0.0, "rel": 0.0}
+add_swt2(
+    "swt2_haar_2x2",
+    [[1.0, 2.0], [-3.0, 0.5]],
+    "haar",
+    1,
+    "Haar, one level of 2 by 2: every sum wraps, the exact transform in decimal",
+)
+add_swt2(
+    "swt2_haar",
+    M4,
+    "haar",
+    2,
+    "Haar, two levels of 4 by 4, the taps 2 apart at level 2",
+)
+add_swt2(
+    "swt2_db2",
+    M8,
+    "db2",
+    3,
+    "Daubechies 2, three levels of 8 by 8, the taps 4 apart last",
+)
+add_swt2(
+    "swt2_db4_8x16",
+    M8x16,
+    "db4",
+    2,
+    "Daubechies 4, two levels of 8 rows by 16 columns: 8 taps 2 apart wrap the 8 rows twice",
+)
+add_swt2(
+    "swt2_db10",
+    M4,
+    "db10",
+    2,
+    "Daubechies 10, two levels of 4 by 4: 20 taps wrap often",
+    {"abs": 4e-15, "rel": 4e-15},
+)
+add_swt2(
+    "swt2_subnormal",
+    SUB2,
+    "db2",
+    2,
+    "Daubechies 2 of subnormals, two levels: scaled up, so no level rounds to the "
+    "subnormals; each result rounded once",
+    EXACT,
+)
+add_swt2(
+    "swt2_subnormal_twice",
+    [[k * UNIT for k in row] for row in SWT2_UNITS],
+    "db2",
+    2,
+    "Daubechies 2, two levels of whole multiples of the smallest subnormal: rounding level "
+    "1 to the subnormals first changes the result",
+    EXACT,
+)
+add_swt2(
+    "swt2_partial_sums_near_largest",
+    PEAK_X,
+    "db10",
+    1,
+    "Daubechies 10, one level of 20 by 20 near the largest double: the second pass's "
+    "partial sums pass the largest double unless the level is scaled as dwt2; the cancelled "
+    "entries to about 50 ulps of those sums",
+    {"abs": 1e294, "rel": 1e-15},
+)
+add_swt2(
+    "swt2_last_level_overflow",
+    [[0.3 * BIG] * 4] * 4,
+    "haar",
+    2,
+    "Haar of a constant 0.3 times the largest double, two levels: 0.6 times it at level 1, "
+    "1.2 at level 2, past the doubles, inf; the details 0",
+)
+add_iswt2(
+    "iswt2_haar",
+    M4,
+    [[r[::-1] for r in M4]],
+    [M4[::-1]],
+    [[r[::-1] for r in M4[::-1]]],
+    "haar",
+    "Haar, one level of 4 by 4, the exact inverse sums in decimal",
+)
+add_iswt2(
+    "iswt2_db3",
+    [r[:8] for r in M8x16[:4]],
+    [[r[8:] for r in M8x16[:4]], [r[:8] for r in M8x16[4:]]],
+    [[r[8:] for r in M8x16[4:]], [r[:8] for r in M8[:4]]],
+    [[r[:8] for r in M8[4:]], [r[::-1] for r in M8[:4]]],
+    "db3",
+    "Daubechies 3, two levels of 4 by 8, the taps 2 apart first",
+)
+add_iswt2(
+    "iswt2_db10",
+    M4,
+    [M4[::-1], [r[::-1] for r in M4]],
+    [M4, M4[::-1]],
+    [[r[::-1] for r in M4[::-1]], M4],
+    "db10",
+    "Daubechies 10, two levels of 4 by 4",
+    {"abs": 4e-15, "rel": 4e-15},
+)
+add_iswt2(
+    "iswt2_subnormal_twice",
+    *([[k * UNIT for k in row] for row in m] for m in SWT2_INV_UNITS[:1]),
+    *(
+        [[[k * UNIT for k in row] for row in m] for m in SWT2_INV_UNITS[i::3]]
+        for i in (1, 2, 3)
+    ),
+    "db2",
+    "Daubechies 2, two levels of whole multiples of the smallest subnormal: "
+    "rounding the level-1 approximation to the subnormals first changes the result",
+    EXACT,
+)
+G10 = [1 if v > 0 else -1 for v in filters("db10")[1]]
+ISWT2_COL_A = [0.0] * 20
+ISWT2_COL_H = [0.0] * 20
+for j in range(20):
+    ISWT2_COL_A[(10 - j) % 20] = 0.5 * BIG * H10[j]
+    ISWT2_COL_H[(10 - j) % 20] = 0.5 * BIG * G10[j]
+add_iswt2(
+    "iswt2_partial_sums_near_largest",
+    [[v, v] for v in ISWT2_COL_A],
+    [[[v, v] for v in ISWT2_COL_H]],
+    [[[0.0, 0.0]] * 20],
+    [[[0.0, 0.0]] * 20],
+    "db10",
+    "Daubechies 10, one level of 20 rows by 2 equal columns: half the largest double with the "
+    "signs of the halved taps puts row 10's sum down the columns at sum |h| times it, past the "
+    "largest double, while the result along the rows is that over sqrt(2), finite; so the "
+    "level must be scaled as idwt2",
+    {"abs": 1e294, "rel": 1e-15},
+)
+add_iswt2(
+    "iswt2_near_largest",
+    [[0.5 * BIG, -0.25 * BIG], [0.375 * BIG, 0.5 * BIG]],
+    [[[BIG, 0.5 * BIG], [-0.75 * BIG, BIG]]],
+    [[[-BIG, BIG], [0.625 * BIG, 0.5 * BIG]]],
+    [[[0.875 * BIG, -0.5 * BIG], [BIG, -BIG]]],
+    "db2",
+    "Daubechies 2, one level of 2 by 2 near the largest double: scaled down once",
+    {"abs": 1e294, "rel": 1e-15},
+)
+
+
 def err(cid, why, op="dwt", **args):
     base = (
         {"samples": [1.0, 2.0], "wavelet": "haar"}
@@ -1739,15 +2003,110 @@ err_dwt2m(
 )
 
 
+def err_swt2(cid, why, op="swt2", **args):
+    base = (
+        {"samples": [[1.0, 2.0, 3.0, 4.0]] * 4, "wavelet": "haar", "levels": 2}
+        if op == "swt2"
+        else {
+            "approximation": [[1.0] * 4] * 4,
+            "horizontal": [[[2.0] * 4] * 4] * 2,
+            "vertical": [[[3.0] * 4] * 4] * 2,
+            "diagonal": [[[4.0] * 4] * 4] * 2,
+            "wavelet": "haar",
+        }
+    )
+    base.update(args)
+    cases.append(
+        {
+            "id": f"dwt.{cid}",
+            "op": op,
+            "args": base,
+            "error": "invalid_argument",
+            "source": why,
+        }
+    )
+
+
+err_swt2("swt2_zero_levels", "levels must be at least 1", levels=0)
+err_swt2("swt2_too_many_levels", "4 by 4 holds two levels, not three", levels=3)
+err_swt2("swt2_columns", "6 columns are not divisible by 2^2", samples=[[1.0] * 6] * 4)
+err_swt2("swt2_rows", "6 rows are not divisible by 2^2", samples=[[1.0] * 4] * 6)
+err_swt2("swt2_empty", "samples must not be empty", samples=[])
+err_swt2(
+    "swt2_ragged", "rows of different lengths", samples=[[1.0] * 4] * 3 + [[1.0] * 2]
+)
+err_swt2(
+    "swt2_not_finite", "samples must be finite", samples=[[1.0] * 4] * 3 + [["inf"] * 4]
+)
+err_swt2("swt2_unknown_wavelet", "only haar and db2 to db10", wavelet="db11")
+err_swt2(
+    "swt2_intermediate_overflow",
+    "Haar of a constant 0.6 times the largest double: the level-1 approximation is 1.2 "
+    "times it, past the doubles before the last level",
+    samples=[[0.6 * BIG] * 4] * 4,
+)
+err_swt2(
+    "iswt2_counts",
+    "the three lists must hold the same count",
+    op="iswt2",
+    diagonal=[[[4.0] * 4] * 4],
+)
+err_swt2(
+    "iswt2_none",
+    "at least one level",
+    op="iswt2",
+    horizontal=[],
+    vertical=[],
+    diagonal=[],
+)
+err_swt2(
+    "iswt2_shape",
+    "every array the approximation's shape",
+    op="iswt2",
+    vertical=[[[3.0] * 4] * 4, [[3.0] * 4] * 2],
+)
+err_swt2(
+    "iswt2_divisible",
+    "two levels need rows divisible by 4, not 2",
+    op="iswt2",
+    approximation=[[1.0] * 4] * 2,
+    horizontal=[[[2.0] * 4] * 2] * 2,
+    vertical=[[[3.0] * 4] * 2] * 2,
+    diagonal=[[[4.0] * 4] * 2] * 2,
+)
+err_swt2(
+    "iswt2_not_finite",
+    "coefficients must be finite",
+    op="iswt2",
+    approximation=[[1.0] * 4] * 3 + [["nan"] * 4],
+)
+err_swt2(
+    "iswt2_unknown_wavelet", "only haar and db2 to db10", op="iswt2", wavelet="db1"
+)
+RHO = [1.0, 1.0, -1.0, -1.0]
+err_swt2(
+    "iswt2_intermediate_overflow",
+    "Haar, two levels of 4 by 4: the largest double everywhere in the approximation, and "
+    "signs of period 4 down the columns in horizontal, along the rows in vertical and both "
+    "in diagonal; the level-1 approximation reaches twice the largest double, past the "
+    "doubles before the last level",
+    op="iswt2",
+    approximation=[[BIG] * 4] * 4,
+    horizontal=[[[r * BIG] * 4 for r in RHO], [[0.0] * 4] * 4],
+    vertical=[[[c * BIG for c in RHO]] * 4, [[0.0] * 4] * 4],
+    diagonal=[[[r * c * BIG for c in RHO] for r in RHO], [[0.0] * 4] * 4],
+)
+
+
 doc = {
     "schema": 1,
     "suite": "dwt",
     "description": "Discrete wavelet transform, periodic, one level and multilevel, in one and "
-    "two dimensions, and the stationary and packet wavelet transforms "
-    "(conventions: Discrete wavelet transform, Two-dimensional discrete "
-    "wavelet transform, Multilevel two-dimensional discrete wavelet "
-    "transform, Stationary wavelet transform, Wavelet packet transform; "
-    "ADRs 0736, 0741, 0743, 0756, 0757, 0759, 0760 and 0761).",
+    "two dimensions, the stationary transform in one and two dimensions, and the packet "
+    "transform (conventions: Discrete wavelet transform, Two-dimensional discrete wavelet "
+    "transform, Multilevel two-dimensional discrete wavelet transform, Stationary wavelet "
+    "transform, Two-dimensional stationary wavelet transform, Wavelet packet transform; "
+    "ADRs 0736, 0741, 0743, 0756, 0757, 0759, 0760, 0761 and 0762).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dwt.json"

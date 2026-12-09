@@ -2315,6 +2315,137 @@ def iswt(coefficients: Sequence[ArrayLike], wavelet: str) -> NDArray[np.float64]
 
 
 @dataclass(frozen=True, eq=False)
+class Swt2:
+    """Several levels of the two-dimensional stationary wavelet transform, every array the
+    samples' shape: the coarsest approximation and each kind of detail, coarsest level first
+    (conventions: Two-dimensional stationary wavelet transform; ADR 0762)."""
+
+    approximation: NDArray[np.float64]
+    horizontal: list[NDArray[np.float64]]
+    vertical: list[NDArray[np.float64]]
+    diagonal: list[NDArray[np.float64]]
+
+
+def _swt_axis(
+    x: NDArray[np.float64], h: Sequence[float], g: Sequence[float], step: int
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    # swt's sums along axis 0, every column at once
+    n = x.shape[0]
+    k = np.arange(n)
+    a = np.zeros(x.shape)
+    d = np.zeros(x.shape)
+    for j in range(len(h)):
+        v = x[(k + step * j) % n]
+        a = a + h[j] * v
+        d = d + g[j] * v
+    return a, d
+
+
+def _iswt_axis(
+    a: NDArray[np.float64],
+    d: NDArray[np.float64],
+    h: Sequence[float],
+    g: Sequence[float],
+    step: int,
+) -> NDArray[np.float64]:
+    # iswt's sums along axis 0, every column at once, the taps halved
+    n = a.shape[0]
+    k = np.arange(n)
+    y = np.zeros(a.shape)
+    for j in range(len(h)):
+        i = (k - step * j) % n
+        y = y + (0.5 * h[j] * a[i] + 0.5 * g[j] * d[i])
+    return y
+
+
+def _swt2_step(
+    x: NDArray[np.float64], h: Sequence[float], g: Sequence[float], step: int
+) -> tuple[NDArray[np.float64], ...]:
+    # along each row, then down each column, scaled as dwt2 (ADR 0760)
+    s = _exponent_2d(x)
+    lo, hi = _swt_axis(np.ldexp(x, -s).T, h, g, step)
+    aa, ha = _swt_axis(lo.T, h, g, step)
+    av, hd = _swt_axis(hi.T, h, g, step)
+    return tuple(np.ldexp(v, s) for v in (aa, ha, av, hd))
+
+
+def _iswt2_step(
+    c: Sequence[NDArray[np.float64]], h: Sequence[float], g: Sequence[float], step: int
+) -> NDArray[np.float64]:
+    # down each column, then along each row, scaled as idwt2; the halved taps sum to sum |h|
+    s = _exponent_2d(*c)
+    aa, ha, av, hd = (np.ldexp(v, -s) for v in c)
+    lo = _iswt_axis(aa, ha, h, g, step)
+    hi = _iswt_axis(av, hd, h, g, step)
+    return np.ldexp(_iswt_axis(lo.T, hi.T, h, g, step).T, s)
+
+
+def swt2(samples: ArrayLike, wavelet: str, levels: int) -> Swt2:
+    """``levels`` levels of the two-dimensional stationary (undecimated) wavelet transform,
+    periodic and separable: at level ``l`` ``swt``'s sums with the taps ``2^(l-1)`` apart along
+    each row of the last approximation, then down each column; every array the samples' shape,
+    the details coarsest first; each level scaled as ``dwt2`` and the whole as
+    ``dwt_multilevel`` (conventions: Two-dimensional stationary wavelet transform; ADR 0762)."""
+    h, g = _wavelet_filters(wavelet)
+    x = _matrix_coefficients(samples, "samples")
+    if isinstance(levels, bool | np.bool_) or not isinstance(levels, int | np.integer):
+        raise ValueError("levels must be an integer")
+    if levels < 1:
+        raise ValueError("levels must be at least 1")
+    if levels >= 63 or x.shape[0] % (1 << int(levels)) or x.shape[1] % (1 << int(levels)):
+        raise ValueError("samples must have a number of rows and of columns divisible by 2^levels")
+    s = _multilevel_exponent(x)
+    a = np.ldexp(x, -s)
+    hs: list[NDArray[np.float64]] = []
+    vs: list[NDArray[np.float64]] = []
+    ds: list[NDArray[np.float64]] = []
+    for level in range(int(levels)):
+        if level:
+            _past_the_doubles(a)
+        a, ha, av, hd = _swt2_step(a, h, g, 1 << level)
+        hs.insert(0, np.ldexp(ha, s))
+        vs.insert(0, np.ldexp(av, s))
+        ds.insert(0, np.ldexp(hd, s))
+    return Swt2(np.ldexp(a, s), hs, vs, ds)
+
+
+def iswt2(
+    approximation: ArrayLike,
+    horizontal: Sequence[ArrayLike],
+    vertical: Sequence[ArrayLike],
+    diagonal: Sequence[ArrayLike],
+    wavelet: str,
+) -> NDArray[np.float64]:
+    """The samples whose ``swt2`` is the arrays: from ``a = approximation``, for each level's
+    details in turn, coarsest first, ``iswt``'s sums down each column, then along each row;
+    each level scaled as ``idwt2`` and the whole as ``idwt_multilevel`` (conventions:
+    Two-dimensional stationary wavelet transform; ADR 0762)."""
+    h, g = _wavelet_filters(wavelet)
+    a0 = _matrix_coefficients(approximation, "approximation")
+    lists = []
+    for given, what in ((horizontal, "horizontal"), (vertical, "vertical"), (diagonal, "diagonal")):
+        if isinstance(given, str | bytes) or not isinstance(given, Sequence | np.ndarray):
+            raise ValueError(f"{what} must be a sequence of arrays")
+        lists.append([_matrix_coefficients(m, what) for m in given])
+    hs, vs, ds = lists
+    if not hs or len(vs) != len(hs) or len(ds) != len(hs):
+        raise ValueError("horizontal, vertical and diagonal must hold the same nonzero count")
+    if any(m.shape != a0.shape for m in (*hs, *vs, *ds)):
+        raise ValueError("every coefficient array must have the approximation's shape")
+    levels = len(hs)
+    if levels >= 63 or a0.shape[0] % (1 << levels) or a0.shape[1] % (1 << levels):
+        raise ValueError("the arrays' rows and columns must be divisible by 2^levels")
+    s = _multilevel_exponent(a0, *hs, *vs, *ds)
+    a = np.ldexp(a0, -s)
+    for i, (ha, av, hd) in enumerate(zip(hs, vs, ds, strict=True)):
+        if i:
+            _past_the_doubles(a)
+        c = [a, *(np.ldexp(v, -s) for v in (ha, av, hd))]
+        a = _iswt2_step(c, h, g, 1 << (levels - 1 - i))
+    return np.ldexp(a, s)
+
+
+@dataclass(frozen=True, eq=False)
 class WaveletDenoise:
     """Denoised samples, the threshold used and the noise level estimated from the finest
     detail (conventions: Wavelet denoising; ADR 0744)."""

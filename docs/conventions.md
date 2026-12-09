@@ -4331,6 +4331,18 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   rectangular, real, finite, rows and columns nonzero and divisible by `2^levels`; the three
   lists the same nonzero count, level `i` the approximation's shape times `2^i`; an
   approximation past the doubles before the last level is `invalid_argument`. **(implemented)**
+- **Two-dimensional stationary wavelet transform** (`swt2(samples, wavelet, levels)` and
+  `iswt2(approximation, horizontal, vertical, diagonal, wavelet)`, C# `Dsp.Swt2` and
+  `Dsp.Iswt2`, [ADR 0762](adr/0762-two-dimensional-swt.md)): result
+  `Swt2(approximation, horizontal, vertical, diagonal)`, every array the samples' shape, the
+  details lists coarsest first. Level `l`: `swt`'s sums with the taps `2^(l−1)` apart along each
+  row of the last approximation, then down each column; details named as `dwt2`'s. The inverse
+  from the coarsest level: `iswt`'s halved-tap sums down each column (approximation with
+  horizontal, vertical with diagonal), then along each row. Each level scaled as `dwt2`, the
+  whole as the multilevel pair. Rules: integer `levels ≥ 1`; samples rectangular, real, finite,
+  rows and columns nonzero and divisible by `2^levels`; the three lists the same nonzero count,
+  every array the approximation's shape, divisible by `2^L`; an approximation past the doubles
+  before the last level is `invalid_argument`. **(implemented)**
 - **Wavelet denoising** (`wavelet_denoise(samples, wavelet, levels, *, threshold=None,
   mode="soft", stationary=False)`, C# `Dsp.WaveletDenoise`,
   [ADR 0744](adr/0744-wavelet-denoise.md)): result

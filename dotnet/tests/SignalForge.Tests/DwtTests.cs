@@ -919,4 +919,156 @@ public class DwtTests
             StringComparison.Ordinal);
         Assert.Equal(double.PositiveInfinity, Dsp.Dwt2Multilevel(Fill(0.3 * big, 4), Wavelet.Haar, 2).Approximation[0][0]);
     }
+
+    private static double[][][] Swt2Arrays(Swt2 w) =>
+        [w.Approximation, .. w.Horizontal, .. w.Vertical, .. w.Diagonal];
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Iswt2Inverts(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(51, 8, 16);
+        Swt2 w = Dsp.Swt2(x, wavelet, 3);
+        double[][] y = Dsp.Iswt2(w.Approximation, w.Horizontal, w.Vertical, w.Diagonal, wavelet);
+        for (int r = 0; r < 8; r++)
+        {
+            for (int c = 0; c < 16; c++)
+                Assert.True(Math.Abs(y[r][c] - x[r][c]) < 4e-14, $"{r},{c}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Swt2KeepsTheWeightedEnergy(Wavelet wavelet)
+    {
+        // 4 times each approximation's energy is the next level's four arrays' energy
+        double[][] x = RandomMatrix(52, 8, 8);
+        Swt2 w = Dsp.Swt2(x, wavelet, 3);
+        static double Energy(double[][] m) => m.Sum(row => row.Sum(v => v * v));
+        double e = Energy(w.Approximation) / 64;
+        for (int i = 0; i < 3; i++)
+            e += (Energy(w.Horizontal[i]) + Energy(w.Vertical[i]) + Energy(w.Diagonal[i])) / Math.Pow(4, 3 - i);
+        double want = Energy(x);
+        Assert.True(Math.Abs(e - want) <= 1e-13 * want);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Swt2LevelOneIsDwt2AtTheEvenPlaces(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(53, 8, 12);
+        x[0][0] = 1.5; // the top at least 1, so nothing is scaled
+        Swt2 w = Dsp.Swt2(x, wavelet, 1);
+        Dwt2 d = Dsp.Dwt2(x, wavelet);
+        static double[][] Even(double[][] m) =>
+            [.. m.Where((_, r) => r % 2 == 0).Select(row => row.Where((_, c) => c % 2 == 0).ToArray())];
+        Assert.Equal(d.Approximation, Even(w.Approximation));
+        Assert.Equal(d.Horizontal, Even(w.Horizontal[0]));
+        Assert.Equal(d.Vertical, Even(w.Vertical[0]));
+        Assert.Equal(d.Diagonal, Even(w.Diagonal[0]));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWavelets))]
+    public void Swt2LevelOneIsSwtByRowsThenColumns(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(54, 4, 6);
+        x[0][0] = 2.5;
+        Swt2 w = Dsp.Swt2(x, wavelet, 1);
+        double[][][] rows = [.. x.Select(r => Dsp.Swt(r, wavelet, 1))];
+        double[][] lo = [.. rows.Select(r => r[0])], hi = [.. rows.Select(r => r[1])];
+        foreach ((double[][] m, double[][] a, double[][] d) in new[]
+            { (lo, w.Approximation, w.Horizontal[0]), (hi, w.Vertical[0], w.Diagonal[0]) })
+        {
+            for (int c = 0; c < 6; c++)
+            {
+                double[][] col = Dsp.Swt(m.Select(r => r[c]).ToArray(), wavelet, 1);
+                for (int r = 0; r < 4; r++)
+                {
+                    Assert.Equal(col[0][r], a[r][c]);
+                    Assert.Equal(col[1][r], d[r][c]);
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(Wavelet.Haar)]
+    [InlineData(Wavelet.Db2)]
+    [InlineData(Wavelet.Db7)]
+    public void Swt2IsShiftInvariant(Wavelet wavelet)
+    {
+        double[][] x = RandomMatrix(55, 8, 8);
+        static double[][] Roll(double[][] m) =>
+            [.. Enumerable.Range(0, 8).Select(r => Enumerable.Range(0, 8).Select(c => m[(r + 5) % 8][(c + 3) % 8]).ToArray())];
+        double[][][] w = Swt2Arrays(Dsp.Swt2(x, wavelet, 3));
+        double[][][] v = Swt2Arrays(Dsp.Swt2(Roll(x), wavelet, 3));
+        for (int i = 0; i < w.Length; i++)
+            Assert.Equal(Roll(w[i]), v[i]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(31)]
+    [InlineData(3)]
+    public void Swt2RejectsBadLevels(int levels)
+    {
+        double[][] x = [.. Enumerable.Range(0, 4).Select(_ => new double[4])];
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt2(x, Wavelet.Haar, levels));
+    }
+
+    [Theory]
+    [InlineData(4, 6)]
+    [InlineData(6, 4)]
+    [InlineData(2, 4)]
+    public void Swt2NeedsShapesDivisible(int rows, int cols)
+    {
+        double[][] x = [.. Enumerable.Range(0, rows).Select(_ => new double[cols])];
+        Assert.Contains("divisible by 2", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.Swt2(x, Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Iswt2RejectsBadCoefficients()
+    {
+        static double[][] Ones(int r, int c, double v = 1) =>
+            [.. Enumerable.Range(0, r).Select(_ => Enumerable.Repeat(v, c).ToArray())];
+        double[][] a = Ones(4, 4);
+        double[][][] good = [a, a];
+        (double[][][] H, double[][][] V, double[][][] D, string Message)[] bad =
+        [
+            ([a], good, good, "same nonzero count"),
+            ([], [], [], "same nonzero count"),
+            (good, [a, Ones(4, 2)], good, "approximation's shape"),
+            (good, good, [a, Ones(2, 4)], "approximation's shape"),
+            (good, good, [a, Ones(4, 4, double.PositiveInfinity)], "finite"),
+        ];
+        foreach ((double[][][] h, double[][][] v, double[][][] d, string message) in bad)
+        {
+            Assert.Contains(message, Assert.ThrowsAny<ArgumentException>(
+                () => Dsp.Iswt2(a, h, v, d, Wavelet.Haar)).Message, StringComparison.Ordinal);
+        }
+        double[][][] small = [Ones(2, 4), Ones(2, 4)];
+        Assert.Contains("divisible by 2", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.Iswt2(Ones(2, 4), small, small, small, Wavelet.Haar)).Message, StringComparison.Ordinal);
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt2(a, null!, good, good, Wavelet.Haar));
+        Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt2(a, good, good, good, (Wavelet)(-1)));
+    }
+
+    [Fact]
+    public void Swt2RefusesAnApproximationPastTheDoubles()
+    {
+        double big = double.MaxValue;
+        double[] s = [1, 1, -1, -1];
+        double[][] Make(Func<int, int, double> f) =>
+            [.. Enumerable.Range(0, 4).Select(r => Enumerable.Range(0, 4).Select(c => f(r, c)).ToArray())];
+        Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.Swt2(Make((_, _) => 0.6 * big), Wavelet.Haar, 2)).Message, StringComparison.Ordinal);
+        double[][] z = Make((_, _) => 0);
+        Assert.Contains("past the doubles", Assert.ThrowsAny<ArgumentException>(
+            () => Dsp.Iswt2(Make((_, _) => big), [Make((r, _) => s[r] * big), z], [Make((_, c) => s[c] * big), z],
+                [Make((r, c) => s[r] * s[c] * big), z], Wavelet.Haar)).Message, StringComparison.Ordinal);
+        Assert.Equal(double.PositiveInfinity, Dsp.Swt2(Make((_, _) => 0.3 * big), Wavelet.Haar, 2).Approximation[0][0]);
+    }
 }

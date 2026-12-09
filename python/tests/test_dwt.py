@@ -1,6 +1,7 @@
-"""Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741), and the
-stationary wavelet transform (ADR 0757), the packet transform (ADR 0759) and the
-two-dimensional transform, one level and multilevel (ADRs 0760 and 0761)."""
+"""Discrete wavelet transform, periodic, one level and multilevel (ADRs 0736 and 0741), the
+stationary wavelet transform in one and two dimensions (ADRs 0757 and 0762), the packet
+transform (ADR 0759) and the two-dimensional transform, one level and multilevel (ADRs 0760 and
+0761)."""
 
 from __future__ import annotations
 
@@ -669,4 +670,128 @@ def test_dwt2_multilevel_refuses_an_approximation_past_the_doubles() -> None:
         sf.idwt2_multilevel([[big]], [[[big]], z], [[[big]], z], [[[big]], z], "haar")
     with pytest.warns(RuntimeWarning, match="overflow"):
         w = sf.dwt2_multilevel([[0.3 * big] * 4] * 4, "haar", 2)
+    assert w.approximation[0][0] == np.inf
+
+
+def _swt2_arrays(w: sf.Swt2) -> list[np.ndarray]:
+    return [w.approximation, *w.horizontal, *w.vertical, *w.diagonal]
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_iswt2_inverts(wavelet: str) -> None:
+    x = np.random.default_rng(51).standard_normal((8, 16))
+    w = sf.swt2(x, wavelet, 3)
+    y = sf.iswt2(w.approximation, w.horizontal, w.vertical, w.diagonal, wavelet)
+    assert y == pytest.approx(x, abs=4e-14)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_swt2_keeps_the_weighted_energy(wavelet: str) -> None:
+    # 4 times each approximation's energy is the next level's four arrays' energy
+    x = np.random.default_rng(52).standard_normal((8, 8))
+    w = sf.swt2(x, wavelet, 3)
+    e = float(np.sum(w.approximation**2)) / 4**3
+    for i in range(3):
+        level = 3 - i
+        e += (
+            sum(float(np.sum(m[i] ** 2)) for m in (w.horizontal, w.vertical, w.diagonal)) / 4**level
+        )
+    assert e == pytest.approx(float(np.sum(x**2)), rel=1e-13, abs=0)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_swt2_level_one_is_dwt2_at_the_even_places(wavelet: str) -> None:
+    x = np.random.default_rng(53).standard_normal((8, 12))
+    x[0][0] = 1.5  # the top at least 1, so nothing is scaled
+    w = sf.swt2(x, wavelet, 1)
+    d = sf.dwt2(x, wavelet)
+    assert np.array_equal(w.approximation[::2, ::2], d.approximation)
+    assert np.array_equal(w.horizontal[0][::2, ::2], d.horizontal)
+    assert np.array_equal(w.vertical[0][::2, ::2], d.vertical)
+    assert np.array_equal(w.diagonal[0][::2, ::2], d.diagonal)
+
+
+@pytest.mark.parametrize("wavelet", WAVELETS)
+def test_swt2_level_one_is_swt_by_rows_then_columns(wavelet: str) -> None:
+    x = np.random.default_rng(54).standard_normal((4, 6))
+    x[0][0] = 2.5
+    w = sf.swt2(x, wavelet, 1)
+    rows = [sf.swt(r, wavelet, 1) for r in x]
+    lo = np.array([r[0] for r in rows])
+    hi = np.array([r[1] for r in rows])
+    for m, (a, d) in (
+        (lo, (w.approximation, w.horizontal[0])),
+        (hi, (w.vertical[0], w.diagonal[0])),
+    ):
+        c = [sf.swt(col, wavelet, 1) for col in m.T]
+        assert np.array_equal(np.array([v[0] for v in c]).T, a)
+        assert np.array_equal(np.array([v[1] for v in c]).T, d)
+
+
+@pytest.mark.parametrize("wavelet", ["haar", "db2", "db7"])
+def test_swt2_is_shift_invariant(wavelet: str) -> None:
+    x = np.random.default_rng(55).standard_normal((8, 8))
+    w = sf.swt2(x, wavelet, 3)
+    v = sf.swt2(np.roll(x, (3, 5), axis=(0, 1)), wavelet, 3)
+    for p, q in zip(_swt2_arrays(w), _swt2_arrays(v), strict=True):
+        assert np.array_equal(np.roll(p, (3, 5), axis=(0, 1)), q)
+
+
+def test_swt2_shapes_coarsest_first() -> None:
+    w = sf.swt2(np.ones((8, 16)), "db2", 3)
+    assert all(m.shape == (8, 16) for m in _swt2_arrays(w))
+    assert len(w.horizontal) == len(w.vertical) == len(w.diagonal) == 3
+
+
+@pytest.mark.parametrize("levels", [0, -1, True, 1.0, 63, 3])
+def test_swt2_rejects_bad_levels(levels: object) -> None:
+    with pytest.raises(ValueError, match="levels"):
+        sf.swt2(np.ones((4, 4)), "haar", levels)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("shape", [(4, 6), (6, 4), (2, 4)])
+def test_swt2_needs_shapes_divisible(shape: tuple[int, int]) -> None:
+    with pytest.raises(ValueError, match="divisible by 2"):
+        sf.swt2(np.ones(shape), "haar", 2)
+
+
+def test_iswt2_rejects_bad_coefficients() -> None:
+    a = np.ones((4, 4))
+    good = [np.ones((4, 4))] * 2
+    for h, v, d, message in [
+        (good[:1], good, good, "same nonzero count"),
+        ([], [], [], "same nonzero count"),
+        (good, [a, np.ones((4, 2))], good, "approximation's shape"),
+        (good, good, [a, np.ones((2, 4))], "approximation's shape"),
+        (good, good, [a, np.full((4, 4), np.inf)], "finite"),
+    ]:
+        with pytest.raises(ValueError, match=message):
+            sf.iswt2(a, h, v, d, "haar")
+    with pytest.raises(ValueError, match="divisible by 2"):
+        sf.iswt2(
+            np.ones((2, 4)),
+            [np.ones((2, 4))] * 2,
+            [np.ones((2, 4))] * 2,
+            [np.ones((2, 4))] * 2,
+            "haar",
+        )
+    with pytest.raises(ValueError, match="sequence"):
+        sf.iswt2(a, "ab", good, good, "haar")
+    with pytest.raises(ValueError):
+        sf.iswt2(a, good, good, good, "db1")
+
+
+def test_swt2_refuses_an_approximation_past_the_doubles() -> None:
+    big = np.finfo(float).max
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.swt2([[0.6 * big] * 4] * 4, "haar", 2)
+    s = np.array([1.0, 1.0, -1.0, -1.0])
+    z = np.zeros((4, 4))
+    h = np.outer(s, np.ones(4)) * big
+    v = np.outer(np.ones(4), s) * big
+    d = np.outer(s, s) * big
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.iswt2(np.full((4, 4), big), [h, z], [v, z], [d, z], "haar")
+    with pytest.warns(RuntimeWarning, match="overflow"):
+        w = sf.swt2([[0.3 * big] * 4] * 4, "haar", 2)
     assert w.approximation[0][0] == np.inf

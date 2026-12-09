@@ -15,7 +15,7 @@ Updated with every chunk of work. Dates are absolute.
    - Notch and peak (band-pass) biquads are built (ADR 0698).
    - The discrete wavelet transform is built for Haar and Daubechies 2 to 10 (ADR 0756),
      periodic, one level (ADR 0736), multilevel (ADR 0741), stationary (ADR 0757), packet
-     (ADR 0759) and in two dimensions, one level and multilevel (ADRs 0760 and 0761), and
+     (ADR 0759) and in two dimensions, one level, multilevel and stationary (ADRs 0760 to 0762), and
      wavelet denoising decimated or stationary (ADR 0758). A best-basis search is not: it
      needs a cost function, a choice with no single answer. Symlets and Coiflets are not.
      Symlets pick other zeros of the same factorization, but the published tables follow no
@@ -6222,6 +6222,18 @@ Updated with every chunk of work. Dates are absolute.
   the old code; mutants 20 of 20.
   Python 16880 passed, 2 skipped; .NET 13420 passed; conformance 9617/9617 in both. Version
   2026.12.8.16.
+- **Two-dimensional stationary wavelet transform (ADR 0762).** `swt2` and `iswt2` (C#
+  `Dsp.Swt2`, `Dsp.Iswt2`): at each level `swt`'s sums, the taps `2^(l−1)` apart, along each row
+  of the last approximation then down each column, every array the samples' shape; the inverse
+  by `iswt`'s halved-tap sums down the columns then along the rows. Each level scaled as
+  `dwt2`, the whole as the multilevel pair. 31 vectors against the exact transform in
+  `decimal`, among them partial sums past the doubles with a finite result in both directions
+  and subnormal cases where rounding level 1 first changes the result; tests in both
+  languages for inversion, weighted energy, level 1 equal to `dwt2` at the even places and to
+  `swt` by rows then columns, and exact shift invariance. 86 Python tests fail on the old
+  code; mutants 24 of 24.
+  Python 16966 passed, 2 skipped; .NET 13503 passed; conformance 9648/9648 in both. Version
+  2026.12.8.17.
 
 ## Not built
 
