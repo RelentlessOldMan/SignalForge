@@ -792,6 +792,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "qam16_ser_theory": metrics.qam16_ser_theory,
     "qam64_ber_theory": metrics.qam64_ber_theory,
     "qam64_ser_theory": metrics.qam64_ser_theory,
+    "d8psk_ber_theory": metrics.d8psk_ber_theory,
+    "d8psk_ser_theory": metrics.d8psk_ser_theory,
     "qam256_ber_theory": metrics.qam256_ber_theory,
     "qam256_ser_theory": metrics.qam256_ser_theory,
     "fsk_ber_theory": metrics.fsk_ber_theory,

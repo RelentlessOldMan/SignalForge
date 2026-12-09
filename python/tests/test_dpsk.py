@@ -126,6 +126,39 @@ def test_dqpsk_ber_theory_limits_and_dbpsk() -> None:
         sf.dqpsk_ber_theory(math.nan)
 
 
+def test_d8psk_theory_limits_and_order() -> None:
+    assert sf.d8psk_ser_theory(-math.inf) == 7 / 8
+    assert sf.d8psk_ber_theory(-math.inf) == 0.5
+    assert sf.d8psk_ser_theory(math.inf) == 0.0 and sf.d8psk_ber_theory(math.inf) == 0.0
+    assert sf.d8psk_ber_theory(5000.0) == 0.0
+    curve = [sf.d8psk_ber_theory(db) for db in np.arange(-10.0, 20.0, 0.5)]
+    assert all(a > b for a, b in itertools.pairwise(curve))
+    for db in (4.0, 8.0, 12.0, 15.0):
+        # about 3 dB behind coherent 8-PSK at high Eb/N0, so above it but below it 4 dB later
+        assert sf.psk8_ber_theory(db) < sf.d8psk_ber_theory(db) < sf.psk8_ber_theory(db - 4)
+        assert sf.dqpsk_ber_theory(db) < sf.d8psk_ber_theory(db)
+        assert sf.d8psk_ser_theory(db) / 3 <= sf.d8psk_ber_theory(db) < sf.d8psk_ser_theory(db)
+    # high Eb/N0: only the next step counts, one bit of three
+    ber, ser = sf.d8psk_ber_theory(18.0), sf.d8psk_ser_theory(18.0)
+    assert ber == pytest.approx(ser / 3, rel=1e-6, abs=0)
+    for f in (sf.d8psk_ber_theory, sf.d8psk_ser_theory):
+        with pytest.raises(ValueError):
+            f(math.nan)
+
+
+def test_d8psk_ber_and_ser_monte_carlo() -> None:
+    eb_n0_db = 10.0
+    bits = sf.prbs(23, 600_000)
+    rx = sf.awgn(sf.d8psk_modulate(bits), eb_n0_db + 10 * math.log10(3), seed=12, signal_power=1.0)
+    got = sf.d8psk_demodulate(rx)
+    ser = np.mean(np.any(got.reshape(-1, 3) != bits.reshape(-1, 3), axis=1))
+    # about 6700 bit errors and as many symbol errors, though they come in pairs
+    assert sf.bit_errors(bits, got).rate == pytest.approx(
+        sf.d8psk_ber_theory(eb_n0_db), rel=0.08, abs=0
+    )
+    assert ser == pytest.approx(sf.d8psk_ser_theory(eb_n0_db), rel=0.08, abs=0)
+
+
 @pytest.mark.parametrize("pi4", [False, True])
 def test_dqpsk_ber_monte_carlo(pi4: bool) -> None:
     eb_n0_db = 6.0

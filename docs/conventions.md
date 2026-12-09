@@ -5069,6 +5069,15 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
   a smooth periodic integrand, taken by the trapezoid rule on 4096 equal steps from θ = 0 (exact
   to rounding wherever the result is a normal double). Eb/N0 from dB as for QPSK: NaN rejected,
   `−∞` dB gives ½, an infinite Eb/N0 gives 0. **(implemented)**
+- **D8PSK error rates** (`d8psk_ser_theory(eb_n0_db)` and `d8psk_ber_theory(eb_n0_db)`,
+  [ADR 0778](adr/0778-d8psk-theory.md)): D8PSK in AWGN with the differential detector of
+  `d8psk_demodulate`, `Es = 3·Eb`. `F(ψ)` is the probability that the phase of
+  `y[n]·conj(y[n−1])` lies beyond `ψ` on one side, in Pawula's form
+  `F(ψ) = (sin ψ / 4π)·∫_{−π/2}^{π/2} exp(−(Es/N0)·(1 − cos ψ·cos t)) / (1 − cos ψ·cos t) dt`,
+  evaluated by Simpson's rule on 4096 panels; `F(ψ) = (π − ψ)/2π` at `Es/N0 = 0`.
+  `Ps = 2·F(π/8)` and, with the Gray steps, `Pb = ⅔·(F(π/8) + F(3π/8))`, as for 8-PSK (the mean
+  bit distance is 1 to the next step and 2 to each one further). Eb/N0 from dB as for QPSK: NaN
+  rejected, `−∞` dB gives ⅞ and ½, an infinite Eb/N0 gives 0. **(implemented)**
 - **16-QAM and 8-PSK error rates** ([ADR 0037](adr/0037-error-rate-theory.md)): Gray mapping as
   in Bits and symbols, AWGN, hard decisions, Eb/N0 in dB taken as for QPSK (NaN rejected, `−∞`
   gives the fair-guess rates, overflow is infinite and gives 0). `Es = k·Eb` with `k = 4` and 3.

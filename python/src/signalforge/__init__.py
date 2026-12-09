@@ -637,6 +637,8 @@ from .metrics import (
     ErrorCount,
     Evm,
     bit_errors,
+    d8psk_ber_theory,
+    d8psk_ser_theory,
     dbpsk_ber_theory,
     dqpsk_ber_theory,
     evm,
@@ -898,7 +900,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.32"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.0"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1164,8 +1166,10 @@ __all__ = [
     "crossfade",
     "crossover_split",
     "czekanowski_similarity",
+    "d8psk_ber_theory",
     "d8psk_demodulate",
     "d8psk_modulate",
+    "d8psk_ser_theory",
     "david_moore_clumping",
     "db_bandwidth",
     "db_to_amp",

@@ -155,6 +155,45 @@ public class DpskTests
         Assert.ThrowsAny<ArgumentException>(() => Metrics.DqpskBerTheory(double.NaN));
     }
 
+    [Fact]
+    public void D8pskTheoryLimitsAndOrder()
+    {
+        Assert.Equal(7.0 / 8, Metrics.D8pskSerTheory(double.NegativeInfinity));
+        Assert.Equal(0.5, Metrics.D8pskBerTheory(double.NegativeInfinity));
+        Assert.Equal(0.0, Metrics.D8pskSerTheory(double.PositiveInfinity));
+        Assert.Equal(0.0, Metrics.D8pskBerTheory(double.PositiveInfinity));
+        Assert.Equal(0.0, Metrics.D8pskBerTheory(5000));
+        for (double db = -10; db < 19.5; db += 0.5)
+            Assert.True(Metrics.D8pskBerTheory(db) > Metrics.D8pskBerTheory(db + 0.5), $"at {db} dB");
+        foreach (double db in new[] { 4.0, 8.0, 12.0, 15.0 })
+        {
+            // about 3 dB behind coherent 8-PSK at high Eb/N0, so above it but below it 4 dB later
+            Assert.True(Metrics.Psk8BerTheory(db) < Metrics.D8pskBerTheory(db));
+            Assert.True(Metrics.D8pskBerTheory(db) < Metrics.Psk8BerTheory(db - 4));
+            Assert.True(Metrics.DqpskBerTheory(db) < Metrics.D8pskBerTheory(db));
+            Assert.True(Metrics.D8pskSerTheory(db) / 3 <= Metrics.D8pskBerTheory(db));
+            Assert.True(Metrics.D8pskBerTheory(db) < Metrics.D8pskSerTheory(db));
+        }
+        // high Eb/N0: only the next step counts, one bit of three
+        Assert.Equal(1.0, 3 * Metrics.D8pskBerTheory(18) / Metrics.D8pskSerTheory(18), 1e-6);
+        Assert.ThrowsAny<ArgumentException>(() => Metrics.D8pskBerTheory(double.NaN));
+        Assert.ThrowsAny<ArgumentException>(() => Metrics.D8pskSerTheory(double.NaN));
+    }
+
+    [Fact]
+    public void D8pskBerAndSerMonteCarlo()
+    {
+        const double ebN0Db = 10;
+        byte[] bits = Waveforms.Prbs(23, 600_000);
+        Complex[] rx = Channel.Awgn(Modulation.D8pskModulate(bits), ebN0Db + 10 * Math.Log10(3), 1, 12, 1.0);
+        byte[] got = Modulation.D8pskDemodulate(rx);
+        int n = bits.Length / 3;
+        double ser = Enumerable.Range(0, n).Count(s => got[3 * s] != bits[3 * s] || got[3 * s + 1] != bits[3 * s + 1] || got[3 * s + 2] != bits[3 * s + 2]) / (double)n;
+        // about 6700 bit errors and as many symbol errors, though they come in pairs
+        Assert.Equal(1, Metrics.BitErrors(bits, got).Rate / Metrics.D8pskBerTheory(ebN0Db), 0.08);
+        Assert.Equal(1, ser / Metrics.D8pskSerTheory(ebN0Db), 0.08);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

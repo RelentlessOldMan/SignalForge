@@ -223,6 +223,35 @@ public static class Metrics
     private const int TailPanels = 4096;
 
     // P(received phase beyond psi on one side), Pawula's integral by Simpson's rule.
+    // P(differential phase beyond psi on one side), Pawula's integral by Simpson's rule
+    private static double DifferentialTail(double psi, double esN0)
+    {
+        if (esN0 == 0)
+            return (Math.PI - psi) / (2 * Math.PI);
+        double c = Math.Cos(psi), h = Math.PI / TailPanels, total = 0;
+        for (int i = 0; i <= TailPanels; i++)
+        {
+            double d = 1 - c * Math.Cos(h * i - Math.PI / 2);
+            double w = i == 0 || i == TailPanels ? 1 : i % 2 == 1 ? 4 : 2;
+            total += w * Math.Exp(-esN0 * d) / d;
+        }
+        return total * h / 3 * Math.Sin(psi) / (4 * Math.PI);
+    }
+
+    /// <summary>Symbol error rate of D8PSK with the differential detector in AWGN: 2·F(π/8)
+    /// (conventions: D8PSK error rates; ADR 0778).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    public static double D8pskSerTheory(double ebN0Db) => 2 * DifferentialTail(Math.PI / 8, 3 * EbN0(ebN0Db));
+
+    /// <summary>Bit error rate of Gray D8PSK with the differential detector in AWGN:
+    /// ⅔·(F(π/8) + F(3π/8)) (conventions: D8PSK error rates; ADR 0778).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    public static double D8pskBerTheory(double ebN0Db)
+    {
+        double esN0 = 3 * EbN0(ebN0Db);
+        return 2.0 / 3 * (DifferentialTail(Math.PI / 8, esN0) + DifferentialTail(3 * Math.PI / 8, esN0));
+    }
+
     private static double PhaseTail(double psi, double esN0)
     {
         double k = esN0 * Math.Sin(psi) * Math.Sin(psi);

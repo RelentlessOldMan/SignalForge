@@ -1311,6 +1311,8 @@ public static class Conformance
             "qpsk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.QpskBerTheory),
             "qam16_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam16BerTheory),
             "qam64_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam64BerTheory),
+            "d8psk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.D8pskBerTheory),
+            "d8psk_ser_theory" => Bind(a.D("eb_n0_db"), Metrics.D8pskSerTheory),
             "qam256_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam256BerTheory),
             "qam256_ser_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam256SerTheory),
             "qam64_ser_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam64SerTheory),

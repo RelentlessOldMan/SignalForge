@@ -212,6 +212,32 @@ def _phase_tail(psi: float, es_n0: float) -> float:
     return total * h / 3 / (2 * math.pi)
 
 
+def _differential_tail(psi: float, es_n0: float) -> float:
+    """P(differential phase beyond psi on one side), Pawula's integral by Simpson's rule."""
+    if es_n0 == 0:
+        return (math.pi - psi) / (2 * math.pi)
+    c = math.cos(psi)
+    h = math.pi / _TAIL_PANELS
+    d = 1 - c * np.cos(h * np.arange(_TAIL_PANELS + 1) - math.pi / 2)
+    weights = np.where(np.arange(_TAIL_PANELS + 1) % 2 == 1, 4.0, 2.0)
+    weights[0] = weights[-1] = 1.0
+    return float(np.dot(weights, np.exp(-es_n0 * d) / d)) * h / 3 * math.sin(psi) / (4 * math.pi)
+
+
+def d8psk_ser_theory(eb_n0_db: float) -> float:
+    """Symbol error rate of D8PSK with the differential detector in AWGN: ``2*F(pi/8)``
+    (conventions: D8PSK error rates; ADR 0778)."""
+    return 2 * _differential_tail(math.pi / 8, 3 * _eb_n0(eb_n0_db))
+
+
+def d8psk_ber_theory(eb_n0_db: float) -> float:
+    """Bit error rate of Gray D8PSK with the differential detector in AWGN:
+    ``(2/3)*(F(pi/8) + F(3*pi/8))`` (conventions: D8PSK error rates; ADR 0778)."""
+    es_n0 = 3 * _eb_n0(eb_n0_db)
+    tail = _differential_tail(math.pi / 8, es_n0) + _differential_tail(3 * math.pi / 8, es_n0)
+    return 2 / 3 * tail
+
+
 def psk8_ser_theory(eb_n0_db: float) -> float:
     """Exact symbol error rate of 8-PSK in AWGN: ``2*T(pi/8)`` (conventions: EVM and BER)."""
     return 2 * _phase_tail(math.pi / 8, 3 * _eb_n0(eb_n0_db))

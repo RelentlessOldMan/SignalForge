@@ -6357,6 +6357,15 @@ Updated with every chunk of work. Dates are absolute.
   on the old code; mutants 10 of 10, after adding low-Eb/N0 points for the last term.
   Python 17450 passed, 2 skipped; .NET 13917 passed; conformance 9948/9948 in both. Version
   2026.12.8.32.
+- **D8PSK error rates, d8psk_ser_theory and d8psk_ber_theory (ADR 0778).** The differential
+  detector in AWGN: `Ps = 2·F(π/8)` and `Pb = ⅔·(F(π/8) + F(3π/8))`, with `F` Pawula's
+  differential phase tail by Simpson on 4096 panels, exact at `Es/N0 = 0`. 18 vectors in a new
+  generator come from the Fourier series of the phase difference, which must first reproduce the
+  DQPSK vectors from Marcum's Q to 1e-11. Tested in both: a Monte-Carlo run through the modem, the
+  limits, and the curve's place against 8-PSK and DQPSK. 18 vectors and 2 tests fail on the old
+  code; mutants 12 of 12.
+  Python 17470 passed, 2 skipped; .NET 13937 passed; conformance 9966/9966 in both. Version
+  2026.12.9.0.
 
 ## Not built
 
