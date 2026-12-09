@@ -180,3 +180,52 @@ def test_pi4_dqpsk_round_trip_drift_and_plain_product(scale: float) -> None:
 def test_pi4_dqpsk_bad_arguments_raise(call: Callable[[], object]) -> None:
     with pytest.raises(ValueError):
         call()
+
+
+def test_d8psk_symbols_follow_gray_steps() -> None:
+    bits = sf.prbs(9, 510)
+    s = sf.d8psk_modulate(bits)
+    assert s.dtype == np.complex128 and s.size == 171
+    label_step = {0: 0, 1: 1, 3: 2, 2: 3, 6: 4, 7: 5, 5: 6, 4: 7}
+    steps = [label_step[4 * a + 2 * b + c] for a, b, c in bits.reshape(-1, 3)]
+    p = np.concatenate(([0], np.cumsum(steps) % 8))
+    h = math.sqrt(0.5)
+    table = np.array([1, h + h * 1j, 1j, -h + h * 1j, -1, -h - h * 1j, -1j, h - h * 1j])
+    np.testing.assert_array_equal(s, table[p])
+    for part in (s.real, s.imag):
+        assert not np.signbit(part[part == 0]).any()
+
+
+@pytest.mark.parametrize("scale", [1.0, 2.0**-1070, 7e300])
+def test_d8psk_round_trip_drift_and_psk8_decision(scale: float) -> None:
+    bits = sf.prbs(11, 2046)
+    s = sf.d8psk_modulate(bits)
+    rng = np.random.default_rng(12)
+    for phase in rng.uniform(-math.pi, math.pi, 3):
+        np.testing.assert_array_equal(sf.d8psk_demodulate(s * scale * np.exp(1j * phase)), bits)
+    drift = np.exp(0.2j * np.arange(s.size)) * 2.0 ** rng.integers(-500, 500, s.size)
+    np.testing.assert_array_equal(sf.d8psk_demodulate(s * drift), bits)
+    # the step is the 8-PSK decision on the plain product, away from the sector boundaries
+    y = rng.standard_normal(1001) + 1j * rng.standard_normal(1001)
+    z = y[1:] * np.conj(y[:-1])
+    np.testing.assert_array_equal(sf.d8psk_demodulate(y), sf.psk8_demap_hard(z))
+
+
+def test_d8psk_noise_free_decisions_survive_small_noise() -> None:
+    bits = sf.prbs(15, 30_000)
+    rx = sf.awgn(sf.d8psk_modulate(bits), 30.0, seed=13, signal_power=1.0)
+    assert sf.bit_errors(bits, sf.d8psk_demodulate(rx)).errors == 0
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: sf.d8psk_modulate([1, 0]),
+        lambda: sf.d8psk_modulate([0, 2, 0]),
+        lambda: sf.d8psk_demodulate([]),
+        lambda: sf.d8psk_demodulate([1, complex(0, math.inf)]),
+    ],
+)
+def test_d8psk_bad_arguments_raise(call: Callable[[], object]) -> None:
+    with pytest.raises(ValueError):
+        call()

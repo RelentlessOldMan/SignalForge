@@ -336,6 +336,26 @@ def pi4_dqpsk_demodulate(symbols: ArrayLike) -> NDArray[np.uint8]:
     return out
 
 
+def d8psk_modulate(bits: ArrayLike) -> NDArray[np.complex128]:
+    """Differential 8-PSK: a reference 1, then each symbol the last turned by ``p`` eighth turns,
+    where ``p ^ (p >> 1)`` is the three bits' label (conventions: Differential PSK; ADR 0774)."""
+    g = _groups(bits, 3, "D8PSK")
+    m = 4 * g[:, 0] + 2 * g[:, 1] + g[:, 2]
+    p = np.concatenate(([0], np.cumsum(m ^ (m >> 1) ^ (m >> 2)) % 8))
+    out: NDArray[np.complex128] = _EIGHTH_TURNS[p]
+    return out
+
+
+def d8psk_demodulate(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Differential 8-PSK detection: the step nearest the angle of ``z = y[n] conj(y[n-1])``, a
+    zero ``z`` deciding 0 (conventions: Differential PSK; ADR 0774)."""
+    re, im = _differential(symbols)
+    # + 0.0 turns -0 into +0, so atan2 of a zero product is 0 whatever its zeros' signs
+    angle = np.arctan2(im + 0.0, re + 0.0)
+    p = np.mod(np.floor(angle / (np.pi / 4) + 0.5), 8).astype(np.int64)
+    return _bits_of(p ^ (p >> 1), 3)
+
+
 def fsk_modulate(
     bits: ArrayLike, order: int, samples_per_symbol: int, modulation_index: float
 ) -> NDArray[np.complex128]:

@@ -1,13 +1,18 @@
 """Writes vectors/cases/dpsk.json, stdlib only.
 
-Differential BPSK, QPSK and pi/4-QPSK (conventions: Differential PSK; ADR 0770, ADR 0772). The modulators' expected
-symbols come from counting quarter turns in integers: DBPSK adds 2 per 1 bit, DQPSK adds the Gray
-step 00 -> 0, 01 -> 1, 11 -> 2, 10 -> 3, and the symbol is j to that count. The detectors'
+Differential BPSK, QPSK, pi/4-QPSK and 8-PSK, and the DBPSK and DQPSK error rates
+(conventions: Differential PSK, DBPSK BER theory, DQPSK BER theory; ADR 0770 to 0774). The
+modulators' expected symbols come from counting quarter turns in integers: DBPSK adds 2 per 1
+bit, DQPSK adds the Gray step 00 -> 0, 01 -> 1, 11 -> 2, 10 -> 3, and the symbol is j to that
+count. The detectors'
 expected bits come from z = y[n] conj(y[n-1]) taken in exact rational arithmetic (fractions):
 scaling each sample by a positive power of 2 changes neither the signs of Re z and Im z nor
 which of |Re z| and |Im z| is larger, so the exact unscaled product decides as the convention
 does. Every case below either decides with a wide margin or ties exactly. The DBPSK bit error
 rate 0.5 exp(-Eb/N0) (Proakis) is taken in 60-digit decimal arithmetic and rounded once.
+pi/4-DQPSK and D8PSK count eighth turns the same way; D8PSK detection takes the direction of
+largest projection in 60-digit decimal, and the DQPSK error rate comes from Marcum's Q as a
+series (see each section).
 
 Run from the repo root: python vectors/generators/dpsk.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -196,6 +201,70 @@ add("reference_only", "pi4_dqpsk_demodulate", {"symbols": [1.0]}, [], "one symbo
 err("empty", "pi4_dqpsk_demodulate", "symbols must not be empty", {"symbols": []})
 err("inf", "pi4_dqpsk_demodulate", "symbols must be finite", {"symbols": [1.0, "-inf"]})
 
+# D8PSK: Gray labels to eighth-turn steps, p ^ (p >> 1) = m; detection by the direction of
+# largest projection x cos + y sin, in 60-digit decimal on the exact products, never near a tie
+D8_LABEL = [0, 1, 3, 2, 6, 7, 5, 4]  # step p to its label m, the 8-PSK table by hand
+
+
+def d8(bits):
+    p, out = 0, [EIGHTH[0]]
+    for n in range(0, len(bits), 3):
+        m = 4 * bits[n] + 2 * bits[n + 1] + bits[n + 2]
+        p = (p + D8_LABEL.index(m)) % 8
+        out.append(EIGHTH[p])
+    return enc_c(out)
+
+
+def d8_bits(zs):
+    getcontext().prec = 60
+    h = Decimal(2).sqrt() / 2
+    dirs = [(1, 0), (h, h), (0, 1), (-h, h), (-1, 0), (-h, -h), (0, -1), (h, -h)]
+    out = []
+    for re, im in products(zs):
+        x = Decimal(re.numerator) / Decimal(re.denominator)
+        y = Decimal(im.numerator) / Decimal(im.denominator)
+        if x == 0 and y == 0:
+            p = 0
+        else:
+            proj = sorted(((x * c + y * s), k) for k, (c, s) in enumerate(dirs))
+            assert proj[-1][0] - proj[-2][0] > Decimal("1e-6") * (abs(x) + abs(y)), (re, im)
+            p = proj[-1][1]
+        m = D8_LABEL[p]
+        out.extend(((m >> 2) & 1, (m >> 1) & 1, m & 1))
+    return out
+
+
+add("reference_only", "d8psk_modulate", {"bits": []}, d8([]), "no bits: the reference 1 alone")
+ALL8 = [b for m in (0, 1, 3, 2, 6, 7, 5, 4) for b in ((m >> 2) & 1, (m >> 1) & 1, m & 1)]
+add("each_label", "d8psk_modulate", {"bits": ALL8}, d8(ALL8),
+    "steps 0 to 7 eighth turns in order: phases 0, 0, 1, 3, 6, 2, 7, 5, 4 by hand")
+assert d8(ALL8) == enc_c([EIGHTH[p] for p in (0, 0, 1, 3, 6, 2, 7, 5, 4)])
+add("wraps", "d8psk_modulate", {"bits": SEQ}, d8(SEQ),
+    "labels 111, 101, 100, 101: steps 5, 6, 7, 6, counted modulo 8")
+err("count", "d8psk_modulate", "D8PSK needs a multiple of 3 bits", {"bits": [1, 0]})
+err("bit_2", "d8psk_modulate", "bits must be 0 or 1", {"bits": [0, 2, 0]})
+err("bit_2_last", "d8psk_modulate", "bits must be 0 or 1", {"bits": [0, 0, 2]})
+D8 = d8(ALL8 + SEQ)
+D8Z = list(zip(D8["re"], D8["im"]))
+add("round_trip", "d8psk_demodulate", {"symbols": D8}, ALL8 + SEQ, "the modulator's own symbols")
+assert d8_bits(D8Z) == ALL8 + SEQ
+ROT8 = [(-0.28 * a - 0.96 * b, 0.96 * a - 0.28 * b) for a, b in D8Z]
+add("rotated", "d8psk_demodulate", {"symbols": enc_c(ROT8)}, d8_bits(ROT8),
+    "the round trip turned by a constant phase of about 106 degrees")
+assert d8_bits(ROT8) == ALL8 + SEQ
+NOISY = [(1.0, 0.0), (0.9, 0.3), (-0.2, 1.1), (-1.0, -0.15), (0.05, -1.2), (0.8, 0.7)]
+add("noisy", "d8psk_demodulate", {"symbols": enc_c(NOISY)}, d8_bits(NOISY),
+    "points off the circle and off the grid, each step at least 5 degrees from a boundary")
+X8 = [(1e300, 1e300), (-1e300, 3e299), (TINY, 2 * TINY), (-1e-310, -0.0), (1.0, -1e-300)]
+add("extremes", "d8psk_demodulate", {"symbols": enc_c(X8)}, d8_bits(X8),
+    "products of 1e300 and of subnormals")
+add("zeros", "d8psk_demodulate",
+    {"symbols": enc_c([(-1.0, -0.0), (-0.0, -0.0), (0.0, -1.0), (-0.0, 0.0)])}, [0] * 9,
+    "zero samples make zero products, -0 parts too: step 0, bits 000")
+add("reference_only", "d8psk_demodulate", {"symbols": [1.0]}, [], "one symbol, no bits")
+err("empty", "d8psk_demodulate", "symbols must not be empty", {"symbols": []})
+err("nan", "d8psk_demodulate", "symbols must be finite", {"symbols": [1.0, "nan"]})
+
 # DBPSK bit error rate
 getcontext().prec = 60
 
@@ -257,9 +326,9 @@ err("nan", "dqpsk_ber_theory", "eb_n0_db must not be NaN", {"eb_n0_db": "nan"})
 doc = {
     "schema": 1,
     "suite": "dpsk",
-    "description": "Differential BPSK, QPSK and pi/4-QPSK modulation and detection, and the DBPSK and "
+    "description": "Differential BPSK, QPSK, pi/4-QPSK and 8-PSK modulation and detection, and the DBPSK and "
                    "DQPSK bit error rates (conventions: Differential PSK, DBPSK BER theory, DQPSK "
-                   "BER theory; ADR 0770 to 0773).",
+                   "BER theory; ADR 0770 to 0774).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dpsk.json"

@@ -658,6 +658,8 @@ from .modulation import (
     bpsk_demap_hard,
     bpsk_demap_llr,
     bpsk_map,
+    d8psk_demodulate,
+    d8psk_modulate,
     dbpsk_demodulate,
     dbpsk_modulate,
     dqpsk_demodulate,
@@ -888,7 +890,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.28"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.29"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1154,6 +1156,8 @@ __all__ = [
     "crossfade",
     "crossover_split",
     "czekanowski_similarity",
+    "d8psk_demodulate",
+    "d8psk_modulate",
     "david_moore_clumping",
     "db_bandwidth",
     "db_to_amp",

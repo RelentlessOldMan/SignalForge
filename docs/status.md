@@ -6324,6 +6324,13 @@ Updated with every chunk of work. Dates are absolute.
   10th equivalent.
   Python 17346 passed, 2 skipped; .NET 13833 passed; conformance 9881/9881 in both. Version
   2026.12.8.28.
+- **Differential 8-PSK, d8psk_modulate and d8psk_demodulate (ADR 0774).** Gray labels to
+  eighth-turn steps as for 8-PSK, symbols from the exact eight-point table; detection by the 8-PSK
+  atan2 sector on the scaled product, `+0` added so a zero product decides 000. 14 vectors, the
+  detections from the largest projection in 60-digit decimal. Round trips, a drift and equality
+  with `psk8_demap_hard` tested in both. 9 Python tests fail on the old code; mutants 12 of 12.
+  Python 17369 passed, 2 skipped; .NET 13852 passed; conformance 9895/9895 in both. Version
+  2026.12.8.29.
 
 ## Not built
 

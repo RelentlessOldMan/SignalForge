@@ -479,6 +479,51 @@ public static class Modulation
         return bits;
     }
 
+    /// <summary>Differential 8-PSK: a reference 1, then each symbol the last turned by p eighth turns, where
+    /// p ⊕ (p &gt;&gt; 1) is the three bits' label (conventions: Differential PSK; ADR 0774).</summary>
+    /// <param name="bits">The bits, each 0 or 1, a multiple of 3.</param>
+    /// <returns>One symbol more than there are bit triples.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1, or the count is not a multiple of 3.</exception>
+    public static Complex[] D8pskModulate(ReadOnlySpan<byte> bits)
+    {
+        if (bits.Length % 3 != 0)
+            throw new ArgumentException("D8PSK needs a multiple of 3 bits", nameof(bits));
+        var symbols = new Complex[bits.Length / 3 + 1];
+        int p = 0;
+        symbols[0] = EighthTurns[0];
+        for (int n = 1; n < symbols.Length; n++)
+        {
+            byte b0 = bits[3 * n - 3], b1 = bits[3 * n - 2], b2 = bits[3 * n - 1];
+            if (b0 > 1 || b1 > 1 || b2 > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+            int m = 4 * b0 + 2 * b1 + b2;
+            p = (p + (m ^ (m >> 1) ^ (m >> 2))) % 8;
+            symbols[n] = EighthTurns[p];
+        }
+        return symbols;
+    }
+
+    /// <summary>Differential 8-PSK detection: the step nearest the angle of z = y[n]·conj(y[n−1]), a zero z
+    /// deciding 0 (conventions: Differential PSK; ADR 0774).</summary>
+    /// <param name="symbols">The symbols, finite, at least 1.</param>
+    /// <returns>Three bits for each symbol after the first.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] D8pskDemodulate(ReadOnlySpan<Complex> symbols)
+    {
+        (double Re, double Im)[] z = Differential(symbols);
+        var bits = new byte[3 * z.Length];
+        for (int n = 0; n < z.Length; n++)
+        {
+            // + 0.0 turns -0 into +0, so atan2 of a zero product is 0 whatever its zeros' signs
+            double sector = Math.Floor(Math.Atan2(z[n].Im + 0.0, z[n].Re + 0.0) / (Math.PI / 4) + 0.5);
+            int p = (((int)sector % 8) + 8) % 8;
+            int m = p ^ (p >> 1);
+            for (int i = 0; i < 3; i++)
+                bits[3 * n + i] = (byte)((m >> (2 - i)) & 1);
+        }
+        return bits;
+    }
+
     /// <summary>Continuous-phase M-FSK, natural binary labels, tone levels 2m − (M − 1) at a·h/2 cycles
     /// per symbol (conventions: Bits and symbols, FSK; ADR 0054).</summary>
     /// <param name="bits">Bits, 0 or 1, a multiple of log2(order).</param>

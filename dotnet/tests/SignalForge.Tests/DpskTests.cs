@@ -219,6 +219,60 @@ public class DpskTests
     }
 
     [Fact]
+    public void D8pskSymbolsFollowGraySteps()
+    {
+        byte[] bits = Waveforms.Prbs(9, 510);
+        Complex[] s = Modulation.D8pskModulate(bits);
+        Assert.Equal(171, s.Length);
+        double h = Math.Sqrt(0.5);
+        Complex[] table = [new(1, 0), new(h, h), new(0, 1), new(-h, h), new(-1, 0), new(-h, -h), new(0, -1), new(h, -h)];
+        int[] labelStep = [0, 1, 3, 2, 7, 6, 4, 5];
+        int p = 0;
+        for (int n = 0; n < s.Length; n++)
+        {
+            if (n > 0)
+                p = (p + labelStep[(4 * bits[3 * n - 3]) + (2 * bits[3 * n - 2]) + bits[3 * n - 1]]) % 8;
+            Assert.Equal(table[p], s[n]);
+            Assert.False(s[n].Real == 0 && double.IsNegative(s[n].Real));
+            Assert.False(s[n].Imaginary == 0 && double.IsNegative(s[n].Imaginary));
+        }
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(8.289046e-323)]
+    [InlineData(7e300)]
+    public void D8pskRoundTripDriftAndPsk8Decision(double scale)
+    {
+        byte[] bits = Waveforms.Prbs(11, 2046);
+        Complex[] s = Modulation.D8pskModulate(bits);
+        var rng = new Random(12);
+        for (int t = 0; t < 3; t++)
+        {
+            Complex turn = Complex.FromPolarCoordinates(scale, (rng.NextDouble() * 2 - 1) * Math.PI);
+            Assert.Equal(bits, Modulation.D8pskDemodulate(Times(s, _ => turn)));
+        }
+        Complex Drift(int n) => Complex.FromPolarCoordinates(Math.ScaleB(1.0, rng.Next(-500, 500)), 0.2 * n);
+        Assert.Equal(bits, Modulation.D8pskDemodulate(Times(s, Drift)));
+        // the step is the 8-PSK decision on the plain product, away from the sector boundaries
+        var y = new Complex[1001];
+        for (int n = 0; n < y.Length; n++)
+            y[n] = new(rng.NextDouble() * 2 - 1, rng.NextDouble() * 2 - 1);
+        var z = new Complex[y.Length - 1];
+        for (int n = 1; n < y.Length; n++)
+            z[n - 1] = y[n] * Complex.Conjugate(y[n - 1]);
+        Assert.Equal(Modulation.Psk8DemapHard(z), Modulation.D8pskDemodulate(y));
+    }
+
+    [Fact]
+    public void D8pskNoiseFreeDecisionsSurviveSmallNoise()
+    {
+        byte[] bits = Waveforms.Prbs(15, 30_000);
+        Complex[] rx = Channel.Awgn(Modulation.D8pskModulate(bits), 30, 1, 13, 1.0);
+        Assert.Equal(0, Metrics.BitErrors(bits, Modulation.D8pskDemodulate(rx)).Errors);
+    }
+
+    [Fact]
     public void BadArgumentsThrow()
     {
         Assert.Throws<ArgumentException>(() => Modulation.DbpskModulate([0, 2]));
@@ -232,5 +286,10 @@ public class DpskTests
         Assert.Throws<ArgumentException>(() => Modulation.Pi4DqpskModulate([0, 2]));
         Assert.Throws<ArgumentException>(() => Modulation.Pi4DqpskDemodulate([]));
         Assert.Throws<ArgumentException>(() => Modulation.Pi4DqpskDemodulate([1, new(double.NaN, 0)]));
+        Assert.Throws<ArgumentException>(() => Modulation.D8pskModulate([1, 0]));
+        Assert.Throws<ArgumentException>(() => Modulation.D8pskModulate([0, 2, 0]));
+        Assert.Throws<ArgumentException>(() => Modulation.D8pskModulate([0, 0, 2]));
+        Assert.Throws<ArgumentException>(() => Modulation.D8pskDemodulate([]));
+        Assert.Throws<ArgumentException>(() => Modulation.D8pskDemodulate([1, new(0, double.PositiveInfinity)]));
     }
 }

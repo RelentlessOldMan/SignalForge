@@ -668,6 +668,8 @@ public static class Conformance
             "dqpsk_demodulate" => Bind(Complexes(a.Get("symbols")), s => Modulation.DqpskDemodulate(s)),
             "pi4_dqpsk_modulate" => Bind(Bits(a.Get("bits")), b => Modulation.Pi4DqpskModulate(b)),
             "pi4_dqpsk_demodulate" => Bind(Complexes(a.Get("symbols")), s => Modulation.Pi4DqpskDemodulate(s)),
+            "d8psk_modulate" => Bind(Bits(a.Get("bits")), b => Modulation.D8pskModulate(b)),
+            "d8psk_demodulate" => Bind(Complexes(a.Get("symbols")), s => Modulation.D8pskDemodulate(s)),
             "fsk_modulate" => Bind((Bits(a.Get("bits")), a.I("order"), a.I("samples_per_symbol"), a.D("modulation_index")),
                 t => Modulation.FskModulate(t.Item1, t.Item2, t.Item3, t.Item4)),
             "am_modulate" => Bind((Reals(a.Get("message")), a.D("modulation_index")), t => Modulation.AmModulate(t.Item1, t.Item2)),

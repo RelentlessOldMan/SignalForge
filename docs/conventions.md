@@ -3188,6 +3188,16 @@ C#: `Measurements.AmAmPm`.
     diagonal parts and exact 0 (+0) and ±1 for the others. Detection on the same scaled product
     `z` as DQPSK: the first bit is 1 where `im < 0`, the second where `re < 0`; a zero part,
     and so a zero sample, gives 0. Same lengths and argument rules as DQPSK. **(implemented)**
+  - `d8psk_modulate(bits)` and `d8psk_demodulate(symbols)` ([ADR 0774](adr/0774-d8psk.md)):
+    differential 8-PSK, each three bits (MSB first) a Gray label `m` turning the last symbol by
+    `p` eighth turns with `p ⊕ (p >> 1) = m`, the 8-PSK labels: `000 → 0`, `001 → π/4`,
+    `011 → π/2`, `010 → 3π/4`, `110 → π`, `111 → −3π/4`, `101 → −π/2`, `100 → −π/4`. `s[0] = 1`;
+    the symbols come from the same eight-point table as π/4-DQPSK. Detection takes the step
+    `p = ⌊atan2(Im z, Re z)/(π/4) + ½⌋ mod 8` on the scaled product `z`, with `+0` added to each
+    part first so a zero product (whatever its zeros' signs) decides `p = 0`, bits `000`. As
+    for 8-PSK, a product on a sector boundary may decide either way within the rounding of
+    `atan2`. `N + 1` symbols give `3N` bits; argument rules as DQPSK, the bit count a multiple
+    of 3. **(implemented)**
 - **FSK** ([ADR 0054](adr/0054-fsk.md)): `order` `M` is 2, 4, 8 or 16, `k = log2 M` bits per
   symbol, MSB first, form the label `m` (natural binary), and the label's tone level is
   `a = 2m − (M − 1)` (so −1, +1 for `M = 2`; −3, −1, +1, +3 for `M = 4`).
