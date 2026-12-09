@@ -1292,6 +1292,7 @@ public static class Conformance
             "cma_equalizer" => Bind((Complexes(a.Get("samples")), a.I("num_taps"), a.D("step"), a.Has("samples_per_symbol") ? a.I("samples_per_symbol") : 1, a.OptInt("center"), a.Opt("modulus", 1.0), a.Has("initial_taps") ? Complexes(a.Get("initial_taps")) : null), t => Sync.CmaEqualizer(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7)),
             "dfe_least_squares" => Bind((Complexes(a.Get("samples")), Complexes(a.Get("training")), a.I("num_taps"), a.I("num_feedback"), a.Has("samples_per_symbol") ? a.I("samples_per_symbol") : 1, a.OptInt("center")), t => Sync.DfeLeastSquares(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
             "psk8_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Psk8CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "psk16_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Psk16CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "qam16_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Qam16CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "qam64_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Qam64CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "pi_loop_gains" => Bind((a.D("loop_bandwidth"), a.D("damping"), a.D("detector_gain")), t => Sync.PiLoopGains(t.Item1, t.Item2, t.Item3)),
@@ -1341,6 +1342,8 @@ public static class Conformance
             "qpsk_block_phases" => Bind((Complexes(a.Get("symbols")), a.I("block_symbols")), t => Sync.QpskBlockPhases(t.Item1, t.Item2)),
             "psk8_phase_offset" => Bind(Complexes(a.Get("symbols")), s => Sync.Psk8PhaseOffset(s)),
             "psk8_block_phases" => Bind((Complexes(a.Get("symbols")), a.I("block_symbols")), t => Sync.Psk8BlockPhases(t.Item1, t.Item2)),
+            "psk16_phase_offset" => Bind(Complexes(a.Get("symbols")), s => Sync.Psk16PhaseOffset(s)),
+            "psk16_block_phases" => Bind((Complexes(a.Get("symbols")), a.I("block_symbols")), t => Sync.Psk16BlockPhases(t.Item1, t.Item2)),
             "qpsk_link" => Bind(LinkConfig(a), Link.QpskLink),
             _ => throw new InvalidDataException($"unknown op {op}"),
         };

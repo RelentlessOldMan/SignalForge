@@ -118,6 +118,16 @@ public static class Sync
         CarrierLoop(symbols, kp, ki, phase, static (re, im) =>
             Psk8Points[(int)(((long)Math.Floor(Math.Atan2(im, re) / (Math.PI / 4) + 0.5) % 8 + 8) % 8)]);
 
+    /// <summary>Decision-directed 16-PSK carrier loop (conventions: Synchronization, Tracking
+    /// loops; ADR 0784).</summary>
+    /// <param name="symbols">16-PSK symbols, all finite.</param>
+    /// <param name="kp">Proportional gain, finite, not negative.</param>
+    /// <param name="ki">Integral gain, finite, not negative.</param>
+    /// <param name="phase">Phase removed from the first symbol, in radians, finite.</param>
+    public static CarrierRecovery Psk16CarrierTracking(ReadOnlySpan<Complex> symbols, double kp, double ki, double phase = 0) =>
+        CarrierLoop(symbols, kp, ki, phase, static (re, im) =>
+            Psk16Points[(int)(((long)Math.Floor(Math.Atan2(im, re) / (Math.PI / 8) + 0.5) % 16 + 16) % 16)]);
+
     /// <summary>Decision-directed 16-QAM carrier loop (conventions: Synchronization, Tracking
     /// loops).</summary>
     /// <param name="symbols">16-QAM symbols, all finite.</param>
@@ -671,6 +681,14 @@ public static class Sync
     private static readonly double C8 = 1 / Math.Sqrt(2);
     private static readonly (double, double)[] Psk8Points =
         [(1, 0), (C8, C8), (0, 1), (-C8, C8), (-1, 0), (-C8, -C8), (0, -1), (C8, -C8)];
+
+    // cos and sin of p·π/8 from square roots, so both languages use the same numbers
+    private static readonly double C16 = Math.Sqrt(2 + Math.Sqrt(2)) / 2, S16 = Math.Sqrt(2 - Math.Sqrt(2)) / 2;
+    private static readonly (double, double)[] Psk16Points =
+    [
+        (1, 0), (C16, S16), (C8, C8), (S16, C16), (0, 1), (-S16, C16), (-C8, C8), (-C16, S16),
+        (-1, 0), (-C16, -S16), (-C8, -C8), (-S16, -C16), (0, -1), (S16, -C16), (C8, -C8), (C16, -S16),
+    ];
     private static readonly double InvSqrt10 = 1.0 / Math.Sqrt(10.0);
     private static readonly double Qam16Threshold = 2.0 / Math.Sqrt(10.0);
 
@@ -894,6 +912,44 @@ public static class Sync
             double phi = Psk8PhaseOffset(symbols.Slice(start, Math.Min(blockSymbols, symbols.Length - start)));
             if (b > 0)
                 phi += Math.PI / 4 * Math.Round((phases[b - 1] - phi) / (Math.PI / 4));
+            phases[b] = phi;
+        }
+        return phases;
+    }
+
+    /// <summary>Carrier phase of 16-PSK symbols in radians, in (−π/16, π/16]; the true phase is
+    /// this plus a multiple of π/8 (conventions: Synchronization; ADR 0784).</summary>
+    /// <param name="symbols">One complex value per symbol, at least one, all finite.</param>
+    public static double Psk16PhaseOffset(ReadOnlySpan<Complex> symbols)
+    {
+        double scale = CheckFinite(symbols, 1, nameof(symbols));
+        Complex s = Complex.Zero;
+        foreach (var z in symbols)
+        {
+            Complex z4 = Fourth(z * scale);
+            Complex z8 = z4 * z4;
+            s += z8 * z8;
+        }
+        return Arg(s) / 16;
+    }
+
+    /// <summary>16-PSK carrier phase of each block of <paramref name="blockSymbols"/> symbols,
+    /// unwrapped in steps of π/8: the first is in (−π/16, π/16], each later one within π/16 of
+    /// the one before. A last, shorter block is included (conventions: Synchronization;
+    /// ADR 0784).</summary>
+    /// <param name="symbols">One complex value per symbol, at least one, all finite.</param>
+    /// <param name="blockSymbols">Symbols per block, at least 1.</param>
+    public static double[] Psk16BlockPhases(ReadOnlySpan<Complex> symbols, int blockSymbols)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(blockSymbols, 1);
+        CheckFinite(symbols, 1, nameof(symbols));
+        var phases = new double[(symbols.Length + blockSymbols - 1) / blockSymbols];
+        for (int b = 0; b < phases.Length; b++)
+        {
+            int start = b * blockSymbols;
+            double phi = Psk16PhaseOffset(symbols.Slice(start, Math.Min(blockSymbols, symbols.Length - start)));
+            if (b > 0)
+                phi += Math.PI / 8 * Math.Round((phases[b - 1] - phi) / (Math.PI / 8));
             phases[b] = phi;
         }
         return phases;

@@ -176,6 +176,36 @@ def psk8_block_phases(symbols: ArrayLike, block_symbols: int) -> NDArray[np.floa
     return out
 
 
+def psk16_phase_offset(symbols: ArrayLike) -> float:
+    """Carrier phase of 16-PSK symbols in radians, in ``(-pi/16, pi/16]``, modulo pi/8
+    (conventions: Synchronization; ADR 0784)."""
+    z = _complex(symbols, "symbols", 1)
+    z2 = z * z
+    z4 = z2 * z2
+    z8 = z4 * z4
+    return _arg(complex(np.sum(z8 * z8))) / 16
+
+
+def psk16_block_phases(symbols: ArrayLike, block_symbols: int) -> NDArray[np.float64]:
+    """16-PSK carrier phase of each block of ``block_symbols`` symbols, unwrapped in steps of
+    pi/8 (conventions: Synchronization; ADR 0784).
+
+    The first block's phase is in ``(-pi/16, pi/16]``; each later one is moved by a multiple of
+    pi/8 to within pi/16 of the one before. A last, shorter block is included.
+    """
+    b = count(block_symbols, "block_symbols")
+    if b < 1:
+        raise ValueError("block_symbols must be at least 1")
+    z = _complex(symbols, "symbols", 1)
+    out = np.empty((z.size + b - 1) // b)
+    for i in range(out.size):
+        phi = psk16_phase_offset(z[i * b : (i + 1) * b])
+        if i > 0:
+            phi += (math.pi / 8) * round((out[i - 1] - phi) / (math.pi / 8))
+        out[i] = phi
+    return out
+
+
 def pi_loop_gains(
     loop_bandwidth: float, damping: float, detector_gain: float
 ) -> tuple[float, float]:
@@ -320,6 +350,22 @@ def _psk8_decision(re: float, im: float) -> tuple[float, float]:
     return _PSK8_POINTS[math.floor(math.atan2(im, re) / (math.pi / 4) + 0.5) % 8]
 
 
+# cos and sin of p*pi/8 from square roots, so both languages use the same numbers
+_C16 = math.sqrt(2 + math.sqrt(2)) / 2
+_S16 = math.sqrt(2 - math.sqrt(2)) / 2
+_PSK16_FIRST = [(1.0, 0.0), (_C16, _S16), (_C8, _C8), (_S16, _C16)]
+_PSK16_POINTS = (
+    _PSK16_FIRST
+    + [(-b, a) for a, b in _PSK16_FIRST]
+    + [(-a, -b) for a, b in _PSK16_FIRST]
+    + [(b, -a) for a, b in _PSK16_FIRST]
+)
+
+
+def _psk16_decision(re: float, im: float) -> tuple[float, float]:
+    return _PSK16_POINTS[math.floor(math.atan2(im, re) / (math.pi / 8) + 0.5) % 16]
+
+
 def _qam16_level(v: float) -> float:
     m = 1.0 if abs(v) < _QAM16_THRESHOLD else 3.0
     return (m if v >= 0 else -m) * _INV_SQRT10
@@ -358,6 +404,14 @@ def psk8_carrier_tracking(
 ) -> CarrierRecovery:
     """Decision-directed 8-PSK carrier loop (conventions: Synchronization, Tracking loops)."""
     return _carrier_loop(symbols, kp, ki, phase, _psk8_decision)
+
+
+def psk16_carrier_tracking(
+    symbols: ArrayLike, kp: float, ki: float, *, phase: float = 0.0
+) -> CarrierRecovery:
+    """Decision-directed 16-PSK carrier loop (conventions: Synchronization, Tracking loops;
+    ADR 0784)."""
+    return _carrier_loop(symbols, kp, ki, phase, _psk16_decision)
 
 
 def qam16_carrier_tracking(

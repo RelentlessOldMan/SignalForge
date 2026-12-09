@@ -854,6 +854,9 @@ from .sync import (
     psk8_block_phases,
     psk8_carrier_tracking,
     psk8_phase_offset,
+    psk16_block_phases,
+    psk16_carrier_tracking,
+    psk16_phase_offset,
     qam16_carrier_tracking,
     qam64_carrier_tracking,
     qpsk_block_phases,
@@ -913,7 +916,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.5"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.6"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1571,9 +1574,12 @@ __all__ = [
     "psk8_phase_offset",
     "psk8_ser_theory",
     "psk16_ber_theory",
+    "psk16_block_phases",
+    "psk16_carrier_tracking",
     "psk16_demap_hard",
     "psk16_demap_llr",
     "psk16_map",
+    "psk16_phase_offset",
     "psk16_ser_theory",
     "pulse_metrics",
     "pulse_shape",

@@ -4951,6 +4951,14 @@ multiplies the block by the power of two that brings its largest real or imagina
     `4 + (1 − 2·[a < T₄])·(3 − 2·[T₂ < a < T₆])` with `a = |v|`, negative when `v < 0`), times
     `1/√42` (computed once, as in `qam64_map`). Mean slope `A`, locks to a multiple of π/2.
     **(implemented)**
+  - `psk16_carrier_tracking` ([ADR 0784](adr/0784-psk16-sync.md)): the same, with
+    `p = ⌊atan2(r.im, r.re)/(π/8) + 1/2⌋ mod 16` as in `psk16_demap_hard`, and `d` the table entry
+    at `p`. The table's first quadrant is `(1, 0), (c, s), (h, h), (s, c)`, with
+    `c = √(2 + √2)/2`, `s = √(2 − √2)/2` and `h = 1/√2`; the rest is that quadrant turned by π/2,
+    π and 3π/2, (−y, x), (−x, −y) and (y, −x). The square roots are used rather than `cos(π/8)`,
+    so both languages use the same numbers. Slope `Kd = |z|`, exactly `|z|·sin(θ − φ)`
+    noise-free. The proportional lag is `asin(ω/(A·kp))` (below π/16), and the loop locks to a
+    multiple of π/8. **(implemented)**
 - **LMS equalizer** (`lms_equalizer(samples, training, num_taps, step, *, samples_per_symbol=1,
   center=None, decision=None, initial_taps=None)`, [ADR 0066](adr/0066-lms-equalizer.md)): normalized LMS, taps
   fractionally spaced by `sps = samples_per_symbol`. `x` the samples (finite, at least one),
@@ -5076,6 +5084,12 @@ multiplies the block by the power of two that brings its largest real or imagina
   `φ + m·π/4`. The block phases unwrap in steps of π/4:
   `φ_b = θ_b + (π/4)·round((φ_{b−1} − θ_b)/(π/4))`, half to even; each block gives the phase at
   its middle as long as consecutive blocks differ by less than π/8. **(implemented)**
+- **16-PSK phase offset and block phases** (`psk16_phase_offset(symbols)`,
+  `psk16_block_phases(symbols, block_symbols)`, [ADR 0784](adr/0784-psk16-sync.md)): the same with
+  the sixteenth power, `φ = arg(Σ z¹⁶)/16` in `(−π/16, π/16]`, `z¹⁶` computed as `(((z²)²)²)²`
+  after the exact scaling; the true phase is `φ + m·π/8`. The block phases unwrap in steps of π/8,
+  half to even, and follow a ramp as long as consecutive blocks differ by less than π/16.
+  **(implemented)**
 
 ## EVM and BER
 

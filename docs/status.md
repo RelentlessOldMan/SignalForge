@@ -6409,6 +6409,22 @@ Updated with every chunk of work. Dates are absolute.
   old code; mutants 16 of 16.
   Python 17634 passed, 2 skipped; .NET 14094 passed; conformance 10079/10079 in both. Version
   2026.12.9.5.
+- **16-PSK carrier phase and loop, psk16_phase_offset, psk16_block_phases and
+  psk16_carrier_tracking (ADR 0784).** The carrier phase is `arg(Σ z¹⁶)/16`, in
+  `(−π/16, π/16]`. The block phases unwrap in steps of π/8. The decision-directed loop decides
+  on a 16-point table built from correctly rounded square roots. 22 vectors in a new generator.
+  Tested in both:
+  - the range, the modulus and the edges;
+  - the scale;
+  - 8-PSK read as 16-PSK;
+  - the block ramp;
+  - the detector's sine;
+  - the exact lag, the integrator, and tracking at 30 dB;
+  - the lock to π/8.
+
+  22 vectors and 29 tests fail on the old code; mutants 18 of 18.
+  Python 17685 passed, 2 skipped; .NET 14138 passed; conformance 10101/10101 in both. Version
+  2026.12.9.6.
 
 ## Not built
 
