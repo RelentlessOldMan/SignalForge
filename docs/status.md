@@ -6309,6 +6309,13 @@ Updated with every chunk of work. Dates are absolute.
   modem tested in both. 2 Python tests fail on the old code; mutants 6 of 6.
   Python 17308 passed, 2 skipped; .NET 13799 passed; conformance 9854/9854 in both. Version
   2026.12.8.26.
+- **π/4-DQPSK, pi4_dqpsk_modulate and pi4_dqpsk_demodulate (ADR 0772).** Steps of ±π/4 and
+  ±3π/4 from the IS-54 table, symbols from an eight-point table with `√½` correctly rounded and +0
+  zero parts; detection by the signs of `Im z` and `Re z` on the scaled differential product.
+  13 vectors; round trips at any phase and scale, a drift and the plain product tested in both.
+  8 Python tests and 13 vectors fail on the old code; mutants 11 of 11.
+  Python 17329 passed, 2 skipped; .NET 13816 passed; conformance 9867/9867 in both. Version
+  2026.12.8.27.
 
 ## Not built
 

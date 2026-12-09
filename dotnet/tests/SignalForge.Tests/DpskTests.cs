@@ -139,6 +139,55 @@ public class DpskTests
     }
 
     [Fact]
+    public void Pi4DqpskSymbolsAlternateAxesAndDiagonals()
+    {
+        byte[] bits = Waveforms.Prbs(9, 510);
+        Complex[] s = Modulation.Pi4DqpskModulate(bits);
+        Assert.Equal(256, s.Length);
+        double h = Math.Sqrt(0.5);
+        Complex[] table = [new(1, 0), new(h, h), new(0, 1), new(-h, h), new(-1, 0), new(-h, -h), new(0, -1), new(h, -h)];
+        int[] step = [1, 3, 7, 5];
+        int p = 0;
+        for (int n = 0; n < s.Length; n++)
+        {
+            if (n > 0)
+                p = (p + step[(2 * bits[2 * n - 2]) + bits[2 * n - 1]]) % 8;
+            Assert.Equal(table[p], s[n]);
+            Assert.Equal(n % 2, p % 2);
+            Assert.False(s[n].Real == 0 && double.IsNegative(s[n].Real));
+            Assert.False(s[n].Imaginary == 0 && double.IsNegative(s[n].Imaginary));
+        }
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(8.289046e-323)]
+    [InlineData(7e300)]
+    public void Pi4DqpskRoundTripDriftAndPlainProduct(double scale)
+    {
+        byte[] bits = Waveforms.Prbs(11, 2046);
+        Complex[] s = Modulation.Pi4DqpskModulate(bits);
+        var rng = new Random(10);
+        for (int t = 0; t < 3; t++)
+        {
+            Complex turn = Complex.FromPolarCoordinates(scale, (rng.NextDouble() * 2 - 1) * Math.PI);
+            Assert.Equal(bits, Modulation.Pi4DqpskDemodulate(Times(s, _ => turn)));
+        }
+        Complex Drift(int n) => Complex.FromPolarCoordinates(Math.ScaleB(1.0, rng.Next(-500, 500)), 0.5 * n);
+        Assert.Equal(bits, Modulation.Pi4DqpskDemodulate(Times(s, Drift)));
+        var y = new Complex[1001];
+        for (int n = 0; n < y.Length; n++)
+            y[n] = new(rng.NextDouble() * 2 - 1, rng.NextDouble() * 2 - 1);
+        byte[] got = Modulation.Pi4DqpskDemodulate(y);
+        for (int n = 1; n < y.Length; n++)
+        {
+            Complex z = y[n] * Complex.Conjugate(y[n - 1]);
+            Assert.Equal(z.Imaginary < 0 ? 1 : 0, got[2 * n - 2]);
+            Assert.Equal(z.Real < 0 ? 1 : 0, got[2 * n - 1]);
+        }
+    }
+
+    [Fact]
     public void BadArgumentsThrow()
     {
         Assert.Throws<ArgumentException>(() => Modulation.DbpskModulate([0, 2]));
@@ -148,5 +197,9 @@ public class DpskTests
         Assert.Throws<ArgumentException>(() => Modulation.DqpskDemodulate([]));
         Assert.Throws<ArgumentException>(() => Modulation.DbpskDemodulate([1, new(0, double.NaN)]));
         Assert.Throws<ArgumentException>(() => Modulation.DqpskDemodulate([1, new(double.PositiveInfinity, 0)]));
+        Assert.Throws<ArgumentException>(() => Modulation.Pi4DqpskModulate([1]));
+        Assert.Throws<ArgumentException>(() => Modulation.Pi4DqpskModulate([0, 2]));
+        Assert.Throws<ArgumentException>(() => Modulation.Pi4DqpskDemodulate([]));
+        Assert.Throws<ArgumentException>(() => Modulation.Pi4DqpskDemodulate([1, new(double.NaN, 0)]));
     }
 }

@@ -112,3 +112,46 @@ def test_dbpsk_ber_monte_carlo() -> None:
     rate = sf.bit_errors(bits, sf.dbpsk_demodulate(rx)).rate
     # about 5300 errors, though they come in pairs: 3 sigma is under 6 %
     assert rate == pytest.approx(sf.dbpsk_ber_theory(eb_n0_db), rel=0.08, abs=0)
+
+
+def test_pi4_dqpsk_symbols_alternate_axes_and_diagonals() -> None:
+    bits = sf.prbs(9, 510)
+    s = sf.pi4_dqpsk_modulate(bits)
+    assert s.dtype == np.complex128 and s.size == 256
+    h = math.sqrt(0.5)
+    step = {(0, 0): 1, (0, 1): 3, (1, 1): 5, (1, 0): 7}
+    p = np.concatenate(([0], np.cumsum([step[(a, b)] for a, b in bits.reshape(-1, 2)]) % 8))
+    table = np.array([1, h + h * 1j, 1j, -h + h * 1j, -1, -h - h * 1j, -1j, h - h * 1j])
+    np.testing.assert_array_equal(s, table[p])
+    assert (p[0::2] % 2 == 0).all() and (p[1::2] % 2 == 1).all()
+    for part in (s.real, s.imag):
+        assert not np.signbit(part[part == 0]).any()
+
+
+@pytest.mark.parametrize("scale", [1.0, 2.0**-1070, 7e300])
+def test_pi4_dqpsk_round_trip_drift_and_plain_product(scale: float) -> None:
+    bits = sf.prbs(11, 2046)
+    s = sf.pi4_dqpsk_modulate(bits)
+    rng = np.random.default_rng(10)
+    for phase in rng.uniform(-math.pi, math.pi, 3):
+        np.testing.assert_array_equal(sf.pi4_dqpsk_demodulate(s * scale * np.exp(1j * phase)), bits)
+    drift = np.exp(0.5j * np.arange(s.size)) * 2.0 ** rng.integers(-500, 500, s.size)
+    np.testing.assert_array_equal(sf.pi4_dqpsk_demodulate(s * drift), bits)
+    y = rng.standard_normal(1001) + 1j * rng.standard_normal(1001)
+    z = y[1:] * np.conj(y[:-1])
+    expected = np.stack((z.imag < 0, z.real < 0), axis=1).astype(np.uint8).reshape(-1)
+    np.testing.assert_array_equal(sf.pi4_dqpsk_demodulate(y), expected)
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: sf.pi4_dqpsk_modulate([1]),
+        lambda: sf.pi4_dqpsk_modulate([0, 2]),
+        lambda: sf.pi4_dqpsk_demodulate([]),
+        lambda: sf.pi4_dqpsk_demodulate([1, complex(math.nan, 0)]),
+    ],
+)
+def test_pi4_dqpsk_bad_arguments_raise(call: Callable[[], object]) -> None:
+    with pytest.raises(ValueError):
+        call()

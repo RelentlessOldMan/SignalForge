@@ -3180,6 +3180,14 @@ C#: `Measurements.AmAmPm`.
     So a tie, and a zero sample (whose products are 0), decides `k = 0`, bits `00`, whatever the
     zeros' signs. `N + 1` symbols give `N` bits (DBPSK) or `2N` (DQPSK); at least 1 symbol, all
     finite. **(implemented)**
+  - `pi4_dqpsk_modulate(bits)` and `pi4_dqpsk_demodulate(symbols)` ([ADR 0772](adr/0772-pi4-dqpsk.md)):
+    π/4-DQPSK, each pair (MSB first) a step of an odd number of eighth turns, `00 → +π/4`,
+    `01 → +3π/4`, `11 → −3π/4`, `10 → −π/4` (the IS-54 table), so the symbols alternate between
+    the axis points and the diagonal ones and never pass through 0. `s[0] = 1`; the symbols come
+    from a table of the eight points `exp(jπp/4)` with `±h`, `h = √½` correctly rounded, for the
+    diagonal parts and exact 0 (+0) and ±1 for the others. Detection on the same scaled product
+    `z` as DQPSK: the first bit is 1 where `im < 0`, the second where `re < 0`; a zero part,
+    and so a zero sample, gives 0. Same lengths and argument rules as DQPSK. **(implemented)**
 - **FSK** ([ADR 0054](adr/0054-fsk.md)): `order` `M` is 2, 4, 8 or 16, `k = log2 M` bits per
   symbol, MSB first, form the label `m` (natural binary), and the label's tone level is
   `a = 2m − (M − 1)` (so −1, +1 for `M = 2`; −3, −1, +1, +3 for `M = 4`).

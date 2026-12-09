@@ -432,6 +432,53 @@ public static class Modulation
         return bits;
     }
 
+    private static readonly double H = Math.Sqrt(0.5);
+
+    // every zero part +0
+    private static readonly Complex[] EighthTurns =
+        [new(1, 0), new(H, H), new(0, 1), new(-H, H), new(-1, 0), new(-H, -H), new(0, -1), new(H, -H)];
+
+    /// <summary>π/4-DQPSK: a reference 1, then each symbol the last turned by +π/4, +3π/4, −π/4 or −3π/4
+    /// for the pairs 00, 01, 10, 11 (conventions: Differential PSK; ADR 0772).</summary>
+    /// <param name="bits">The bits, each 0 or 1, an even number.</param>
+    /// <returns>One symbol more than there are bit pairs.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1, or the count is odd.</exception>
+    public static Complex[] Pi4DqpskModulate(ReadOnlySpan<byte> bits)
+    {
+        if (bits.Length % 2 != 0)
+            throw new ArgumentException("pi/4-DQPSK needs an even number of bits", nameof(bits));
+        var symbols = new Complex[bits.Length / 2 + 1];
+        int p = 0;
+        symbols[0] = EighthTurns[0];
+        for (int n = 1; n < symbols.Length; n++)
+        {
+            byte b0 = bits[2 * n - 2], b1 = bits[2 * n - 1];
+            if (b0 > 1 || b1 > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+            int k = b0 == 0 ? 1 + 2 * b1 : 7 - 2 * b1;
+            p = (p + k) % 8;
+            symbols[n] = EighthTurns[p];
+        }
+        return symbols;
+    }
+
+    /// <summary>π/4-DQPSK detection: from z = y[n]·conj(y[n−1]), the first bit 1 where Im z &lt; 0, the
+    /// second where Re z &lt; 0 (conventions: Differential PSK; ADR 0772).</summary>
+    /// <param name="symbols">The symbols, finite, at least 1.</param>
+    /// <returns>Two bits for each symbol after the first.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] Pi4DqpskDemodulate(ReadOnlySpan<Complex> symbols)
+    {
+        (double Re, double Im)[] z = Differential(symbols);
+        var bits = new byte[2 * z.Length];
+        for (int n = 0; n < z.Length; n++)
+        {
+            bits[2 * n] = z[n].Im < 0 ? (byte)1 : (byte)0;
+            bits[2 * n + 1] = z[n].Re < 0 ? (byte)1 : (byte)0;
+        }
+        return bits;
+    }
+
     /// <summary>Continuous-phase M-FSK, natural binary labels, tone levels 2m − (M − 1) at a·h/2 cycles
     /// per symbol (conventions: Bits and symbols, FSK; ADR 0054).</summary>
     /// <param name="bits">Bits, 0 or 1, a multiple of log2(order).</param>

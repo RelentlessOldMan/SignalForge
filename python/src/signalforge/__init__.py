@@ -668,6 +668,8 @@ from .modulation import (
     fsk_modulate,
     ofdm_demodulate,
     ofdm_modulate,
+    pi4_dqpsk_demodulate,
+    pi4_dqpsk_modulate,
     pm_demodulate,
     pm_deviation,
     pm_modulate,
@@ -885,7 +887,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.26"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.27"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1490,6 +1492,8 @@ __all__ = [
     "phase_noise_spurs",
     "phase_noise_ssb",
     "phaser",
+    "pi4_dqpsk_demodulate",
+    "pi4_dqpsk_modulate",
     "pi_loop_gains",
     "pianka_overlap",
     "pielou_evenness",

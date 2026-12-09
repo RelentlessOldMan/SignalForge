@@ -1,6 +1,6 @@
 """Writes vectors/cases/dpsk.json, stdlib only.
 
-Differential BPSK and QPSK (conventions: Differential PSK; ADR 0770). The modulators' expected
+Differential BPSK, QPSK and pi/4-QPSK (conventions: Differential PSK; ADR 0770, ADR 0772). The modulators' expected
 symbols come from counting quarter turns in integers: DBPSK adds 2 per 1 bit, DQPSK adds the Gray
 step 00 -> 0, 01 -> 1, 11 -> 2, 10 -> 3, and the symbol is j to that count. The detectors'
 expected bits come from z = y[n] conj(y[n-1]) taken in exact rational arithmetic (fractions):
@@ -143,6 +143,58 @@ err("empty", "dqpsk_demodulate", "symbols must not be empty", {"symbols": []})
 err("nan", "dqpsk_demodulate", "symbols must be finite",
     {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}})
 
+# pi/4-DQPSK: odd eighth-turn steps, the diagonal parts sqrt(1/2) correctly rounded
+H = 0.7071067811865476
+assert abs(Fraction(H) ** 2 - Fraction(1, 2)) < Fraction(1, 2**53)  # within half an ulp of sqrt(1/2)
+EIGHTH = [(1.0, 0.0), (H, H), (0.0, 1.0), (-H, H), (-1.0, 0.0), (-H, -H), (0.0, -1.0), (H, -H)]
+PI4_STEP = {(0, 0): 1, (0, 1): 3, (1, 1): 5, (1, 0): 7}
+
+
+def pi4(bits):
+    p, out = 0, [EIGHTH[0]]
+    for n in range(0, len(bits), 2):
+        p = (p + PI4_STEP[(bits[n], bits[n + 1])]) % 8
+        out.append(EIGHTH[p])
+    return enc_c(out)
+
+
+def pi4_bits(zs):
+    out = []
+    for re, im in products(zs):
+        out.extend((1 if im < 0 else 0, 1 if re < 0 else 0))
+    return out
+
+
+add("reference_only", "pi4_dqpsk_modulate", {"bits": []}, pi4([]), "no bits: the reference 1 alone")
+add("each_step", "pi4_dqpsk_modulate", {"bits": [0, 0, 0, 1, 1, 1, 1, 0]},
+    pi4([0, 0, 0, 1, 1, 1, 1, 0]),
+    "steps +1, +3, -3, -1 eighth turns: 1, (h, h), -1, (h, h), 1 by hand, h = sqrt(1/2)")
+assert pi4([0, 0, 0, 1, 1, 1, 1, 0]) == enc_c([(1.0, 0.0), (H, H), (-1.0, 0.0), (H, H), (1.0, 0.0)])
+add("wraps", "pi4_dqpsk_modulate", {"bits": SEQ}, pi4(SEQ),
+    "steps counted in eighth turns modulo 8; axis and diagonal points alternate")
+err("odd", "pi4_dqpsk_modulate", "an even number of bits", {"bits": [1]})
+err("bit_2", "pi4_dqpsk_modulate", "bits must be 0 or 1", {"bits": [2, 0]})
+P4 = pi4(SEQ)
+add("round_trip", "pi4_dqpsk_demodulate", {"symbols": P4}, SEQ, "the modulator's own symbols")
+P4Z = list(zip(P4["re"], P4["im"]))
+assert pi4_bits(P4Z) == SEQ
+ROT4 = [(-0.28 * a - 0.96 * b, 0.96 * a - 0.28 * b) for a, b in P4Z]
+add("rotated", "pi4_dqpsk_demodulate", {"symbols": enc_c(ROT4)}, pi4_bits(ROT4),
+    "the round trip turned by a constant phase of about 106 degrees, decided in exact fractions")
+assert pi4_bits(ROT4) == SEQ
+A = [(1.0, 0.0), (2.0, 0.0), (0.0, 3.0), (0.0, -1.0), (0.5, 0.0)]
+add("axes", "pi4_dqpsk_demodulate", {"symbols": enc_c(A)}, pi4_bits(A),
+    "steps of exactly 0, +90, 180 and +90 degrees: a zero part gives bit 0")
+assert pi4_bits(A) == [0, 0, 0, 0, 0, 1, 0, 0]
+X4 = [(1e300, 1e300), (-1e300, 3e299), (TINY, 2 * TINY), (-1e-310, -0.0), (1.0, -1e-300)]
+add("extremes", "pi4_dqpsk_demodulate", {"symbols": enc_c(X4)}, pi4_bits(X4),
+    "products of 1e300 and of subnormals in exact fractions")
+add("zeros", "pi4_dqpsk_demodulate", {"symbols": enc_c([(1.0, 1.0), (-0.0, -0.0), (0.0, -1.0)])},
+    [0, 0, 0, 0], "a zero sample makes both products 0: bits 00 whatever the zeros' signs")
+add("reference_only", "pi4_dqpsk_demodulate", {"symbols": [1.0]}, [], "one symbol, no bits")
+err("empty", "pi4_dqpsk_demodulate", "symbols must not be empty", {"symbols": []})
+err("inf", "pi4_dqpsk_demodulate", "symbols must be finite", {"symbols": [1.0, "-inf"]})
+
 # DBPSK bit error rate
 getcontext().prec = 60
 
@@ -169,9 +221,9 @@ err("nan", "dbpsk_ber_theory", "eb_n0_db must not be NaN", {"eb_n0_db": "nan"})
 doc = {
     "schema": 1,
     "suite": "dpsk",
-    "description": "Differential BPSK and QPSK modulation and detection, and the DBPSK bit "
-                   "error rate (conventions: Differential PSK, DBPSK BER theory; ADR 0770, "
-                   "ADR 0771).",
+    "description": "Differential BPSK, QPSK and pi/4-QPSK modulation and detection, and the DBPSK bit "
+                   "error rate (conventions: Differential PSK, DBPSK BER theory; ADR 0770 to "
+                   "0772).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dpsk.json"

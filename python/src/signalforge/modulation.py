@@ -301,6 +301,41 @@ def dqpsk_demodulate(symbols: ArrayLike) -> NDArray[np.uint8]:
     return out
 
 
+_H = float(np.sqrt(0.5))
+_EIGHTH_TURNS = np.array(
+    [
+        complex(1, 0),
+        complex(_H, _H),
+        complex(0, 1),
+        complex(-_H, _H),
+        complex(-1, 0),
+        complex(-_H, -_H),
+        complex(0, -1),
+        complex(_H, -_H),
+    ],
+    np.complex128,
+)  # every zero part +0
+_PI4_STEP = np.array([1, 3, 7, 5])  # the pair's value 2*b0 + b1 to its step in eighth turns
+
+
+def pi4_dqpsk_modulate(bits: ArrayLike) -> NDArray[np.complex128]:
+    """pi/4-DQPSK: a reference 1, then each symbol the last turned by +pi/4, +3pi/4, -pi/4 or
+    -3pi/4 for the pairs 00, 01, 10, 11 (conventions: Differential PSK; ADR 0772)."""
+    g = _groups(bits, 2, "pi/4-DQPSK")
+    k = _PI4_STEP[2 * g[:, 0] + g[:, 1]]
+    p = np.concatenate(([0], np.cumsum(k) % 8))
+    out: NDArray[np.complex128] = _EIGHTH_TURNS[p]
+    return out
+
+
+def pi4_dqpsk_demodulate(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """pi/4-DQPSK detection: from ``z = y[n] conj(y[n-1])``, the first bit 1 where ``Im z < 0``,
+    the second where ``Re z < 0`` (conventions: Differential PSK; ADR 0772)."""
+    re, im = _differential(symbols)
+    out: NDArray[np.uint8] = np.stack((im < 0, re < 0), axis=1).astype(np.uint8).reshape(-1)
+    return out
+
+
 def fsk_modulate(
     bits: ArrayLike, order: int, samples_per_symbol: int, modulation_index: float
 ) -> NDArray[np.complex128]:
