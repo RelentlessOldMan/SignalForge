@@ -1,0 +1,7 @@
+{
+  "num_symbols": 2000,
+  "modulation": "qam256",
+  "frequency_offset_hz": 25.0,
+  "phase": -2.2,
+  "delay_samples": 5
+}

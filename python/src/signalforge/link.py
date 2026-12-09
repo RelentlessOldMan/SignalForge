@@ -27,6 +27,7 @@ from .metrics import (
     psk16_ber_theory,
     qam16_ber_theory,
     qam64_ber_theory,
+    qam256_ber_theory,
     qpsk_ber_theory,
 )
 from .modulation import (
@@ -43,6 +44,8 @@ from .modulation import (
     qam16_map,
     qam64_demap_hard,
     qam64_map,
+    qam256_demap_hard,
+    qam256_map,
     qpsk_demap_hard,
     qpsk_map,
 )
@@ -57,6 +60,7 @@ from .sync import (
     psk16_carrier_tracking,
     qam16_carrier_tracking,
     qam64_carrier_tracking,
+    qam256_carrier_tracking,
     qpsk_block_phases,
     qpsk_carrier_tracking,
     qpsk_frequency_offset,
@@ -192,6 +196,16 @@ _MODULATIONS: dict[str, tuple[int, Any, Any, Any, Any, Any, Any, float]] = {
         qam64_demap_hard,
         qam64_carrier_tracking,
         qam64_ber_theory,
+        _coarse(4),
+        qpsk_block_phases,
+        math.pi / 2,
+    ),
+    "qam256": (
+        8,
+        qam256_map,
+        qam256_demap_hard,
+        qam256_carrier_tracking,
+        qam256_ber_theory,
         _coarse(4),
         qpsk_block_phases,
         math.pi / 2,

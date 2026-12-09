@@ -6477,6 +6477,22 @@ Updated with every chunk of work. Dates are absolute.
   4 vectors, 5 Python and 5 C# tests fail on the old code; mutants 8 of 8.
   Python 17746 passed, 2 skipped; .NET 14190 passed; conformance 10116/10116 in both. Version
   2026.12.9.10.
+- **256-QAM in the link (ADR 0789).** `modulation="qam256"` in `qpsk_link`, every part as 16-QAM
+  and 64-QAM have it: power 4 for the coarse frequency, `qpsk_block_phases`, the preamble picking
+  the multiple of π/2, the 256-QAM carrier loop, decisions and theory, and the equalizers deciding
+  256-QAM; C# code 8. The blind estimates need 2000 symbols, or the carrier loop, before the outer
+  points decide right. Three link configs compared across the languages, 19 dB giving 291 and 309 errors against 234 from theory (the blind phase estimate's loss).
+  Tested in both:
+  - noiseless offsets over 2000 symbols, and a short frame that needs the loop;
+  - the coarse range, the BER, the loop and the π/2 ambiguity;
+  - an echo through the DFE that the linear equalizer cannot span;
+  - rate scaling and bad names.
+
+  11 Python and 11 C# tests fail on the old code; mutants 12 of 13; the π/4 step survives,
+  equivalent wherever 256-QAM decides (it changes the preamble's pick only past π/8, eight times
+  what the outer points allow).
+  Python 17759 passed, 2 skipped; .NET 14205 passed; conformance 10116/10116 in both. Version
+  2026.12.9.11.
 
 ## Not built
 

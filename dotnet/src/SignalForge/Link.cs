@@ -47,7 +47,7 @@ public sealed record QpskLinkConfig
     /// <summary>Noise seed.</summary>
     public int Seed { get; init; }
 
-    /// <summary>"qpsk", "qam16", "psk8", "psk16", "qam64", "fsk2", "fsk4" or "ofdm".</summary>
+    /// <summary>"qpsk", "qam16", "psk8", "psk16", "qam64", "qam256", "fsk2", "fsk4" or "ofdm".</summary>
     public string Modulation { get; init; } = "qpsk";
 
     /// <summary>Wiener phase noise linewidth in Hz, at least 0; 0 adds none.</summary>
@@ -202,10 +202,11 @@ public static class Link
             "fsk4" => 5,
             "ofdm" => 6,
             "psk16" => 7,
+            "qam256" => 8,
             _ => throw new ArgumentException(
-                "Modulation must be \"fsk2\", \"fsk4\", \"ofdm\", \"psk16\", \"psk8\", \"qam16\", \"qam64\" or \"qpsk\"", nameof(config)),
+                "Modulation must be \"fsk2\", \"fsk4\", \"ofdm\", \"psk16\", \"psk8\", \"qam16\", \"qam256\", \"qam64\" or \"qpsk\"", nameof(config)),
         };
-        int bps = mod switch { 1 or 7 => 4, 2 => 3, 3 => 6, _ => 2 };
+        int bps = mod switch { 1 or 7 => 4, 2 => 3, 3 => 6, 8 => 8, _ => 2 };
         double step = mod switch { 2 => Math.PI / 4, 7 => Math.PI / 8, _ => Math.PI / 2 };
         if (!(c.PhaseNoiseLinewidthHz >= 0) || !double.IsFinite(c.PhaseNoiseLinewidthHz))
             throw new ArgumentOutOfRangeException(nameof(config), c.PhaseNoiseLinewidthHz, "PhaseNoiseLinewidthHz must be finite and at least 0");
@@ -269,6 +270,7 @@ public static class Link
             2 => SignalForge.Modulation.Psk8Map(bits),
             7 => SignalForge.Modulation.Psk16Map(bits),
             3 => SignalForge.Modulation.Qam64Map(bits),
+            8 => SignalForge.Modulation.Qam256Map(bits),
             _ => SignalForge.Modulation.QpskMap(bits),
         };
         double[] h = Dsp.RrcTaps(c.Rolloff, sps, c.SpanSymbols);
@@ -295,7 +297,7 @@ public static class Link
         // cycles per symbol, so no f/rs rounds at a subnormal rs
         double nu = c.EqualizerTaps is not null && pre >= 2 ? PreambleStepFrequency(r, a, pre, n) : mod switch
         {
-            1 or 3 => Sync.PowerFrequencyOffset(r, 1, 4),
+            1 or 3 or 8 => Sync.PowerFrequencyOffset(r, 1, 4),
             2 => Sync.PowerFrequencyOffset(r, 1, 8),
             7 => Sync.PowerFrequencyOffset(r, 1, 16),
             _ => Sync.QpskFrequencyOffset(r, 1),
@@ -426,6 +428,7 @@ public static class Link
                 2 => Sync.Psk8CarrierTracking(w, cg[0], cg[1], start),
                 7 => Sync.Psk16CarrierTracking(w, cg[0], cg[1], start),
                 3 => Sync.Qam64CarrierTracking(w, cg[0], cg[1], start),
+                8 => Sync.Qam256CarrierTracking(w, cg[0], cg[1], start),
                 _ => Sync.QpskCarrierTracking(w, cg[0], cg[1], start),
             }).Symbols;
         }
@@ -438,6 +441,7 @@ public static class Link
             2 => SignalForge.Modulation.Psk8DemapHard(z),
             7 => SignalForge.Modulation.Psk16DemapHard(z),
             3 => SignalForge.Modulation.Qam64DemapHard(z),
+            8 => SignalForge.Modulation.Qam256DemapHard(z),
             _ => SignalForge.Modulation.QpskDemapHard(z),
         };
         double eh = PulseEnergy(c, paths);
@@ -447,6 +451,7 @@ public static class Link
             2 => Metrics.Psk8BerTheory(eb + 10 * Math.Log10(eh)),
             7 => Metrics.Psk16BerTheory(eb + 10 * Math.Log10(eh)),
             3 => Metrics.Qam64BerTheory(eb + 10 * Math.Log10(eh)),
+            8 => Metrics.Qam256BerTheory(eb + 10 * Math.Log10(eh)),
             _ => Metrics.QpskBerTheory(eb + 10 * Math.Log10(eh)),
         };
         return new QpskLinkReport(c, tau, k0, nu * rs, phi, Metrics.Evm(z, a), Metrics.BitErrors(bits, got), theory);
