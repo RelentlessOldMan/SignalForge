@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "suite": "dpsk",
-  "description": "Differential BPSK and QPSK modulation and detection (conventions: Differential PSK; ADR 0770).",
+  "description": "Differential BPSK and QPSK modulation and detection, and the DBPSK bit error rate (conventions: Differential PSK, DBPSK BER theory; ADR 0770, ADR 0771).",
   "cases": [
     {"id": "dbpsk_modulate.reference_only", "op": "dbpsk_modulate", "args": {"bits": []}, "expected": {"re": [1.0], "im": [0.0]}, "source": "no bits: the reference 1 alone"},
     {"id": "dbpsk_modulate.stream", "op": "dbpsk_modulate", "args": {"bits": [1, 0, 1, 1, 0]}, "expected": {"re": [1.0, -1.0, -1.0, 1.0, -1.0, -1.0], "im": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}, "source": "a 1 flips the sign, a 0 keeps it: 1, -1, -1, 1, -1, -1 by hand"},
@@ -27,6 +27,17 @@
     {"id": "dqpsk_demodulate.zeros", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, -0.0, 0.0], "im": [1.0, 0.0, -1.0]}}, "expected": [0, 0, 0, 0], "source": "a zero sample makes both products 0: a tie, step 0, bits 00"},
     {"id": "dqpsk_demodulate.reference_only", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [0.0], "im": [-1.0]}}, "expected": [], "source": "one symbol, no bits"},
     {"id": "dqpsk_demodulate.empty", "op": "dqpsk_demodulate", "args": {"symbols": []}, "error": "invalid_argument", "source": "symbols must not be empty"},
-    {"id": "dqpsk_demodulate.nan", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}}, "error": "invalid_argument", "source": "symbols must be finite"}
+    {"id": "dqpsk_demodulate.nan", "op": "dqpsk_demodulate", "args": {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}}, "error": "invalid_argument", "source": "symbols must be finite"},
+    {"id": "dbpsk_ber_theory.-10db", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": -10.0}, "expected": 0.4524187090179798, "source": "0.5 exp(-Eb/N0) (Proakis, differentially coherent BPSK) in 60-digit decimal", "tol": {"abs": 0.0, "rel": 1e-14}},
+    {"id": "dbpsk_ber_theory.-3db", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": -3.0}, "expected": 0.3029054967040009, "source": "0.5 exp(-Eb/N0) (Proakis, differentially coherent BPSK) in 60-digit decimal", "tol": {"abs": 0.0, "rel": 1e-14}},
+    {"id": "dbpsk_ber_theory.0db", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": 0.0}, "expected": 0.18393972058572117, "source": "0.5 exp(-Eb/N0) (Proakis, differentially coherent BPSK) in 60-digit decimal", "tol": {"abs": 0.0, "rel": 1e-14}},
+    {"id": "dbpsk_ber_theory.4.5db", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": 4.5}, "expected": 0.02985120379474868, "source": "0.5 exp(-Eb/N0) (Proakis, differentially coherent BPSK) in 60-digit decimal", "tol": {"abs": 0.0, "rel": 1e-14}},
+    {"id": "dbpsk_ber_theory.10db", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": 10.0}, "expected": 2.2699964881242427e-05, "source": "0.5 exp(-Eb/N0) (Proakis, differentially coherent BPSK) in 60-digit decimal", "tol": {"abs": 0.0, "rel": 1e-14}},
+    {"id": "dbpsk_ber_theory.13db", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": 13.0}, "expected": 1.080577377086805e-09, "source": "0.5 exp(-Eb/N0) (Proakis, differentially coherent BPSK) in 60-digit decimal", "tol": {"abs": 0.0, "rel": 1e-14}},
+    {"id": "dbpsk_ber_theory.minus_inf", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": "-inf"}, "expected": 0.5, "source": "Eb/N0 = 0: a fair guess, 1/2"},
+    {"id": "dbpsk_ber_theory.plus_inf", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": "inf"}, "expected": 0.0, "source": "infinite Eb/N0: no errors"},
+    {"id": "dbpsk_ber_theory.overflow", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": 3100.0}, "expected": 0.0, "source": "10^310 overflows the doubles: infinite, so 0"},
+    {"id": "dbpsk_ber_theory.underflow", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": 30.0}, "expected": 0.0, "source": "0.5 exp(-1000) is below the smallest subnormal: 0"},
+    {"id": "dbpsk_ber_theory.nan", "op": "dbpsk_ber_theory", "args": {"eb_n0_db": "nan"}, "error": "invalid_argument", "source": "eb_n0_db must not be NaN"}
   ]
 }

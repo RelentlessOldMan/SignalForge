@@ -94,6 +94,12 @@ def qpsk_ber_theory(eb_n0_db: float) -> float:
     return 0.5 * math.erfc(math.sqrt(_eb_n0(eb_n0_db)))
 
 
+def dbpsk_ber_theory(eb_n0_db: float) -> float:
+    """Bit error rate of DBPSK in AWGN with differential detection: ``0.5 * exp(-Eb/N0)``
+    (conventions: DBPSK BER theory; ADR 0771)."""
+    return 0.5 * math.exp(-_eb_n0(eb_n0_db))
+
+
 def qpsk_ber_rayleigh_theory(eb_n0_db: float) -> float:
     """Bit error rate of Gray QPSK in Rayleigh fading with a coherent receiver, mean Eb/N0 in dB:
     ``0.5 * (1 - sqrt(g / (1 + g)))`` (conventions: EVM and BER)."""

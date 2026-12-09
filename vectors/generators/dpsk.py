@@ -6,7 +6,8 @@ step 00 -> 0, 01 -> 1, 11 -> 2, 10 -> 3, and the symbol is j to that count. The 
 expected bits come from z = y[n] conj(y[n-1]) taken in exact rational arithmetic (fractions):
 scaling each sample by a positive power of 2 changes neither the signs of Re z and Im z nor
 which of |Re z| and |Im z| is larger, so the exact unscaled product decides as the convention
-does. Every case below either decides with a wide margin or ties exactly.
+does. Every case below either decides with a wide margin or ties exactly. The DBPSK bit error
+rate 0.5 exp(-Eb/N0) (Proakis) is taken in 60-digit decimal arithmetic and rounded once.
 
 Run from the repo root: python vectors/generators/dpsk.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -15,6 +16,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 import json
 import pathlib
 import sys
+from decimal import Decimal, getcontext
 from fractions import Fraction
 
 TINY = 5e-324
@@ -141,11 +143,35 @@ err("empty", "dqpsk_demodulate", "symbols must not be empty", {"symbols": []})
 err("nan", "dqpsk_demodulate", "symbols must be finite",
     {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}})
 
+# DBPSK bit error rate
+getcontext().prec = 60
+
+
+def dber(db):
+    g = Decimal(10) ** (Decimal(repr(db)) / 10)
+    return float(Decimal("0.5") * (-g).exp())
+
+
+assert dber(0.0) == 0.18393972058572117  # 1/(2e) = 0.1839397205857211607977... by hand
+for db in (-10.0, -3.0, 0.0, 4.5, 10.0, 13.0):
+    add(f"{db:g}db", "dbpsk_ber_theory", {"eb_n0_db": db}, dber(db),
+        "0.5 exp(-Eb/N0) (Proakis, differentially coherent BPSK) in 60-digit decimal")
+    cases[-1]["tol"] = {"abs": 0.0, "rel": 1e-14}
+add("minus_inf", "dbpsk_ber_theory", {"eb_n0_db": "-inf"}, 0.5, "Eb/N0 = 0: a fair guess, 1/2")
+add("plus_inf", "dbpsk_ber_theory", {"eb_n0_db": "inf"}, 0.0, "infinite Eb/N0: no errors")
+add("overflow", "dbpsk_ber_theory", {"eb_n0_db": 3100.0}, 0.0,
+    "10^310 overflows the doubles: infinite, so 0")
+add("underflow", "dbpsk_ber_theory", {"eb_n0_db": 30.0}, 0.0,
+    "0.5 exp(-1000) is below the smallest subnormal: 0")
+assert dber(30.0) == 0.0
+err("nan", "dbpsk_ber_theory", "eb_n0_db must not be NaN", {"eb_n0_db": "nan"})
+
 doc = {
     "schema": 1,
     "suite": "dpsk",
-    "description": "Differential BPSK and QPSK modulation and detection (conventions: "
-                   "Differential PSK; ADR 0770).",
+    "description": "Differential BPSK and QPSK modulation and detection, and the DBPSK bit "
+                   "error rate (conventions: Differential PSK, DBPSK BER theory; ADR 0770, "
+                   "ADR 0771).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "dpsk.json"

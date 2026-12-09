@@ -774,6 +774,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "rls_equalizer": sync.rls_equalizer,
     "dfe_least_squares": sync.dfe_least_squares,
     "evm": metrics.evm,
+    "dbpsk_ber_theory": metrics.dbpsk_ber_theory,
     "qpsk_ber_theory": metrics.qpsk_ber_theory,
     "qpsk_ber_rayleigh_theory": metrics.qpsk_ber_rayleigh_theory,
     "qam16_ber_theory": metrics.qam16_ber_theory,

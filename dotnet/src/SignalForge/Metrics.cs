@@ -80,6 +80,12 @@ public static class Metrics
     public static double QpskBerTheory(double ebN0Db) =>
         0.5 * SpecialFunctions.Erfc(Math.Sqrt(EbN0(ebN0Db)));
 
+    /// <summary>Bit error rate of DBPSK in AWGN with differential detection: ½·exp(−Eb/N0), Eb/N0 in dB
+    /// (conventions: DBPSK BER theory; ADR 0771).</summary>
+    /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>
+    /// <returns>The bit error rate, ½ at −∞ dB and 0 where Eb/N0 overflows.</returns>
+    public static double DbpskBerTheory(double ebN0Db) => 0.5 * Math.Exp(-EbN0(ebN0Db));
+
     /// <summary>Bit error rate of Gray QPSK in Rayleigh fading with a coherent receiver, mean Eb/N0 in
     /// dB: ½·(1 − √(γ/(1+γ))) (conventions: EVM and BER).</summary>
     /// <param name="ebN0Db">Mean Eb/N0 in dB, not NaN.</param>

@@ -1296,6 +1296,7 @@ public static class Conformance
             "dc_offset" => Bind((Complexes(a.Get("samples")), ComplexScalar(a.Get("offset"))), t => Channel.DcOffset(t.Item1, t.Item2)),
             "evm" => Bind((Complexes(a.Get("measured")), Complexes(a.Get("reference"))), t => Metrics.Evm(t.Item1, t.Item2)),
             "qpsk_ber_rayleigh_theory" => Bind(a.D("eb_n0_db"), Metrics.QpskBerRayleighTheory),
+            "dbpsk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.DbpskBerTheory),
             "qpsk_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.QpskBerTheory),
             "qam16_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam16BerTheory),
             "qam64_ber_theory" => Bind(a.D("eb_n0_db"), Metrics.Qam64BerTheory),

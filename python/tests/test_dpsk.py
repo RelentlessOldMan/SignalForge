@@ -4,6 +4,7 @@ ADR 0770)."""
 
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Callable
 
@@ -88,3 +89,26 @@ def test_ties_and_zeros() -> None:
 def test_bad_arguments_raise(call: Callable[[], object]) -> None:
     with pytest.raises(ValueError):
         call()
+
+
+def test_dbpsk_ber_theory_limits_and_fsk() -> None:
+    assert sf.dbpsk_ber_theory(-math.inf) == 0.5
+    assert sf.dbpsk_ber_theory(math.inf) == 0.0 and sf.dbpsk_ber_theory(5000.0) == 0.0
+    curve = [sf.dbpsk_ber_theory(db) for db in np.arange(-10.0, 14.0, 0.5)]
+    assert all(a > b for a, b in itertools.pairwise(curve))
+    for db in (-6.0, 0.0, 7.0, 12.0):
+        # binary noncoherent FSK needs twice the Eb/N0, and lies above coherent BPSK
+        fsk = sf.fsk_ber_theory(db + 10 * math.log10(2), 2)
+        assert sf.dbpsk_ber_theory(db) == pytest.approx(fsk, rel=1e-12, abs=0)
+        assert sf.dbpsk_ber_theory(db) > sf.qpsk_ber_theory(db)
+    with pytest.raises(ValueError):
+        sf.dbpsk_ber_theory(math.nan)
+
+
+def test_dbpsk_ber_monte_carlo() -> None:
+    eb_n0_db = 5.0
+    bits = sf.prbs(23, 250_000)
+    rx = sf.awgn(sf.dbpsk_modulate(bits), eb_n0_db, seed=9, signal_power=1.0)
+    rate = sf.bit_errors(bits, sf.dbpsk_demodulate(rx)).rate
+    # about 5300 errors, though they come in pairs: 3 sigma is under 6 %
+    assert rate == pytest.approx(sf.dbpsk_ber_theory(eb_n0_db), rel=0.08, abs=0)

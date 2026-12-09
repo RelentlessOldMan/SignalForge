@@ -6303,6 +6303,12 @@ Updated with every chunk of work. Dates are absolute.
   Python tests fail on the old code; mutants 19 of 19.
   Python 17295 passed, 2 skipped; .NET 13786 passed; conformance 9843/9843 in both. Version
   2026.12.8.25.
+- **DBPSK BER theory, dbpsk_ber_theory (ADR 0771).** `½·exp(−Eb/N0)` for the differential
+  detector in AWGN, Eb/N0 from dB as for the other curves. 11 vectors in 60-digit decimal; the
+  limits, binary noncoherent FSK at twice the Eb/N0 and a Monte-Carlo run through the DBPSK
+  modem tested in both. 2 Python tests fail on the old code; mutants 6 of 6.
+  Python 17308 passed, 2 skipped; .NET 13799 passed; conformance 9854/9854 in both. Version
+  2026.12.8.26.
 
 ## Not built
 

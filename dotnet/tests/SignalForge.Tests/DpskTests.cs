@@ -110,6 +110,35 @@ public class DpskTests
     }
 
     [Fact]
+    public void DbpskBerTheoryLimitsAndFsk()
+    {
+        Assert.Equal(0.5, Metrics.DbpskBerTheory(double.NegativeInfinity));
+        Assert.Equal(0.0, Metrics.DbpskBerTheory(double.PositiveInfinity));
+        Assert.Equal(0.0, Metrics.DbpskBerTheory(5000));
+        for (double db = -10; db < 13.5; db += 0.5)
+            Assert.True(Metrics.DbpskBerTheory(db) > Metrics.DbpskBerTheory(db + 0.5), $"at {db} dB");
+        foreach (double db in new[] { -6.0, 0.0, 7.0, 12.0 })
+        {
+            // binary noncoherent FSK needs twice the Eb/N0, and lies above coherent BPSK
+            double fsk = Metrics.FskBerTheory(db + 10 * Math.Log10(2), 2);
+            Assert.Equal(1, Metrics.DbpskBerTheory(db) / fsk, 1e-12);
+            Assert.True(Metrics.DbpskBerTheory(db) > Metrics.QpskBerTheory(db));
+        }
+        Assert.ThrowsAny<ArgumentException>(() => Metrics.DbpskBerTheory(double.NaN));
+    }
+
+    [Fact]
+    public void DbpskBerMonteCarlo()
+    {
+        const double ebN0Db = 5;
+        byte[] bits = Waveforms.Prbs(23, 250_000);
+        Complex[] rx = Channel.Awgn(Modulation.DbpskModulate(bits), ebN0Db, 1, 9, 1.0);
+        double rate = Metrics.BitErrors(bits, Modulation.DbpskDemodulate(rx)).Rate;
+        // about 5300 errors, though they come in pairs: 3 sigma is under 6 %
+        Assert.Equal(1, rate / Metrics.DbpskBerTheory(ebN0Db), 0.08);
+    }
+
+    [Fact]
     public void BadArgumentsThrow()
     {
         Assert.Throws<ArgumentException>(() => Modulation.DbpskModulate([0, 2]));

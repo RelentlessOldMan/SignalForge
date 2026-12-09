@@ -637,6 +637,7 @@ from .metrics import (
     ErrorCount,
     Evm,
     bit_errors,
+    dbpsk_ber_theory,
     evm,
     fsk_ber_theory,
     fsk_ser_theory,
@@ -884,7 +885,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.25"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.26"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1156,6 +1157,7 @@ __all__ = [
     "db_to_lin",
     "dbm_to_vrms",
     "dbm_to_w",
+    "dbpsk_ber_theory",
     "dbpsk_demodulate",
     "dbpsk_modulate",
     "dc_blocker",
