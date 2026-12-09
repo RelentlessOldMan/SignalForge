@@ -17,6 +17,8 @@ _QAM16_THRESHOLD = 2.0 / math.sqrt(10.0)
 _INV_SQRT5 = 1.0 / math.sqrt(5.0)
 _PAM4_THRESHOLD = 2.0 / math.sqrt(5.0)
 _INV_SQRT42 = 1.0 / math.sqrt(42.0)
+_INV_SQRT170 = 1.0 / math.sqrt(170.0)
+_QAM256_T = [k / math.sqrt(170.0) for k in range(15)]  # index k holds k/sqrt(170)
 _QAM64_T2 = 2.0 / math.sqrt(42.0)
 _QAM64_T4 = 4.0 / math.sqrt(42.0)
 _QAM64_T6 = 6.0 / math.sqrt(42.0)
@@ -181,6 +183,40 @@ def qam64_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     return out
 
 
+def _pam16(g: NDArray[np.float64], j: int) -> NDArray[np.float64]:
+    a, b, c, d = g[:, j], g[:, j + 1], g[:, j + 2], g[:, j + 3]
+    out: NDArray[np.float64] = (1 - 2 * a) * (8 + (1 - 2 * b) * (4 + (1 - 2 * c) * (3 - 2 * d)))
+    return out
+
+
+def qam256_map(bits: ArrayLike) -> NDArray[np.complex128]:
+    """Gray-coded 256-QAM: ``I`` from ``(b0, b1, b2, b3)``, ``Q`` from ``(b4, b5, b6, b7)``, each
+    ``(1 - 2*a)*(8 + (1 - 2*b)*(4 + (1 - 2*c)*(3 - 2*d)))``, over ``sqrt(170)`` (conventions:
+    Bits and symbols; ADR 0776)."""
+    g = _groups(bits, 8, "256-QAM").astype(np.float64)
+    return np.asarray((_pam16(g, 0) + 1j * _pam16(g, 4)) * _INV_SQRT170, dtype=np.complex128)
+
+
+def qam256_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
+    """Hard-decision 256-QAM: per component ``v`` with ``a = |v|`` and ``Tk = k/sqrt(170)``,
+    bits ``v < 0``, ``a < T8``, ``T4 < a < T12`` and ``T2 < a < T6`` or ``T10 < a < T14``
+    (conventions: Bits and symbols; ADR 0776)."""
+    s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
+    if s.ndim != 1:
+        raise ValueError("symbols must be one-dimensional")
+    if np.isnan(s).any():
+        raise ValueError("symbols must not be NaN")
+    t = _QAM256_T
+    out = np.empty(8 * s.size, dtype=np.uint8)
+    for j, v in enumerate((s.real, s.imag)):
+        a = np.abs(v)
+        out[4 * j :: 8] = v < 0
+        out[4 * j + 1 :: 8] = a < t[8]
+        out[4 * j + 2 :: 8] = (a > t[4]) & (a < t[12])
+        out[4 * j + 3 :: 8] = ((a > t[2]) & (a < t[6])) | ((a > t[10]) & (a < t[14]))
+    return out
+
+
 def _label_bits(k: int) -> NDArray[np.uint8]:
     m = np.arange(1 << k)
     return ((m[:, None] >> np.arange(k - 1, -1, -1)) & 1).astype(np.uint8).reshape(-1)
@@ -227,6 +263,7 @@ _QPSK_POINTS = qpsk_map(_label_bits(2))
 _PSK8_POINTS = psk8_map(_label_bits(3))
 _QAM16_POINTS = qam16_map(_label_bits(4))
 _QAM64_POINTS = qam64_map(_label_bits(6))
+_QAM256_POINTS = qam256_map(_label_bits(8))
 
 
 def bpsk_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:
@@ -261,6 +298,12 @@ def qam64_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.flo
     """Max-log LLRs of 64-QAM, positive for bit 0 (conventions: Bits and symbols, Soft
     demapping)."""
     return _demap_llr(symbols, noise_variance, _QAM64_POINTS, 6)
+
+
+def qam256_demap_llr(symbols: ArrayLike, noise_variance: float) -> NDArray[np.float64]:
+    """Max-log LLRs of 256-QAM, positive for bit 0 (conventions: Bits and symbols, Soft
+    demapping; ADR 0776)."""
+    return _demap_llr(symbols, noise_variance, _QAM256_POINTS, 8)
 
 
 _FSK_ORDERS = {2: 1, 4: 2, 8: 3, 16: 4}

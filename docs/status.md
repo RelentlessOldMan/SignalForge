@@ -6340,6 +6340,14 @@ Updated with every chunk of work. Dates are absolute.
   code; mutants 15 of 15.
   Python 17398 passed, 2 skipped; .NET 13874 passed; conformance 9913/9913 in both. Version
   2026.12.8.30.
+- **256-QAM, qam256_map, qam256_demap_hard and qam256_demap_llr (ADR 0776).** Eight bits, each
+  axis `(1 − 2a)·(8 + (1 − 2b)·(4 + (1 − 2c)·(3 − 2d)))/√170`, the 64-QAM Gray pattern one level
+  deeper; hard decision on `|v|` against `k/√170`, 0 on a threshold; the shared max-log demapper
+  on the 256 points. 15 vectors in a new generator, the LLRs over all 256 exact points in 60-digit
+  decimal. Gray neighbours, the nearest point, the LLR sign and ties tested in both. 15 vectors
+  fail on the old code; mutants 20 of 20. BER and SER theory not yet.
+  Python 17428 passed, 2 skipped; .NET 13895 passed; conformance 9928/9928 in both. Version
+  2026.12.8.31.
 
 ## Not built
 

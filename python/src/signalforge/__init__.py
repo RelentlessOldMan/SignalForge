@@ -688,6 +688,9 @@ from .modulation import (
     qam64_demap_hard,
     qam64_demap_llr,
     qam64_map,
+    qam256_demap_hard,
+    qam256_demap_llr,
+    qam256_map,
     qpsk_demap_hard,
     qpsk_demap_llr,
     qpsk_map,
@@ -893,7 +896,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.8.30"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.8.31"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1557,6 +1560,9 @@ __all__ = [
     "qam64_demap_llr",
     "qam64_map",
     "qam64_ser_theory",
+    "qam256_demap_hard",
+    "qam256_demap_llr",
+    "qam256_map",
     "qpsk_ber_rayleigh_theory",
     "qpsk_ber_theory",
     "qpsk_block_phases",

@@ -124,6 +124,17 @@ public static class Modulation
     private static readonly double InvSqrt5 = 1.0 / Math.Sqrt(5.0);
     private static readonly double Pam4Threshold = 2.0 / Math.Sqrt(5.0);
     private static readonly double InvSqrt42 = 1.0 / Math.Sqrt(42.0);
+    private static readonly double InvSqrt170 = 1.0 / Math.Sqrt(170.0);
+    private static readonly double[] Qam256T = Qam256Thresholds();
+
+    // index k holds k/√170
+    private static double[] Qam256Thresholds()
+    {
+        var t = new double[15];
+        for (int k = 0; k < t.Length; k++)
+            t[k] = k / Math.Sqrt(170.0);
+        return t;
+    }
     private static readonly double Qam64T2 = 2.0 / Math.Sqrt(42.0);
     private static readonly double Qam64T4 = 4.0 / Math.Sqrt(42.0);
     private static readonly double Qam64T6 = 6.0 / Math.Sqrt(42.0);
@@ -259,6 +270,51 @@ public static class Modulation
         return bits;
     }
 
+    /// <summary>Gray-coded 256-QAM: I from (b0, b1, b2, b3), Q from (b4, b5, b6, b7), each
+    /// (1 − 2·a)·(8 + (1 − 2·b)·(4 + (1 − 2·c)·(3 − 2·d))), over √170 (conventions: Bits and symbols;
+    /// ADR 0776).</summary>
+    /// <param name="bits">Bits, 0 or 1, a multiple of 8.</param>
+    /// <returns>One symbol per eight bits.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1, or the count is not a multiple of 8.</exception>
+    public static Complex[] Qam256Map(ReadOnlySpan<byte> bits)
+    {
+        CheckLength(bits, 8, "256-QAM");
+        var symbols = new Complex[bits.Length / 8];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            int m = Label(bits, 8 * s, 8);
+            symbols[s] = new Complex(Pam16(m >> 4) * InvSqrt170, Pam16(m & 15) * InvSqrt170);
+        }
+        return symbols;
+    }
+
+    private static double Pam16(int g) =>
+        (1 - 2 * ((g >> 3) & 1)) * (8 + (1 - 2 * ((g >> 2) & 1)) * (4 + (1 - 2 * ((g >> 1) & 1)) * (3 - 2 * (g & 1))));
+
+    /// <summary>Hard-decision 256-QAM: per component v with a = |v| and Tk = k/√170, bits v &lt; 0, a &lt; T8,
+    /// T4 &lt; a &lt; T12 and T2 &lt; a &lt; T6 or T10 &lt; a &lt; T14 (conventions: Bits and symbols; ADR 0776).</summary>
+    /// <param name="symbols">Received symbols, not NaN.</param>
+    /// <returns>Eight bits per symbol.</returns>
+    /// <exception cref="ArgumentException">A symbol has a NaN part.</exception>
+    public static byte[] Qam256DemapHard(ReadOnlySpan<Complex> symbols)
+    {
+        NotNaN(symbols);
+        double[] t = Qam256T;
+        var bits = new byte[8 * symbols.Length];
+        for (int s = 0; s < symbols.Length; s++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                double v = j == 0 ? symbols[s].Real : symbols[s].Imaginary, a = Math.Abs(v);
+                bits[8 * s + 4 * j] = v < 0 ? (byte)1 : (byte)0;
+                bits[8 * s + 4 * j + 1] = a < t[8] ? (byte)1 : (byte)0;
+                bits[8 * s + 4 * j + 2] = a > t[4] && a < t[12] ? (byte)1 : (byte)0;
+                bits[8 * s + 4 * j + 3] = (a > t[2] && a < t[6]) || (a > t[10] && a < t[14]) ? (byte)1 : (byte)0;
+            }
+        }
+        return bits;
+    }
+
     private static byte[] LabelBits(int k)
     {
         var bits = new byte[k << k];
@@ -274,6 +330,7 @@ public static class Modulation
     private static readonly Complex[] Psk8Points = Psk8Map(LabelBits(3));
     private static readonly Complex[] Qam16Points = Qam16Map(LabelBits(4));
     private static readonly Complex[] Qam64Points = Qam64Map(LabelBits(6));
+    private static readonly Complex[] Qam256Points = Qam256Map(LabelBits(8));
 
     /// <summary>Max-log LLRs of BPSK, exact and equal to 4·Re(y)/N0, positive for bit 0 (conventions: Bits
     /// and symbols, Soft demapping; ADR 0769).</summary>
@@ -318,6 +375,14 @@ public static class Modulation
     /// <param name="noiseVariance">N0 = E|n|², positive and finite.</param>
     public static double[] Qam64DemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance) =>
         DemapLlr(symbols, noiseVariance, Qam64Points, 6);
+
+    /// <summary>Max-log LLRs of 256-QAM, eight per symbol, positive for bit 0 (conventions: Soft
+    /// demapping; ADR 0776).</summary>
+    /// <param name="symbols">Received symbols, all finite.</param>
+    /// <param name="noiseVariance">N0 = E|n|², positive and finite.</param>
+    /// <returns>Eight LLRs per symbol.</returns>
+    public static double[] Qam256DemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance) =>
+        DemapLlr(symbols, noiseVariance, Qam256Points, 8);
 
     private static double[] DemapLlr(ReadOnlySpan<Complex> symbols, double noiseVariance, Complex[] points, int k)
     {

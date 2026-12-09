@@ -3162,7 +3162,19 @@ C#: `Measurements.AmAmPm`.
   strictly inside its region, so a value on a threshold decides bit 0: 0 decides `010`, `T₂`
   decides `010`, `T₄` decides `001`, `T₆` decides `000`. A NaN in either part is
   `invalid_argument`. **(implemented)**
-- **Soft demapping** (`bpsk_demap_llr`, `pam4_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, each
+- **256-QAM (Gray)** ([ADR 0776](adr/0776-qam256.md)): eight bits, `I` from `(b0, b1, b2, b3)`
+  and `Q` from `(b4, b5, b6, b7)`, each `(1 − 2·b_a)·(8 + (1 − 2·b_b)·(4 + (1 − 2·b_c)·(3 − 2·b_d)))`:
+  `0000 → 15`, `0001 → 13`, `0011 → 11`, `0010 → 9`, `0110 → 7`, `0111 → 5`, `0101 → 3`,
+  `0100 → 1`, and the same magnitudes negated for a first bit 1 (the 64-QAM pattern one level
+  deeper), times `1/√170` (computed once) for unit average symbol energy (each axis averages 85).
+  Hard decision per component `v`, with `a = |v|` and the thresholds `Tₖ = k/√170` for
+  `k = 2, 4, …, 14` (each quotient in double precision): first bit `v < 0`, second `a < T₈`,
+  third `T₄ < a < T₁₂`, fourth `T₂ < a < T₆` or `T₁₀ < a < T₁₄`. As for 64-QAM, each bit is 1
+  only strictly inside its regions, so a value on a threshold decides bit 0 there: 0 decides
+  `0100`, `T₂` decides `0100`, `T₈` decides `0010`, `T₁₄` decides `0000`. A NaN in either part is
+  `invalid_argument`. Soft demapping (`qam256_demap_llr`) is the max-log LLR below.
+  **(implemented)**
+- **Soft demapping** (`bpsk_demap_llr`, `pam4_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, `qam256_demap_llr`, each
   `(symbols, noise_variance)`, [ADR 0039](adr/0039-soft-demapping.md)): max-log LLRs, one per
   bit in the hard demapper's order. For bit `i` of a received `y`,
   `LLR = (min_{s: bᵢ=1} |y − s|² − min_{s: bᵢ=0} |y − s|²) / noise_variance` over the
