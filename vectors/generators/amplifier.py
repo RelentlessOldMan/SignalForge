@@ -390,6 +390,30 @@ cases = [
         "start, a zero sample",
     ),
     m_case(
+        "memory_polynomial.zero_orders_past_the_doubles",
+        [2.0**700],
+        [[1], [0], [0]],
+        "by hand: x = 2^700; the zero coefficients on x |x| and x |x|^2, past the doubles, add "
+        "nothing (ADR 0800)",
+        [2.0**700 + 0j],
+    ),
+    m_case(
+        "memory_polynomial.power_past_the_doubles",
+        [2.0**-600, 2.0**600],
+        [[0], [0], [2.0**-1000]],
+        "by hand: 2^-1000 x |x|^2 is 2^-2800, 0 in doubles, and 2^800, though |x|^2 = 2^1200 is "
+        "past the doubles (ADR 0800)",
+        [0j, 2.0**800 + 0j],
+    ),
+    m_case(
+        "memory_polynomial.power_below_the_doubles",
+        [2.0**-600],
+        [[0], [0], [2.0**1023]],
+        "by hand: 2^1023 x |x|^2 = 2^(1023 - 1800) = 2^-777, though |x|^2 = 2^-1200 is below the "
+        "doubles (ADR 0800)",
+        [2.0**-777 + 0j],
+    ),
+    m_case(
         "memory_polynomial.empty",
         [],
         [[1, 0.5]],

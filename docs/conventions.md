@@ -4902,8 +4902,14 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     the coefficient of order `k + 1` at delay `q`,
     `y[n] = Σ_q Σ_k a[k][q]·x[n−q]·|x[n−q]|^k`, `x[m < 0] = 0`, summed from 0 with `q`
     outer and `k` inner, both ascending; `|x|^k` is the running product `1·r·r·…`.
-    Coefficients a non-empty table of equal, non-empty rows, complex and finite; samples
-    1-D, not checked. **(implemented)**
+    Each term is taken at a power of two ([ADR 0800](adr/0800-memory-terms-scaled.md)):
+    with `x = u·2^e`, `|u|` in `[½, 1)` (`e = 0` where `|x|` is 0, infinite or NaN), the term is
+    `(a·u)·|u|^k`, the power the running product, times `2^((k+1)·e)` applied to each part
+    separately. That is bit for bit the plain product wherever it stays in the doubles, and a
+    term that is a double comes out right when `|x|^k` alone is past or below them; a zero
+    coefficient adds 0, and a term past the doubles is infinite. Coefficients a non-empty
+    table of equal, non-empty rows, complex and finite; samples 1-D, not checked.
+    **(implemented)**
   - **Memory polynomial fit** (`memory_polynomial_fit(samples, output, orders, delays)`, C#
     `Channel.MemoryPolynomialFit`, [ADR 0797](adr/0797-memory-polynomial-fit.md)): the
     `orders × delays` table `a` minimizing `Σ_n |output[n] − memory_polynomial(samples, a)[n]|²`
@@ -4926,7 +4932,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     row `k` the power `k + 1` (the cross terms start at `|x|^1`), then the delay `q`, then the
     shift `m + 1`. `x` is 0 outside the record, before and after it. Each output is the memory
     polynomial's sum, then the lagging terms, then the leading ones, each with `q` outer, `m`
-    next and `k` inner, all ascending; the power is the running product `r·r·…`. `aligned` as
+    next and `k` inner, all ascending; the power is the running product `r·r·…`. Each cross
+    term is taken at a power of two as the memory polynomial's: `(b·u)·|u'|^(k+1)` times
+    `2^(e + (k+1)·e')`, `u·2^e` the sample and `u'·2^e'` the envelope's sample (ADR 0800). `aligned` as
     the memory polynomial's coefficients; `lagging` and `leading` absent or 3-D tables with
     every axis at least 1, complex and finite. **(implemented)**
 

@@ -297,23 +297,40 @@ public static class Channel
     {
         CheckTable(coefficients, nameof(coefficients));
         int delays = coefficients[0].Length;
+        (Complex[] u, double[] s, int[] ex) = Scaled(samples);
         var y = new Complex[samples.Length];
         for (int n = 0; n < y.Length; n++)
         {
             Complex acc = Complex.Zero;
             for (int q = 0; q < delays && q <= n; q++) // delay q outer, order k inner, as specified
             {
-                Complex v = samples[n - q];
-                double r = Complex.Abs(v), g = 1;
+                Complex v = u[n - q];
+                double r = s[n - q], g = 1;
                 for (int k = 0; k < coefficients.Length; k++)
                 {
-                    acc += coefficients[k][q] * v * g;
+                    acc += ScaleB(coefficients[k][q] * v * g, (k + 1) * ex[n - q]);
                     g *= r;
                 }
             }
             y[n] = acc;
         }
         return y;
+    }
+
+    /// <summary>x = u·2^e with |u| in [½, 1), exactly; e = 0 where |x| is 0, infinite or NaN. Products of u and |u|
+    /// cannot leave the doubles before e is put back (ADR 0800).</summary>
+    private static (Complex[] Mantissa, double[] Modulus, int[] Exponent) Scaled(ReadOnlySpan<Complex> x)
+    {
+        var u = new Complex[x.Length];
+        var s = new double[x.Length];
+        var ex = new int[x.Length];
+        for (int i = 0; i < x.Length; i++)
+        {
+            double r = Complex.Abs(x[i]);
+            int e = r == 0 || !double.IsFinite(r) ? 0 : Math.ILogB(r) + 1;
+            (u[i], s[i], ex[i]) = (ScaleB(x[i], -e), Math.ScaleB(r, -e), e);
+        }
+        return (u, s, ex);
     }
 
     /// <summary>The <paramref name="orders"/> × <paramref name="delays"/> memory polynomial table (row k order
@@ -418,6 +435,7 @@ public static class Channel
         CheckCube(leading, nameof(leading));
         Complex[] y = MemoryPolynomial(samples, aligned);
         int length = samples.Length;
+        (Complex[] u, double[] s, int[] ex) = Scaled(samples);
         foreach ((Complex[][][]? b, int sign) in new[] { (lagging, 1), (leading, -1) })
         {
             if (b is null)
@@ -427,14 +445,16 @@ public static class Channel
                 Complex acc = y[n];
                 for (int q = 0; q < b[0].Length && q <= n; q++) // delay q, shift m, order k, as specified
                 {
-                    Complex v = samples[n - q];
+                    Complex v = u[n - q];
                     for (int m = 0; m < b[0][0].Length; m++)
                     {
                         int j = n - q - (sign * (m + 1));
-                        double e = j >= 0 && j < length ? Complex.Abs(samples[j]) : 0, g = e;
+                        bool inside = j >= 0 && j < length;
+                        double e = inside ? s[j] : 0, g = e;
+                        int ee = inside ? ex[j] : 0;
                         for (int k = 0; k < b.Length; k++)
                         {
-                            acc += b[k][q][m] * v * g;
+                            acc += ScaleB(b[k][q][m] * v * g, ex[n - q] + ((k + 1) * ee));
                             g *= e;
                         }
                     }

@@ -58,6 +58,15 @@ def case(cid, xs, a, b, c, why, want=None):
             "source": why}
 
 
+def by_hand(cid, xs, a, b, c, want, why):
+    """A case whose powers leave the doubles though every term is one: the definition's products
+    would give NaN or infinity, so the expected values are worked by hand (ADR 0800)."""
+    out = case(cid, [1.0] * len(xs), a, b, c, why)  # the shape of the arguments only
+    out["args"]["samples"] = cx(xs)
+    out["expected"] = cx(want)
+    return out
+
+
 def error(cid, a, b, c, why):
     args = {"samples": cx([1 + 0j, 0.5j]), "aligned": a}
     if b is not None:
@@ -69,6 +78,7 @@ def error(cid, a, b, c, why):
 
 
 XS = [1 + 2j, -3 + 0j, 0.5j, 2 - 1j]
+T = 2.0**700
 LONG = [0.3 - 0.1j, -0.7 + 0.2j, 0.05 + 0.9j, 1.1 + 0j, -0.4 - 0.6j, 0.25j, 0.8 - 0.3j]
 cases = [
     case("aligned_only", XS, [[1, 0.2j], [0, 0], [-0.1 + 0.05j, 0]], None, None,
@@ -95,6 +105,12 @@ cases = [
     case("one_sample", [0.6 - 0.8j], [[1, 1]], [[[1]]], [[[1]]],
          "by hand: one sample, every other sample 0: y = x"),
     case("empty", [], [[1]], [[[1]]], [[[1]]], "by hand: no samples in, none out"),
+    by_hand("lagging_power_past_the_doubles", [T, 1 / T], [[0]], [[[0]], [[1]]], None, [0, T],
+            "by hand: x[1] |x[0]|^2 = 2^-700 2^1400 = 2^700, though |x[0]|^2 is past the doubles"),
+    by_hand("leading_power_past_the_doubles", [1 / T, T], [[0]], None, [[[0]], [[1]]], [T, 0],
+            "by hand: x[0] |x[1]|^2 = 2^-700 2^1400 = 2^700, though |x[1]|^2 is past the doubles"),
+    by_hand("zero_coefficient_on_a_power_past_the_doubles", [T, 1.0], [[0]], [[[1]], [[0]]],
+            None, [0, T], "by hand: 1 |2^700| = 2^700, and 0 times 1 |2^700|^2 adds nothing"),
     error("aligned_empty", [], None, None, "aligned must have a row"),
     error("lagging_empty", [cx([1])], [], None, "lagging must have a plane"),
     error("lagging_ragged", [cx([1])], [[cx([1]), cx([1, 2])]], None,

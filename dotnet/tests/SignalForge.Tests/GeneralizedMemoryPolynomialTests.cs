@@ -169,4 +169,51 @@ public class GeneralizedMemoryPolynomialTests
         Assert.StartsWith("coefficients must be finite", e.Message, StringComparison.Ordinal);
         Assert.Equal("coefficients", Assert.Throws<ArgumentNullException>(() => Channel.MemoryPolynomial([1], null!)).ParamName);
     }
+
+    private static readonly double T = Math.ScaleB(1.0, 700);
+
+    public static TheoryData<Complex, Complex[][], Complex> PowersOutside => new()
+    {
+        { T, [[1], [0], [0]], T }, // 0 times |x|^2 past the doubles
+        { Math.ScaleB(1.0, -600), [[0], [0], [Math.ScaleB(1.0, 1023)]], Math.ScaleB(1.0, -777) }, // |x|^2 below them
+        { Math.ScaleB(1.0, 600), [[0], [0], [Math.ScaleB(1.0, -1000)]], Math.ScaleB(1.0, 800) }, // past them, the term inside
+        { new Complex(0, T), [[-Complex.ImaginaryOne], [0], [0]], T },
+        // a coefficient at the top of the doubles times a mantissa above 1 would overflow: 1.5·2^1023·(1.5·2^-600)³
+        { 1.5 * Math.ScaleB(1.0, -600), [[0], [0], [1.5 * Math.ScaleB(1.0, 1023)]], 5.0625 * Math.ScaleB(1.0, -777) },
+    };
+
+    [Theory]
+    [MemberData(nameof(PowersOutside))]
+    public void MemoryTermsWhosePowersLeaveTheDoubles(Complex sample, Complex[][] table, Complex want)
+    {
+        // each term exactly a power of two; the old products gave NaN, 0 and ∞
+        Assert.Equal(want, Channel.MemoryPolynomial([sample], table)[0]);
+        Assert.Equal(want, Channel.MemoryPolynomial([sample, 0], [.. table.Select(row => new[] { 0, row[0] })])[1]);
+    }
+
+    [Fact]
+    public void CrossTermsWhosePowersLeaveTheDoubles()
+    {
+        // x[1]·|x[0]|² = 2^-700·2^1400 = 2^700, and the leading mirror image
+        Assert.Equal([0, T], Channel.GeneralizedMemoryPolynomial([T, 1 / T], [[0]], lagging: [[[0]], [[1]]]));
+        Assert.Equal([T, 0], Channel.GeneralizedMemoryPolynomial([1 / T, T], [[0]], leading: [[[0]], [[1]]]));
+        // a zero coefficient on 1·|2^700|² adds nothing
+        Assert.Equal([0, T], Channel.GeneralizedMemoryPolynomial([T, 1], [[0]], lagging: [[[1]], [[0]]]));
+    }
+
+    [Fact]
+    public void ASampleWhoseModulusIsPastTheDoubles()
+    {
+        // |x| = 1.5e308·√2 is not a double, but x itself is
+        var x = new Complex(1.5e308, 1.5e308);
+        Assert.Equal(x, Channel.MemoryPolynomial([x], [[1]])[0]);
+        Assert.Equal(new Complex(0, 0.5) * x, Channel.GeneralizedMemoryPolynomial([x], [[new Complex(0, 0.5)]])[0]);
+    }
+
+    [Fact]
+    public void ATermPastTheDoublesIsInfinite()
+    {
+        Assert.Equal(new Complex(double.PositiveInfinity, 0), Channel.MemoryPolynomial([T], [[0], [1]])[0]);
+        Assert.Equal(new Complex(double.PositiveInfinity, 0), Channel.GeneralizedMemoryPolynomial([T, T], [[0]], lagging: [[[0]], [[1]]])[1]);
+    }
 }

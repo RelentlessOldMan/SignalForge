@@ -632,20 +632,42 @@ def generalized_memory_polynomial(
     ]
     y = _memory_sum(x, a)
     n = x.size
-    r = np.abs(x)
-    for b, sign in tables:  # lagging then leading; delay q, shift m, order k, as specified
-        for q in range(min(b.shape[1], n)):
-            v = x[: n - q]
-            for m in range(b.shape[2]):
-                j = np.arange(q, n) - (q + sign * (m + 1))  # the envelope's sample
-                inside = (j >= 0) & (j < n)
-                e = np.zeros(n - q)
-                e[inside] = r[j[inside]]
-                g = e.copy()
-                for k in range(b.shape[0]):
-                    y[q:] += b[k, q, m] * v * g
-                    g = g * e
+    u, s, ex = _scaled(x)
+    with np.errstate(over="ignore", invalid="ignore"):  # a term past the doubles is infinite
+        for b, sign in tables:  # lagging then leading; delay q, shift m, order k, as specified
+            for q in range(min(b.shape[1], n)):
+                v, ev = u[: n - q], ex[: n - q]
+                for m in range(b.shape[2]):
+                    j = np.arange(q, n) - (q + sign * (m + 1))  # the envelope's sample
+                    inside = (j >= 0) & (j < n)
+                    e = np.zeros(n - q)
+                    e[inside] = s[j[inside]]
+                    ee = np.zeros(n - q, dtype=ex.dtype)
+                    ee[inside] = ex[j[inside]]
+                    g = e.copy()
+                    for k in range(b.shape[0]):
+                        y[q:] += _ldexp(b[k, q, m] * v * g, ev + (k + 1) * ee)
+                        g = g * e
     return y
+
+
+def _scaled(
+    x: NDArray[np.complex128],
+) -> tuple[NDArray[np.complex128], NDArray[np.float64], NDArray[np.intc]]:
+    """``x = u 2^e`` with ``|u|`` in [1/2, 1), exactly; ``e = 0`` where ``|x|`` is 0, infinite
+    or NaN, as where finite parts have a modulus past the doubles. Returns ``u``, ``|u|`` and
+    ``e``: products of these cannot leave the doubles before ``e`` is put back (ADR 0800)."""
+    m, e = np.frexp(np.abs(x))
+    e = np.where(np.isfinite(m), e, 0).astype(np.intc)  # frexp gives -1 there
+    return _ldexp(x, -e), m, e
+
+
+def _ldexp(z: NDArray[np.complex128], e: NDArray[np.intc]) -> NDArray[np.complex128]:
+    """``z 2^e``, each part on its own, so an infinite part does not make the other NaN."""
+    out = np.empty(z.shape, dtype=np.complex128)
+    out.real = np.ldexp(z.real, e)
+    out.imag = np.ldexp(z.imag, e)
+    return out
 
 
 def _coefficient_table(table: ArrayLike, name: str, ndim: int) -> NDArray[np.complex128]:
@@ -666,14 +688,15 @@ def _coefficient_table(table: ArrayLike, name: str, ndim: int) -> NDArray[np.com
 def _memory_sum(x: NDArray[np.complex128], a: NDArray[np.complex128]) -> NDArray[np.complex128]:
     """The memory polynomial's double sum (ADR 0647)."""
     n = x.size
-    r = np.abs(x)
+    u, s, ex = _scaled(x)
     y = np.zeros(n, dtype=np.complex128)
-    for q in range(min(a.shape[1], n)):  # delay q outer, order k inner, as specified
-        v = x[: n - q]
-        g = np.ones(n - q)
-        for k in range(a.shape[0]):
-            y[q:] += a[k, q] * v * g
-            g = g * r[: n - q]
+    with np.errstate(over="ignore", invalid="ignore"):  # a term past the doubles is infinite
+        for q in range(min(a.shape[1], n)):  # delay q outer, order k inner, as specified
+            v, ev = u[: n - q], ex[: n - q]
+            g = np.ones(n - q)
+            for k in range(a.shape[0]):
+                y[q:] += _ldexp(a[k, q] * v * g, (k + 1) * ev)
+                g = g * s[: n - q]
     return y
 
 

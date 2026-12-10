@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
    first, worst first:
-   - `generalized_memory_polynomial` gives NaN from `0·∞` (a zero coefficient times an
-     overflowing power, or `|x|^(k+1)` overflowing before the small `x[n−q]` multiplies it)
-     where the answer is finite; Python warns. The memory polynomial shares the `0·∞`.
    - `noise_figure_cold_source` forms `k·B` first: a subnormal `k·B` silently loses precision
      (`B = 10⁻³⁰⁰` gives F 1.863 for 2), and an overflowing `G` is rejected although `k·B·G`
      is finite.
@@ -6663,6 +6660,19 @@ Updated with every chunk of work. Dates are absolute.
   12 of 12.
   Python 18266 passed, 2 skipped; .NET 14712 passed; conformance 10264/10264 in both. Version
   2026.12.10.1.
+- **Memory polynomial terms whose powers leave the doubles (ADR 0800)**, from the review of ADRs
+  0771 to 0797: `memory_polynomial` and `generalized_memory_polynomial` formed `a·x·|x|^k` with
+  the power first, so a zero coefficient on a power past the doubles gave NaN (`0·∞`), a power
+  below them gave 0 where the term was a normal double, and a cross power past them gave
+  `∞ + NaN·j` though `x[n−q]·|x[j]|^(k+1)` was finite, in both languages; Python warned. Each
+  term is now `(a·u)·|u|^k` with `x = u·2^e`, `|u|` in `[½, 1)`, times `2^((k+1)·e)` part by
+  part: bit for bit the old result where it stayed in the doubles (checked on random inputs),
+  right where only the power leaves them. 6 vectors by hand; tests in both, including a
+  mantissa above 1 overflowing a coefficient at the top of the doubles and a finite sample
+  whose modulus is past them. 6 Python and 6 C# tests and 5 vectors fail on the old code;
+  mutants 12 of 12.
+  Python 18280 passed, 2 skipped; .NET 14726 passed; conformance 10270/10270 in both. Version
+  2026.12.10.2.
 
 ## Not built
 

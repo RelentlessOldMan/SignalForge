@@ -142,3 +142,51 @@ def test_the_memory_polynomial_still_names_its_coefficients() -> None:
         sf.memory_polynomial([1.0], [[math.nan]])
     with pytest.raises(ValueError, match=r"^coefficients must be 2-D"):
         sf.memory_polynomial([1.0], [1])
+
+
+T = 2.0**700
+
+
+@pytest.mark.parametrize(
+    ("samples", "table", "want"),
+    [
+        ([T], [[1], [0], [0]], T),  # 0 times |x|^2 past the doubles
+        ([2.0**-600], [[0], [0], [2.0**1023]], 2.0**-777),  # |x|^2 below the doubles
+        ([2.0**600], [[0], [0], [2.0**-1000]], 2.0**800),  # |x|^2 past them, the term inside
+        ([1j * T], [[-1j], [0], [0]], T),
+        # a coefficient at the top of the doubles times a mantissa above 1 would overflow:
+        # 1.5 2^1023 (1.5 2^-600)^3 = 5.0625 2^-777
+        ([1.5 * 2.0**-600], [[0], [0], [1.5 * 2.0**1023]], 5.0625 * 2.0**-777),
+    ],
+)
+def test_memory_terms_whose_powers_leave_the_doubles(
+    samples: list[complex], table: list[list[complex]], want: complex
+) -> None:
+    # each term exactly a power of two; the old products gave NaN, 0 and inf
+    assert sf.memory_polynomial(samples, table)[0] == want
+    assert sf.memory_polynomial([*samples, 0.0], [[0, row[0]] for row in table])[1] == want
+
+
+def test_cross_terms_whose_powers_leave_the_doubles() -> None:
+    # x[1] |x[0]|^2 = 2^-700 2^1400 = 2^700, and the leading mirror image
+    got = sf.generalized_memory_polynomial([T, 1 / T], [[0]], lagging=[[[0]], [[1]]])
+    assert list(got) == [0, T]
+    got = sf.generalized_memory_polynomial([1 / T, T], [[0]], leading=[[[0]], [[1]]])
+    assert list(got) == [T, 0]
+    # a zero coefficient on 1 |2^700|^2 adds nothing
+    got = sf.generalized_memory_polynomial([T, 1.0], [[0]], lagging=[[[1]], [[0]]])
+    assert list(got) == [0, T]
+
+
+def test_a_sample_whose_modulus_is_past_the_doubles() -> None:
+    # |x| = 1.5e308 sqrt 2 is not a double, but x itself is: order 1 gives x, order 2 infinity
+    x = complex(1.5e308, 1.5e308)
+    assert sf.memory_polynomial([x], [[1]])[0] == x
+    assert sf.generalized_memory_polynomial([x], [[0.5j]])[0] == 0.5j * x
+
+
+def test_a_term_past_the_doubles_is_infinite_without_a_warning() -> None:
+    got = sf.memory_polynomial([T], [[0], [1]])
+    assert got[0].real == math.inf and got[0].imag == 0
+    got = sf.generalized_memory_polynomial([T, T], [[0]], lagging=[[[0]], [[1]]])
+    assert got[1].real == math.inf and got[1].imag == 0
