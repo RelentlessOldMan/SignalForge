@@ -551,6 +551,60 @@ def memory_polynomial(samples: ArrayLike, coefficients: ArrayLike) -> NDArray[np
     return _memory_sum(x, _coefficient_table(coefficients, "coefficients", 2))
 
 
+def _exponent(v: NDArray[np.complex128]) -> int:
+    """The exponent e of the largest real or imaginary part, 2^e <= it < 2^(e + 1); 0 for none."""
+    top = float(np.max(np.maximum(np.abs(v.real), np.abs(v.imag)), initial=0.0))
+    return math.frexp(top)[1] - 1 if top > 0 else 0
+
+
+def memory_polynomial_fit(
+    samples: ArrayLike, output: ArrayLike, orders: int, delays: int
+) -> NDArray[np.complex128]:
+    """The ``orders`` by ``delays`` memory polynomial table that best fits ``output`` to
+    ``samples`` in least squares over every sample, by Householder QR (conventions: Channel,
+    Amplifier models, Memory polynomial fit; ADR 0797)."""
+    x = _envelope(samples)
+    try:
+        y = np.asarray(sample_values(np.asarray(output), "output"), dtype=np.complex128)
+    except (TypeError, ValueError):
+        raise ValueError("output must be numbers") from None
+    if y.ndim != 1:
+        raise ValueError("output must be one-dimensional")
+    if y.size != x.size:
+        raise ValueError("output must have the same length as samples")
+    k, d = count(orders, "orders"), count(delays, "delays")
+    if k < 1 or d < 1:
+        raise ValueError("orders and delays must be at least 1")
+    if k * d > x.size:
+        raise ValueError("there must be at least orders * delays samples")
+    if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
+        raise ValueError("samples and output must be finite")
+    n = x.size
+    r = np.abs(x)
+    basis = np.zeros((n, k * d), dtype=np.complex128)
+    with np.errstate(over="ignore", invalid="ignore"):
+        for q in range(d):  # delay q outer, order inner, as the model sums
+            g = np.ones(n - q)
+            for j in range(k):
+                basis[q:, q * k + j] = x[: n - q] * g
+                g = g * r[: n - q]
+    if not np.all(np.isfinite(basis)):
+        raise ValueError("the samples' powers are past the doubles")
+    # Each column and the output divided by 2^e, e the exponent of its largest part: exact.
+    shift = np.array([_exponent(basis[:, j]) for j in range(k * d)])
+    basis = np.ldexp(basis.real, -shift) + 1j * np.ldexp(basis.imag, -shift)
+    e = _exponent(y)
+    y = np.ldexp(y.real, -e) + 1j * np.ldexp(y.imag, -e)
+    qm, rm = np.linalg.qr(basis)
+    size = np.abs(np.diag(rm))
+    if np.any(size <= 2.0**-40 * np.max(size)):  # rank deficient, as a constant envelope is
+        raise ValueError("the samples do not determine the coefficients")
+    z = np.linalg.solve(rm, qm.conj().T @ y)
+    with np.errstate(over="ignore"):
+        a = np.ldexp(z.real, e - shift) + 1j * np.ldexp(z.imag, e - shift)
+    return np.asarray(a.reshape(d, k).T, dtype=np.complex128)
+
+
 def generalized_memory_polynomial(
     samples: ArrayLike,
     aligned: ArrayLike,

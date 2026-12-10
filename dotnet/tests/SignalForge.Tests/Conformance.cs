@@ -1320,6 +1320,8 @@ public static class Conformance
                 t => Channel.GhorbaniAmplifier(t.Item1, t.Item2[0], t.Item2[1], t.Item2[2], t.Item2[3], t.Item2[4], t.Item2[5], t.Item2[6], t.Item2[7])),
             "memory_polynomial" => Bind((Complexes(a.Get("samples")), ComplexRows(a.Get("coefficients"))),
                 t => Channel.MemoryPolynomial(t.Item1, t.Item2)),
+            "memory_polynomial_fit" => Bind((Complexes(a.Get("samples")), Complexes(a.Get("output")), a.I("orders"), a.I("delays")),
+                t => Channel.MemoryPolynomialFit(t.Item1, t.Item2, t.Item3, t.Item4)),
             "generalized_memory_polynomial" => Bind((Complexes(a.Get("samples")), ComplexRows(a.Get("aligned")),
                 a.Has("lagging") ? ComplexCube(a.Get("lagging")) : null, a.Has("leading") ? ComplexCube(a.Get("leading")) : null),
                 t => Channel.GeneralizedMemoryPolynomial(t.Item1, t.Item2, t.Item3, t.Item4)),

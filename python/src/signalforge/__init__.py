@@ -16,6 +16,7 @@ from .channel import (
     iq_image_rejection_db,
     iq_imbalance,
     memory_polynomial,
+    memory_polynomial_fit,
     modified_rapp_amplifier,
     multipath,
     phase_noise,
@@ -927,7 +928,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.18"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.19"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1473,6 +1474,7 @@ __all__ = [
     "mel_filterbank",
     "mel_to_hz",
     "memory_polynomial",
+    "memory_polynomial_fit",
     "menhinick_index",
     "mfcc",
     "michael_coefficient",

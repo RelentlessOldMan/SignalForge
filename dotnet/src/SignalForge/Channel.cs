@@ -308,6 +308,88 @@ public static class Channel
         return y;
     }
 
+    /// <summary>The <paramref name="orders"/> × <paramref name="delays"/> memory polynomial table (row k order
+    /// k + 1, column q delay q) minimizing Σ_n |output[n] − MemoryPolynomial(samples, a)[n]|² over every sample, the
+    /// model's cold start included, by Householder QR (conventions: Channel, Amplifier models, Memory polynomial
+    /// fit; ADR 0797).</summary>
+    /// <param name="samples">The model's input, finite.</param>
+    /// <param name="output">The output to fit, finite, as long as <paramref name="samples"/>.</param>
+    /// <param name="orders">The number of orders, at least 1.</param>
+    /// <param name="delays">The number of delays, at least 1; orders·delays at most the number of samples.</param>
+    /// <exception cref="ArgumentException">The lengths differ, a value is not finite, there are too few samples,
+    /// a power of the samples is past the doubles, or the samples do not determine the table.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="orders"/> or <paramref name="delays"/> is
+    /// less than 1.</exception>
+    public static Complex[][] MemoryPolynomialFit(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> output, int orders,
+        int delays)
+    {
+        if (output.Length != samples.Length)
+            throw new ArgumentException("output must have the same length as samples", nameof(output));
+        ArgumentOutOfRangeException.ThrowIfLessThan(orders, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(delays, 1);
+        int n = samples.Length;
+        if ((long)orders * delays > n)
+            throw new ArgumentException("there must be at least orders * delays samples", nameof(samples));
+        var b = new Complex[n];
+        for (int i = 0; i < n; i++)
+        {
+            if (!double.IsFinite(samples[i].Real) || !double.IsFinite(samples[i].Imaginary))
+                throw new ArgumentException("samples and output must be finite", nameof(samples));
+            if (!double.IsFinite(output[i].Real) || !double.IsFinite(output[i].Imaginary))
+                throw new ArgumentException("samples and output must be finite", nameof(output));
+            b[i] = output[i];
+        }
+        var basis = new Complex[n, orders * delays];
+        for (int q = 0; q < delays; q++) // delay q outer, order inner, as the model sums
+        {
+            for (int i = q; i < n; i++)
+            {
+                Complex v = samples[i - q];
+                double r = Complex.Abs(v), g = 1;
+                for (int k = 0; k < orders; k++)
+                {
+                    Complex t = v * g;
+                    if (!double.IsFinite(t.Real) || !double.IsFinite(t.Imaginary))
+                        throw new ArgumentException("the samples' powers are past the doubles", nameof(samples));
+                    basis[i, (q * orders) + k] = t;
+                    g *= r;
+                }
+            }
+        }
+        // Each column and the output divided by 2^e, e the exponent of its largest part: exact.
+        var shift = new int[orders * delays];
+        for (int j = 0; j < shift.Length; j++)
+        {
+            double top = 0;
+            for (int i = 0; i < n; i++)
+                top = Math.Max(top, Math.Max(Math.Abs(basis[i, j].Real), Math.Abs(basis[i, j].Imaginary)));
+            shift[j] = top > 0 ? Math.ILogB(top) : 0;
+            for (int i = 0; i < n; i++)
+                basis[i, j] = ScaleB(basis[i, j], -shift[j]);
+        }
+        double most = 0;
+        foreach (Complex v in b)
+            most = Math.Max(most, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int e = most > 0 ? Math.ILogB(most) : 0;
+        for (int i = 0; i < n; i++)
+            b[i] = ScaleB(b[i], -e);
+        // Rank deficient, as a constant envelope is, when a diagonal entry of R is at most 2^-40 of the largest.
+        Complex[] a = Spectral.LeastSquares(basis, b, Math.ScaleB(1.0, -40))
+            ?? throw new ArgumentException("the samples do not determine the coefficients", nameof(samples));
+        for (int j = 0; j < a.Length; j++)
+            a[j] = ScaleB(a[j], e - shift[j]);
+        var table = new Complex[orders][];
+        for (int k = 0; k < orders; k++)
+        {
+            table[k] = new Complex[delays];
+            for (int q = 0; q < delays; q++)
+                table[k][q] = a[(q * orders) + k];
+        }
+        return table;
+    }
+
+    private static Complex ScaleB(Complex v, int e) => new(Math.ScaleB(v.Real, e), Math.ScaleB(v.Imaginary, e));
+
     /// <summary>Morgan's generalized memory polynomial: the memory polynomial of
     /// <paramref name="aligned"/> plus b[k][q][m]·x[n−q]·|x[n−q−m−1]|^(k+1) for each lagging coefficient
     /// and c[k][q][m]·x[n−q]·|x[n−q+m+1]|^(k+1) for each leading one, with x zero outside the record

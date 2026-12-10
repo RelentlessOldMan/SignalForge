@@ -65,9 +65,9 @@ public static partial class Spectral
     }
 
     /// <summary>The least-squares solution of <c>a·x = b</c> (<c>a</c> n × k, n ≥ k) by Householder QR, or null if a
-    /// diagonal entry of <c>R</c> is exactly 0; <paramref name="a"/> and <paramref name="b"/> are overwritten
-    /// (ADRs 0679 and 0680).</summary>
-    private static Complex[]? LeastSquares(Complex[,] a, Complex[] b)
+    /// diagonal entry of <c>R</c> is at most <paramref name="tiny"/> times the largest (exactly 0 by default);
+    /// <paramref name="a"/> and <paramref name="b"/> are overwritten (ADRs 0679, 0680 and 0797).</summary>
+    internal static Complex[]? LeastSquares(Complex[,] a, Complex[] b, double tiny = 0)
     {
         int n = a.GetLength(0), k = a.GetLength(1);
         var result = new Complex[k];
@@ -107,12 +107,15 @@ public static partial class Spectral
             for (int i = j; i < n; i++)
                 b[i] -= db * v[i];
         }
+        double largest = 0;
+        for (int j = 0; j < k; j++)
+            largest = Math.Max(largest, Complex.Abs(a[j, j]));
         for (int j = k - 1; j >= 0; j--)
         {
             Complex s = b[j];
             for (int c = j + 1; c < k; c++)
                 s -= a[j, c] * result[c];
-            if (a[j, j] == Complex.Zero)
+            if (Complex.Abs(a[j, j]) <= tiny * largest)
                 return null;
             result[j] = s / a[j, j];
         }

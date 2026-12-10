@@ -4900,6 +4900,20 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     outer and `k` inner, both ascending; `|x|^k` is the running product `1·r·r·…`.
     Coefficients a non-empty table of equal, non-empty rows, complex and finite; samples
     1-D, not checked. **(implemented)**
+  - **Memory polynomial fit** (`memory_polynomial_fit(samples, output, orders, delays)`, C#
+    `Channel.MemoryPolynomialFit`, [ADR 0797](adr/0797-memory-polynomial-fit.md)): the
+    `orders × delays` table `a` minimizing `Σ_n |output[n] − memory_polynomial(samples, a)[n]|²`
+    over every sample `n = 0 … N−1`, the model's cold start included, so an output the model
+    made is fitted exactly up to rounding. The basis matrix has column `q·orders + k` (delay
+    outer, order inner, as the model sums) holding `x[n−q]·|x[n−q]|^k`, `|x|^k` the running
+    product, 0 for `n < q`. Each column, and the output, is divided by `2^e`, `e` the exponent
+    of its largest real or imaginary part (`2^e ≤ it < 2^(e+1)`, 0 for an all-zero one), which is
+    exact; the scaled system is solved by Householder QR without pivoting and each coefficient
+    multiplied back by `2^(e_output − e_column)` (past the doubles it is infinite). A
+    diagonal entry of `R` with `|R_jj| ≤ 2⁻⁴⁰·max_i |R_ii|` means the samples do not determine
+    the table (a constant envelope, for one): `invalid_argument`. Samples and output 1-D, the same length, finite, real or complex;
+    `orders` and `delays` integers at least 1 with `orders·delays ≤ N`; a basis entry past the
+    doubles is `invalid_argument`. **(implemented)**
   - **Generalized memory polynomial** (`generalized_memory_polynomial(samples, aligned,
     lagging=None, leading=None)`, C# `Channel.GeneralizedMemoryPolynomial`,
     [ADR 0796](adr/0796-generalized-memory-polynomial.md)): Morgan's form, the memory polynomial
