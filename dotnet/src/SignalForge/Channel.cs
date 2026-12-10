@@ -218,6 +218,8 @@ public static class Channel
         Check.PositiveFinite(phaseSaturation, nameof(phaseSaturation));
         Check.PositiveFinite(phasePower, nameof(phasePower));
         Complex[] y = RappAmplifier(samples, gain, saturation, smoothness);
+        if (phaseScale == 0) // no AM/PM: Rapp exactly, even where r^q or b^q is past the doubles
+            return y;
         for (int n = 0; n < y.Length; n++)
         {
             double r = Complex.Abs(samples[n]);
@@ -225,6 +227,12 @@ public static class Channel
             double phi = v <= 1
                 ? phaseScale * Math.Pow(r, phasePower) / (1 + Math.Pow(v, phasePower))
                 : phaseScale * Math.Pow(phaseSaturation, phasePower) / (1 + Math.Pow(v, -phasePower));
+            if (!double.IsFinite(phi)) // r^q or b^q past the doubles: its quarter powers into a in turn
+            {
+                bool low = v <= 1;
+                double p = Math.Pow(low ? r : phaseSaturation, phasePower / 4);
+                phi = phaseScale * p * p * p * p / (1 + Math.Pow(v, low ? phasePower : -phasePower));
+            }
             y[n] *= new Complex(Math.Cos(phi), Math.Sin(phi));
         }
         return y;

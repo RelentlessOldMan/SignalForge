@@ -57,6 +57,19 @@ cases.append({"id": f"{OP}.at_phase_saturation", "op": OP,
               "args": {"samples": cx([0.17 + 0j]), **dict(zip(NAMES, PUBLISHED))},
               "expected": cx([model(0.17 + 0j, *PUBLISHED)]), "tol": TOL,
               "source": "by hand: at r = b the phase is half its limit, -345 * 0.17^4/2 = -0.144074 degrees"})
+for cid, r, ps, phi, why in (
+    ("phase_through_r_power_overflow", 2.0**265, (4.65, 0.58, 0.81, 2.0**-1060, 2.0**1000, 4.0), 1.0,
+     "by hand: r^q = 2^1060 and (b/r)^q = 2^2940 are past the doubles, but a r^q = 1, so the "
+     "phase is 1/(1 + 2^-2940) = 1; the drive 2^265 puts Rapp's amplitude at A_sat"),
+    ("phase_through_b_power_overflow", 2.0**1000, (4.65, 0.58, 0.81, -(2.0**-1064), 2.0**266, 4.0),
+     -1.0, "by hand: b^q = 2^1064 and (r/b)^q = 2^2936 are past the doubles, but a b^q = -1, so the "
+     "phase is -1/(1 + 2^-2936) = -1; Rapp's amplitude is A_sat"),
+    ("no_phase_past_the_doubles", 1e250, (4.65, 0.58, 0.81, 0.0, 1e300, 40.0), 0.0,
+     "by hand: r^q = 1e10000 and even r^(q/4) are past the doubles, but a = 0 makes no phase: "
+     "Rapp's amplitude A_sat"),
+):
+    cases.append({"id": f"{OP}.{cid}", "op": OP, "args": {"samples": cx([r]), **dict(zip(NAMES, ps))},
+                  "expected": cx([0.58 * cmath.exp(1j * phi)]), "tol": TOL, "source": why})
 cases.append({"id": f"{OP}.empty", "op": OP, "args": {"samples": cx([]), **dict(zip(NAMES, PUBLISHED))},
               "expected": cx([]), "tol": TOL, "source": "by hand: no samples in, none out"})
 for cid, change, why in (

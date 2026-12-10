@@ -51,6 +51,31 @@ def test_no_phase_is_rapp_exactly() -> None:
     assert np.array_equal(y, sf.rapp_amplifier(x, *RAPP))
 
 
+def test_no_phase_is_rapp_even_where_the_powers_overflow() -> None:
+    # b^q and r^q are past the doubles, even their quarter powers with q = 40, but a = 0 makes
+    # no phase at all
+    for x, b, q in (([1e250], 1e200, 2.0), ([1e200], 1e300, 2.0), ([1e250], 1e300, 40.0)):
+        y = sf.modified_rapp_amplifier(x, *RAPP, 0.0, b, q)
+        assert np.array_equal(y, sf.rapp_amplifier(x, *RAPP))
+
+
+@pytest.mark.parametrize("sign", [1.0, -1.0])
+def test_a_finite_phase_through_powers_past_the_doubles(sign: float) -> None:
+    # r^q (below b) or b^q (above it) overflows and a, subnormal, brings a r^q or a b^q to 1, so
+    # the phase is 1/(1 + (r/b)^±q) = 1 exactly; with q = 4, (b/r)^q or (r/b)^q overflows too
+    cases = (
+        (530, 700, 2, -1060),
+        (700, 530, 2, -1060),
+        (265, 1000, 4, -1060),
+        (1000, 266, 4, -1064),
+    )
+    for r_exp, b_exp, q, a_exp in cases:
+        r, b, a = 2.0**r_exp, 2.0**b_exp, 2.0**a_exp
+        y = sf.modified_rapp_amplifier([r], *RAPP, sign * a, b, q)
+        want = sf.rapp_amplifier([r], *RAPP) * cmath.exp(sign * 1j)
+        np.testing.assert_allclose(y, want, rtol=1e-15, atol=0)
+
+
 @pytest.mark.parametrize("q", [0.5, 1.0, 2.0, 4.0, 7.5])
 def test_the_branches_meet_at_the_phase_saturation(q: float) -> None:
     b = 0.3

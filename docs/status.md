@@ -4,7 +4,35 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
+   first, worst first:
+   - The coherent PSK phase tail (`_phase_tail`, `PhaseTail`) loses up to `4·10⁻⁵` absolute at
+     very low Eb/N0: Simpson's rule cannot resolve the `e^{−k/sin²θ}` boundary layer once `√k`
+     is below its step. `psk16_ser_theory(−300)` gives 0.937424 for 15/16; relative error
+     `8·10⁻⁵` at −100 dB, `3·10⁻⁷` at −40 dB, against the conventions' `10⁻¹²`. 8-PSK too.
+   - `generalized_memory_polynomial` gives NaN from `0·∞` (a zero coefficient times an
+     overflowing power, or `|x|^(k+1)` overflowing before the small `x[n−q]` multiplies it)
+     where the answer is finite; Python warns. The memory polynomial shares the `0·∞`.
+   - `noise_figure_cold_source` forms `k·B` first: a subnormal `k·B` silently loses precision
+     (`B = 10⁻³⁰⁰` gives F 1.863 for 2), and an overflowing `G` is rejected although `k·B·G`
+     is finite.
+   - Python `memory_polynomial_fit` returns `nan+∞j` where C# returns `x+∞j` (the result built
+     as `re + 1j·im`). An underflowing basis (envelope near `10⁻¹¹⁰`) is rejected as not
+     determining the table, and near `10⁻¹⁰⁶` loses accuracy: scale the samples, not only the
+     columns. A dense basis too big to allocate fails with a memory error, not
+     `invalid_argument`.
+   - `noise_figure_y_factor_corrected`: the "receiver F ≤ 0" vector and tests fail on the chain
+     pair instead, so the receiver's rejection is untested; Python's message reads "the
+     receiver_hot and cold powers". `noise_figure_y_factor_spectrum`: Python's bin errors name
+     the scalar arguments, C# repeats "(Parameter …)"; Python and C# check hot and cold in
+     different orders, and modified Rapp's phase arguments too. `noise_figure_cold_source.py`'s
+     `kbg_overflows` note says `k·B·G = 10²⁷⁷`.
+   - C# `LeastSquares` with `tiny = 0` is not exactly the old `a[j,j] == 0` test when a diagonal
+     is infinite (`0·∞`): keep the exact test for `tiny = 0`.
+   - Speed: `noise_figure_y_factor_spectrum` loops in Python (`10⁶` bins take 7 s);
+     `generalized_memory_polynomial` does not cap the shift loop at the record length.
+   - The D8PSK generator's Fourier series is off by `3·10⁻¹²` relative at 15 dB; note its range.
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6618,6 +6646,16 @@ Updated with every chunk of work. Dates are absolute.
   imaginary power overflow (C#'s check) to the tests.
   Python 18234 passed, 2 skipped; .NET 14672 passed; conformance 10237/10237 in both. Version
   2026.12.9.19.
+- **Modified Rapp's phase where its powers overflow (ADR 0798)**, from the review of ADRs 0792
+  to 0797: `α = 0` gave NaN instead of Rapp exactly once `r^q` or `β^q` overflowed, and a
+  finite phase through an overflowing power came out NaN, in both languages; Python warned
+  outside its `errstate`. `α = 0` now returns Rapp's output, and a phase that is not finite is
+  recomputed with the power split in four quarter powers multiplied into `α` in turn. 3 new
+  vectors by hand; tests in both. 3 Python tests and 6 C# tests fail on the old code; mutants 10
+  of 10, after the branch and `α = 0` survivors added `q = 4` cases where `(r/b)^±q` overflows
+  and a `q = 40` case where even the quarter power does.
+  Python 18240 passed, 2 skipped; .NET 14686 passed; conformance 10240/10240 in both. Version
+  2026.12.10.0.
 
 ## Not built
 

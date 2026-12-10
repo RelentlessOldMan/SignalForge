@@ -4885,7 +4885,11 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     `β` = `phase_saturation`, `q` = `phase_power`), computed as `α r^q/(1 + v^q)` for
     `v = r/β ≤ 1` and `α β^q/(1 + v^{−q})` above; `y = rapp(x)·e^{jΦ(r)}`. Rapp's rules, and `α`
     finite of any sign, `β` and `q` positive and finite. Published sets give `α` in degrees:
-    convert it. **(implemented)**
+    convert it. `α = 0` returns Rapp's output exactly. Where that phase is not finite because
+    `r^q` or `β^q` overflowed, it is recomputed as `(((α·p)·p)·p)·p/(1 + v^{±q})` with
+    `p = r^{q/4}` below `β` and `β^{q/4}` above, so the output is non-finite only when the phase
+    itself is past the doubles ([ADR 0798](adr/0798-modified-rapp-phase-overflow.md)).
+    **(implemented)**
   - **Ghorbani** (`ghorbani_amplifier(samples, x1, x2, x3, x4, y1, y2, y3, y4)`,
     [ADR 0646](adr/0646-ghorbani-amplifier.md)): `A(r) = x₁r^{x₂}/(1 + x₃r^{x₂}) + x₄r`,
     `Φ(r) = y₁r^{y₂}/(1 + y₃r^{y₂}) + y₄r` radians, `y = (x/r)·A(r)·e^{jΦ(r)}`, 0 at `r = 0`.

@@ -483,14 +483,22 @@ def modified_rapp_amplifier(
     if b <= 0 or q <= 0:
         raise ValueError("phase_saturation and phase_power must be positive")
     y = rapp_amplifier(samples, gain, saturation, smoothness)
+    if a == 0:  # no AM/PM: Rapp exactly, even where r^q or b^q is past the doubles
+        return y
     r = np.abs(_envelope(samples))
     v = r / b
     phi = np.empty_like(r)
     lo = v <= 1
     hi = ~lo
-    phi[lo] = a * r[lo] ** q / (1 + v[lo] ** q)
     with np.errstate(over="ignore", invalid="ignore"):  # a phase past the doubles is not finite
+        phi[lo] = a * r[lo] ** q / (1 + v[lo] ** q)
         phi[hi] = a * np.float64(b) ** q / (1 + v[hi] ** -q)
+        big = ~np.isfinite(phi)
+        if big.any():  # r^q or b^q past the doubles: its quarter powers into a in turn
+            low = v[big] <= 1
+            p = np.where(low, r[big], b) ** (q / 4)
+            d = 1 + v[big] ** np.where(low, q, -q)
+            phi[big] = a * p * p * p * p / d
         return np.asarray(y * np.exp(1j * phi))
 
 

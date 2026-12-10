@@ -49,6 +49,34 @@ public class ModifiedRappTests
     }
 
     [Theory]
+    [InlineData(1e250, 1e200, 2)]
+    [InlineData(1e200, 1e300, 2)]
+    [InlineData(1e250, 1e300, 40)]
+    public void NoPhaseIsRappEvenWhereThePowersOverflow(double x, double b, double q) =>
+        // b^q and r^q are past the doubles, even their quarter powers with q = 40, but a = 0 makes
+        // no phase at all
+        Assert.Equal(Channel.RappAmplifier([x], G, Sat, P), Channel.ModifiedRappAmplifier([x], G, Sat, P, 0, b, q));
+
+    [Theory]
+    [InlineData(530, 700, 2, -1060, 1)]
+    [InlineData(700, 530, 2, -1060, 1)]
+    [InlineData(265, 1000, 4, -1060, 1)]
+    [InlineData(1000, 266, 4, -1064, 1)]
+    [InlineData(530, 700, 2, -1060, -1)]
+    [InlineData(700, 530, 2, -1060, -1)]
+    [InlineData(265, 1000, 4, -1060, -1)]
+    [InlineData(1000, 266, 4, -1064, -1)]
+    public void AFinitePhaseThroughPowersPastTheDoubles(int r, int b, double q, int a, double sign)
+    {
+        // r^q (below b) or b^q (above it) overflows and a, subnormal, brings a r^q or a b^q to 1, so
+        // the phase is 1/(1 + (r/b)^±q) = 1 exactly; with q = 4, (b/r)^q or (r/b)^q overflows too
+        double x = Math.ScaleB(1.0, r);
+        Complex got = Channel.ModifiedRappAmplifier([x], G, Sat, P, sign * Math.ScaleB(1.0, a), Math.ScaleB(1.0, b), q)[0];
+        Complex want = Channel.RappAmplifier([x], G, Sat, P)[0] * Complex.FromPolarCoordinates(1, sign);
+        Assert.True(Complex.Abs(got - want) <= 1e-15 * Complex.Abs(want), $"{got} against {want}");
+    }
+
+    [Theory]
     [InlineData(0.5)]
     [InlineData(1.0)]
     [InlineData(2.0)]
