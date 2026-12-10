@@ -287,21 +287,7 @@ public static class Channel
     /// <exception cref="ArgumentException">The table is empty, ragged or not finite.</exception>
     public static Complex[] MemoryPolynomial(ReadOnlySpan<Complex> samples, Complex[][] coefficients)
     {
-        ArgumentNullException.ThrowIfNull(coefficients);
-        if (coefficients.Length == 0)
-            throw new ArgumentException("must have at least one row", nameof(coefficients));
-        foreach (Complex[] row in coefficients)
-        {
-            if (row is null)
-                throw new ArgumentNullException(nameof(coefficients), "a row is null");
-            if (row.Length == 0 || row.Length != coefficients[0].Length)
-                throw new ArgumentException("rows must have the same length, at least 1", nameof(coefficients));
-            foreach (Complex c in row)
-            {
-                if (!double.IsFinite(c.Real) || !double.IsFinite(c.Imaginary))
-                    throw new ArgumentException("coefficients must be finite", nameof(coefficients));
-            }
-        }
+        CheckTable(coefficients, nameof(coefficients));
         int delays = coefficients[0].Length;
         var y = new Complex[samples.Length];
         for (int n = 0; n < y.Length; n++)
@@ -320,6 +306,86 @@ public static class Channel
             y[n] = acc;
         }
         return y;
+    }
+
+    /// <summary>Morgan's generalized memory polynomial: the memory polynomial of
+    /// <paramref name="aligned"/> plus b[k][q][m]·x[n−q]·|x[n−q−m−1]|^(k+1) for each lagging coefficient
+    /// and c[k][q][m]·x[n−q]·|x[n−q+m+1]|^(k+1) for each leading one, with x zero outside the record
+    /// (conventions: Channel, Amplifier models; ADR 0796).</summary>
+    /// <param name="samples">Complex envelope samples.</param>
+    /// <param name="aligned">The memory polynomial's table: row k order k + 1, column q delay q.</param>
+    /// <param name="lagging">Null, or b[k][q][m]: power k + 1, delay q, the envelope m + 1 samples
+    /// earlier; every axis at least 1 and every coefficient finite.</param>
+    /// <param name="leading">Null, or c[k][q][m]: power k + 1, delay q, the envelope m + 1 samples
+    /// later; every axis at least 1 and every coefficient finite.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="aligned"/>, a row or a plane is null.</exception>
+    /// <exception cref="ArgumentException">A table is empty, ragged or not finite.</exception>
+    public static Complex[] GeneralizedMemoryPolynomial(ReadOnlySpan<Complex> samples, Complex[][] aligned,
+        Complex[][][]? lagging = null, Complex[][][]? leading = null)
+    {
+        CheckTable(aligned, nameof(aligned));
+        CheckCube(lagging, nameof(lagging));
+        CheckCube(leading, nameof(leading));
+        Complex[] y = MemoryPolynomial(samples, aligned);
+        int length = samples.Length;
+        foreach ((Complex[][][]? b, int sign) in new[] { (lagging, 1), (leading, -1) })
+        {
+            if (b is null)
+                continue;
+            for (int n = 0; n < length; n++)
+            {
+                Complex acc = y[n];
+                for (int q = 0; q < b[0].Length && q <= n; q++) // delay q, shift m, order k, as specified
+                {
+                    Complex v = samples[n - q];
+                    for (int m = 0; m < b[0][0].Length; m++)
+                    {
+                        int j = n - q - (sign * (m + 1));
+                        double e = j >= 0 && j < length ? Complex.Abs(samples[j]) : 0, g = e;
+                        for (int k = 0; k < b.Length; k++)
+                        {
+                            acc += b[k][q][m] * v * g;
+                            g *= e;
+                        }
+                    }
+                }
+                y[n] = acc;
+            }
+        }
+        return y;
+    }
+
+    private static void CheckTable(Complex[][] table, string name)
+    {
+        ArgumentNullException.ThrowIfNull(table, name);
+        if (table.Length == 0)
+            throw new ArgumentException("must have at least one row", name);
+        foreach (Complex[] row in table)
+        {
+            if (row is null)
+                throw new ArgumentNullException(name, "a row is null");
+            if (row.Length == 0 || row.Length != table[0].Length)
+                throw new ArgumentException("rows must have the same length, at least 1", name);
+            foreach (Complex c in row)
+            {
+                if (!double.IsFinite(c.Real) || !double.IsFinite(c.Imaginary))
+                    throw new ArgumentException($"{name} must be finite", name);
+            }
+        }
+    }
+
+    private static void CheckCube(Complex[][][]? cube, string name)
+    {
+        if (cube is null)
+            return;
+        if (cube.Length == 0)
+            throw new ArgumentException("must have at least one plane", name);
+        foreach (Complex[][] plane in cube)
+        {
+            CheckTable(plane, name); // a null plane is null there
+            if (plane.Length != cube[0].Length || plane[0].Length != cube[0][0].Length)
+                throw new ArgumentException("planes must have the same shape", name);
+        }
     }
 
     /// <summary>samples + offset (conventions: Channel, DC offset).</summary>

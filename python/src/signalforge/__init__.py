@@ -11,6 +11,7 @@ from .channel import (
     farrow_resample,
     fractional_delay,
     frequency_offset,
+    generalized_memory_polynomial,
     ghorbani_amplifier,
     iq_image_rejection_db,
     iq_imbalance,
@@ -926,7 +927,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.9.17"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.9.18"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1312,6 +1313,7 @@ __all__ = [
     "gcc_phat",
     "generalized_entropy_index",
     "generalized_lomb_scargle",
+    "generalized_memory_polynomial",
     "ghorbani_amplifier",
     "gilbert_skill_score",
     "gilbert_wells_coefficient",

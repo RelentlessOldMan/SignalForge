@@ -548,14 +548,61 @@ def memory_polynomial(samples: ArrayLike, coefficients: ArrayLike) -> NDArray[np
     row ``k`` the order ``k + 1``, column ``q`` the delay, ``x`` 0 before the record
     (conventions: Channel, Amplifier models; ADR 0647)."""
     x = _envelope(samples)
+    return _memory_sum(x, _coefficient_table(coefficients, "coefficients", 2))
+
+
+def generalized_memory_polynomial(
+    samples: ArrayLike,
+    aligned: ArrayLike,
+    lagging: ArrayLike | None = None,
+    leading: ArrayLike | None = None,
+) -> NDArray[np.complex128]:
+    """Morgan's generalized memory polynomial: the memory polynomial of ``aligned`` plus
+    ``b[k][q][m] x[n-q] |x[n-q-m-1]|^(k+1)`` for each ``lagging`` coefficient and
+    ``c[k][q][m] x[n-q] |x[n-q+m+1]|^(k+1)`` for each ``leading`` one, ``x`` 0 outside the
+    record (conventions: Channel, Amplifier models; ADR 0796)."""
+    x = _envelope(samples)
+    a = _coefficient_table(aligned, "aligned", 2)
+    tables = [
+        (_coefficient_table(t, name, 3), sign)
+        for t, name, sign in ((lagging, "lagging", 1), (leading, "leading", -1))
+        if t is not None
+    ]
+    y = _memory_sum(x, a)
+    n = x.size
+    r = np.abs(x)
+    for b, sign in tables:  # lagging then leading; delay q, shift m, order k, as specified
+        for q in range(min(b.shape[1], n)):
+            v = x[: n - q]
+            for m in range(b.shape[2]):
+                j = np.arange(q, n) - (q + sign * (m + 1))  # the envelope's sample
+                inside = (j >= 0) & (j < n)
+                e = np.zeros(n - q)
+                e[inside] = r[j[inside]]
+                g = e.copy()
+                for k in range(b.shape[0]):
+                    y[q:] += b[k, q, m] * v * g
+                    g = g * e
+    return y
+
+
+def _coefficient_table(table: ArrayLike, name: str, ndim: int) -> NDArray[np.complex128]:
+    """A non-empty, finite, complex coefficient table of ``ndim`` axes (ADRs 0647, 0796)."""
     try:
-        a = sample_values(np.asarray(coefficients), "coefficients").astype(np.complex128)
+        a = sample_values(np.asarray(table), name).astype(np.complex128)
     except (TypeError, ValueError):
-        raise ValueError("coefficients must be a table of equal rows of numbers") from None
-    if a.ndim != 2 or a.shape[0] == 0 or a.shape[1] == 0:
-        raise ValueError("coefficients must be 2-D with at least one row and one column")
+        raise ValueError(f"{name} must be a table of equal rows of numbers") from None
+    if ndim == 2 and (a.ndim != 2 or a.shape[0] == 0 or a.shape[1] == 0):
+        raise ValueError(f"{name} must be 2-D with at least one row and one column")
+    if ndim == 3 and (a.ndim != 3 or 0 in a.shape):
+        raise ValueError(f"{name} must be 3-D with every axis at least 1")
     if not np.all(np.isfinite(a)):
-        raise ValueError("coefficients must be finite")
+        raise ValueError(f"{name} must be finite")
+    return a
+
+
+def _memory_sum(x: NDArray[np.complex128], a: NDArray[np.complex128]) -> NDArray[np.complex128]:
+    """The memory polynomial's double sum (ADR 0647)."""
     n = x.size
     r = np.abs(x)
     y = np.zeros(n, dtype=np.complex128)

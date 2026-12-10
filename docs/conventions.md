@@ -4900,6 +4900,17 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     outer and `k` inner, both ascending; `|x|^k` is the running product `1·r·r·…`.
     Coefficients a non-empty table of equal, non-empty rows, complex and finite; samples
     1-D, not checked. **(implemented)**
+  - **Generalized memory polynomial** (`generalized_memory_polynomial(samples, aligned,
+    lagging=None, leading=None)`, C# `Channel.GeneralizedMemoryPolynomial`,
+    [ADR 0796](adr/0796-generalized-memory-polynomial.md)): Morgan's form, the memory polynomial
+    of `aligned` plus, with `b[k][q][m]` a lagging and `c[k][q][m]` a leading coefficient,
+    `Σ b[k][q][m]·x[n−q]·|x[n−q−m−1]|^(k+1)` and `Σ c[k][q][m]·x[n−q]·|x[n−q+m+1]|^(k+1)`:
+    row `k` the power `k + 1` (the cross terms start at `|x|^1`), then the delay `q`, then the
+    shift `m + 1`. `x` is 0 outside the record, before and after it. Each output is the memory
+    polynomial's sum, then the lagging terms, then the leading ones, each with `q` outer, `m`
+    next and `k` inner, all ascending; the power is the running product `r·r·…`. `aligned` as
+    the memory polynomial's coefficients; `lagging` and `leading` absent or 3-D tables with
+    every axis at least 1, complex and finite. **(implemented)**
 
 ## Synchronization
 

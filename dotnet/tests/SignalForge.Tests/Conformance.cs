@@ -1320,6 +1320,9 @@ public static class Conformance
                 t => Channel.GhorbaniAmplifier(t.Item1, t.Item2[0], t.Item2[1], t.Item2[2], t.Item2[3], t.Item2[4], t.Item2[5], t.Item2[6], t.Item2[7])),
             "memory_polynomial" => Bind((Complexes(a.Get("samples")), ComplexRows(a.Get("coefficients"))),
                 t => Channel.MemoryPolynomial(t.Item1, t.Item2)),
+            "generalized_memory_polynomial" => Bind((Complexes(a.Get("samples")), ComplexRows(a.Get("aligned")),
+                a.Has("lagging") ? ComplexCube(a.Get("lagging")) : null, a.Has("leading") ? ComplexCube(a.Get("leading")) : null),
+                t => Channel.GeneralizedMemoryPolynomial(t.Item1, t.Item2, t.Item3, t.Item4)),
             "color_noise" => Bind((Reals(a.Get("white")), a.D("exponent")), t => Channel.ColorNoise(t.Item1, t.Item2)),
             "dc_offset" => Bind((Complexes(a.Get("samples")), ComplexScalar(a.Get("offset"))), t => Channel.DcOffset(t.Item1, t.Item2)),
             "evm" => Bind((Complexes(a.Get("measured")), Complexes(a.Get("reference"))), t => Metrics.Evm(t.Item1, t.Item2)),
@@ -2232,6 +2235,14 @@ public static class Conformance
             _ => throw new InvalidDataException("expected an array of complex rows"),
         };
 
+    private static Complex[][][] ComplexCube(object? v) =>
+        v switch
+        {
+            Complex[][][] planes => planes,
+            Array { Length: 0 } => [],
+            _ => throw new InvalidDataException("expected an array of complex tables"),
+        };
+
     private static Complex[] Complexes(object? v) =>
         v as Complex[] ?? Reals(v).Select(x => new Complex(x, 0)).ToArray();
 
@@ -2272,6 +2283,9 @@ public static class Conformance
                 if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Array && v[0].GetArrayLength() > 0
                     && v[0][0].ValueKind == JsonValueKind.Array)
                     return v.EnumerateArray().Select(Decode).ToList(); // a list of 2-D arrays
+                if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Array && v[0].GetArrayLength() > 0
+                    && v[0][0].ValueKind == JsonValueKind.Object)
+                    return v.EnumerateArray().Select(e => (Complex[][])Decode(e)!).ToArray(); // complex tables
                 if (v.GetArrayLength() > 0 && v[0].ValueKind == JsonValueKind.Array)
                     return v.EnumerateArray().Select(e => (double[])Decode(e)!).ToArray(); // rows of a 2-D result
                 return v.EnumerateArray().Select(e => (double)Decode(e)!).ToArray();
