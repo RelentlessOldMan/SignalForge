@@ -27,6 +27,23 @@ def test_limits(theory: Callable[[float], float], guess: float) -> None:
         theory(math.nan)
 
 
+@pytest.mark.parametrize(
+    ("theory", "order", "bits"), [(sf.psk16_ser_theory, 16, 4), (sf.psk8_ser_theory, 8, 3)]
+)
+def test_very_low_snr(theory: Callable[[float], float], order: int, bits: int) -> None:
+    # the phase density is 1/2pi + sqrt(g/pi) cos(phi)/2 + g cos(2 phi)/2pi + O(g^1.5),
+    # g = Es/N0, so beyond +-pi/M: Ps = (M - 1)/M - sqrt(g/pi) sin(pi/M) - g sin(2pi/M)/2pi
+    w = math.pi / order
+    for db in (-40.0, -60.0, -100.0, -200.0):
+        g = bits * 10 ** (db / 10)
+        want = (order - 1) / order - math.sqrt(g / math.pi) * math.sin(w)
+        want -= g * math.sin(2 * w) / (2 * math.pi)
+        assert abs(theory(db) - want) <= g**1.5 + 1e-15, db
+    assert theory(-300.0) == pytest.approx((order - 1) / order, rel=0, abs=1e-15)
+    for ber in (sf.psk16_ber_theory, sf.psk8_ber_theory):
+        assert ber(-300.0) == pytest.approx(0.5, rel=0, abs=1e-15)
+
+
 def test_bounds_and_order() -> None:
     for db in np.arange(-10.0, 24.0, 2.0):
         ps, pb = sf.psk16_ser_theory(db), sf.psk16_ber_theory(db)

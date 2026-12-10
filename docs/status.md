@@ -6,10 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
    first, worst first:
-   - The coherent PSK phase tail (`_phase_tail`, `PhaseTail`) loses up to `4·10⁻⁵` absolute at
-     very low Eb/N0: Simpson's rule cannot resolve the `e^{−k/sin²θ}` boundary layer once `√k`
-     is below its step. `psk16_ser_theory(−300)` gives 0.937424 for 15/16; relative error
-     `8·10⁻⁵` at −100 dB, `3·10⁻⁷` at −40 dB, against the conventions' `10⁻¹²`. 8-PSK too.
    - `generalized_memory_polynomial` gives NaN from `0·∞` (a zero coefficient times an
      overflowing power, or `|x|^(k+1)` overflowing before the small `x[n−q]` multiplies it)
      where the answer is finite; Python warns. The memory polynomial shares the `0·∞`.
@@ -6656,6 +6652,17 @@ Updated with every chunk of work. Dates are absolute.
   and a `q = 40` case where even the quarter power does.
   Python 18240 passed, 2 skipped; .NET 14686 passed; conformance 10240/10240 in both. Version
   2026.12.10.0.
+- **The coherent PSK phase tail at very low Eb/N0 (ADR 0799)**, from the review of ADRs 0771 to
+  0797: Simpson's rule in θ could not resolve the `e^{−k/sin²θ}` layer at `θ = 0` once `√k` was
+  below its step, so `psk16_ser_theory(−300)` gave 0.937424 for 15/16 (relative error `8·10⁻⁵`
+  at −100 dB, `3·10⁻⁷` at −40 dB) and 8-PSK likewise, in both languages. For `k < 0.01` the
+  tail is now `erfc(√k)/4 + sign(cot ψ)·(e^{−k}/2π)·∫₀^{|cot ψ|} e^{−kt²}/(1 + t²) dt`, exact
+  under `t = cot θ`, the smooth integral by Simpson on 4096 panels. 18 new vectors from −300 to
+  −30 dB from the two density-integral generators; tests in both against the density's
+  expansion to `O(g^1.5)`. 2 Python and 2 C# tests fail on the old code, and 18 vectors; mutants
+  12 of 12.
+  Python 18266 passed, 2 skipped; .NET 14712 passed; conformance 10264/10264 in both. Version
+  2026.12.10.1.
 
 ## Not built
 

@@ -5238,9 +5238,13 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
   - `psk8_ser_theory`: `Ps = 2·T(π/8)`, and `psk8_ber_theory`: `Pb = ⅔·(T(π/8) + T(3π/8))`,
     exact for this Gray labeling (the mean bit distance is 1 to the next sector and 2 to each
     one further). `T(ψ)` is the probability that the received phase lies beyond `ψ` on one side,
-    in Pawula's form `T(ψ) = (1/2π)·∫₀^{π−ψ} exp(−(Es/N0)·sin²ψ / sin²θ) dθ`, evaluated by
-    Simpson's rule on 4096 panels (relative error below 1e-12 against the phase density's
-    integral); `T(ψ) = (π − ψ)/2π` at `Es/N0 = 0` and 0 at infinity. **(implemented)**
+    in Pawula's form `T(ψ) = (1/2π)·∫₀^{π−ψ} exp(−k / sin²θ) dθ`, `k = (Es/N0)·sin²ψ`, evaluated
+    by Simpson's rule on 4096 panels. For `k < 0.01` the integrand's layer at `θ = 0` is finer
+    than the panels, so there `t = cot θ` gives the exact split
+    `T(ψ) = erfc(√k)/4 + sign(cot ψ)·(e^{−k}/2π)·∫₀^{|cot ψ|} e^{−k t²}/(1 + t²) dt`, the
+    integral by Simpson's rule on 4096 panels ([ADR 0799](adr/0799-psk-phase-tail-low-snr.md)).
+    Relative error below 1e-12 against the phase density's integral at every Eb/N0;
+    `T(ψ) = (π − ψ)/2π` at `Es/N0 = 0` and 0 at infinity. **(implemented)**
   - `psk16_ser_theory` ([ADR 0783](adr/0783-psk16-theory.md)): `k = 4`, `Ps = 2·T(π/16)`; and
     `psk16_ber_theory`: `Pb = T₁/2 + T₃/2 + (T₉ + T₁₁ − T₁₃ − T₁₅)/4` with `Tⱼ = T(jπ/16)`, exact
     for the Gray labeling of 16-PSK. The mean bit distance to the point `d` sectors away is 1, 2,

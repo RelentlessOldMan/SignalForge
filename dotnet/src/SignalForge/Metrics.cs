@@ -246,6 +246,7 @@ public static class Metrics
     }
 
     private const int TailPanels = 4096;
+    private const double SmallTail = 0.01;
 
     // P(differential phase beyond psi on one side), Pawula's integral by Simpson's rule
     private static double DifferentialTail(double psi, double esN0)
@@ -284,6 +285,19 @@ public static class Metrics
             return (Math.PI - psi) / (2 * Math.PI);
         if (double.IsPositiveInfinity(k))
             return 0;
+        if (k < SmallTail) // the boundary layer at theta = 0 is finer than the panels: t = cot(theta)
+        {
+            double c = Math.Cos(psi) / Math.Sin(psi);
+            double step = Math.Abs(c) / TailPanels;
+            double part = 0;
+            for (int i = 0; i <= TailPanels; i++)
+            {
+                double t = i * step;
+                part += (i == 0 || i == TailPanels ? 1 : i % 2 == 1 ? 4 : 2) * Math.Exp(-k * t * t) / (1 + (t * t));
+            }
+            part *= step / 3;
+            return (SpecialFunctions.Erfc(Math.Sqrt(k)) / 4) + (Math.CopySign(part, c) * Math.Exp(-k) / (2 * Math.PI));
+        }
         double h = (Math.PI - psi) / TailPanels;
         double total = 0;
         for (int i = 1; i < TailPanels; i++)

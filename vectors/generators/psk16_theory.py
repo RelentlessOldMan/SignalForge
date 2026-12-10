@@ -92,7 +92,8 @@ add("psk16_ber_theory", -math.inf, 0.5, "by hand: Eb/N0 = 0 makes every decision
 add("psk16_ser_theory", -math.inf, 15 / 16, "by hand: Eb/N0 = 0 makes every decision a fair "
     "guess: 15 of 16 points wrong", {"abs": 1e-15, "rel": 0})
 assert all(abs(a - b) < 1e-15 for a, b in zip(rates(0.0), (0.5, 15 / 16)))
-for db in (-10.0, -3.0, 0.0, 4.0, 8.0, 12.0, 16.0, 20.0, 24.0):
+for db in (-300.0, -100.0, -60.0, -40.0, -30.0, -20.0, -10.0, -3.0, 0.0, 4.0, 8.0, 12.0, 16.0, 20.0,
+           24.0):
     ber, ser = rates(10 ** (db / 10))
     add("psk16_ber_theory", db, ber, SRC, {"abs": 0, "rel": 1e-11})
     add("psk16_ser_theory", db, ser, SRC, {"abs": 0, "rel": 1e-11})

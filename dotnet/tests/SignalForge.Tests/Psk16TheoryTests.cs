@@ -20,6 +20,26 @@ public class Psk16TheoryTests
         Assert.ThrowsAny<ArgumentException>(() => f(double.NaN));
     }
 
+    [Theory]
+    [InlineData(16, 4)]
+    [InlineData(8, 3)]
+    public void VeryLowSnr(int order, int bits)
+    {
+        Func<double, double> ser = order == 16 ? Metrics.Psk16SerTheory : Metrics.Psk8SerTheory;
+        // the phase density is 1/2π + √(g/π)·cos φ/2 + g·cos 2φ/2π + O(g^1.5), g = Es/N0, so
+        // beyond ±π/M: Ps = (M − 1)/M − √(g/π)·sin(π/M) − g·sin(2π/M)/2π
+        double w = Math.PI / order;
+        foreach (double db in new[] { -40.0, -60.0, -100.0, -200.0 })
+        {
+            double g = bits * Math.Pow(10, db / 10);
+            double want = ((order - 1.0) / order) - (Math.Sqrt(g / Math.PI) * Math.Sin(w)) - (g * Math.Sin(2 * w) / (2 * Math.PI));
+            Assert.True(Math.Abs(ser(db) - want) <= Math.Pow(g, 1.5) + 1e-15, $"{order}-PSK at {db} dB: {ser(db)} against {want}");
+        }
+        Assert.True(Math.Abs(ser(-300) - ((order - 1.0) / order)) <= 1e-15);
+        Assert.True(Math.Abs(Metrics.Psk16BerTheory(-300) - 0.5) <= 1e-15);
+        Assert.True(Math.Abs(Metrics.Psk8BerTheory(-300) - 0.5) <= 1e-15);
+    }
+
     [Fact]
     public void BoundsAndOrder()
     {

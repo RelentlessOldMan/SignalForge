@@ -202,6 +202,7 @@ def fsk_ber_theory(eb_n0_db: float, order: int = 2) -> float:
 
 
 _TAIL_PANELS = 4096
+_SMALL_TAIL = 0.01
 
 
 def _phase_tail(psi: float, es_n0: float) -> float:
@@ -211,6 +212,14 @@ def _phase_tail(psi: float, es_n0: float) -> float:
         return (math.pi - psi) / (2 * math.pi)
     if math.isinf(k):
         return 0.0
+    if k < _SMALL_TAIL:  # the boundary layer at theta = 0 is finer than the panels: t = cot(theta)
+        c = math.cos(psi) / math.sin(psi)
+        h = abs(c) / _TAIL_PANELS
+        t = h * np.arange(_TAIL_PANELS + 1)
+        weights = np.where(np.arange(_TAIL_PANELS + 1) % 2 == 1, 4.0, 2.0)
+        weights[0] = weights[-1] = 1.0
+        part = float(np.dot(weights, np.exp(-k * t * t) / (1 + t * t))) * h / 3
+        return math.erfc(math.sqrt(k)) / 4 + math.copysign(part, c) * math.exp(-k) / (2 * math.pi)
     h = (math.pi - psi) / _TAIL_PANELS
     theta = h * np.arange(1, _TAIL_PANELS)
     inner = np.exp(-k / np.sin(theta) ** 2)

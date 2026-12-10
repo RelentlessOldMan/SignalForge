@@ -191,6 +191,11 @@ for db in LEVELS:
     add("psk8_ser_theory", db, ps, PSK_SRC, {"abs": 0, "rel": 1e-11})
     add("qam64_ber_theory", db, b64, QAM64_SRC, {"abs": 0, "rel": 1e-12})
     add("qam64_ser_theory", db, s64, QAM64_SRC, {"abs": 0, "rel": 1e-12})
+# very low Eb/N0, where the phase density is nearly flat
+for db in (-300.0, -100.0, -60.0, -40.0, -30.0, -20.0):
+    pb, ps = psk8(lin(db))
+    add("psk8_ber_theory", db, pb, PSK_SRC, {"abs": 0, "rel": 1e-11})
+    add("psk8_ser_theory", db, ps, PSK_SRC, {"abs": 0, "rel": 1e-11})
 for op in ("qpsk_ber_rayleigh_theory", "qam16_ber_theory", "qam16_ser_theory", "psk8_ber_theory",
            "psk8_ser_theory", "qam64_ber_theory", "qam64_ser_theory"):
     cases.append({"id": f"{op}.inf", "op": op, "args": {"eb_n0_db": "inf"}, "expected": 0.0,
