@@ -2371,16 +2371,32 @@ def spectral_slope(
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
     a, b, d = a[keep], b[keep], (power / (right - left))[keep]
-    if not float(np.sum(d * (b - a))) > 0:
+    if not np.any(d > 0):
         raise ValueError("the band has no power")
     if db:
         if np.any(d == 0):
             raise ValueError("with db, every bin in the band must have a positive PSD")
         d = 10 * np.log10(d)
+    # The fit from the axis over 2^k, k the exponent of the farther band edge, and the PSD over
+    # 2^e, e the exponent of its largest, exactly, so no width cubed or product leaves the
+    # doubles; level and slope are scaled back at the end (ADR 0806).
+    k = _largest_exponent(np.array([lo, hi]))
+    e = _largest_exponent(d)
+    lo, hi, a, b, d = (
+        math.ldexp(lo, -k),
+        math.ldexp(hi, -k),
+        np.ldexp(a, -k),
+        np.ldexp(b, -k),
+        np.ldexp(d, -e),
+    )
     center, width = (lo + hi) / 2, hi - lo
     level = float(np.sum(d * (b - a))) / width
     moment = float(np.sum(d * ((b - center) ** 2 - (a - center) ** 2) / 2))
-    return SpectralSlope(center, level, moment / (width**3 / 12))
+    slope = moment / (width**3 / 12)
+    with np.errstate(over="ignore"):
+        return SpectralSlope(
+            math.ldexp(center, k), float(np.ldexp(level, e)), float(np.ldexp(slope, e - k))
+        )
 
 
 def spectral_decrease(

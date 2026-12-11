@@ -2248,26 +2248,40 @@ public static partial class Spectral
     {
         var (power, left, right) = Bins(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
-        double center = (lo + hi) / 2, width = hi - lo, total = 0, sum = 0, moment = 0;
-        bool zero = false;
+        var pieces = new List<(double A, double B, double Y)>();
+        bool positive = false, zero = false;
+        double top = 0;
         for (int k = 0; k < power.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (!(b > a))
                 continue;
             double d = power[k] / (right[k] - left[k]);
-            total += d * (b - a);
-            if (d == 0)
-                zero = true;
+            positive |= d > 0;
+            zero |= d == 0;
             double y = db ? 10 * Math.Log10(d) : d;
-            sum += y * (b - a);
-            moment += y * ((b - center) * (b - center) - (a - center) * (a - center)) / 2;
+            pieces.Add((a, b, y));
+            top = double.IsFinite(y) ? Math.Max(top, Math.Abs(y)) : top;
         }
-        if (!(total > 0))
+        if (!positive)
             throw new ArgumentException("the band has no power", nameof(psd));
         if (db && zero)
             throw new ArgumentException("with db, every bin in the band must have a positive PSD", nameof(psd));
-        return new SpectralSlope(center, sum / width, moment / (width * width * width / 12));
+        // The fit from the axis over 2^s, s the exponent of the farther band edge, and the PSD over
+        // 2^e, e the exponent of its largest, exactly, so no width cubed or product leaves the
+        // doubles; level and slope are scaled back at the end (ADR 0806).
+        double far = Math.Max(Math.Abs(lo), Math.Abs(hi));
+        int s = far > 0 ? Math.ILogB(far) : 0, e = top > 0 ? Math.ILogB(top) : 0;
+        double l = Math.ScaleB(lo, -s), h = Math.ScaleB(hi, -s);
+        double center = (l + h) / 2, width = h - l, sum = 0, moment = 0;
+        foreach (var (ra, rb, ry) in pieces)
+        {
+            double a = Math.ScaleB(ra, -s), b = Math.ScaleB(rb, -s), y = Math.ScaleB(ry, -e);
+            sum += y * (b - a);
+            moment += y * ((b - center) * (b - center) - (a - center) * (a - center)) / 2;
+        }
+        return new SpectralSlope(Math.ScaleB(center, s), Math.ScaleB(sum / width, e),
+            Math.ScaleB(moment / (width * width * width / 12), e - s));
     }
 
     /// <summary>

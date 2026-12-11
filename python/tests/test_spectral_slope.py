@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -47,3 +49,26 @@ def test_db_of_an_exponential_psd() -> None:
     f = np.arange(float(m))
     got = sf.spectral_slope(f, 10 ** (-0.05 * f), db=True)
     assert got.slope == pytest.approx(-0.5 * (1 - 1 / m**2), rel=1e-11, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("k", "j"), [(-1000, 0), (-400, 0), (400, 0), (1000, 0), (0, -1000), (0, 1000), (600, -900)]
+)
+def test_powers_of_two_scale_the_fit_exactly(k: int, j: int) -> None:
+    # the axis over 2^k and the PSD over 2^e before the sums, exactly, so no width cubed or
+    # product leaves the doubles: the unit-scale fit scaled to the bit (ADR 0806)
+    want = sf.spectral_slope(F, P)
+    got = sf.spectral_slope(np.ldexp(F, k), np.ldexp(P, j))
+    assert got.center == np.ldexp(want.center, k)
+    assert got.level == np.ldexp(want.level, j)
+    assert got.slope == np.ldexp(want.slope, j - k)
+
+
+def test_a_band_inside_one_tiny_bin_has_power() -> None:
+    # density 2^-1000 over 2^-80 Hz: the band power underflows to 0, but the density is positive,
+    # and the flat fit is that density (ADR 0806)
+    f = np.ldexp(np.arange(4.0), -50)
+    band = (math.ldexp(1.0, -50), math.ldexp(1.0, -50) + math.ldexp(1.0, -80))
+    got = sf.spectral_slope(f, np.full(4, math.ldexp(1.0, -1000)), band=band)
+    assert got.level == math.ldexp(1.0, -1000)
+    assert got.slope == 0.0

@@ -63,4 +63,36 @@ public class SpectralSlopeTests
         double want = -0.5 * (1 - 1.0 / (M * M));
         Assert.Equal(want, got.Slope, 1e-11 * Math.Abs(want));
     }
+
+    [Theory]
+    [InlineData(-1000, 0)]
+    [InlineData(-400, 0)]
+    [InlineData(400, 0)]
+    [InlineData(1000, 0)]
+    [InlineData(0, -1000)]
+    [InlineData(0, 1000)]
+    [InlineData(600, -900)]
+    public void PowersOfTwoScaleTheFitExactly(int k, int j)
+    {
+        // the axis over 2^s and the PSD over 2^e before the sums, exactly, so no width cubed or
+        // product leaves the doubles: the unit-scale fit scaled to the bit (ADR 0806)
+        var want = Spectral.SpectralSlope(Ten, P);
+        var got = Spectral.SpectralSlope([.. Ten.Select(v => Math.ScaleB(v, k))], [.. P.Select(v => Math.ScaleB(v, j))]);
+        Assert.Equal(Math.ScaleB(want.Center, k), got.Center);
+        Assert.Equal(Math.ScaleB(want.Level, j), got.Level);
+        Assert.Equal(Math.ScaleB(want.Slope, j - k), got.Slope);
+    }
+
+    [Fact]
+    public void ABandInsideOneTinyBinHasPower()
+    {
+        // density 2^-1000 over 2^-80 Hz: the band power underflows to 0, but the density is
+        // positive, and the flat fit is that density (ADR 0806)
+        double[] f = [.. Enumerable.Range(0, 4).Select(k => Math.ScaleB(k, -50))];
+        double edge = Math.ScaleB(1.0, -50);
+        var got = Spectral.SpectralSlope(f, [.. Enumerable.Repeat(Math.ScaleB(1.0, -1000), 4)],
+            band: (edge, edge + Math.ScaleB(1.0, -80)));
+        Assert.Equal(Math.ScaleB(1.0, -1000), got.Level);
+        Assert.Equal(0.0, got.Slope);
+    }
 }

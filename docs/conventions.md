@@ -2705,8 +2705,11 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `y_k = d_k` (or `10·log10 d_k` with `db`); the continuous least-squares line over the band,
   `center = (low + high)/2`, `W = high − low`: `level = Σ y_k (b_k − a_k)/W`, `slope = Σ y_k
   ((b_k − center)² − (a_k − center)²)/2 / (W³/12)`. Result `SpectralSlope(center, level,
-  slope)`. Band rules as for spectral flatness; power `> 0`, and with `db` every overlapping bin
-  `> 0`. **(implemented)**
+  slope)`. Band rules as for spectral flatness; some overlapping bin's density `> 0`, and with
+  `db` every one. The sums are formed on the axis over `2^k`, `k` the exponent of the farther
+  band edge, and `y` over `2^e`, `e` the exponent of its largest magnitude, both exactly; center,
+  level and slope are then scaled back by `2^k`, `2^e` and `2^(e−k)`, so only an answer past the
+  doubles is infinite ([ADR 0806](adr/0806-spectral-slope-scaled.md)). **(implemented)**
 - **Spectral entropy** (`spectral_entropy(frequencies, psd, band=None, span=None)`,
   [ADR 0128](adr/0128-spectral-entropy.md)): on the step density and pieces of the spectral
   moments, `p_k = d_k / power` per Hz and `q_k = p_k (b_k − a_k)`; `entropy = −Σ q_k ln p_k`

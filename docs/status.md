@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `spectral_slope` cubes the width and squares offsets: `f = [0, 1e110]` raises
-     `OverflowError` in Python and gives 0 in C#; `[0, 1e-110]` gives `ZeroDivisionError` and
-     +inf; a flat `5e306` PSD gives NaN; an axis to `±8e307` gives level 0 and slope NaN.
    - `spectral_flux` is not scaled at all: `1e200` against 0 gives inf; normalized frames on
      `[0, 1e-160]` give inf and on `[0, 1e200]` give 0.
    - `spectral_decrease` forms `(d − d0)·w·step` before dividing: `[0, 1e290, 1e290]` on
@@ -6792,6 +6789,19 @@ Updated with every chunk of work. Dates are absolute.
   bit. 4 Python and 4 C# tests and 2 vectors fail on the old code; mutants 5 of 5.
   Python 18338 passed, 2 skipped; .NET 14780 passed; conformance 10286/10286 in both. Version
   2026.12.11.8.
+- **Spectral slope on a scaled axis and PSD (ADR 0806)**, from the review of ADRs 0119 to 0140:
+  `spectral_slope` cubed the band width and squared offsets as given, so on `f = [0, 1e110]`
+  Python raised `OverflowError` and C# gave slope 0, on `[0, 1e-110]` Python raised
+  `ZeroDivisionError` and C# gave +inf, and a band whose power underflowed though its density
+  was positive was rejected. The sums are now formed on the axis over the power of 2 of the
+  farther band edge and the PSD over that of its largest value, both exactly, and center, level
+  and slope are scaled back at the end, bit for bit the old fit wherever nothing over- or
+  underflowed; the band needs a positive density, not a positive rounded power. 3 vectors by
+  hand; tests in both over scales `2^±400`, `2^±1000` and a band inside one tiny bin. 6 Python
+  and 6 C# tests fail on the old code, and Python fails on the vectors, C# on one (the other's
+  slope is within the absolute tolerance); mutants 11 of 12, the dB scale's `|y|` equivalent.
+  Python 18349 passed, 2 skipped; .NET 14791 passed; conformance 10289/10289 in both. Version
+  2026.12.11.9.
 
 ## Not built
 

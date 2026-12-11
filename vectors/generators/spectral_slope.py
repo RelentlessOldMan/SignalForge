@@ -12,6 +12,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import sys
 from fractions import Fraction as F
@@ -91,6 +92,17 @@ case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 3.0], "span": [0
      "span (0, 3) halves bins 0 and 3 at doubled density")
 case("offset_axis", {"frequencies": [1000.0, 1001.0, 1002.0], "psd": [1.0, 4.0, 2.0]},
      "an uneven three-bin PSD far from zero; the uncentered equations are exact in Fractions")
+case("line_wide", {"frequencies": [math.ldexp(v, 400) for v in F4], "psd": [1.0, 2.0, 3.0, 4.0]},
+     "line_four on bins 2^400 Hz wide: the width cubed is past the doubles; slope 15/16 x 2^-400, "
+     "level 5/2 (ADR 0806)", F(15, 16) / 2**400, F(5, 2))
+case("line_narrow", {"frequencies": [math.ldexp(v, -400) for v in F4],
+                     "psd": [1.0, 2.0, 3.0, 4.0]},
+     "line_four on bins 2^-400 Hz wide: the width cubed underflows to 0; slope 15/16 x 2^400, "
+     "level 5/2 (ADR 0806)", F(15, 16) * 2**400, F(5, 2))
+case("flat_near_largest", {"frequencies": [0.0, 0.25, 0.5, 0.75], "psd": [1.5 * 2.0**1023] * 4},
+     "flat at 1.5 x 2^1023 on quarter-Hz bins: the band power 1.5 x 2^1023 is a double, and so is "
+     "the power over the axis taken to [1, 2); level 1.5 x 2^1023, slope 0 (ADR 0806)",
+     0, F(3 * 2**1022))
 
 err("db_zero_bin", {"frequencies": F4, "psd": [1.0, 0.0, 1.0, 1.0], "db": True},
     "with db, every bin in the band must have a positive PSD")
