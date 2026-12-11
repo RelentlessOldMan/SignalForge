@@ -342,7 +342,7 @@ public static class Channel
     /// <param name="orders">The number of orders, at least 1.</param>
     /// <param name="delays">The number of delays, at least 1; orders·delays at most the number of samples.</param>
     /// <exception cref="ArgumentException">The lengths differ, a value is not finite, there are too few samples,
-    /// a power of the samples is past the doubles, or the samples do not determine the table.</exception>
+    /// or the samples do not determine the table.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="orders"/> or <paramref name="delays"/> is
     /// less than 1.</exception>
     public static Complex[][] MemoryPolynomialFit(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> output, int orders,
@@ -364,19 +364,21 @@ public static class Channel
                 throw new ArgumentException("samples and output must be finite", nameof(output));
             b[i] = output[i];
         }
+        // x = u·2^s exactly with |u| < 1/√2, so no power of u overflows (ADR 0802)
+        double big = 0;
+        foreach (Complex v in samples)
+            big = Math.Max(big, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int s = (big > 0 ? Math.ILogB(big) : 0) + 2;
         var basis = new Complex[n, orders * delays];
         for (int q = 0; q < delays; q++) // delay q outer, order inner, as the model sums
         {
             for (int i = q; i < n; i++)
             {
-                Complex v = samples[i - q];
+                Complex v = ScaleB(samples[i - q], -s);
                 double r = Complex.Abs(v), g = 1;
                 for (int k = 0; k < orders; k++)
                 {
-                    Complex t = v * g;
-                    if (!double.IsFinite(t.Real) || !double.IsFinite(t.Imaginary))
-                        throw new ArgumentException("the samples' powers are past the doubles", nameof(samples));
-                    basis[i, (q * orders) + k] = t;
+                    basis[i, (q * orders) + k] = v * g;
                     g *= r;
                 }
             }
@@ -401,8 +403,9 @@ public static class Channel
         // Rank deficient, as a constant envelope is, when a diagonal entry of R is at most 2^-40 of the largest.
         Complex[] a = Spectral.LeastSquares(basis, b, Math.ScaleB(1.0, -40))
             ?? throw new ArgumentException("the samples do not determine the coefficients", nameof(samples));
+        // column q·orders + k is x·|x|^k = 2^(s·(k+1))·u·|u|^k; the exponent fits an int for any basis that fits in memory
         for (int j = 0; j < a.Length; j++)
-            a[j] = ScaleB(a[j], e - shift[j]);
+            a[j] = ScaleB(a[j], e - shift[j] - (s * ((j % orders) + 1)));
         var table = new Complex[orders][];
         for (int k = 0; k < orders; k++)
         {

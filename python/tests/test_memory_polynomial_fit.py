@@ -106,6 +106,35 @@ def test_an_output_at_the_top_of_the_doubles() -> None:
     np.testing.assert_allclose(fit, [[2.0**1023]], rtol=1e-15, atol=0)
 
 
+@pytest.mark.parametrize("p", [350, -370])
+def test_envelopes_whose_powers_leave_the_doubles(p: int) -> None:
+    # x = c [1, 2, 3], y = x (1 + t + t^2) with t = |x|/c: the table is [1, 1/c, 1/c^2] exactly,
+    # though x |x|^2 = c^3 t^3 is past the doubles (c = 2^350) or below them (c = 2^-370)
+    c = 2.0**p
+    x = c * np.array([1.0, 2.0, 3.0])
+    fit = sf.memory_polynomial_fit(x, c * np.array([3.0, 14.0, 39.0]), 3, 1)
+    np.testing.assert_allclose(fit, [[1.0], [1 / c], [c**-2]], rtol=1e-13, atol=0)
+
+
+def test_orders_whose_powers_would_overflow_unscaled() -> None:
+    # moduli in [1.9, 1.99): |x|^1099 passes 2^1024, but |u| < 1/sqrt(2) keeps every power in
+    # range, and so high an order is ill-conditioned: rejected, not overflowed
+    i = np.arange(1100)
+    x = (1.9 + 0.09 * (i % 7) / 7) * np.exp(0.7j * i)
+    with pytest.raises(ValueError, match=r"^the samples do not determine"):
+        sf.memory_polynomial_fit(x, x, 1100, 1)
+
+
+@pytest.mark.parametrize("a", [1j, 1 + 1j, -1.0])
+def test_a_coefficient_past_the_doubles(a: complex) -> None:
+    # y = a 2^1620 x: the coefficient's nonzero parts are infinite, a zero part stays 0
+    shape = np.array([1.0, 0.5j, 0.6 + 0.8j])
+    fit = sf.memory_polynomial_fit(2.0**-600 * shape, a * 2.0**1020 * shape, 1, 1)
+    want = complex(math.copysign(math.inf, a.real) if a.real else 0.0, math.inf if a.imag else 0)
+    assert abs(fit[0, 0].real) == abs(want.real) and fit[0, 0].imag == want.imag
+    assert np.sign(fit[0, 0].real) == np.sign(want.real)
+
+
 def test_a_zero_output_fits_zero() -> None:
     assert sf.memory_polynomial_fit(cplx(10), np.zeros(10), 2, 2).tolist() == [[0j, 0j], [0j, 0j]]
 
@@ -126,8 +155,9 @@ def test_a_zero_output_fits_zero() -> None:
         ([], [], 1, 1, r"^there must be at least orders \* delays"),
         ([1.0, math.nan], [1.0, 2.0], 1, 1, "^samples and output must be finite"),
         ([1.0, 2.0], [1.0, complex(0, math.inf)], 1, 1, "^samples and output must be finite"),
-        ([1e200, 1.0], [1.0, 2.0], 2, 1, "^the samples' powers are past the doubles"),
-        ([1e200j, 1.0], [1.0, 2.0], 2, 1, "^the samples' powers are past the doubles"),
+        # x |x| spans 1e400: its x = 1 entry is below 2^-1074 of the column's largest
+        ([1e200, 1.0], [1.0, 2.0], 2, 1, "^the samples do not determine"),
+        ([1e200j, 1.0], [1.0, 2.0], 2, 1, "^the samples do not determine"),
         ([0.0, 0.0, 0.0], [1.0, 2.0, 3.0], 1, 1, "^the samples do not determine"),
         ([1.0, -1.0, 1.0, 1.0], [1.0, 2.0, 3.0, 4.0], 2, 1, "^the samples do not determine"),
         ([0.0, 0, 0, 0, 2], np.ones(5), 1, 2, "^the samples do not determine"),

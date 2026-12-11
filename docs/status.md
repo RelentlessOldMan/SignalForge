@@ -6,11 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
    first, worst first:
-   - Python `memory_polynomial_fit` returns `nan+∞j` where C# returns `x+∞j` (the result built
-     as `re + 1j·im`). An underflowing basis (envelope near `10⁻¹¹⁰`) is rejected as not
-     determining the table, and near `10⁻¹⁰⁶` loses accuracy: scale the samples, not only the
-     columns. A dense basis too big to allocate fails with a memory error, not
-     `invalid_argument`.
    - `noise_figure_y_factor_corrected`: the "receiver F ≤ 0" vector and tests fail on the chain
      pair instead, so the receiver's rejection is untested; Python's message reads "the
      receiver_hot and cold powers". `noise_figure_y_factor_spectrum`: Python's bin errors name
@@ -6685,6 +6680,22 @@ Updated with every chunk of work. Dates are absolute.
   factors are as accurate.
   Python 18291 passed, 2 skipped; .NET 14737 passed; conformance 10275/10275 in both. Version
   2026.12.11.0.
+- **The memory polynomial fit on samples scaled by a power of two (ADR 0802)**, from the review
+  of ADRs 0771 to 0797: `memory_polynomial_fit` built `x·|x|^k` from the samples as given, so
+  an envelope near `10²⁰⁰` was rejected as having powers past the doubles and one near
+  `10⁻¹¹⁰` as not determining the table, though both tables were ordinary numbers, in both
+  languages; Python also gave `nan+∞j` for a coefficient C# gave as `0+∞j`. The samples are
+  now scaled exactly to `|u| < 1/√2` first and each coefficient multiplied back by
+  `2^(s·(k+1))` more, real and imaginary parts apart: bit for bit the old table wherever
+  nothing over- or underflowed. The "powers past the doubles" rejection is gone; a basis too
+  big to allocate stays the platform's out-of-memory error, not `invalid_argument`. 2 vectors by
+  hand; tests in both, among them 1100 orders on moduli near 2, rejected rather than
+  overflowed. 7 Python and 5 C# tests and 2 vectors fail on the old code. Mutants 10 of 12: a
+  zero-sample guard in C# is equivalent (the zero basis is rejected either way); one bit of
+  headroom instead of two overflows only past 2048 orders, too slow to test. A clamp on the
+  scale-back exponent survived and was dropped: it is reachable only past two million orders.
+  Python 18299 passed, 2 skipped; .NET 14745 passed; conformance 10277/10277 in both. Version
+  2026.12.11.1.
 
 ## Not built
 

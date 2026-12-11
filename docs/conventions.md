@@ -4918,14 +4918,19 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     over every sample `n = 0 … N−1`, the model's cold start included, so an output the model
     made is fitted exactly up to rounding. The basis matrix has column `q·orders + k` (delay
     outer, order inner, as the model sums) holding `x[n−q]·|x[n−q]|^k`, `|x|^k` the running
-    product, 0 for `n < q`. Each column, and the output, is divided by `2^e`, `e` the exponent
+    product, 0 for `n < q`, built from the samples scaled exactly to `u = x·2^−s`, `s` two more
+    than the exponent of their largest part, so `|u| < 1/√2` and no power overflows; column
+    `q·orders + k` is then `2^(s·(k+1))` times that of `u` ([ADR
+    0802](adr/0802-memory-polynomial-fit-scaled-samples.md)). Each column, and the output, is
+    divided by `2^e`, `e` the exponent
     of its largest real or imaginary part (`2^e ≤ it < 2^(e+1)`, 0 for an all-zero one), which is
     exact; the scaled system is solved by Householder QR without pivoting and each coefficient
-    multiplied back by `2^(e_output − e_column)` (past the doubles it is infinite). A
+    multiplied back by `2^(e_output − e_column − s·(k+1))`, real and imaginary parts
+    apart (past the doubles a part is infinite, a zero part stays 0). A
     diagonal entry of `R` with `|R_jj| ≤ 2⁻⁴⁰·max_i |R_ii|` means the samples do not determine
     the table (a constant envelope, for one): `invalid_argument`. Samples and output 1-D, the same length, finite, real or complex;
-    `orders` and `delays` integers at least 1 with `orders·delays ≤ N`; a basis entry past the
-    doubles is `invalid_argument`. **(implemented)**
+    `orders` and `delays` integers at least 1 with `orders·delays ≤ N`. A basis too large to
+    allocate is the platform's out-of-memory error. **(implemented)**
   - **Generalized memory polynomial** (`generalized_memory_polynomial(samples, aligned,
     lagging=None, leading=None)`, C# `Channel.GeneralizedMemoryPolynomial`,
     [ADR 0796](adr/0796-generalized-memory-polynomial.md)): Morgan's form, the memory polynomial

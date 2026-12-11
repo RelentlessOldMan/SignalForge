@@ -146,6 +146,45 @@ public class MemoryPolynomialFitTests
         Close([[top]], Channel.MemoryPolynomialFit([1, 1, 1, 1, 1], [top, top, top, top, top], 1, 1), 1e-15);
     }
 
+    [Theory]
+    [InlineData(350)]
+    [InlineData(-370)]
+    public void EnvelopesWhosePowersLeaveTheDoubles(int p)
+    {
+        // x = c [1, 2, 3], y = x (1 + t + t²) with t = |x|/c: the table is [1, 1/c, 1/c²] exactly,
+        // though x |x|² = c³ t³ is past the doubles (c = 2^350) or below them (c = 2^-370)
+        double c = Math.ScaleB(1.0, p);
+        Complex[][] fit = Channel.MemoryPolynomialFit([c, 2 * c, 3 * c], [3 * c, 14 * c, 39 * c], 3, 1);
+        Close([[1], [Math.ScaleB(1.0, -p)], [Math.ScaleB(1.0, -2 * p)]], fit, 1e-13);
+    }
+
+    [Fact]
+    public void OrdersWhosePowersWouldOverflowUnscaled()
+    {
+        // moduli in [1.9, 1.99): |x|^1099 passes 2^1024, but |u| < 1/√2 keeps every power in
+        // range, and so high an order is ill-conditioned: rejected, not overflowed
+        var x = new Complex[1100];
+        for (int i = 0; i < x.Length; i++)
+            x[i] = Complex.FromPolarCoordinates(1.9 + (0.09 * (i % 7) / 7), 0.7 * i);
+        var e = Assert.Throws<ArgumentException>(() => Channel.MemoryPolynomialFit(x, x, 1100, 1));
+        Assert.StartsWith("the samples do not determine", e.Message);
+    }
+
+    [Theory]
+    [InlineData(0.0, 1.0)]
+    [InlineData(1.0, 1.0)]
+    [InlineData(-1.0, 0.0)]
+    public void ACoefficientPastTheDoubles(double re, double im)
+    {
+        // y = a 2^1620 x: the coefficient's nonzero parts are infinite, a zero part stays 0
+        Complex[] shape = [1, new Complex(0, 0.5), new Complex(0.6, 0.8)];
+        Complex a = new(re, im);
+        Complex[][] fit = Channel.MemoryPolynomialFit([.. shape.Select(v => S(v, -600))],
+            [.. shape.Select(v => S(a * v, 1020))], 1, 1);
+        Assert.Equal(re == 0 ? 0 : re * double.PositiveInfinity, fit[0][0].Real);
+        Assert.Equal(im == 0 ? 0 : double.PositiveInfinity, fit[0][0].Imaginary);
+    }
+
     [Fact]
     public void AZeroOutputFitsZero()
     {
@@ -160,8 +199,9 @@ public class MemoryPolynomialFitTests
         { [], [], 1, 1, "samples", "there must be at least orders * delays" },
         { [1, double.NaN], [1, 2], 1, 1, "samples", "samples and output must be finite" },
         { [1, 2], [1, new Complex(0, double.PositiveInfinity)], 1, 1, "output", "samples and output must be finite" },
-        { [1e200, 1], [1, 2], 2, 1, "samples", "the samples' powers are past the doubles" },
-        { [new Complex(0, 1e200), 1], [1, 2], 2, 1, "samples", "the samples' powers are past the doubles" },
+        // x |x| spans 1e400: its x = 1 entry is below 2^-1074 of the column's largest
+        { [1e200, 1], [1, 2], 2, 1, "samples", "the samples do not determine" },
+        { [new Complex(0, 1e200), 1], [1, 2], 2, 1, "samples", "the samples do not determine" },
         { [0, 0, 0], [1, 2, 3], 1, 1, "samples", "the samples do not determine" },
         { [1, -1, 1, 1], [1, 2, 3, 4], 2, 1, "samples", "the samples do not determine" },
         { [0, 0, 0, 0, 2], [1, 1, 1, 1, 1], 1, 2, "samples", "the samples do not determine" },

@@ -588,28 +588,31 @@ def memory_polynomial_fit(
     if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
         raise ValueError("samples and output must be finite")
     n = x.size
-    r = np.abs(x)
+    # x = u 2^s exactly with |u| < 1/sqrt(2), so no power of u overflows (ADR 0802)
+    s = _exponent(x) + 2
+    u = _ldexp(x, np.full(n, -s, dtype=np.intc))
+    r = np.abs(u)
     basis = np.zeros((n, k * d), dtype=np.complex128)
-    with np.errstate(over="ignore", invalid="ignore"):
-        for q in range(d):  # delay q outer, order inner, as the model sums
-            g = np.ones(n - q)
-            for j in range(k):
-                basis[q:, q * k + j] = x[: n - q] * g
-                g = g * r[: n - q]
-    if not np.all(np.isfinite(basis)):
-        raise ValueError("the samples' powers are past the doubles")
+    for q in range(d):  # delay q outer, order inner, as the model sums
+        g = np.ones(n - q)
+        for j in range(k):
+            basis[q:, q * k + j] = u[: n - q] * g
+            g = g * r[: n - q]
     # Each column and the output divided by 2^e, e the exponent of its largest part: exact.
-    shift = np.array([_exponent(basis[:, j]) for j in range(k * d)])
-    basis = np.ldexp(basis.real, -shift) + 1j * np.ldexp(basis.imag, -shift)
+    shift = np.array([_exponent(basis[:, j]) for j in range(k * d)], dtype=np.int64)
+    basis = _ldexp(basis, -shift.astype(np.intc))
     e = _exponent(y)
-    y = np.ldexp(y.real, -e) + 1j * np.ldexp(y.imag, -e)
+    y = _ldexp(y, np.full(n, -e, dtype=np.intc))
     qm, rm = np.linalg.qr(basis)
     size = np.abs(np.diag(rm))
     if np.any(size <= 2.0**-40 * np.max(size)):  # rank deficient, as a constant envelope is
         raise ValueError("the samples do not determine the coefficients")
     z = np.linalg.solve(rm, qm.conj().T @ y)
+    # column q k + j is x |x|^j = 2^(s (j + 1)) u |u|^j; the exponent fits an int for any basis
+    # that fits in memory
+    back = e - shift - s * (np.arange(k * d, dtype=np.int64) % k + 1)
     with np.errstate(over="ignore"):
-        a = np.ldexp(z.real, e - shift) + 1j * np.ldexp(z.imag, e - shift)
+        a = _ldexp(z, back.astype(np.intc))
     return np.asarray(a.reshape(d, k).T, dtype=np.complex128)
 
 
