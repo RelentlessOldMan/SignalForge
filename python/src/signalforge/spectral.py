@@ -3568,6 +3568,12 @@ def spectral_entropy(
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
     a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    # The axis over 2^s, s the exponent of the farther band edge, and the densities over 2^e of
+    # their largest, both exactly, so the unit-power densities stay inside the doubles; then
+    # h = h' + s ln 2 and the width is e^h' 2^s, inf only past the doubles (ADR 0810).
+    s = _largest_exponent(np.array([lo, hi]))
+    a, b, lo, hi = np.ldexp(a, -s), np.ldexp(b, -s), math.ldexp(lo, -s), math.ldexp(hi, -s)
+    d = np.ldexp(d, -_largest_exponent(d))
     total = float(np.sum(d * (b - a)))
     if not total > 0:
         raise ValueError("the band has no power")
@@ -3575,7 +3581,10 @@ def spectral_entropy(
     p = d[live] / total
     h = -float(np.sum(p * (b[live] - a[live]) * np.log(p)))
     width = math.exp(h)
-    return SpectralEntropy(h, width, width / (hi - lo))
+    with np.errstate(over="ignore"):
+        scaled = float(np.ldexp(width, s))
+    # at most 1 exactly (Jensen); the rounding of e^h' alone could pass it
+    return SpectralEntropy(h + s * math.log(2), scaled, min(width / (hi - lo), 1.0))
 
 
 def spectral_flux(

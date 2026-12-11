@@ -3223,7 +3223,11 @@ public static partial class Spectral
         var (lo, hi) = BandEdges(band, left, right);
         int n = power.Length;
         double[] a = new double[n], b = new double[n], d = new double[n];
-        double total = 0;
+        // The axis over 2^s, s the exponent of the farther band edge, and the densities over 2^e
+        // of their largest, both exactly, so the unit-power densities stay inside the doubles;
+        // then h = h' + s ln 2 and the width is e^h' 2^s, inf only past the doubles (ADR 0810).
+        double far = Math.Max(Math.Abs(lo), Math.Abs(hi)), top = 0;
+        int s = far > 0 ? Math.ILogB(far) : 0;
         for (int k = 0; k < n; k++)
         {
             a[k] = Math.Max(left[k], lo);
@@ -3231,8 +3235,21 @@ public static partial class Spectral
             if (!(b[k] > a[k]))
                 continue;
             d[k] = power[k] / (right[k] - left[k]);
+            a[k] = Math.ScaleB(a[k], -s);
+            b[k] = Math.ScaleB(b[k], -s);
+            top = Math.Max(top, d[k]);
+        }
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        double total = 0;
+        for (int k = 0; k < n; k++)
+        {
+            if (!(b[k] > a[k]))
+                continue;
+            d[k] = Math.ScaleB(d[k], -e);
             total += d[k] * (b[k] - a[k]);
         }
+        lo = Math.ScaleB(lo, -s);
+        hi = Math.ScaleB(hi, -s);
         if (!(total > 0))
             throw new ArgumentException("the band has no power", nameof(psd));
         double h = 0;
@@ -3244,7 +3261,8 @@ public static partial class Spectral
             h -= p * (b[k] - a[k]) * Math.Log(p);
         }
         double width = Math.Exp(h);
-        return new SpectralEntropy(h, width, width / (hi - lo));
+        // at most 1 exactly (Jensen); the rounding of e^h' alone could pass it
+        return new SpectralEntropy(h + s * Math.Log(2), Math.ScaleB(width, s), Math.Min(width / (hi - lo), 1));
     }
 
     /// <summary>

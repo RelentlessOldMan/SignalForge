@@ -39,3 +39,22 @@ def test_white_noise_periodogram() -> None:
     p = np.random.default_rng(11).exponential(size=n)
     got = sf.spectral_entropy(np.arange(float(n)), p)
     assert got.normalized == pytest.approx(math.exp(np.euler_gamma - 1), rel=0.01, abs=0)
+
+
+@pytest.mark.parametrize(("k", "j"), [(-1060, 1000), (-1000, 0), (1000, -1000), (1020, -1020)])
+def test_powers_of_two_on_the_axis_add_k_ln2(k: int, j: int) -> None:
+    # the axis times 2^k adds k ln 2 to the entropy and scales the bandwidth by 2^k; the PSD
+    # times 2^j changes nothing (ADR 0810)
+    g = F - 4.5
+    want = sf.spectral_entropy(g, P)
+    got = sf.spectral_entropy(np.ldexp(g, k), np.ldexp(P, j))
+    assert got.entropy == pytest.approx(want.entropy + k * math.log(2), rel=1e-14, abs=0)
+    assert got.entropy_bandwidth == pytest.approx(
+        math.ldexp(want.entropy_bandwidth, k), rel=1e-13, abs=0
+    )
+    assert got.normalized == pytest.approx(want.normalized, rel=1e-13, abs=0)
+
+
+def test_flat_normalized_is_at_most_one() -> None:
+    # e^h rounds up on 0.1 Hz bins; the exact value is 1 (ADR 0810)
+    assert sf.spectral_entropy(np.arange(10) * 0.1, np.ones(10)).normalized == 1.0

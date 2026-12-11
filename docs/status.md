@@ -9,8 +9,6 @@ Updated with every chunk of work. Dates are absolute.
    - The measurements' dB helper (`_db` in Python, `Db` in C#, used by `sinad`, `snr_db`,
      `thd_db` and others) takes `10 log10(num/den)` from the quotient, as the spectral ratios did
      before ADR 0809: probe a ratio past the doubles.
-   - `spectral_entropy` on an axis to `±8e307` overflows (Python `OverflowError`, C# NaN); its
-     `normalized` reaches `1 + 9·10⁻¹⁶` on a flat PSD (documented range (0, 1]).
    - `interpolate_peak` on the linear scale forms `a − 2b + c`, infinite past `b ≈ 9e307`
      (offset −0 for −0.25); on the dB scale `10^(v/10)` at the largest double raises
      `OverflowError` in Python and gives inf in C#.
@@ -6833,6 +6831,19 @@ Updated with every chunk of work. Dates are absolute.
   same form and is a new lead.
   Python 18419 passed, 2 skipped; .NET 14861 passed; conformance 10306/10306 in both. Version
   2026.12.11.12.
+- **Spectral entropy on a scaled axis and PSD (ADR 0810)**, from the review of ADRs 0119 to
+  0140: `spectral_entropy` formed the unit-power densities and `e^h` as given, so a band past
+  the largest double gave Python `OverflowError` (C# a wrong finite bandwidth and normalized 0),
+  `2^-1060` Hz bins gave entropy −inf, and a flat PSD on 0.1 Hz bins gave `normalized` 1 + 2⁻⁵²,
+  in both languages. The axis is now divided by the power of 2 of the farther band edge and the
+  densities by that of their largest, both exactly; the entropy adds `s ln 2` back, the bandwidth
+  is scaled by `2^s` (∞ only past the doubles), and `normalized` is capped at its exact bound 1.
+  Results agree with the old ones to rounding, not to the bit, since `s ln 2` is rounded. 3
+  vectors by hand (the generator's log of a Fraction past the doubles from its integer parts);
+  tests in both over axis scales `2^-1060` to `2^1020`. 3 Python and 3 C# tests and 2 vectors in
+  each fail on the old code; mutants 12 of 12.
+  Python 18427 passed, 2 skipped; .NET 14869 passed; conformance 10309/10309 in both. Version
+  2026.12.11.13.
 
 ## Not built
 

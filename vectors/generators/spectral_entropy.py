@@ -36,6 +36,13 @@ def pieces(freqs, psd, band=None, span=None):
     return out, hi - lo
 
 
+def ln(x):
+    """The natural log of a positive Fraction, from its integer parts past the doubles."""
+    if F(2) ** -1022 <= x < F(2) ** 1024:
+        return math.log(x)
+    return math.log(x.numerator) - math.log(x.denominator)
+
+
 def case(cid, args, why, flat_width=None):
     ps, width = pieces(args["frequencies"], args["psd"], args.get("band"), args.get("span"))
     power = sum(w * d for w, d in ps)
@@ -43,14 +50,17 @@ def case(cid, args, why, flat_width=None):
     if flat_width is not None:
         # Flat over a total width t: every live density is power / t, so the bandwidth is t.
         assert all(d == power / flat_width for _, d in live), cid
-    h = math.log(power) - sum(float(q) * math.log(d) for q, d in live)
-    bw = math.exp(h)
-    if flat_width is not None:
-        bw = float(flat_width)
-        h = math.log(flat_width)
+    if flat_width is None:
+        h = ln(power) - sum(float(q) * ln(d) for q, d in live)
+        bw = math.exp(h)
+        normalized = bw / float(width)
+    else:
+        bw = "inf" if flat_width >= F(2) ** 1024 else float(flat_width)
+        h = ln(flat_width)
+        normalized = float(flat_width / width)
     cases.append({"id": f"spectral_entropy.{cid}", "op": "spectral_entropy", "args": args,
                   "expected": {"entropy": h, "entropy_bandwidth": bw,
-                               "normalized": bw / float(width)},
+                               "normalized": normalized},
                   "tol": TOL, "source": why})
 
 
@@ -74,6 +84,16 @@ case("cut_band", {"frequencies": F4, "psd": [1.0, 2.0, 3.0, 4.0], "band": [0.25,
      "band [0.25, 2.75] cuts bins 0 and 3 to a quarter")
 case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "span": [0.0, 3.0]},
      "span (0, 3): halved bins 0 and 3 at density 4, inner bins at 1; power 6")
+case("flat_past_doubles", {"frequencies": [k * 2.0**1021 for k in (-3, -1, 1, 3)],
+                           "psd": [2.0**-10] * 4},
+     "flat on 2^1022 Hz bins from -2^1023 to 2^1023: entropy 1024 ln 2, bandwidth 2^1024, past "
+     "the doubles, normalized 1 (ADR 0810)", F(2) ** 1024)
+case("flat_subnormal", {"frequencies": [k * 2.0**-1060 for k in range(4)], "psd": [1.0] * 4},
+     "flat on 2^-1060 Hz bins: entropy ln(2^-1058), bandwidth 2^-1058, normalized 1; the "
+     "unit-power densities, 2^1058, are past the doubles unscaled (ADR 0810)", F(2) ** -1058)
+case("flat_near_largest", {"frequencies": [k * 2.0**-10 for k in range(4)], "psd": [2.0**1023] * 4},
+     "flat at 2^1023 on 2^-10 Hz bins: entropy ln(2^-8), bandwidth 2^-8, normalized 1; the power "
+     "stays a double once the axis is scaled only if the densities are too (ADR 0810)", F(2) ** -8)
 
 err("no_power", {"frequencies": F4, "psd": [0.0, 0.0, 1.0, 0.0], "band": [-0.5, 1.5]},
     "the band has no power")

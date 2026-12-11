@@ -2715,7 +2715,12 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   moments, `p_k = d_k / power` per Hz and `q_k = p_k (b_k − a_k)`; `entropy = −Σ q_k ln p_k`
   nats over pieces with `d_k > 0`, `entropy_bandwidth = exp(entropy)` Hz, `normalized =
   entropy_bandwidth / (high − low)`. Result `SpectralEntropy(entropy, entropy_bandwidth,
-  normalized)`. Band rules as for spectral flatness; `power > 0`. **(implemented)**
+  normalized)`. Band rules as for spectral flatness; `power > 0`. The axis is divided by `2^s`,
+  `s` the exponent of the farther band edge, and the densities by `2^e` of their largest, both
+  exactly; the entropy `h'` on that axis gives `entropy = h' + s ln 2`, `entropy_bandwidth =
+  e^h' · 2^s` (∞ only when it is past the doubles) and `normalized = min(e^h' / (high' − low'),
+  1)`, since the exact value is at most 1 ([ADR 0810](adr/0810-spectral-entropy-scaled.md)).
+  **(implemented)**
 - **Spectral flux** (`spectral_flux(frequencies, previous, current, band=None, span=None,
   normalize=True, rectify=True)`, [ADR 0129](adr/0129-spectral-flux.md)): both frames are step
   densities on the spectral moments' pieces `[a_k, b_k]` (same bins, same `span`); with
