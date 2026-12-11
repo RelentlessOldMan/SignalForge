@@ -25,3 +25,13 @@ def test_uncut_bins_match_the_library_form() -> None:
     k = np.arange(1, P.size)
     want = float(np.sum((P[1:] - P[0]) / k) / np.sum(P[1:]))
     assert sf.spectral_decrease(F, P) == pytest.approx(want, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("k", "j"), [(-1000, 0), (-600, 0), (600, 0), (1000, 0), (0, -1000), (0, 1000), (600, -900)]
+)
+def test_powers_of_two_change_nothing(k: int, j: int) -> None:
+    # axis and PSD each over a power of 2 of their own, exactly, so no product leaves the
+    # doubles: the unit-scale decrease to the bit (ADR 0808)
+    want = sf.spectral_decrease(F, P)
+    assert sf.spectral_decrease(np.ldexp(F, k), np.ldexp(P, j)) == want

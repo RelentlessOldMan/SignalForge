@@ -63,6 +63,17 @@ case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "span": [0
      F(-10, 7), "span (0, 3): bin 0 [0, 1/2] at density 4, m 1/4; bins 1, 2 at 1; bin 3 [5/2, 3] "
      "at 4; terms -3/(3/4), -3/(7/4), 0 over power 1 + 1 + 2")
 
+case("step_huge", {"frequencies": [0.0, 2.0**34, 2.0**35], "psd": [0.0, 2.0**964, 2.0**964]},
+     F(3, 4), "0 then two bins at 2^964 on 2^34 Hz bins: (1 + 1/2)/2 = 3/4; each change times "
+     "width times spacing, 2^1032, is past the doubles (ADR 0808)")
+case("step_tiny", {"frequencies": [0.0, 2.0**-600, 2.0**-599], "psd": [0.0, 2.0**-400, 2.0**-400]},
+     F(3, 4), "the same on 2^-600 Hz bins at 2^-400: change times width times spacing, 2^-1600, "
+     "underflows to 0; 3/4 (ADR 0808)")
+case("near_largest_narrow", {"frequencies": [0.0, 2.0**-10, 2.0**-9, 3 * 2.0**-10],
+                             "psd": [2.0**1023] + [1.5 * 2.0**1023] * 3},
+     F(11, 54), "1 then three bins at 3/2 (times 2^1023) on 2^-10 Hz bins: (1/2)(1 + 1/2 + 1/3) "
+     "over 9/2 = 11/54; the power is a double, and stays one with the axis scaled only if the "
+     "PSD is too (ADR 0808)")
 err("one_piece", {"frequencies": F4, "psd": [1.0] * 4, "band": [0.0, 0.4]},
     "the band holds one bin")
 err("no_power_after_first", {"frequencies": F4, "psd": [1.0, 0.0, 0.0, 0.0]},

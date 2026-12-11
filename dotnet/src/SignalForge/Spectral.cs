@@ -2300,16 +2300,29 @@ public static partial class Spectral
     {
         var (power, left, right) = Bins(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
-        double step = frequencies[1] - frequencies[0];
+        // The decrease depends on neither scale: the axis over 2^s, s the exponent of the farther
+        // band edge, and the PSD over 2^e of its largest, exactly, so no product leaves the
+        // doubles (ADR 0808).
+        double far = Math.Max(Math.Abs(lo), Math.Abs(hi)), top = 0;
+        int s = far > 0 ? Math.ILogB(far) : 0;
+        double step = Math.ScaleB(frequencies[1] - frequencies[0], -s);
         var pieces = new List<(double W, double M, double D)>();
         for (int k = 0; k < power.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
-            if (b > a)
-                pieces.Add((b - a, (a + b) / 2, power[k] / (right[k] - left[k])));
+            if (!(b > a))
+                continue;
+            double d = power[k] / (right[k] - left[k]);
+            a = Math.ScaleB(a, -s);
+            b = Math.ScaleB(b, -s);
+            pieces.Add((b - a, (a + b) / 2, d));
+            top = Math.Max(top, d);
         }
         if (pieces.Count < 2)
             throw new ArgumentException("the band must hold at least two bins", nameof(band));
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        for (int k = 0; k < pieces.Count; k++)
+            pieces[k] = pieces[k] with { D = Math.ScaleB(pieces[k].D, -e) };
         var first = pieces[0];
         double rest = 0, sum = 0;
         for (int k = 1; k < pieces.Count; k++)

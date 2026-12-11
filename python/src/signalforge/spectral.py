@@ -2418,6 +2418,12 @@ def spectral_decrease(
     a, b, d = a[keep], b[keep], (power / (right - left))[keep]
     if d.size < 2:
         raise ValueError("the band must hold at least two bins")
+    # The decrease depends on neither scale: the axis over 2^k, k the exponent of the farther band
+    # edge, and the PSD over 2^e of its largest, exactly, so no product leaves the doubles
+    # (ADR 0808).
+    k = _largest_exponent(np.array([lo, hi]))
+    a, b, step = np.ldexp(a, -k), np.ldexp(b, -k), math.ldexp(step, -k)
+    d = np.ldexp(d, -_largest_exponent(d))
     w, m = b - a, (a + b) / 2
     rest = float(np.sum(d[1:] * w[1:]))
     if not rest > 0:

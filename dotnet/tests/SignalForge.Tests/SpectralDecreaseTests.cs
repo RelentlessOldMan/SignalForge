@@ -34,4 +34,20 @@ public class SpectralDecreaseTests
         double want = num / den;
         Assert.Equal(want, Spectral.SpectralDecrease(Ten, P), 1e-12 * Math.Abs(want));
     }
+
+    [Theory]
+    [InlineData(-1000, 0)]
+    [InlineData(-600, 0)]
+    [InlineData(600, 0)]
+    [InlineData(1000, 0)]
+    [InlineData(0, -1000)]
+    [InlineData(0, 1000)]
+    [InlineData(600, -900)]
+    public void PowersOfTwoChangeNothing(int k, int j)
+    {
+        // axis and PSD each over a power of 2 of their own, exactly, so no product leaves the
+        // doubles: the unit-scale decrease to the bit (ADR 0808)
+        double want = Spectral.SpectralDecrease(Ten, P);
+        Assert.Equal(want, Spectral.SpectralDecrease([.. Ten.Select(v => Math.ScaleB(v, k))], [.. P.Select(v => Math.ScaleB(v, j))]));
+    }
 }

@@ -2731,7 +2731,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `d_k`, width `w_k` and midpoint `m_k` (piece 0 the first in the band) and bin spacing `δ`,
   `decrease = Σ_{k≥1} (d_k − d_0) w_k δ/(m_k − m_0) / Σ_{k≥1} d_k w_k`; on uncut bins this is
   the library form `Σ (P_k − P_0)/k / Σ P_k`. Band rules as for spectral flatness; at least two
-  pieces and positive power after the first. **(implemented)**
+  pieces and positive power after the first. The axis (piece edges and `δ`) is divided by `2^k`,
+  `k` the exponent of the farther band edge, and the densities by `2^e` of their largest, both
+  exactly; the decrease depends on neither, so no product leaves the doubles
+  ([ADR 0808](adr/0808-spectral-decrease-scaled.md)). **(implemented)**
 - **Spectral variation** (`spectral_variation(frequencies, previous, current, band=None,
   span=None)`, [ADR 0131](adr/0131-spectral-variation.md)): both frames are step densities on
   the spectral moments' pieces (widths `w_k`, same bins and `span`); `variation = 1 − Σ d₀d₁w /

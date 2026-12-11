@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `spectral_decrease` forms `(d − d0)·w·step` before dividing: `[0, 1e290, 1e290]` on
-     `1e10` Hz bins gives inf, not 0.75.
    - Ratios in dB taken from the quotient: `spectral_contrast` (`1e300` over `1e-300`) and
      `band_energy_ratio` give +inf where only a zero denominator should.
    - `spectral_entropy` on an axis to `±8e307` overflows (Python `OverflowError`, C# NaN); its
@@ -6813,6 +6811,16 @@ Updated with every chunk of work. Dates are absolute.
   width sets the even exponent).
   Python 18390 passed, 2 skipped; .NET 14832 passed; conformance 10296/10296 in both. Version
   2026.12.11.10.
+- **Spectral decrease on a scaled axis and PSD (ADR 0808)**, from the review of ADRs 0119 to
+  0140: `spectral_decrease` formed `(d − d0)·w·δ` as given, so a step of `2^964` on `2^34` Hz bins
+  gave inf for 3/4 and one of `2^-400` on `2^-600` Hz bins gave 0, in both languages. The axis
+  is now divided by the power of 2 of the farther band edge and the densities by that of their
+  largest, both exactly; the decrease is scale-free, so it is the old one to the bit wherever
+  nothing over- or underflowed. 3 vectors by hand; tests in both that powers of 2 on axis and PSD
+  change nothing. 4 Python and 4 C# tests and 2 vectors in each fail on the old code; mutants
+  6 of 6.
+  Python 18400 passed, 2 skipped; .NET 14842 passed; conformance 10299/10299 in both. Version
+  2026.12.11.11.
 
 ## Not built
 
