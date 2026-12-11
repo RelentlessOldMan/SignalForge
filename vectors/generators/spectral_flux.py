@@ -46,12 +46,20 @@ def flux_squared(freqs, prev, cur, band=None, span=None, normalize=True, rectify
     return total
 
 
-def case(cid, args, want_sq, why):
+def root(x):
+    """sqrt of a Fraction past the doubles' range, by taking out a power of 4 exactly."""
+    if x == 0:
+        return 0.0
+    k = (x.numerator.bit_length() - x.denominator.bit_length()) // 2
+    return math.ldexp(math.sqrt(x / F(4) ** k), k)
+
+
+def case(cid, args, want_sq, why, tol=TOL):
     got = flux_squared(args["frequencies"], args["previous"], args["current"], args.get("band"),
                        args.get("span"), args.get("normalize", True), args.get("rectify", True))
     assert got == want_sq, (cid, got, want_sq)
     cases.append({"id": f"spectral_flux.{cid}", "op": "spectral_flux", "args": args,
-                  "expected": math.sqrt(want_sq), "tol": TOL, "source": why})
+                  "expected": root(want_sq), "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -88,6 +96,36 @@ case("span_clipped", {"frequencies": F4, "previous": ONES, "current": [2.0, 1.0,
                       "span": [0.0, 3.0], "normalize": False}, F(2) ** 2 * F(1, 2),
      "span (0, 3) halves bin 0, doubling its density: 2 to 4, a rise of 2 over width 1/2, "
      "flux^2 = 2")
+case("one_bin_raw_huge", {"frequencies": F4, "previous": [2.0**1000] * 4,
+                          "current": [2.0**1000 * v for v in UP], "normalize": False},
+     F(2**2000), "one_bin_raw times 2^1000: the rise squared is past the doubles; flux 2^1000 "
+     "(ADR 0807)")
+case("one_bin_raw_tiny", {"frequencies": F4, "previous": [2.0**-1000] * 4,
+                          "current": [2.0**-1000 * v for v in UP], "normalize": False},
+     F(1, 2**2000), "one_bin_raw times 2^-1000: the rise squared underflows to 0; flux 2^-1000 "
+     "(ADR 0807)", {"abs": 0.0, "rel": 1e-12})
+case("one_bin_normalized_wide", {"frequencies": [math.ldexp(v, 600) for v in F4],
+                                 "previous": ONES, "current": UP}, F(9, 400) / 2**600,
+     "one_bin_normalized on bins 2^600 Hz wide: the unit-power densities are 2^-600 of the "
+     "unit-axis ones and their rise squared underflows; flux 3/20 x 2^-300 (ADR 0807)",
+     {"abs": 0.0, "rel": 1e-12})
+case("one_bin_normalized_narrow", {"frequencies": [math.ldexp(v, -600) for v in F4],
+                                   "previous": ONES, "current": UP}, F(9, 400) * 2**600,
+     "one_bin_normalized on bins 2^-600 Hz wide: the rise squared is past the doubles; flux "
+     "3/20 x 2^300 (ADR 0807)")
+case("one_bin_raw_two_hz", {"frequencies": [2 * v for v in F4], "previous": ONES,
+                            "current": UP, "normalize": False}, F(2),
+     "one_bin_raw on 2 Hz bins: a rise of 1 over a width of 2, flux^2 = 2, flux sqrt(2); the "
+     "widths' power of 2 is odd here (ADR 0807)")
+case("one_bin_normalized_two_hz", {"frequencies": [2 * v for v in F4], "previous": ONES,
+                                   "current": UP}, F(9, 800),
+     "one_bin_normalized on 2 Hz bins: unit-power densities half the 1 Hz ones, a rise of 3/40 "
+     "over a width of 2, flux^2 = 9/800 (ADR 0807)")
+case("falls_unrectified_huge", {"frequencies": F4, "previous": [2.0**1000 * v for v in UP],
+                                "current": [2.0**1000] * 4, "normalize": False,
+                                "rectify": False}, F(2**2000),
+     "falls_unrectified times 2^1000: only a fall, whose square is past the doubles; flux 2^1000 "
+     "(ADR 0807)")
 
 err("no_power_normalized", {"frequencies": F4, "previous": [0.0] * 4, "current": ONES},
     "with normalize, each frame needs power in the band")

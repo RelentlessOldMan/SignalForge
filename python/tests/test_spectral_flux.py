@@ -34,3 +34,34 @@ def test_scaling_a_frame_changes_nothing_normalized() -> None:
 def test_lengths_must_match() -> None:
     with pytest.raises(ValueError):
         sf.spectral_flux(F, A, B[:-1])
+
+
+@pytest.mark.parametrize(
+    ("k", "j"),
+    [(-1000, 0), (-600, 0), (600, 0), (1000, 0), (0, -1000), (0, 1000), (600, -900), (-10, 1021)],
+)
+@pytest.mark.parametrize("normalize", [False, True])
+@pytest.mark.parametrize("rectify", [False, True])
+def test_powers_of_two_scale_the_flux_exactly(
+    k: int, j: int, normalize: bool, rectify: bool
+) -> None:
+    # widths, densities and rises over powers of 2 before any square, exactly: the axis times
+    # 2^k and the frames times 2^j scale the unit-scale flux by 2^(j + k/2), or by 2^(-k/2)
+    # normalized, to the bit (ADR 0807)
+    want = sf.spectral_flux(F, A, B, normalize=normalize, rectify=rectify)
+    got = sf.spectral_flux(
+        np.ldexp(F, k), np.ldexp(A, j), np.ldexp(B, j), normalize=normalize, rectify=rectify
+    )
+    assert got == np.ldexp(want, -k // 2 if normalize else j + k // 2)
+
+
+@pytest.mark.parametrize("normalize", [False, True])
+def test_subnormal_widths_scale_the_flux_exactly(normalize: bool) -> None:
+    # bins 2^-1060 Hz wide, with frames whose bin powers are still exact: a rise squared times
+    # such a width loses bits, a scaled one does not (ADR 0807)
+    p0 = np.array([1.0, 2.0, 1.5, 1.0])
+    p1 = np.array([2.0 + 2.0**-10, 1.0, 1.75, 3.0])
+    f = np.arange(4.0)
+    want = sf.spectral_flux(f, p0, p1, normalize=normalize, rectify=False)
+    got = sf.spectral_flux(np.ldexp(f, -1060), p0, p1, normalize=normalize, rectify=False)
+    assert got == np.ldexp(want, 530 if normalize else -530)

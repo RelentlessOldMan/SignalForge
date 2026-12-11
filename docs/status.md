@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `spectral_flux` is not scaled at all: `1e200` against 0 gives inf; normalized frames on
-     `[0, 1e-160]` give inf and on `[0, 1e200]` give 0.
    - `spectral_decrease` forms `(d − d0)·w·step` before dividing: `[0, 1e290, 1e290]` on
      `1e10` Hz bins gives inf, not 0.75.
    - Ratios in dB taken from the quotient: `spectral_contrast` (`1e300` over `1e-300`) and
@@ -6802,6 +6800,19 @@ Updated with every chunk of work. Dates are absolute.
   slope is within the absolute tolerance); mutants 11 of 12, the dB scale's `|y|` equivalent.
   Python 18349 passed, 2 skipped; .NET 14791 passed; conformance 10289/10289 in both. Version
   2026.12.11.9.
+- **Spectral flux on scaled widths, densities and rises (ADR 0807)**, from the review of ADRs
+  0119 to 0140: `spectral_flux` squared the rises as given, so a rise of `2^1000` gave inf, one
+  of `2^-1000` gave 0, and normalized frames gave 0 on bins `2^600` Hz wide and inf on bins
+  `2^-600` wide, in both languages; subnormal widths lost bits. The widths are now divided by an
+  even power of 2 near the widest, with `normalize` each frame's densities by the power of 2 of
+  its largest before its power, and the rises by that of the largest, all exactly, and the flux
+  is scaled back at the end, bit for bit the old flux wherever nothing over- or underflowed. 7
+  vectors by hand (one needing the square root of a Fraction past the doubles, taken by
+  splitting out a power of 4); tests in both over scales of axis and frames. 20 Python and 20 C#
+  tests and 5 vectors in each fail on the old code; mutants 12 of 13, one equivalent (which
+  width sets the even exponent).
+  Python 18390 passed, 2 skipped; .NET 14832 passed; conformance 10296/10296 in both. Version
+  2026.12.11.10.
 
 ## Not built
 

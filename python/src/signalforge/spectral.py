@@ -3575,23 +3575,35 @@ def spectral_flux(
     (low, high)`` in Hz (the whole spectrum by default); each frame scaled to unit power with
     ``normalize``, only rises counted with ``rectify`` (conventions: Spectra, Spectral flux; ADR
     0129)."""
+    # The widths over 2^v, v even, the exponent of the widest rounded down; with normalize the
+    # densities over 2^e of their largest before the power, both exactly, so the power and the
+    # unit-power densities stay inside the doubles; then the rises over 2^r of the largest, so
+    # their squares do; the flux is scaled back at the end (ADR 0807).
     frames = []
+    v = 0
     for x in (previous, current):
         power, left, right = _bins(frequencies, x, span)
         lo, hi = _band_edges(band, left, right)
         a, b = np.maximum(left, lo), np.minimum(right, hi)
         keep = b > a
-        a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+        w, d = (b - a)[keep], (power / (right - left))[keep]
+        v = _largest_exponent(w) & ~1
+        w = np.ldexp(w, -v)
         if normalize:
-            total = float(np.sum(d * (b - a)))
+            d = np.ldexp(d, -_largest_exponent(d))
+            total = float(np.sum(d * w))
             if not total > 0:
                 raise ValueError("with normalize, each frame needs power in the band")
-            d = d / total
+            d = d / total  # the unit-power densities times 2^v
         frames.append(d)
     delta = frames[1] - frames[0]
     if rectify:
         delta = np.maximum(delta, 0.0)
-    return math.sqrt(float(np.sum(delta * delta * (b - a))))
+    r = _largest_exponent(delta)
+    delta = np.ldexp(delta, -r)
+    flux = math.sqrt(float(np.sum(delta * delta * w)))
+    with np.errstate(over="ignore"):
+        return float(np.ldexp(flux, r - v // 2 if normalize else r + v // 2))
 
 
 def spectral_variation(

@@ -3247,32 +3247,51 @@ public static partial class Spectral
         var (p0, left, right) = Bins(frequencies, previous, span);
         var (p1, _, _) = Bins(frequencies, current, span);
         var (lo, hi) = BandEdges(band, left, right);
-        int n = p0.Length;
-        double total0 = 0, total1 = 0;
-        for (int k = 0; k < n; k++)
+        // The widths over 2^v, v even, the exponent of the widest rounded down; with normalize the
+        // densities over 2^e of their largest before the power, both exactly, so the power and the
+        // unit-power densities stay inside the doubles; then the rises over 2^r of the largest, so
+        // their squares do; the flux is scaled back at the end (ADR 0807).
+        var pieces = new List<(double W, double D0, double D1)>();
+        double wide = 0, top0 = 0, top1 = 0;
+        for (int k = 0; k < p0.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (!(b > a))
                 continue;
             double width = right[k] - left[k];
-            total0 += p0[k] / width * (b - a);
-            total1 += p1[k] / width * (b - a);
+            pieces.Add((b - a, p0[k] / width, p1[k] / width));
+            wide = Math.Max(wide, b - a);
+            top0 = Math.Max(top0, p0[k] / width);
+            top1 = Math.Max(top1, p1[k] / width);
+        }
+        int v = Exponent(wide) & ~1, e0 = normalize ? Exponent(top0) : 0, e1 = normalize ? Exponent(top1) : 0;
+        double total0 = 0, total1 = 0;
+        foreach (var (w, d0, d1) in pieces)
+        {
+            total0 += Math.ScaleB(d0, -e0) * Math.ScaleB(w, -v);
+            total1 += Math.ScaleB(d1, -e1) * Math.ScaleB(w, -v);
         }
         if (normalize && !(total0 > 0 && total1 > 0))
             throw new ArgumentException("with normalize, each frame needs power in the band", nameof(previous));
-        double s0 = normalize ? total0 : 1, s1 = normalize ? total1 : 1, sum = 0;
-        for (int k = 0; k < n; k++)
+        double s0 = normalize ? total0 : 1, s1 = normalize ? total1 : 1, top = 0;
+        var rises = new double[pieces.Count];
+        for (int k = 0; k < rises.Length; k++)
         {
-            double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
-            if (!(b > a))
-                continue;
-            double width = right[k] - left[k];
-            double delta = p1[k] / width / s1 - p0[k] / width / s0;
-            if (rectify)
-                delta = Math.Max(delta, 0);
-            sum += delta * delta * (b - a);
+            // with normalize, the unit-power densities times 2^v
+            double delta = Math.ScaleB(pieces[k].D1, -e1) / s1 - Math.ScaleB(pieces[k].D0, -e0) / s0;
+            rises[k] = rectify ? Math.Max(delta, 0) : delta;
+            top = Math.Max(top, Math.Abs(rises[k]));
         }
-        return Math.Sqrt(sum);
+        int r = Exponent(top);
+        double sum = 0;
+        for (int k = 0; k < rises.Length; k++)
+        {
+            double delta = Math.ScaleB(rises[k], -r);
+            sum += delta * delta * Math.ScaleB(pieces[k].W, -v);
+        }
+        return Math.ScaleB(Math.Sqrt(sum), normalize ? r - v / 2 : r + v / 2);
+
+        static int Exponent(double top) => top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
     }
 
     /// <summary>

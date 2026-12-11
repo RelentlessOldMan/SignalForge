@@ -2721,7 +2721,11 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   densities on the spectral moments' pieces `[a_k, b_k]` (same bins, same `span`); with
   `normalize` each is divided by its own band power; `Δ_k = current_k − previous_k`, `max(Δ_k,
   0)` with `rectify`; `flux = sqrt(Σ Δ_k² (b_k − a_k))`. Band rules as for spectral flatness;
-  with `normalize`, each frame's power `> 0`. **(implemented)**
+  with `normalize`, each frame's power `> 0`. The widths are divided by `2^v`, `v` the even
+  exponent at or below the widest's, with `normalize` each frame's densities by `2^e` of its
+  largest before its power, and the `Δ_k` by `2^r` of the largest, all exactly; the flux is
+  scaled back by `2^(r + v/2)`, or `2^(r − v/2)` normalized, so only a flux past the doubles is
+  infinite ([ADR 0807](adr/0807-spectral-flux-scaled.md)). **(implemented)**
 - **Spectral decrease** (`spectral_decrease(frequencies, psd, band=None, span=None)`,
   [ADR 0130](adr/0130-spectral-decrease.md)): on the spectral moments' pieces, with density
   `d_k`, width `w_k` and midpoint `m_k` (piece 0 the first in the band) and bin spacing `δ`,
