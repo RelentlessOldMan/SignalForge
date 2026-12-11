@@ -4,11 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
-   first, worst first:
-   - Speed: `generalized_memory_polynomial` does not cap the shift loop at the record length.
-   - The D8PSK generator's Fourier series is off by `3·10⁻¹²` relative at 15 dB; note its range.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6715,6 +6711,16 @@ Updated with every chunk of work. Dates are absolute.
   diagonals are finite; no change.
   Python 18318 passed, 2 skipped; .NET 14759 passed; conformance 10277/10277 in both. Version
   2026.12.11.3.
+- **The last two leads from the review of ADRs 0771 to 0797 closed without code.** The D8PSK
+  generator's Fourier series is now documented as valid up to 15 dB: `F` is a difference of terms
+  near 1/2, so rounding costs about `10⁻¹⁶/F` relative (`3·10⁻¹²` at 15 dB, inside the `10⁻¹¹`
+  tolerance), and at 20 dB the series disagrees with itself on twice the points by `10⁻⁶`.
+  `generalized_memory_polynomial` running shifts past the record length is left as is: those
+  terms only add zeros, the extra work is bounded by the table's own size times the record
+  length, and skipping them could flip the sign of a zero output, which the C# loop per sample
+  would then have to match.
+  Python 18318 passed, 2 skipped; .NET 14759 passed; conformance 10277/10277 in both. Version
+  2026.12.11.4.
 
 ## Not built
 

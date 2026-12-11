@@ -15,6 +15,11 @@ Each c_k is a periodic integral, taken by the trapezoid rule on 4096 points (exa
 The same series at psi = pi/4 and 3 pi/4 must reproduce the DQPSK vectors in dpsk.json, which
 come from Marcum's Q: it is checked before anything is written.
 
+Range: up to 15 dB, no higher. F is (pi - psi)/(2 pi) less a sum of nearly the same size, so
+rounding costs about 1e-16/F relative: 3e-12 against the libraries at 15 dB, inside the 1e-11
+tolerance, but at 20 dB (Ps near 1e-11) the series disagrees with itself on 8192 points by 1e-6.
+A higher Eb/N0 needs another reference.
+
 Run from the repo root: python vectors/generators/d8psk_theory.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
 """
