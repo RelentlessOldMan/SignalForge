@@ -34,6 +34,24 @@ public class PeakWidthsTests
         });
 
     [Fact]
+    public void FullHeightNeverWalksPastTheBase()
+    {
+        // Height less prominence can round below the base; the walk must still stop there, so no
+        // bin inside a peak's width is higher than the peak (ADR 0138: always found).
+        var rng = new Random(3);
+        double[] f = [.. Enumerable.Range(0, 64).Select(k => (double)k)];
+        for (int t = 0; t < 200; t++)
+        {
+            double[] psd = [.. f.Select(_ => Math.Pow(10, -6 * rng.NextDouble()))];
+            foreach (var w in Spectral.PeakWidths(f, psd, 1.0))
+            {
+                double top = Enumerable.Range(0, 64).Where(k => f[k] > w.Left && f[k] < w.Right).Max(k => psd[k]);
+                Assert.Equal(psd[w.Index], top);
+            }
+        }
+    }
+
+    [Fact]
     public void HannHalfPowerWidth()
     {
         const int n = 256, pad = 32;

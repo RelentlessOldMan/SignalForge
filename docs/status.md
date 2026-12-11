@@ -4,7 +4,42 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
+   Python, worst first; confirm each again before fixing:
+   - `power_ccdf` sums powers unscaled: samples near `1e154` to `1e200` give a probability of 0
+     (`[1e200, 1e200, 2e200]` above 0 dB gives 0, not 1/3), and near `1e-170` "the mean power
+     must be positive"; `power_ccdf_level` already scales (ADR 0632).
+   - `spectral_variation`'s `sq0·sq1` grows like the band width squared: identical frames on
+     `f = [0, 1e200]` give 1, not 0; on `[0, 1e-200]` Python raises `ZeroDivisionError` and C#
+     gives −inf.
+   - `spectral_slope` cubes the width and squares offsets: `f = [0, 1e110]` raises
+     `OverflowError` in Python and gives 0 in C#; `[0, 1e-110]` gives `ZeroDivisionError` and
+     +inf; a flat `5e306` PSD gives NaN; an axis to `±8e307` gives level 0 and slope NaN.
+   - `spectral_flux` is not scaled at all: `1e200` against 0 gives inf; normalized frames on
+     `[0, 1e-160]` give inf and on `[0, 1e200]` give 0.
+   - `spectral_decrease` forms `(d − d0)·w·step` before dividing: `[0, 1e290, 1e290]` on
+     `1e10` Hz bins gives inf, not 0.75.
+   - Ratios in dB taken from the quotient: `spectral_contrast` (`1e300` over `1e-300`) and
+     `band_energy_ratio` give +inf where only a zero denominator should.
+   - `spectral_entropy` on an axis to `±8e307` overflows (Python `OverflowError`, C# NaN); its
+     `normalized` reaches `1 + 9·10⁻¹⁶` on a flat PSD (documented range (0, 1]).
+   - `interpolate_peak` on the linear scale forms `a − 2b + c`, infinite past `b ≈ 9e307`
+     (offset −0 for −0.25); on the dB scale `10^(v/10)` at the largest double raises
+     `OverflowError` in Python and gives inf in C#.
+   - `harmonic_series`: `Σ m·t` overflows (`[8.5e307, 1.7e308]` gives inf); Python's
+     `math.floor(inf)` raises `OverflowError` for `[5e-324, 1]` where C# leaves the tone
+     unmatched; C# loops forever with `max_order = int.MaxValue`.
+   - `inharmonicity` overflows in `h·|d|`, `Σ h` and `m·f0` (inf or NaN for answers 1, 0.02,
+     0.6).
+   - Bin powers `psd·δ` underflow before `d = power/width` in `_bins`/`Bins`: rolloff off by a
+     quarter bin and crest off by `10⁻⁵` relative on `1e-303` PSDs at `1e-20` Hz spacing, and
+     "the band has no power" at `1e-310`.
+   - `db_bandwidth` gives NaN when `10^(−drop/10)` rounds to 1 and a neighbour ties the peak.
+   - `kay_frequency` multiplies by the sample rate before dividing by 2π: inf at `fs = 1e308`.
+   - Errors naming different arguments: `inharmonicity` (C# checks the fundamental first, and
+     element by element), `interpolate_peak` (Python checks the index first), `spectral_flux`
+     (suspected).
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -6721,6 +6756,17 @@ Updated with every chunk of work. Dates are absolute.
   would then have to match.
   Python 18318 passed, 2 skipped; .NET 14759 passed; conformance 10277/10277 in both. Version
   2026.12.11.4.
+- **`peak_widths` at full height stops at the base** (ADR 0138 corrected), from the review of
+  ADRs 0119 to 0140: `height − prominence` rounds an ulp below the base on most ordinary
+  spectra (1 less 0.9 is below 0.1), and at `rel_height = 1` the walk then went over the base
+  bin and past taller peaks: `[0, 5, 0.1, 1, 0.1, 5, 0]` gave the 1 a width of 5.96 bins, not 2,
+  and every one of 1000 random 64-bin spectra had such a peak. The level is now at least the
+  base, which `spectral_peaks` and `peak_widths` find by one helper; elsewhere bit for bit the
+  old result. A vector by hand; tests in both that no bin inside a full-height width is higher
+  than the peak, over 200 random spectra. 1 Python and 1 C# test and 1 vector fail on the old
+  code; mutants 7 of 7.
+  Python 18320 passed, 2 skipped; .NET 14761 passed; conformance 10278/10278 in both. Version
+  2026.12.11.5.
 
 ## Not built
 

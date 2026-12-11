@@ -35,3 +35,15 @@ def test_hann_half_power_width() -> None:
     f = np.arange(psd.size) / pad  # in bins of the unpadded length
     main = max(sf.peak_widths(f, psd), key=lambda w: w.level)
     assert main.width == pytest.approx(1.4382, abs=0.01)
+
+
+def test_full_height_never_walks_past_the_base() -> None:
+    # Height less prominence can round below the base; the walk must still stop there, so no
+    # bin inside a peak's width is higher than the peak (ADR 0138: always found).
+    rng = np.random.default_rng(3)
+    f = np.arange(64.0)
+    for _ in range(200):
+        psd = 10.0 ** rng.uniform(-6, 0, 64)
+        for w in sf.peak_widths(f, psd, rel_height=1.0):
+            inside = psd[(f > w.left) & (f < w.right)]
+            assert inside.max() == psd[w.index]

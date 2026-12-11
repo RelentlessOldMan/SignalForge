@@ -2916,9 +2916,9 @@ public static partial class Spectral
     }
 
     /// <summary>
-    /// Each spectral peak's width where the PSD crosses height − relHeight·prominence,
-    /// interpolated linearly between bins; in order of frequency (conventions: Spectra, Peak
-    /// widths; ADR 0138).
+    /// Each spectral peak's width where the PSD crosses height − relHeight·prominence (not below
+    /// its base), interpolated linearly between bins; in order of frequency (conventions: Spectra,
+    /// Peak widths; ADR 0138).
     /// </summary>
     /// <param name="frequencies">Bin centers in Hz, ascending and evenly spaced.</param>
     /// <param name="psd">PSD per bin, finite and non-negative.</param>
@@ -2936,12 +2936,13 @@ public static partial class Spectral
         var widths = new List<PeakWidth>();
         foreach (var p in peaks)
         {
-            double level = p.Height - relHeight * p.Prominence;
             int i = p.Index, j = p.Index;
             while (psd[i - 1] == p.Height)
                 i--;
             while (psd[j + 1] == p.Height)
                 j++;
+            // not below the base, where height less prominence can round: the walk ends there
+            double level = Math.Max(p.Height - (relHeight * p.Prominence), PeakBase(psd, i, j));
             int k = i;
             while (k > 0 && psd[k] > level)
                 k--;
@@ -3011,18 +3012,25 @@ public static partial class Spectral
             double h = psd[i];
             if (psd[i - 1] < h && j < n - 1 && psd[j + 1] < h)
             {
-                double left = h, right = h;
-                for (int k = i; k >= 0 && psd[k] <= h; k--)
-                    left = Math.Min(left, psd[k]);
-                for (int k = j; k < n && psd[k] <= h; k++)
-                    right = Math.Min(right, psd[k]);
-                double prominence = h - Math.Max(left, right);
+                double prominence = h - PeakBase(psd, i, j);
                 if (prominence >= minProminence)
                     peaks.Add(new SpectralPeak((i + j) / 2, (frequencies[i] + frequencies[j]) / 2, h, prominence));
             }
             i = j + 1;
         }
         return peaks;
+    }
+
+    // The higher of the lowest bins on each side of the peak run i..j, out to a higher bin or
+    // the edge: the peak's height less its prominence, before rounding.
+    private static double PeakBase(ReadOnlySpan<double> psd, int i, int j)
+    {
+        double h = psd[i], left = h, right = h;
+        for (int k = i; k >= 0 && psd[k] <= h; k--)
+            left = Math.Min(left, psd[k]);
+        for (int k = j; k < psd.Length && psd[k] <= h; k++)
+            right = Math.Min(right, psd[k]);
+        return Math.Max(left, right);
     }
 
     /// <summary>

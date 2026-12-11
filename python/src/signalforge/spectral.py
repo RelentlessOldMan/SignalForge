@@ -2429,21 +2429,28 @@ def spectral_peaks(
             j += 1
         h = x[i]
         if x[i - 1] < h and j < n - 1 and x[j + 1] < h:
-            lo_left = h
-            k = i
-            while k >= 0 and x[k] <= h:
-                lo_left = min(lo_left, x[k])
-                k -= 1
-            lo_right = h
-            k = j
-            while k < n and x[k] <= h:
-                lo_right = min(lo_right, x[k])
-                k += 1
-            prom = h - max(lo_left, lo_right)
+            prom = h - _peak_base(x, i, j)
             if prom >= floor:
                 out.append(SpectralPeak((i + j) // 2, float(f[i] + f[j]) / 2, h, prom))
         i = j + 1
     return out
+
+
+def _peak_base(x: list[float], i: int, j: int) -> float:
+    """The higher of the lowest bins on each side of the peak run ``i..j``, out to a higher bin
+    or the edge: the peak's height less its prominence, before rounding."""
+    h, n = x[i], len(x)
+    lo_left = h
+    k = i
+    while k >= 0 and x[k] <= h:
+        lo_left = min(lo_left, x[k])
+        k -= 1
+    lo_right = h
+    k = j
+    while k < n and x[k] <= h:
+        lo_right = min(lo_right, x[k])
+        k += 1
+    return max(lo_left, lo_right)
 
 
 def interpolate_peak(
@@ -2497,7 +2504,7 @@ def peak_widths(
     min_prominence: float = 0.0,
 ) -> list[PeakWidth]:
     """Each spectral peak's width where the PSD crosses ``height - rel_height*prominence``,
-    interpolated linearly between bins; in order of frequency."""
+    not below its base, interpolated linearly between bins; in order of frequency."""
     r = real(rel_height, "rel_height")
     if not 0 < r <= 1:
         raise ValueError("rel_height must be in (0, 1]")
@@ -2508,12 +2515,13 @@ def peak_widths(
     delta = float(f[-1] - f[0]) / (n - 1)
     out = []
     for p in peaks:
-        level = p.height - r * p.prominence
         i = j = p.index
         while x[i - 1] == p.height:
             i -= 1
         while x[j + 1] == p.height:
             j += 1
+        # not below the base, where height less prominence can round: the walk ends there
+        level = max(p.height - r * p.prominence, _peak_base(x, i, j))
         k = i
         while k > 0 and x[k] > level:
             k -= 1

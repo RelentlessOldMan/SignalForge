@@ -29,6 +29,11 @@ never cross at all.
 - **Always found.** With `rel_height ≤ 1`, the level is at or above each side's base, so each
   walk ends before it reaches a higher bin or the edge. Rounding could push it past by an ulp; if
   so, the walk stops at the first or last bin.
+  - Corrected 2026-12-11: rounding put `height − prominence` an ulp below the base on most
+    ordinary spectra at `rel_height = 1` (1 less 0.9 is below 0.1), and the walk then went over
+    the base and past higher peaks, the width wrong by whole bins. The level is now clamped to
+    at least the base, `max(left minimum, right minimum)` as `spectral_peaks` finds it, so the
+    walk always stops at the base bin.
 - **The rules.**
   - `rel_height` must be finite with `0 < rel_height ≤ 1`.
   - The rest is validated as for `spectral_peaks`.

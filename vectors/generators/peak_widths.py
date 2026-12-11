@@ -52,6 +52,11 @@ case("nested", NESTED, [(1, 2, F(1, 2), F(5, 3)), (3, 2, F(5, 2), F(17, 5))],
      "(prominence 2) has level 2: 1 to 3 at 5/2, 3 to 1/2 at 4 - 3/5")
 case("threshold", NESTED, [(1, 2, F(1, 2), F(5, 3))],
      "min_prominence 3 keeps only the 4", min_prominence=3.0)
+case("full_over_a_valley", [0.0, 5.0, 0.1, 1.0, 0.1, 5.0, 0.0],
+     [(1, 0, 0, 6), (3, F(1, 10), 2, 4), (5, 0, 0, 6)],
+     "rel_height 1: the 1 between the 0.1s has level 0.1, its base, so its crossings are bins "
+     "2 and 4; height 1 less prominence 0.9 rounds below 0.1, which must not carry the walk "
+     "over the 5s; each 5 has level 0 and spans the record", rel_height=1.0)
 case("plateau", [0.0, 2.0, 2.0, 2.0, 0.0], [(2, 1, F(1, 2), F(7, 2))],
      "the run 1-3 at 2, level 1: crossings halfway out from each end")
 

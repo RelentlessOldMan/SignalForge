@@ -2778,7 +2778,8 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `count` an integer `≥ 1`. **(implemented)**
 - **Peak widths** (`peak_widths(frequencies, psd, rel_height=0.5, min_prominence=0.0)`,
   [ADR 0138](adr/0138-peak-widths.md)): for each `spectral_peaks` peak, `level = height −
-  rel_height·prominence`; walking out from the run's ends to the first bin `k` with `x_k ≤
+  rel_height·prominence`, but not below the peak's base (the higher of its sides' lowest bins,
+  which height less prominence can round below); walking out from the run's ends to the first bin `k` with `x_k ≤
   level`, the crossing is `k + (level − x_k)/(x_{k+1} − x_k)` bins on the left (mirrored on the
   right), in Hz `f_0 + position·δ`; `width = right − left`. Gives `PeakWidth(index, level, left,
   right, width)`. `0 < rel_height ≤ 1`. **(implemented)**
