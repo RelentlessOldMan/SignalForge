@@ -892,14 +892,38 @@ public static partial class Measurements
             throw new ArgumentOutOfRangeException(nameof(bandwidth), bandwidth, "must be finite and positive");
         if (!(sourceTemperature >= 0) || !double.IsFinite(sourceTemperature))
             throw new ArgumentOutOfRangeException(nameof(sourceTemperature), sourceTemperature, "must be finite and not negative");
-        double n = k * bandwidth * Math.Pow(10, gainDb / 10);
-        if (!(n > 0) || !double.IsFinite(n))
-            throw new ArgumentException("k·bandwidth·gain must be finite and positive", nameof(gainDb));
-        double te = outputPower / n - sourceTemperature;
+        double te = OverKbg(outputPower, k, bandwidth, gainDb) - sourceTemperature;
         double f = 1 + te / t0;
         if (!(f > 0) || !double.IsFinite(f))
             throw new ArgumentException("the measurement gives no finite positive noise factor", nameof(outputPower));
         return new ColdSourceNoiseFigure(f, 10 * Math.Log10(f), te);
+    }
+
+    /// <summary>p/(k·b·10^(gainDb/10)) with each factor's exponent kept apart, so neither k·b nor the gain leaves the
+    /// doubles before the quotient does; bit for bit p/((k·b)·g) wherever that stays in them (ADR 0801).</summary>
+    private static double OverKbg(double p, double k, double b, double gainDb)
+    {
+        double x = Math.Clamp(gainDb / 10, -1000, 1000); // beyond, the quotient is 0 or infinite either way
+        int parts = Math.Abs(x) <= 307 ? 1 : (int)Math.Ceiling(Math.Abs(x) / 300);
+        (double mp, int e) = Frexp(p);
+        (double mk, int ek) = Frexp(k);
+        (double mb, int eb) = Frexp(b);
+        double d = mk * mb;
+        e -= ek + eb;
+        (double mg, int eg) = Frexp(Math.Pow(10, x / parts));
+        for (int i = 0; i < parts; i++) // 10^x as equal factors, each inside the doubles
+        {
+            d *= mg;
+            e -= eg;
+        }
+        return Math.ScaleB(mp / d, e);
+    }
+
+    // v = m·2^e with m in [½, 1), for finite positive v
+    private static (double Mantissa, int Exponent) Frexp(double v)
+    {
+        int e = Math.ILogB(v) + 1;
+        return (Math.ScaleB(v, -e), e);
     }
 
     /// <summary>Gain in dB and phase in degrees of the mean complex ratio y/x in each bin of input

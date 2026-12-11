@@ -74,22 +74,49 @@ public class NoiseFigureColdSourceTests
     }
 
     [Theory]
+    [InlineData(1.380649e-21, 3000.0, 1e-300, -190.0)] // k B = 1.4e-323 is subnormal: 3 digits
+    [InlineData(1.380649e269, 3200.0, 1e-30, -190.0)] // G = 10^320 is past the doubles, k B G = 1.4e267
+    [InlineData(1.380649e-51, -3300.0, 1e300, -190.0)] // G = 10^-330 is below them, k B G = 1.4e-53
+    [InlineData(1.380649e-300, 0.0, 9.332636185032189e-302, 1.0715086071862673e24)] // k B rounds to 2^-1074
+    public void KBGOutsideTheDoubles(double p, double g, double bw, double te)
+    {
+        // T_e = P/(k B G) - T_s in exact fractions from the arguments as given (Python's Fraction)
+        ColdSourceNoiseFigure r = Measurements.NoiseFigureColdSource(p, g, bw);
+        Assert.True(Math.Abs(r.NoiseTemperature - te) <= 1e-14 * Math.Abs(te));
+        double f = 1 + (te / 290);
+        Assert.True(Math.Abs(r.NoiseFactor - f) <= 1e-14 * f);
+    }
+
+    [Fact]
+    public void AGainPastEveryDouble()
+    {
+        // P/(k B G) = 1e-12/(1.38e-17 1e400) is 0 in doubles: a 0 K source gives T_e = 0, F = 1
+        foreach (double g in new[] { 4000.0, 1e300 })
+        {
+            ColdSourceNoiseFigure r = Measurements.NoiseFigureColdSource(1e-12, g, 1e6, 0);
+            Assert.Equal(1.0, r.NoiseFactor);
+            Assert.Equal(0.0, r.NoiseTemperature);
+        }
+    }
+
+    [Theory]
     [InlineData(0.0, 20.0, 1e6, 290.0)]
     [InlineData(-1e-12, 20.0, 1e6, 290.0)]
     [InlineData(double.PositiveInfinity, 20.0, 1e6, 290.0)]
     [InlineData(double.NaN, 20.0, 1e6, 290.0)]
     [InlineData(1e-12, double.PositiveInfinity, 1e6, 290.0)]
     [InlineData(1e-12, double.NaN, 1e6, 290.0)]
-    [InlineData(1e-12, 4000.0, 1e6, 290.0)] // G = 10^400 overflows
+    [InlineData(1e-12, 4000.0, 1e6, 290.0)] // P/(k B G) = 7e-396 is 0 in doubles: F = 0
     [InlineData(1e-12, 20.0, 0.0, 290.0)]
     [InlineData(1e-12, 20.0, -1e6, 290.0)]
     [InlineData(1e-12, 20.0, double.PositiveInfinity, 290.0)]
-    [InlineData(1e-12, 3000.0, 1e300, 290.0)] // k B G overflows
+    [InlineData(1e-12, 3000.0, 1e300, 290.0)] // P/(k B G) = 7e-590 is 0 in doubles: F = 0
     [InlineData(1e-12, 20.0, 1e6, -1.0)]
     [InlineData(1e-12, 20.0, 1e6, double.NaN)]
     [InlineData(1e-12, 20.0, 1e6, double.PositiveInfinity)]
     [InlineData(4.00388e-13, 20.0, 1e6, 1000.0)] // k B G 290: F < 0
-    [InlineData(1e-12, -4000.0, 1e6, 290.0)] // G underflows to 0
+    [InlineData(1e-12, -4000.0, 1e6, 290.0)] // P/(k B G) = 7e404 is past the doubles
+    [InlineData(1e-12, -4000.0, 1e6, 0.0)] // the same with a 0 K source: F is still infinite
     public void Rejects(double p, double g, double bw, double ts) =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.NoiseFigureColdSource(p, g, bw, ts));
 }

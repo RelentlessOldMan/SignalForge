@@ -4,6 +4,7 @@ ADR 0792)."""
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 
 import pytest
 
@@ -64,6 +65,31 @@ def test_below_one_is_returned() -> None:
 
 
 @pytest.mark.parametrize(
+    ("p", "g", "bw"),
+    [
+        (1.380649e-21, 3000.0, 1e-300),  # k B = 1.4e-323 is subnormal: 3 digits
+        (1.380649e269, 3200.0, 1e-30),  # G = 10^320 is past the doubles, k B G = 1.4e267
+        (1.380649e-51, -3300.0, 1e300),  # G = 10^-330 is below them, k B G = 1.4e-53
+        (1.380649e-300, 0.0, 2.0**-1000),  # k B = 1.5e-324 rounds to the smallest subnormal
+    ],
+)
+def test_k_b_g_outside_the_doubles(p: float, g: float, bw: float) -> None:
+    # T_e = P/(k B G) - T_s in exact fractions from the arguments as given: about 100 - 290
+    want = Fraction(p) / (Fraction(K) * Fraction(bw) * Fraction(10) ** int(g // 10)) - 290
+    r = sf.noise_figure_cold_source(p, g, bw)
+    assert r.noise_temperature == pytest.approx(float(want), rel=1e-14, abs=0)
+    assert r.noise_factor == pytest.approx(float(1 + want / 290), rel=1e-14, abs=0)
+
+
+def test_a_gain_past_every_double() -> None:
+    # P/(k B G) = 1e-12/(1.38e-17 1e400) is 0 in doubles: a 0 K source gives T_e = 0, F = 1
+    r = sf.noise_figure_cold_source(1e-12, 4000.0, 1e6, source_temperature=0.0)
+    assert (r.noise_factor, r.noise_temperature) == (1.0, 0.0)
+    r = sf.noise_figure_cold_source(1e-12, 1e300, 1e6, source_temperature=0.0)
+    assert (r.noise_factor, r.noise_temperature) == (1.0, 0.0)
+
+
+@pytest.mark.parametrize(
     ("p", "g", "bw", "ts"),
     [
         (0.0, 20.0, 1e6, 290.0),  # no output power
@@ -72,16 +98,17 @@ def test_below_one_is_returned() -> None:
         (math.nan, 20.0, 1e6, 290.0),
         (1e-12, math.inf, 1e6, 290.0),
         (1e-12, math.nan, 1e6, 290.0),
-        (1e-12, 4000.0, 1e6, 290.0),  # G = 10^400 overflows
+        (1e-12, 4000.0, 1e6, 290.0),  # P/(k B G) = 7e-396 is 0 in doubles: F = 0
         (1e-12, 20.0, 0.0, 290.0),
         (1e-12, 20.0, -1e6, 290.0),
         (1e-12, 20.0, math.inf, 290.0),
-        (1e-12, 3000.0, 1e300, 290.0),  # k B G overflows
+        (1e-12, 3000.0, 1e300, 290.0),  # P/(k B G) = 7e-590 is 0 in doubles: F = 0
         (1e-12, 20.0, 1e6, -1.0),
         (1e-12, 20.0, 1e6, math.nan),
         (1e-12, 20.0, 1e6, math.inf),
         (K * 1e6 * 100 * 290, 20.0, 1e6, 1000.0),  # F < 0
-        (1e-12, -4000.0, 1e6, 290.0),  # G underflows to 0, F is not finite
+        (1e-12, -4000.0, 1e6, 290.0),  # P/(k B G) = 7e404 is past the doubles
+        (1e-12, -4000.0, 1e6, 0.0),  # the same with a 0 K source: F is still infinite
     ],
 )
 def test_rejects(p: float, g: float, bw: float, ts: float) -> None:

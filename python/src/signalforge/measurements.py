@@ -10677,6 +10677,27 @@ class ColdSourceNoiseFigure:
 _BOLTZMANN = 1.380649e-23  # J/K, exact in the SI
 
 
+def _over_kbg(p: float, b: float, g_db: float) -> float:
+    """``p/(k b 10^(g_db/10))`` with each factor's exponent kept apart, so neither ``k b`` nor
+    the gain leaves the doubles before the quotient does; bit for bit ``p/((k b) g)`` wherever
+    that stays in them (ADR 0801)."""
+    x = max(-1000.0, min(1000.0, g_db / 10))  # beyond, the quotient is 0 or infinite either way
+    parts = 1 if abs(x) <= 307 else math.ceil(abs(x) / 300)
+    mp, e = math.frexp(p)
+    mk, ek = math.frexp(_BOLTZMANN)
+    mb, eb = math.frexp(b)
+    d = mk * mb
+    e -= ek + eb
+    mg, eg = math.frexp(10.0 ** (x / parts))
+    for _ in range(parts):  # 10^x as equal factors, each inside the doubles
+        d *= mg
+        e -= eg
+    try:
+        return math.ldexp(mp / d, e)
+    except OverflowError:
+        return math.inf
+
+
 def noise_figure_cold_source(
     output_power: float, gain_db: float, bandwidth: float, *, source_temperature: float = 290.0
 ) -> ColdSourceNoiseFigure:
@@ -10693,14 +10714,7 @@ def noise_figure_cold_source(
     ts = real(source_temperature, "source_temperature")
     if not ts >= 0:
         raise ValueError("source_temperature must not be negative")
-    try:
-        g = 10.0 ** (g_db / 10)
-    except OverflowError:
-        raise ValueError("gain_db is too large") from None
-    n = _BOLTZMANN * b * g
-    if not (math.isfinite(n) and n > 0):
-        raise ValueError("k*bandwidth*gain must be finite and positive")
-    te = p / n - ts
+    te = _over_kbg(p, b, g_db) - ts
     f = 1 + te / _T0
     if not (math.isfinite(f) and f > 0):
         raise ValueError("the measurement gives no finite positive noise factor")

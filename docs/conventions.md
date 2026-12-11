@@ -3106,8 +3106,10 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
   power `P` in watts with the input terminated at `T_s`, the device's gain `G = 10^(gain_db/10)`
   and noise bandwidth `B` in hertz, both known. `k = 1.380649e-23 J/K` (exact in the SI),
   `T_e = P/(k·B·G) − T_s`, `F = 1 + T_e/T₀`. `P` and `B` finite and positive, `gain_db` finite,
-  `T_s` finite and `≥ 0`; `k·B·G` not finite and positive (overflow or underflow), or `F` not
-  finite or `≤ 0`, is `invalid_argument`; `0 < F < 1` is returned. Result
+  `T_s` finite and `≥ 0`; `F` not finite or `≤ 0` is `invalid_argument`; `0 < F < 1` is
+  returned. `P/(k·B·G)` is formed from mantissas and powers of two, the gain as up to
+  `⌈|x|/300⌉` equal factors past `|x| = 307`, `x = gain_db/10` clamped to `±1000`, so `k·B` and `G`
+  may each leave the doubles ([ADR 0801](adr/0801-cold-source-scaled-quotient.md)). Result
   (`ColdSourceNoiseFigure`): `noise_factor = F`, `noise_figure_db = 10·log10 F`,
   `noise_temperature = T_e`. **(implemented)**
 

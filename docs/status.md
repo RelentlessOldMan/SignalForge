@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
    first, worst first:
-   - `noise_figure_cold_source` forms `k·B` first: a subnormal `k·B` silently loses precision
-     (`B = 10⁻³⁰⁰` gives F 1.863 for 2), and an overflowing `G` is rejected although `k·B·G`
-     is finite.
    - Python `memory_polynomial_fit` returns `nan+∞j` where C# returns `x+∞j` (the result built
      as `re + 1j·im`). An underflowing basis (envelope near `10⁻¹¹⁰`) is rejected as not
      determining the table, and near `10⁻¹⁰⁶` loses accuracy: scale the samples, not only the
@@ -18,8 +15,7 @@ Updated with every chunk of work. Dates are absolute.
      pair instead, so the receiver's rejection is untested; Python's message reads "the
      receiver_hot and cold powers". `noise_figure_y_factor_spectrum`: Python's bin errors name
      the scalar arguments, C# repeats "(Parameter …)"; Python and C# check hot and cold in
-     different orders, and modified Rapp's phase arguments too. `noise_figure_cold_source.py`'s
-     `kbg_overflows` note says `k·B·G = 10²⁷⁷`.
+     different orders, and modified Rapp's phase arguments too.
    - C# `LeastSquares` with `tiny = 0` is not exactly the old `a[j,j] == 0` test when a diagonal
      is infinite (`0·∞`): keep the exact test for `tiny = 0`.
    - Speed: `noise_figure_y_factor_spectrum` loops in Python (`10⁶` bins take 7 s);
@@ -6673,6 +6669,22 @@ Updated with every chunk of work. Dates are absolute.
   mutants 12 of 12.
   Python 18280 passed, 2 skipped; .NET 14726 passed; conformance 10270/10270 in both. Version
   2026.12.10.2.
+- **The cold-source quotient with its exponents kept apart (ADR 0801)**, from the review of ADRs
+  0771 to 0797: `noise_figure_cold_source` formed `k·B` and `k·B·G` before dividing, so a
+  subnormal `k·B` lost digits silently (`B = 10⁻³⁰⁰` gave `F` wrong by tens of percent) and a
+  gain past or below the doubles was rejected though the answer was an ordinary number, in both
+  languages. `P/(k·B·G)` is now formed from mantissas and powers of two, the gain split into
+  factors inside the doubles past `|gain_db| = 3070`: bit for bit the old result wherever the
+  products stayed normal. The "gain too large" and "`k·B·G`" rejections are gone; a quotient
+  that is 0 or past the doubles is rejected through `F` as before, a 0 K source included. 4
+  vectors by hand and one rejection, the error vectors' notes corrected; tests in both against
+  exact fractions. 5 Python and 5 C# tests and 4 vectors fail on the old code. Mutants 12 of
+  14: without the clamp Python hangs (caught); C# saturates the factor count at `2³¹` and gets
+  the same answer, so the clamp only bounds the work there; a C# mantissa in `[1, 2)` is
+  equivalent. A last factor taking the exact remainder of `x` survived and was dropped: equal
+  factors are as accurate.
+  Python 18291 passed, 2 skipped; .NET 14737 passed; conformance 10275/10275 in both. Version
+  2026.12.11.0.
 
 ## Not built
 
