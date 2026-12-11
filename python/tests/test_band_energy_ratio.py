@@ -36,3 +36,13 @@ def test_no_high_power_is_zero() -> None:
     got = sf.band_energy_ratio(F, np.where(F < 5, P, 0.0), 4.5)
     assert got.ratio == 0
     assert got.ratio_db == -math.inf
+
+
+@pytest.mark.parametrize("k", [100, 500, 700, 1000])
+def test_ratios_past_the_doubles_keep_their_db(k: int) -> None:
+    # 2^-k below the split and 2^k above: ratio 2^2k, whose dB is finite though the ratio need
+    # not be (ADR 0809)
+    p = np.where(F < 5, 2.0**-k, 2.0**k)
+    want = 20 * k * math.log10(2)
+    assert sf.band_energy_ratio(F, p, 4.5).ratio_db == pytest.approx(want, rel=1e-14, abs=0)
+    assert sf.band_energy_ratio(F, 1 / p, 4.5).ratio_db == pytest.approx(-want, rel=1e-14, abs=0)

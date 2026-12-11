@@ -6,6 +6,7 @@ Definitions are in docs/conventions.md (Spectra) and docs/adr/0006-fft-windows-s
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -3473,7 +3474,7 @@ def band_energy_ratio(
         return BandEnergyRatio(low, high, math.inf, math.inf)
     if high == 0:
         return BandEnergyRatio(low, high, 0.0, -math.inf)
-    return BandEnergyRatio(low, high, high / low, 10 * math.log10(high / low))
+    return BandEnergyRatio(low, high, high / low, _ratio_db(high, low))
 
 
 def harmonic_to_noise(
@@ -3499,7 +3500,17 @@ def harmonic_to_noise(
         return HarmonicToNoise(harmonic, noise, math.inf, math.inf)
     if harmonic == 0:
         return HarmonicToNoise(harmonic, noise, 0.0, -math.inf)
-    return HarmonicToNoise(harmonic, noise, harmonic / noise, 10 * math.log10(harmonic / noise))
+    return HarmonicToNoise(harmonic, noise, harmonic / noise, _ratio_db(harmonic, noise))
+
+
+def _ratio_db(num: float, den: float) -> float:
+    """10 log10(num/den) for positive num and den: from the quotient when it is a normal double,
+    else from the difference of the logs, so a ratio past the doubles is still finite (ADR
+    0809)."""
+    q = num / den
+    if sys.float_info.min <= q < math.inf:
+        return 10 * math.log10(q)
+    return 10 * (math.log10(num) - math.log10(den))
 
 
 def _fill(w: NDArray[np.float64], d: NDArray[np.float64], width: float) -> float:
@@ -3539,7 +3550,7 @@ def spectral_contrast(
     up = np.argsort(d, kind="stable")
     down = up[::-1]
     peak, valley = _fill(w[down], d[down], width), _fill(w[up], d[up], width)
-    db = math.inf if valley == 0 else 10 * math.log10(peak / valley)
+    db = math.inf if valley == 0 else _ratio_db(peak, valley)
     return SpectralContrast(peak, valley, db)
 
 

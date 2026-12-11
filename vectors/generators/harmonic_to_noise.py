@@ -19,6 +19,18 @@ FREQS = [10.0 * k for k in range(10)]  # 0..90 Hz, spacing 10
 cases = []
 
 
+def decibels(x):
+    """10 log10 of a positive Fraction, from its integer parts when it is past the doubles."""
+    if F(2) ** -1022 <= x < F(2) ** 1024:
+        return 10 * math.log10(x)
+    return 10 * (math.log10(x.numerator) - math.log10(x.denominator))
+
+
+def flt(x):
+    """A positive Fraction as a double, inf past the largest."""
+    return "inf" if x >= F(2) ** 1024 else float(x)
+
+
 def case(cid, psd, f0, half_width, harmonic_bins, why, freqs=FREQS):
     delta = (F(freqs[-1]) - F(freqs[0])) / (len(freqs) - 1)
     rule = []
@@ -34,7 +46,7 @@ def case(cid, psd, f0, half_width, harmonic_bins, why, freqs=FREQS):
     elif harmonic == 0:
         ratio, db = 0.0, "-inf"
     else:
-        ratio, db = float(harmonic / noise), 10 * math.log10(harmonic / noise)
+        ratio, db = flt(harmonic / noise), decibels(harmonic / noise)
     args = {"frequencies": freqs, "psd": psd, "fundamental": f0, "half_width": half_width}
     cases.append({"id": f"harmonic_to_noise.{cid}", "op": "harmonic_to_noise", "args": args,
                   "expected": {"harmonic": float(harmonic), "noise": float(noise),
@@ -63,6 +75,11 @@ case("no_noise", [0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0], 30.0, 0.0, 
 case("no_harmonic", [5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0], 30.0, 0.0, [3, 6, 9],
      "power only at DC and 70 Hz: ratio 0, dB -inf")
 
+HUGE = [2.0**-1000] * 3 + [2.0**1000] + [2.0**-1000] * 2 + [2.0**1000] + [2.0**-1000] * 2 + [2.0**1000]
+case("ratio_huge", HUGE, 30.0, 0.0, [3, 6, 9],
+     "2^1000 on the harmonics, 2^-1000 elsewhere: ratio (3/7) 2^2000, past the doubles (ADR 0809)")
+case("ratio_vanishing", [1 / v for v in HUGE], 30.0, 0.0, [3, 6, 9],
+     "the reverse: ratio (3/7) 2^-2000, 0 as a double (ADR 0809)")
 err("silent", {"psd": [0.0] * 10}, "the spectrum has no power")
 err("half_width_half_f0", {"half_width": 15.0}, "half_width must be below f0/2")
 err("negative_half_width", {"half_width": -1.0}, "half_width must be >= 0")

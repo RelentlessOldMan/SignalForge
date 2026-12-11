@@ -29,3 +29,17 @@ def test_sine_in_white_noise() -> None:
     psd = 2 * np.abs(np.fft.rfft(x)) ** 2 / n**2
     got = sf.harmonic_to_noise(np.fft.rfftfreq(n, 1 / fs), psd, f0, 0.0)
     assert got.ratio == pytest.approx(0.5 / sigma**2, rel=0.1, abs=0)
+
+
+@pytest.mark.parametrize("k", [100, 500, 700, 1000])
+def test_ratios_past_the_doubles_keep_their_db(k: int) -> None:
+    # the harmonics times 2^k and the rest times 2^-k add 2k 10 log10(2) dB, whether or not the
+    # ratio is a double (ADR 0809)
+    near = (FREQS > 0) & (FREQS % 35 == 0)
+    base = sf.harmonic_to_noise(FREQS, PSD, 35.0, 0.0).ratio_db
+    p = np.where(near, PSD * 2.0**k, PSD * 2.0**-k)
+    got = sf.harmonic_to_noise(FREQS, p, 35.0, 0.0).ratio_db
+    assert got == pytest.approx(base + 20 * k * np.log10(2), rel=1e-14, abs=0)
+    p = np.where(near, PSD * 2.0**-k, PSD * 2.0**k)
+    got = sf.harmonic_to_noise(FREQS, p, 35.0, 0.0).ratio_db
+    assert got == pytest.approx(base - 20 * k * np.log10(2), rel=1e-14, abs=0)

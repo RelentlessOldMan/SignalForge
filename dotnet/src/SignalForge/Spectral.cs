@@ -3102,7 +3102,7 @@ public static partial class Spectral
             return new BandEnergyRatio(low, high, double.PositiveInfinity, double.PositiveInfinity);
         if (high == 0)
             return new BandEnergyRatio(low, high, 0, double.NegativeInfinity);
-        return new BandEnergyRatio(low, high, high / low, 10 * Math.Log10(high / low));
+        return new BandEnergyRatio(low, high, high / low, RatioDb(high, low));
     }
 
     /// <summary>
@@ -3138,7 +3138,15 @@ public static partial class Spectral
             return new HarmonicToNoise(harmonic, noise, double.PositiveInfinity, double.PositiveInfinity);
         if (harmonic == 0)
             return new HarmonicToNoise(harmonic, noise, 0, double.NegativeInfinity);
-        return new HarmonicToNoise(harmonic, noise, harmonic / noise, 10 * Math.Log10(harmonic / noise));
+        return new HarmonicToNoise(harmonic, noise, harmonic / noise, RatioDb(harmonic, noise));
+    }
+
+    // 10 log10(num/den) for positive num and den: from the quotient when it is a normal double,
+    // else from the difference of the logs, so a ratio past the doubles is still finite (ADR 0809).
+    private static double RatioDb(double num, double den)
+    {
+        double q = num / den;
+        return double.IsNormal(q) ? 10 * Math.Log10(q) : 10 * (Math.Log10(num) - Math.Log10(den));
     }
 
     /// <summary>
@@ -3179,7 +3187,7 @@ public static partial class Spectral
         var up = pieces.Select((p, i) => (p, i)).OrderBy(t => t.p.D).ThenBy(t => t.i).Select(t => t.p).ToList();
         var down = Enumerable.Range(0, up.Count).Select(i => up[up.Count - 1 - i]);
         double peak = Fill(down, width), valley = Fill(up, width);
-        double db = valley == 0 ? double.PositiveInfinity : 10 * Math.Log10(peak / valley);
+        double db = valley == 0 ? double.PositiveInfinity : RatioDb(peak, valley);
         return new SpectralContrast(peak, valley, db);
     }
 

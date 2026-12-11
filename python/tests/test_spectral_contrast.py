@@ -37,3 +37,11 @@ def test_tone_over_a_floor() -> None:
     p[300:310] = 1.0
     got = sf.spectral_contrast(np.arange(1000.0), p, fraction=0.01)
     assert got.contrast_db == pytest.approx(40.0, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("k", [100, 500, 700, 1000])
+def test_contrasts_past_the_doubles_keep_their_db(k: int) -> None:
+    # peak 2^k over valley 2^-k: 2^2k, whose dB is finite (ADR 0809)
+    p = np.where(F < 5, 2.0**-k, 2.0**k)
+    got = sf.spectral_contrast(F, p).contrast_db
+    assert got == pytest.approx(20 * k * math.log10(2), rel=1e-14, abs=0)

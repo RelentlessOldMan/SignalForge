@@ -42,4 +42,17 @@ public class SpectralContrastTests
         var got = Spectral.SpectralContrast([.. Enumerable.Range(0, 1000).Select(k => (double)k)], p, fraction: 0.01);
         Assert.Equal(40.0, got.ContrastDb, 1e-12 * 40);
     }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(500)]
+    [InlineData(700)]
+    [InlineData(1000)]
+    public void ContrastsPastTheDoublesKeepTheirDb(int k)
+    {
+        // peak 2^k over valley 2^-k: 2^2k, whose dB is finite (ADR 0809)
+        double[] p = [.. Ten.Select(f => Math.ScaleB(1, f < 5 ? -k : k))];
+        double want = 20 * k * Math.Log10(2);
+        Assert.Equal(want, Spectral.SpectralContrast(Ten, p).ContrastDb, want * 1e-14);
+    }
 }

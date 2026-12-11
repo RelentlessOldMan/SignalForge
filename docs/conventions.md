@@ -2756,20 +2756,25 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   mean density over the top `fraction · W` of width and `valley` over the bottom, a straddling
   piece counting only for the width needed; `contrast_db = 10 log10(peak / valley)`, +∞ for a
   zero valley. Result `SpectralContrast(peak, valley, contrast_db)`. `0 < fraction ≤ 1/2`; band
-  rules as for spectral flatness; power `> 0`. **(implemented)**
+  rules as for spectral flatness; power `> 0`. The dB value of a quotient that is not a normal double is `10 (log10 num − log10 den)`
+  ([ADR 0809](adr/0809-db-ratio-past-doubles.md)), so it stays finite and exact to rounding where
+  the ratio leaves the doubles. **(implemented)**
 - **Band energy ratio** (`band_energy_ratio(frequencies, psd, split, band=None, span=None)`,
   [ADR 0134](adr/0134-band-energy-ratio.md)): on the band's step density, `low = ∫_{low
   edge}^{split} d df` and `high = ∫_{split}^{high edge} d df`, a straddling bin shared by width;
   `ratio = high / low`, `ratio_db = 10 log10(ratio)`, +∞ for zero `low` and 0 and −∞ for zero
   `high`. Result `BandEnergyRatio(low, high, ratio, ratio_db)`. `split` finite and strictly
-  inside the band; band rules as for spectral flatness; power `> 0`. **(implemented)**
+  inside the band; band rules as for spectral flatness; power `> 0`. Its `ratio_db` as for
+  spectral contrast's, while `ratio` itself is the rounded quotient (∞ or 0 past the doubles).
+  **(implemented)**
 - **Harmonic-to-noise ratio** (`harmonic_to_noise(frequencies, psd, fundamental, half_width)`,
   [ADR 0143](adr/0143-harmonic-to-noise.md)): bin `k` carries `psd_k·Δ` and is harmonic when
   `m = ⌊f_k/f0 + 1/2⌋ ≥ 1` and `|f_k − m·f0| ≤ half_width`; every other bin, DC included, is
   noise; whole bins, never split. `ratio = harmonic / noise`, `ratio_db = 10 log10(ratio)`, +∞
   for zero noise, 0 and −∞ for zero harmonic power, both zero `invalid_argument`. Result
   `HarmonicToNoise(harmonic, noise, ratio, ratio_db)`. Bin rules as for the band energy ratio;
-  `f0` finite and positive; `0 ≤ half_width < f0/2`. **(implemented)**
+  `f0` finite and positive; `0 ≤ half_width < f0/2`. `ratio` and `ratio_db` as for the band
+  energy ratio's. **(implemented)**
 - **Spectral peaks** (`spectral_peaks(frequencies, psd, min_prominence=0.0)`,
   [ADR 0135](adr/0135-spectral-peaks.md)): a peak is a maximal run `i..j` of equal PSD values
   with both neighbours strictly lower; the first and last bins never are. `index = ⌊(i +

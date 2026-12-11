@@ -41,4 +41,19 @@ public class BandEnergyRatioTests
         Assert.Equal(0, got.Ratio);
         Assert.Equal(double.NegativeInfinity, got.RatioDb);
     }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(500)]
+    [InlineData(700)]
+    [InlineData(1000)]
+    public void RatiosPastTheDoublesKeepTheirDb(int k)
+    {
+        // 2^-k below the split and 2^k above: ratio 2^2k, whose dB is finite though the ratio
+        // need not be (ADR 0809)
+        double[] p = [.. Ten.Select(f => Math.ScaleB(1, f < 5 ? -k : k))];
+        double want = 20 * k * Math.Log10(2);
+        Assert.Equal(want, Spectral.BandEnergyRatio(Ten, p, 4.5).RatioDb, want * 1e-14);
+        Assert.Equal(-want, Spectral.BandEnergyRatio(Ten, [.. p.Select(v => 1 / v)], 4.5).RatioDb, want * 1e-14);
+    }
 }

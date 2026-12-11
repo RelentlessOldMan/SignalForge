@@ -37,4 +37,22 @@ public class HarmonicToNoiseTests
         var got = Spectral.HarmonicToNoise(f, psd, f0, 0);
         Assert.InRange(got.Ratio, 45, 55);
     }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(500)]
+    [InlineData(700)]
+    [InlineData(1000)]
+    public void RatiosPastTheDoublesKeepTheirDb(int k)
+    {
+        // the harmonics times 2^k and the rest times 2^-k add 2k 10 log10(2) dB, whether or not
+        // the ratio is a double (ADR 0809)
+        double base0 = Spectral.HarmonicToNoise(Freqs, Psd, 35, 0).RatioDb, step = 20 * k * Math.Log10(2);
+        foreach (int s in new[] { 1, -1 })
+        {
+            double[] p = [.. Freqs.Select((f, i) => Math.ScaleB(Psd[i], f > 0 && f % 35 == 0 ? s * k : -s * k))];
+            double want = base0 + s * step;
+            Assert.Equal(want, Spectral.HarmonicToNoise(Freqs, p, 35, 0).RatioDb, Math.Abs(want) * 1e-14);
+        }
+    }
 }

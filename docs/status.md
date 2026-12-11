@@ -6,8 +6,9 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - Ratios in dB taken from the quotient: `spectral_contrast` (`1e300` over `1e-300`) and
-     `band_energy_ratio` give +inf where only a zero denominator should.
+   - The measurements' dB helper (`_db` in Python, `Db` in C#, used by `sinad`, `snr_db`,
+     `thd_db` and others) takes `10 log10(num/den)` from the quotient, as the spectral ratios did
+     before ADR 0809: probe a ratio past the doubles.
    - `spectral_entropy` on an axis to `±8e307` overflows (Python `OverflowError`, C# NaN); its
      `normalized` reaches `1 + 9·10⁻¹⁶` on a flat PSD (documented range (0, 1]).
    - `interpolate_peak` on the linear scale forms `a − 2b + c`, infinite past `b ≈ 9e307`
@@ -6821,6 +6822,17 @@ Updated with every chunk of work. Dates are absolute.
   6 of 6.
   Python 18400 passed, 2 skipped; .NET 14842 passed; conformance 10299/10299 in both. Version
   2026.12.11.11.
+- **dB ratios past the doubles (ADR 0809)**, from the review of ADRs 0119 to 0140:
+  `spectral_contrast`, `band_energy_ratio` and `harmonic_to_noise` took the dB value from the
+  quotient, so a ratio of `2^2000` gave +inf dB, a subnormal one lost digits, and one that
+  rounded to 0 gave −inf in C# and raised `ValueError` (math domain error) in Python. A ratio
+  that is not a normal double now takes its dB from the difference of the logs, bit for bit the
+  old dB elsewhere; `ratio` itself stays the rounded quotient. 7 vectors by hand (the dB from the
+  exact Fraction's integer parts); tests in both over `2^±2k`. 6 Python and 6 C# tests and 7
+  vectors in each fail on the old code; mutants 9 of 9. The measurements' own dB helper has the
+  same form and is a new lead.
+  Python 18419 passed, 2 skipped; .NET 14861 passed; conformance 10306/10306 in both. Version
+  2026.12.11.12.
 
 ## Not built
 

@@ -48,6 +48,18 @@ def contrast(freqs, psd, band=None, span=None, fraction=0.2):
     return fill(up[::-1], width), fill(up, width)
 
 
+def decibels(x):
+    """10 log10 of a positive Fraction, from its integer parts when it is past the doubles."""
+    if F(2) ** -1022 <= x < F(2) ** 1024:
+        return 10 * math.log10(x)
+    return 10 * (math.log10(x.numerator) - math.log10(x.denominator))
+
+
+def flt(x):
+    """A positive Fraction as a double, inf past the largest."""
+    return "inf" if x >= F(2) ** 1024 else float(x)
+
+
 def case(cid, args, peak, valley, why):
     got = contrast(args["frequencies"], args["psd"], args.get("band"), args.get("span"),
                    args.get("fraction", 0.2))
@@ -55,7 +67,7 @@ def case(cid, args, peak, valley, why):
     cases.append({"id": f"spectral_contrast.{cid}", "op": "spectral_contrast", "args": args,
                   "expected": {"peak": float(peak), "valley": float(valley),
                                "contrast_db": "inf" if valley == 0
-                               else 10 * math.log10(peak / valley)},
+                               else decibels(peak / valley)},
                   "tol": TOL, "source": why})
 
 
@@ -69,6 +81,14 @@ RAMP = [1.0, 2.0, 3.0, 4.0]
 case("flat", {"frequencies": F4, "psd": [2.0] * 4}, F(2), F(2), "flat: peak = valley, 0 dB")
 case("ramp_default", {"frequencies": F4, "psd": RAMP}, F(4), F(1),
      "fraction 0.2 of width 4 is 0.8, inside the top and bottom bins: peak 4, valley 1")
+case("contrast_huge", {"frequencies": F4, "psd": [2.0**1000, 2.0**-1000, 2.0**-1000, 2.0**1000],
+                       "fraction": 0.25},
+     F(2) ** 1000, F(2) ** -1000, "peak 2^1000 over valley 2^-1000: 2^2000 is past the doubles, "
+     "20000 log10(2) dB (ADR 0809)")
+case("contrast_subnormal_valley", {"frequencies": F4, "psd": [2.0**60, 2.0**-1070, 2.0**-1070,
+                                                              2.0**60], "fraction": 0.25},
+     F(2) ** 60, F(2) ** -1070, "peak 2^60 over a subnormal valley 2^-1070: 2^1130 is past the "
+     "doubles (ADR 0809)")
 case("ramp_quarter", {"frequencies": F4, "psd": RAMP, "fraction": 0.25}, F(4), F(1),
      "fraction 1/4: exactly the top and bottom bins")
 case("ramp_half", {"frequencies": F4, "psd": RAMP, "fraction": 0.5}, F(7, 2), F(3, 2),

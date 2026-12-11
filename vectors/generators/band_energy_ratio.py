@@ -35,6 +35,18 @@ def powers(freqs, psd, split, band=None, span=None):
     return low, high
 
 
+def decibels(x):
+    """10 log10 of a positive Fraction, from its integer parts when it is past the doubles."""
+    if F(2) ** -1022 <= x < F(2) ** 1024:
+        return 10 * math.log10(x)
+    return 10 * (math.log10(x.numerator) - math.log10(x.denominator))
+
+
+def flt(x):
+    """A positive Fraction as a double, inf past the largest."""
+    return "inf" if x >= F(2) ** 1024 else float(x)
+
+
 def case(cid, args, low, high, why):
     got = powers(args["frequencies"], args["psd"], args["split"], args.get("band"),
                  args.get("span"))
@@ -44,7 +56,7 @@ def case(cid, args, low, high, why):
     elif high == 0:
         ratio, db = 0.0, "-inf"
     else:
-        ratio, db = float(high / low), 10 * math.log10(high / low)
+        ratio, db = flt(high / low), decibels(high / low)
     cases.append({"id": f"band_energy_ratio.{cid}", "op": "band_energy_ratio", "args": args,
                   "expected": {"low": float(low), "high": float(high), "ratio": ratio,
                                "ratio_db": db},
@@ -68,6 +80,17 @@ case("spaced", {"frequencies": [10.0, 30.0, 50.0, 70.0], "psd": RAMP, "split": 4
      F(60), F(140), "the ramp on 20 Hz bins split at 40 Hz: 20 x 3 and 20 x 7")
 case("cut_band", {"frequencies": F4, "psd": RAMP, "split": 1.0, "band": [0.25, 3.0]},
      F(5, 4), F(6), "band [0.25, 3], split 1: 1 x 1/4 + 2 x 1/2 and 2 x 1/2 + 3 + 4 x 1/2")
+case("ratio_huge", {"frequencies": F4, "psd": [2.0**-1000] * 2 + [2.0**1000] * 2, "split": 1.5},
+     F(2) ** -999, F(2) ** 1001, "2^-1000 below and 2^1000 above: ratio 2^2000, past the doubles, "
+     "20000 log10(2) dB (ADR 0809)")
+case("ratio_vanishing", {"frequencies": F4, "psd": [2.0**1000] * 2 + [2.0**-1000] * 2,
+                         "split": 1.5},
+     F(2) ** 1001, F(2) ** -999, "the reverse: ratio 2^-2000, 0 as a double, -20000 log10(2) dB "
+     "(ADR 0809)")
+case("ratio_subnormal", {"frequencies": F4, "psd": [3.0, 3.0, 2.0**-1060, 2.0**-1060],
+                         "split": 1.5},
+     F(6), F(2) ** -1059, "ratio 2^-1060/3, subnormal, so the quotient keeps 14 bits; dB from "
+     "the exact ratio (ADR 0809)")
 case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "split": 0.25,
                       "span": [0.0, 3.0]}, F(1), F(5),
      "span (0, 3): bin 0 is [0, 1/2] at density 4; split 1/4: 4 x 1/4 and 4 x 1/4 + 1 + 1 + "
