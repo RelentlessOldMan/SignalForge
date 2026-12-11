@@ -47,4 +47,17 @@ public class SpectralVariationTests
         double want = Spectral.SpectralVariation(Ten, A, B);
         Assert.Equal(want, Spectral.SpectralVariation(Ten, [.. A.Select(v => Math.ScaleB(v, s0))], [.. B.Select(v => Math.ScaleB(v, s1))]));
     }
+
+    [Theory]
+    [InlineData(-1000)]
+    [InlineData(-600)]
+    [InlineData(600)]
+    [InlineData(1000)]
+    public void AxisScaleChangesNothing(int k)
+    {
+        // the widths divided by a power of 2 of the widest, exactly, so the product of the squared
+        // norms stays finite and nonzero: the same value to the bit (ADR 0805)
+        double want = Spectral.SpectralVariation(Ten, A, B);
+        Assert.Equal(want, Spectral.SpectralVariation([.. Ten.Select(v => Math.ScaleB(v, k))], A, B));
+    }
 }

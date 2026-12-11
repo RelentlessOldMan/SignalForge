@@ -3599,6 +3599,10 @@ def spectral_variation(
         # The variation does not depend on either frame's scale: each divided by 2^e, the
         # exponent of its largest density, exactly, so no product leaves the doubles (ADR 0690).
         d = np.ldexp(d, -_largest_exponent(d))
+        # Nor on the widths' scale: they are divided by 2^e of the widest, exactly, so the product
+        # of the two squared norms neither overflows nor underflows on a wide or narrow axis
+        # (ADR 0805).
+        w = np.ldexp(w, -_largest_exponent(w))
         if not float(np.sum(d * w)) > 0:
             raise ValueError("each frame needs power in the band")
         frames.append(d)

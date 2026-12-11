@@ -36,3 +36,11 @@ def test_frames_past_the_squares_vary_as_at_unit_scale(s0: int, s1: int) -> None
     # nonzero: the same value to the bit (ADR 0690)
     want = sf.spectral_variation(F, A, B)
     assert sf.spectral_variation(F, np.ldexp(A, s0), np.ldexp(B, s1)) == want
+
+
+@pytest.mark.parametrize("k", [-1000, -600, 600, 1000])
+def test_axis_scale_changes_nothing(k: int) -> None:
+    # the widths divided by a power of 2 of the widest, exactly, so the product of the squared
+    # norms stays finite and nonzero: the same value to the bit (ADR 0805)
+    want = sf.spectral_variation(F, A, B)
+    assert sf.spectral_variation(np.ldexp(F, k), A, B) == want

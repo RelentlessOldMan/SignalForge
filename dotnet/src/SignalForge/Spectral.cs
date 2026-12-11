@@ -3295,10 +3295,17 @@ public static partial class Spectral
         // exponent of its largest density, exactly, so no product leaves the doubles (ADR 0690).
         int e0 = top0 > 0 && double.IsFinite(top0) ? Math.ILogB(top0) : 0;
         int e1 = top1 > 0 && double.IsFinite(top1) ? Math.ILogB(top1) : 0;
+        // Nor on the widths' scale: they are divided by 2^e of the widest, exactly, so the product
+        // of the two squared norms neither overflows nor underflows on a wide or narrow axis
+        // (ADR 0805).
+        double wide = 0;
+        foreach (var (w, _, _) in pieces)
+            wide = Math.Max(wide, w);
+        int ew = wide > 0 && double.IsFinite(wide) ? Math.ILogB(wide) : 0;
         double total0 = 0, total1 = 0, cross = 0, sq0 = 0, sq1 = 0;
-        foreach (var (w, r0, r1) in pieces)
+        foreach (var (rw, r0, r1) in pieces)
         {
-            double d0 = Math.ScaleB(r0, -e0), d1 = Math.ScaleB(r1, -e1);
+            double w = Math.ScaleB(rw, -ew), d0 = Math.ScaleB(r0, -e0), d1 = Math.ScaleB(r1, -e1);
             total0 += d0 * w;
             total1 += d1 * w;
             cross += d0 * d1 * w;

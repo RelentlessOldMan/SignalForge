@@ -82,6 +82,14 @@ case("uneven_tiny", {"frequencies": F4, "previous": [math.ldexp(v, -1000) for v 
      "the uneven case with both frames times 2^-1000: the products underflow, the correlation "
      "does not change (ADR 0690)")
 
+case("uneven_wide", {"frequencies": [math.ldexp(v, 600) for v in F4], "previous": UP,
+                     "current": ONES}, F(25, 28),
+     "the uneven case on bins 2^600 Hz wide: the product of the squared norms grows like the "
+     "width squared and is past the doubles, the correlation does not change (ADR 0805)")
+case("uneven_narrow", {"frequencies": [math.ldexp(v, -600) for v in F4], "previous": UP,
+                       "current": ONES}, F(25, 28),
+     "the uneven case on bins 2^-600 Hz wide: the product of the squared norms underflows to 0, "
+     "the correlation does not change (ADR 0805)")
 err("no_power", {"frequencies": F4, "previous": ONES, "current": [0.0] * 4},
     "each frame needs power in the band")
 err("length_mismatch", {"frequencies": F4, "previous": [1.0, 1.0, 1.0], "current": ONES},

@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `spectral_variation`'s `sq0·sq1` grows like the band width squared: identical frames on
-     `f = [0, 1e200]` give 1, not 0; on `[0, 1e-200]` Python raises `ZeroDivisionError` and C#
-     gives −inf.
    - `spectral_slope` cubes the width and squares offsets: `f = [0, 1e110]` raises
      `OverflowError` in Python and gives 0 in C#; `[0, 1e-110]` gives `ZeroDivisionError` and
      +inf; a flat `5e306` PSD gives NaN; an axis to `±8e307` gives level 0 and slope NaN.
@@ -6785,6 +6782,16 @@ Updated with every chunk of work. Dates are absolute.
   surviving because its wrap takes about a minute to reach (recorded in the ADR).
   Python 18332 passed, 2 skipped; .NET 14774 passed; conformance 10284/10284 in both. Version
   2026.12.11.7.
+- **Spectral variation on scaled widths (ADR 0805)**, from the review of ADRs 0119 to 0140:
+  ADR 0690 scaled each frame's densities but not the widths, and the product of the two squared
+  norms grows like the width squared, so identical frames on `f = [0, 1e200]` gave 1 for 0, and
+  on `[0, 1e-200]` Python raised `ZeroDivisionError` where C# gave −inf. The widths are now
+  divided by the power of 2 of the widest, exactly, before the power check and the sums, bit for
+  bit the old result wherever nothing over- or underflowed. 2 vectors by hand on bins `2^±600`
+  Hz wide; tests in both that scaling the axis by `2^±600` and `2^±1000` changes nothing to the
+  bit. 4 Python and 4 C# tests and 2 vectors fail on the old code; mutants 5 of 5.
+  Python 18338 passed, 2 skipped; .NET 14780 passed; conformance 10286/10286 in both. Version
+  2026.12.11.8.
 
 ## Not built
 

@@ -2730,8 +2730,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   the spectral moments' pieces (widths `w_k`, same bins and `span`); `variation = 1 − Σ d₀d₁w /
   sqrt(Σ d₀²w · Σ d₁²w)`, in [0, 1]. Band rules as for spectral flatness; each frame's power
   `> 0`. Each frame's densities are first divided by `2^e`, `e` the exponent of its largest,
-  exactly, so no product leaves the doubles ([ADR 0690](adr/0690-spectral-variation-scaled.md)).
-  **(implemented)**
+  exactly, so no product leaves the doubles ([ADR 0690](adr/0690-spectral-variation-scaled.md)),
+  and the widths by `2^e` of the widest, so a wide or narrow axis changes nothing
+  ([ADR 0805](adr/0805-spectral-variation-scaled-widths.md)). **(implemented)**
 - **Spectral irregularity** (`spectral_irregularity(frequencies, psd, band=None,
   span=None)`, [ADR 0132](adr/0132-spectral-irregularity.md)): on the spectral moments' pieces
   with density `d_k` and width `w_k`, `irregularity = Σ_k (d_k − d_{k+1})² (w_k + w_{k+1})/2 /
