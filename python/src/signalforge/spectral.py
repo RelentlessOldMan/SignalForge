@@ -2556,7 +2556,8 @@ def harmonic_series(
     def orders_for(c: float) -> list[int]:
         out = []
         for v in tones:
-            m = math.floor(v / c + 0.5)
+            q = v / c + 0.5  # past the orders, or past the doubles, is no match
+            m = math.floor(q) if q < top + 1 else 0
             out.append(m if 1 <= m <= top and abs(v - m * c) <= tol else 0)
         return out
 
@@ -2564,13 +2565,18 @@ def harmonic_series(
     for v in tones:
         for m in range(1, top + 1):
             c = v / m
+            if c == 0:  # matches nothing, and the tone itself at order 1 always does better
+                break
             orders = orders_for(c)
             n = sum(1 for o in orders if o)
             if n > best_n or (n == best_n and c > best_c):
                 best_c, best_orders, best_n = c, orders, n
-    num = sum(o * v for o, v in zip(best_orders, tones, strict=True))
+    # Σ m t / Σ m² on the matched tones over 2^e, e the exponent of the largest, exactly, so no
+    # product leaves the doubles; the fundamental is below that tone (ADR 0804)
+    e = math.frexp(max(v for o, v in zip(best_orders, tones, strict=True) if o))[1]
+    num = sum(o * math.ldexp(v, -e) for o, v in zip(best_orders, tones, strict=True))
     den = sum(o * o for o in best_orders)
-    return HarmonicSeries(num / den, np.array(best_orders, dtype=np.int64), best_n)
+    return HarmonicSeries(math.ldexp(num / den, e), np.array(best_orders, dtype=np.int64), best_n)
 
 
 def inharmonicity(

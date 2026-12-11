@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -36,3 +38,13 @@ def test_clipped_sine_from_find_tones() -> None:
     assert got.matched == 4
     assert all(o % 2 == 1 for o in got.orders)  # a symmetric clip adds odd harmonics
     assert got.fundamental == pytest.approx(f0, abs=0.02)
+
+
+@pytest.mark.parametrize("k", [-1000, 1013])
+def test_powers_of_two_scale_the_fundamental_exactly(k: int) -> None:
+    # At 2^1013 the sum of m t is past the doubles; the fundamental is not (ADR 0804).
+    tones = [151.0, 299.5, 452.0, 601.0, 1000.0]
+    a = sf.harmonic_series(tones, 3.0)
+    b = sf.harmonic_series([math.ldexp(v, k) for v in tones], math.ldexp(3.0, k))
+    assert b.fundamental == math.ldexp(a.fundamental, k)
+    assert list(b.orders) == list(a.orders)

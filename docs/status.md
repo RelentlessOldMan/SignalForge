@@ -23,9 +23,6 @@ Updated with every chunk of work. Dates are absolute.
    - `interpolate_peak` on the linear scale forms `a − 2b + c`, infinite past `b ≈ 9e307`
      (offset −0 for −0.25); on the dB scale `10^(v/10)` at the largest double raises
      `OverflowError` in Python and gives inf in C#.
-   - `harmonic_series`: `Σ m·t` overflows (`[8.5e307, 1.7e308]` gives inf); Python's
-     `math.floor(inf)` raises `OverflowError` for `[5e-324, 1]` where C# leaves the tone
-     unmatched; C# loops forever with `max_order = int.MaxValue`.
    - `inharmonicity` overflows in `h·|d|`, `Σ h` and `m·f0` (inf or NaN for answers 1, 0.02,
      0.6).
    - Bin powers `psd·δ` underflow before `d = power/width` in `_bins`/`Bins`: rolloff off by a
@@ -6775,6 +6772,19 @@ Updated with every chunk of work. Dates are absolute.
   2 Python and 2 C# tests and 4 vectors fail on the old code; mutants 7 of 7.
   Python 18328 passed, 2 skipped; .NET 14769 passed; conformance 10282/10282 in both. Version
   2026.12.11.6.
+- **The harmonic series fundamental from scaled tones (ADR 0804)**, from the review of ADRs 0119
+  to 0140: `harmonic_series` formed `Σ m·t` as given, so `[8.5e307, 1.7e308]` gave an infinite
+  fundamental for `8.5e307`, in both languages; Python's `math.floor(inf)` raised for `[5e-324,
+  1]` where C# left the tone unmatched; and C# counted orders in an `int` that wrapped, looping
+  forever at `max_order = int.MaxValue`. The sums now use the tones over the power of 2 of the
+  largest matched tone, bit for bit the old result wherever nothing overflowed; a ratio past the
+  orders is no match before the floor; the search stops at a candidate that rounds to 0, and C#
+  counts in a `long`. 2 vectors by hand; tests in both over scales `2⁻¹⁰⁰⁰` and `2¹⁰¹³`. 1
+  Python and 2 C# tests fail on the old code, both vectors in Python and the first in C#;
+  mutants 7 of 8, the `long` counter
+  surviving because its wrap takes about a minute to reach (recorded in the ADR).
+  Python 18332 passed, 2 skipped; .NET 14774 passed; conformance 10284/10284 in both. Version
+  2026.12.11.7.
 
 ## Not built
 

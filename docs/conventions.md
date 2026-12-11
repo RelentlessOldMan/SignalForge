@@ -2792,7 +2792,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   matches `c` at `m = ⌊t/c + 1/2⌋` when `1 ≤ m ≤ max_order` and `|t − m·c| ≤ tolerance`. The
   candidate matching most tones wins, ties to the highest; `fundamental = Σ m_i t_i / Σ m_i²`
   over its matches. Gives `HarmonicSeries(fundamental, orders, matched)`, with `orders[i] = 0`
-  for an unmatched tone. Tones finite and positive, `tolerance > 0` Hz, `max_order ≥ 1`.
+  for an unmatched tone. Tones finite and positive, `tolerance > 0` Hz, `max_order ≥ 1`. The
+  sums are formed from the tones over `2^e`, `e` the exponent of the largest matched tone, so
+  the fundamental is finite whenever the tones are; a ratio past `max_order` is no match, and
+  the search stops at a candidate that rounds to 0 ([ADR 0804](adr/0804-harmonic-series-scaled-fundamental.md)).
   **(implemented)**
 - **Inharmonicity** (`inharmonicity(frequencies, heights, fundamental, orders)`,
   [ADR 0140](adr/0140-inharmonicity.md)): `(2/f0)·Σ h_i |t_i − m_i f0| / Σ h_i` over the tones

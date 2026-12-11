@@ -28,6 +28,28 @@ public class HarmonicSeriesTests
         Assert.Equal(a.Orders, b.Orders);
     }
 
+    [Theory]
+    [InlineData(-1000)]
+    [InlineData(1013)]
+    public void PowersOfTwoScaleTheFundamentalExactly(int k)
+    {
+        // At 2^1013 the sum of m t is past the doubles; the fundamental is not (ADR 0804).
+        var a = Spectral.HarmonicSeries(Tones, 3);
+        var b = Spectral.HarmonicSeries([.. Tones.Select(v => Math.ScaleB(v, k))], Math.ScaleB(3, k));
+        Assert.Equal(Math.ScaleB(a.Fundamental, k), b.Fundamental);
+        Assert.Equal(a.Orders, b.Orders);
+    }
+
+    [Fact]
+    public async Task LargestMaxOrderEnds()
+    {
+        // m counted in an int wrapped past int.MaxValue and never ended; the candidate
+        // 5e-324/2 rounds to 0, so the search stops there
+        var got = await Task.Run(() => Spectral.HarmonicSeries([5e-324], 1.0, int.MaxValue))
+            .WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(5e-324, got.Fundamental);
+    }
+
     [Fact]
     public void ClippedSineFromFindTones()
     {

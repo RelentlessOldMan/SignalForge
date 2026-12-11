@@ -2386,9 +2386,11 @@ public static partial class Spectral
         var orders = new int[n];
         foreach (double v in frequencies)
         {
-            for (int m = 1; m <= maxOrder; m++)
+            for (long m = 1; m <= maxOrder; m++) // long: int.MaxValue + 1 would wrap and never end
             {
                 double c = v / m;
+                if (c == 0) // matches nothing, and the tone itself at order 1 always does better
+                    break;
                 int matched = 0;
                 for (int i = 0; i < n; i++)
                 {
@@ -2405,13 +2407,19 @@ public static partial class Spectral
                 }
             }
         }
+        // Σ m t / Σ m² on the matched tones over 2^e, e the exponent of the largest, exactly, so
+        // no product leaves the doubles; the fundamental is below that tone (ADR 0804)
+        double top = 0;
+        for (int i = 0; i < n; i++)
+            top = best[i] > 0 ? Math.Max(top, frequencies[i]) : top;
+        int e = Math.ILogB(top);
         double num = 0, den = 0;
         for (int i = 0; i < n; i++)
         {
-            num += best[i] * frequencies[i];
+            num += best[i] * Math.ScaleB(frequencies[i], -e);
             den += (double)best[i] * best[i];
         }
-        return new HarmonicSeries(num / den, best, bestN);
+        return new HarmonicSeries(Math.ScaleB(num / den, e), best, bestN);
     }
 
     /// <summary>

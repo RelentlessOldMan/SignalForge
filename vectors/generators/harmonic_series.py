@@ -46,6 +46,12 @@ case("stray_low_order", [100.0, 200.0, 250.0, 300.0], 2.0, [1, 2, 0, 3],
      max_order=4)
 case("missing_fundamental", [300.0, 200.0, 400.0], 0.5, [3, 2, 4],
      "200, 300 and 400 Hz in any order: 100 Hz matches all three, and is the highest that does")
+case("near_largest", [8.5e307, 1.7e308], 1e300, [1, 2],
+     "the second tone is twice the first exactly, in doubles too; sum m t = 5 x 8.5e307 is past "
+     "the doubles, but the fundamental 8.5e307 is not")
+case("tiny_tone", [5e-324, 1.0], 1.0, [0, 1],
+     "1 over the smallest subnormal is past the doubles, so 1 is no low multiple of it, and "
+     "5e-324/2 rounds to 0, no candidate; each candidate matches one tone, the highest wins: 1")
 case("single", [440.0], 1.0, [1], "one tone is its own fundamental, the highest candidate")
 
 err("no_tones", {"frequencies": [], "tolerance": 1.0}, "need at least one tone")
