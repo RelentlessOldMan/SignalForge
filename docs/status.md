@@ -6,10 +6,7 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
    first, worst first:
-   - C# `LeastSquares` with `tiny = 0` is not exactly the old `a[j,j] == 0` test when a diagonal
-     is infinite (`0·∞`): keep the exact test for `tiny = 0`.
-   - Speed: `noise_figure_y_factor_spectrum` loops in Python (`10⁶` bins take 7 s);
-     `generalized_memory_polynomial` does not cap the shift loop at the record length.
+   - Speed: `generalized_memory_polynomial` does not cap the shift loop at the record length.
    - The D8PSK generator's Fourier series is off by `3·10⁻¹²` relative at 15 dB; note its range.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
@@ -6704,6 +6701,20 @@ Updated with every chunk of work. Dates are absolute.
   "(Parameter …)". 6 Python and 7 C# tests fail on the old code; mutants 8 of 8.
   Python 18313 passed, 2 skipped; .NET 14759 passed; conformance 10277/10277 in both. Version
   2026.12.11.2.
+- **`noise_figure_y_factor_spectrum` without a Python loop per bin**, from the review of ADRs
+  0771 to 0797: `10⁶` bins took about 4 s; they now take about 0.5 s with an ENR per bin and
+  0.25 s with one ENR. Every bin is computed at once by the scalar call's operations in its
+  order, the ENR by Python's own power as there (NumPy's may differ in the last bit), so each bin
+  equals the scalar call bit for bit, as the conventions promise; where any bin fails a check,
+  the old loop runs and raises for the first such bin. A hot power or ENR that is not finite
+  makes `F` not finite, so it needs no test of its own (two mutants adding none survived, and the
+  tests were dropped). New tests compare 6000 bins with the scalar call and reject bad powers
+  that still give a positive `F`; they pass on the old code too, as they must. Mutants 6 of 6.
+  The lead that C# `LeastSquares` with `tiny = 0` misreads an infinite diagonal is unreachable:
+  its callers give unit-modulus columns, samples scaled to `|z| ≤ 2`, or `tiny = 2⁻⁴⁰`, so the
+  diagonals are finite; no change.
+  Python 18318 passed, 2 skipped; .NET 14759 passed; conformance 10277/10277 in both. Version
+  2026.12.11.3.
 
 ## Not built
 

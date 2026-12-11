@@ -10608,10 +10608,33 @@ def noise_figure_y_factor_spectrum(
     e = reals(enr_db, "enr_db")
     if not (e.ndim == 0 or e.shape == hot.shape):
         raise ValueError("enr_db must be one value or one per bin")
+    one = e.ndim == 0
     e = np.broadcast_to(e, hot.shape)
     tc = real(cold_temperature, "cold_temperature")
     if not tc > 0:
         raise ValueError("cold_temperature must be positive")
+    # Every bin at once by the scalar call's operations in its order, so the same doubles; the
+    # ENR by Python's power, as there. A bin that fails any check goes to the loop below, which
+    # raises for the first such bin as the scalar call would. A hot power or ENR that is not
+    # finite needs no test here: it makes F not finite.
+    with np.errstate(invalid="ignore"):
+        ok = bool(np.all((cold > 0) & (hot > cold)))
+    if ok:
+        try:
+            enr = (
+                np.full(hot.size, 10.0 ** (float(e[0]) / 10))
+                if one
+                else np.array([10.0 ** (v / 10) for v in e.tolist()])
+            )
+        except OverflowError:
+            ok = False
+    if ok:
+        y = hot / cold
+        with np.errstate(over="ignore", invalid="ignore"):
+            f = (enr - y * (tc / _T0 - 1)) / (y - 1)
+            ok = bool(np.all(np.isfinite(f) & (f > 0)))
+    if ok:
+        return NoiseFigureSpectrum(y, f, np.array([10 * math.log10(v) for v in f]), _T0 * (f - 1))
     y, f = np.empty(hot.size), np.empty(hot.size)
     pair = "the hot and cold powers"
     for i in range(hot.size):

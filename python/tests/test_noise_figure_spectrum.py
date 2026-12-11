@@ -107,3 +107,33 @@ def test_rejects_the_cold_temperature(tc: float) -> None:
 def test_a_bin_error_names_the_spectra(hot: object, cold: object, enr: object, match: str) -> None:
     with pytest.raises(ValueError, match=match):
         sf.noise_figure_y_factor_spectrum(hot, cold, enr, cold_temperature=580.0)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(("tc", "per_bin"), [(290.0, True), (77.0, True), (290.0, False)])
+def test_every_bin_is_the_scalar_call_bit_for_bit(tc: float, per_bin: bool) -> None:
+    rng = np.random.default_rng(7)
+    n = 2000
+    cold = 10.0 ** rng.uniform(-300, 300, n)
+    hot = cold * (1 + 10.0 ** rng.uniform(-6, 3, n))
+    enr = rng.uniform(-5, 40, n) if per_bin else np.full(n, 21.5)
+    r = sf.noise_figure_y_factor_spectrum(hot, cold, enr if per_bin else 21.5, cold_temperature=tc)
+    for i in range(n):
+        s = sf.noise_figure_y_factor(hot[i], cold[i], enr[i], cold_temperature=tc)
+        got = (r.y_factor[i], r.noise_factor[i], r.noise_figure_db[i], r.noise_temperature[i])
+        assert got == (s.y_factor, s.noise_factor, s.noise_figure_db, s.noise_temperature)
+
+
+@pytest.mark.parametrize(
+    ("hot", "cold", "enr", "tc", "match"),
+    [
+        # Y = -1, T_c = 29 K, ENR 1/2: F = (1/2 - 0.9)/(-2) = 0.2 > 0, but cold is negative
+        ([2.0, 1.0], [1.0, -1.0], -10 * math.log10(2), 29.0, "^bin 1: cold_psd must be positive"),
+        # Y = 1/2, T_c = 2900 K, ENR 1: F = (1 - 4.5)/(-1/2) = 7 > 0, but hot is below cold
+        ([20.0, 0.5], [1.0, 1.0], [25.0, 0.0], 2900.0, "^bin 1: hot_psd must be greater"),
+    ],
+)
+def test_a_positive_f_from_bad_powers_is_rejected(
+    hot: list[float], cold: list[float], enr: object, tc: float, match: str
+) -> None:
+    with pytest.raises(ValueError, match=match):
+        sf.noise_figure_y_factor_spectrum(hot, cold, enr, cold_temperature=tc)  # type: ignore[arg-type]
