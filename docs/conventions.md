@@ -2005,8 +2005,12 @@ rule for code not written yet.
   `power_ccdf_level(samples, probability)` (C# `Measurements.PowerCcdfLevel`) is the smallest
   level whose CCDF is at most `probability`: `10·log10(p_(m+1)/P̄)`, `p_(m+1)` the
   `(m + 1)`-th largest power, `m = ⌊probability·N⌋` (`−∞` for a zero power). Samples 1-D,
-  non-empty, finite, `P̄ > 0`; levels a non-empty list of finite values; `0 < probability < 1`.
-  A threshold past the doubles is `+∞`, so no sample is above it. **(implemented)**
+  non-empty, finite, not all zero; levels a non-empty list of finite values;
+  `0 < probability < 1`. Both count the powers of the record times the power of 2 that brings its
+  largest real or imaginary magnitude into [1, 2), a ratio, so the counts hold however far the
+  powers leave the doubles; `mean_power` is `P̄` rounded into the doubles, `+∞` past them and 0
+  far below ([ADR 0803](adr/0803-power-ccdf-scaled-powers.md)). A threshold past the doubles is
+  `+∞`, so no sample is above it. **(implemented)**
 - **DC offset** is the complex mean of the samples (real mean for real input). **(implemented)**
 - **dB from a power ratio:** `10·log10(r)`. **dB from an amplitude ratio:** `20·log10(r)`. Zero gives
   −∞; a negative ratio is an error (`ValueError` / `ArgumentOutOfRangeException`), never NaN.

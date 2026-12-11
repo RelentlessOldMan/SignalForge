@@ -36,6 +36,8 @@ overflow or underflow before are unchanged, bit for bit.
 
 - Limitation: `power_ccdf` still overflows or underflows, because it returns the mean power
   itself, which is not scale-free and is out of range when the squares are. Not handled.
+  Closed by [ADR 0803](0803-power-ccdf-scaled-powers.md): the counts use the scaled powers and
+  the mean is rounded into the doubles.
 - Limitation: a lateral fraction whose two channels differ in scale by more than about
   2^540 still underflows the smaller energy, as for the sound strength (ADR 0630).
 - Each generator gained `huge` and `tiny` cases: an existing case times 2^1000 or 2^−1000,

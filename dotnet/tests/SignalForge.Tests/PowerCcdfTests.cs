@@ -96,4 +96,24 @@ public class PowerCcdfTests
     [InlineData(double.NaN)]
     public void BadProbability(double q) =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.PowerCcdfLevel([1.0, 2.0], q));
+
+    [Theory]
+    [InlineData(-560)]
+    [InlineData(-300)]
+    [InlineData(300)]
+    [InlineData(520)]
+    public void CountsDoNotChangeWithScale(int k)
+    {
+        // The counts are a ratio of powers, so a power of 2 on the samples leaves them, however
+        // far the powers and their mean leave the doubles (ADR 0803).
+        var rng = new Random(5);
+        var x = new Complex[500];
+        for (int i = 0; i < x.Length; i++)
+            x[i] = new Complex(Gauss(rng), Gauss(rng));
+        double[] levels = [-20, -3, 0, 3, 8];
+        var baseline = Measurements.PowerCcdf(x, levels);
+        var r = Measurements.PowerCcdf([.. x.Select(v => new Complex(Math.ScaleB(v.Real, k), Math.ScaleB(v.Imaginary, k)))], levels);
+        Assert.Equal(baseline.Probabilities, r.Probabilities);
+        Assert.Equal(Math.ScaleB(baseline.MeanPower, 2 * k), r.MeanPower);
+    }
 }

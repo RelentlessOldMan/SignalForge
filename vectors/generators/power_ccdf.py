@@ -145,6 +145,31 @@ scaled("tiny_complex", "power_ccdf_level.complex_half", -1000,
        "a level over the mean is unchanged by a scale, so the same value")
 
 
+
+def scaled_counts(cid, base, k, why):
+    """Case ``base`` with its samples times 2**k: the counts are unchanged by that scale, and
+    the mean power is the base case's times 4**k, rounded to a double (ADR 0803)."""
+    scaled(cid, base, k, why)
+    c = cases[-1]
+    try:
+        mean = float(F(c["expected"]["mean_power"]) * F(2) ** (2 * k))
+    except OverflowError:
+        mean = "inf"
+    c["expected"] = {**c["expected"], "mean_power": mean}
+
+
+scaled_counts("huge_counts", "power_ccdf.real_counts", 600,
+              "case real_counts times 2^600: the powers are past the doubles but the counts are "
+              "unchanged by a scale; the mean power 2.25 x 2^1200 is past them, so inf")
+scaled_counts("tiny_counts", "power_ccdf.real_counts", -600,
+              "case real_counts times 2^-600: the powers underflow to 0 but the counts are "
+              "unchanged by a scale; the mean power 2.25 x 2^-1200 rounds to 0")
+scaled_counts("huge_complex_counts", "power_ccdf.complex_counts", 700,
+              "case complex_counts times 2^700: as for huge_counts; mean 2 x 2^1400 is inf")
+ccdf("sum_overflows", [2.0**511, 2.0**511, 2.0**511, 1.5 * 2.0**511], [0.0],
+     "by hand: powers 2^1022, 2^1022, 2^1022, 2.25 x 2^1022, each a double, but their sum "
+     "5.25 x 2^1022 is not; the mean 1.3125 x 2^1022 is, and only the last power is above it")
+
 doc = {
     "schema": 1,
     "suite": "power_ccdf",

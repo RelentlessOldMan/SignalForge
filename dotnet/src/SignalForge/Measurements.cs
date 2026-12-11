@@ -484,18 +484,24 @@ public static partial class Measurements
     /// strict (conventions: Power CCDF; ADR 0119).</summary>
     /// <param name="samples">Samples, at least one, finite, with positive mean power.</param>
     /// <param name="levelsDb">Levels in dB above the mean power, at least one, finite.</param>
-    /// <returns>The mean power, the levels and the probabilities.</returns>
+    /// <returns>The mean power (infinite past the doubles), the levels and the probabilities.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static PowerCcdf PowerCcdf(ReadOnlySpan<Complex> samples, ReadOnlySpan<double> levelsDb) =>
-        Ccdf(InstantaneousPower(samples), levelsDb);
+    public static PowerCcdf PowerCcdf(ReadOnlySpan<Complex> samples, ReadOnlySpan<double> levelsDb)
+    {
+        int e = PowerOf2Exponent(LargestMagnitude(samples));
+        return Ccdf(InstantaneousPower(samples, e), levelsDb, e);
+    }
 
     /// <summary>As for complex samples, with |x|² = x².</summary>
     /// <param name="samples">Samples, at least one, finite, with positive mean power.</param>
     /// <param name="levelsDb">Levels in dB above the mean power, at least one, finite.</param>
-    /// <returns>The mean power, the levels and the probabilities.</returns>
+    /// <returns>The mean power (infinite past the doubles), the levels and the probabilities.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static PowerCcdf PowerCcdf(ReadOnlySpan<double> samples, ReadOnlySpan<double> levelsDb) =>
-        Ccdf(InstantaneousPower(samples), levelsDb);
+    public static PowerCcdf PowerCcdf(ReadOnlySpan<double> samples, ReadOnlySpan<double> levelsDb)
+    {
+        int e = PowerOf2Exponent(LargestMagnitude(samples));
+        return Ccdf(InstantaneousPower(samples, e), levelsDb, e);
+    }
 
     /// <summary>The smallest level in dB above the mean power whose CCDF is at most
     /// <paramref name="probability"/>: the (⌊probability·N⌋ + 1)-th largest power over the mean
@@ -598,7 +604,9 @@ public static partial class Measurements
         return (p, mean);
     }
 
-    private static PowerCcdf Ccdf((double[] P, double Mean) s, ReadOnlySpan<double> levelsDb)
+    // The powers and mean are of the samples times 2^-e; the counts are ratios of them, and the
+    // mean power itself is rounded into the doubles (ADR 0803).
+    private static PowerCcdf Ccdf((double[] P, double Mean) s, ReadOnlySpan<double> levelsDb, int e)
     {
         if (levelsDb.IsEmpty)
             throw new ArgumentException("at least one level required", nameof(levelsDb));
@@ -608,7 +616,7 @@ public static partial class Measurements
             double t = s.Mean * Math.Pow(10, SignalForge.Check.Finite(levelsDb[i], nameof(levelsDb)) / 10);
             probs[i] = (double)s.P.Count(v => v > t) / s.P.Length;
         }
-        return new PowerCcdf(s.Mean, levelsDb.ToArray(), probs);
+        return new PowerCcdf(Math.ScaleB(s.Mean, 2 * e), levelsDb.ToArray(), probs);
     }
 
     private static double CcdfLevel((double[] P, double Mean) s, double probability)

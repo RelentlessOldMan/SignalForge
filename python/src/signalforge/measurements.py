@@ -272,12 +272,10 @@ class GccPhat:
     peak: float
 
 
-def _instantaneous_power(
-    samples: ArrayLike, scaled: bool = False
-) -> tuple[NDArray[np.float64], float]:
-    """``|x|^2`` and its mean; with ``scaled``, of ``x`` times the power of 2 that brings its
-    largest real or imaginary magnitude into [1, 2), for results that are ratios of powers
-    (ADR 0632)."""
+def _instantaneous_power(samples: ArrayLike) -> tuple[NDArray[np.float64], float, int]:
+    """``|x|^2`` and its mean of ``x`` times ``2**-e``, the power of 2 that brings its largest
+    real or imaginary magnitude into [1, 2), and ``e``: ratios of these powers are the
+    record's (ADRs 0632, 0803)."""
     x = np.asarray(samples)
     if x.ndim != 1 or x.shape[0] == 0:
         raise ValueError("samples must be a non-empty one-dimensional array")
@@ -285,14 +283,12 @@ def _instantaneous_power(
     x = x.astype(np.complex128 if np.iscomplexobj(x) else np.float64, copy=False)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
-    if scaled:
-        p = _powers(x)
-    else:
-        p = x.real * x.real + x.imag * x.imag if np.iscomplexobj(x) else x * x
+    e = _shared_exponent(x)
+    p = _powers(x, e)
     mean = float(np.mean(p))
     if not mean > 0:
         raise ValueError("the mean power must be positive")
-    return np.asarray(p, dtype=np.float64), mean
+    return np.asarray(p, dtype=np.float64), mean, e
 
 
 @dataclass(frozen=True)
@@ -9796,13 +9792,17 @@ def _refined_peak(values: NDArray[np.float64], lo: int, hi: int) -> tuple[int, f
 def power_ccdf(samples: ArrayLike, levels_db: ArrayLike) -> PowerCcdf:
     """For each level ``L`` in dB, the fraction of samples with ``|x|^2 > mean * 10**(L/10)``
     (strict; conventions: Power CCDF; ADR 0119)."""
-    p, mean = _instantaneous_power(samples)
+    p, mean, e = _instantaneous_power(samples)
     levels = reals(levels_db, "levels_db")
     if levels.ndim != 1 or levels.size == 0 or not np.all(np.isfinite(levels)):
         raise ValueError("levels_db must be a non-empty list of finite values")
     with np.errstate(over="ignore"):  # a level past the doubles is infinite: nothing above it
         gains = np.power(10.0, levels / 10)
     probs = np.array([np.count_nonzero(p > mean * float(g)) / p.size for g in gains])
+    try:  # the mean power itself, rounded into the doubles: infinite past them (ADR 0803)
+        mean = math.ldexp(mean, 2 * e)
+    except OverflowError:
+        mean = math.inf
     return PowerCcdf(mean, levels.copy(), probs)
 
 
@@ -9812,7 +9812,7 @@ def power_ccdf_level(samples: ArrayLike, probability: float) -> float:
     q = real(probability, "probability")
     if not 0 < q < 1:
         raise ValueError("probability must be in (0, 1)")
-    p, mean = _instantaneous_power(samples, scaled=True)
+    p, mean, _ = _instantaneous_power(samples)
     m = math.floor(q * p.size)
     t = float(np.sort(p)[p.size - 1 - m])
     return 10 * (math.log10(t) - math.log10(mean)) if t > 0 else -math.inf

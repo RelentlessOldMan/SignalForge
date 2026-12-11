@@ -65,3 +65,17 @@ def test_level_below_one_sample_is_the_papr() -> None:
 def test_bad_probability(q: float) -> None:
     with pytest.raises(ValueError):
         sf.power_ccdf_level([1.0, 2.0], q)
+
+
+@pytest.mark.parametrize("k", [-560, -300, 300, 520])
+def test_counts_do_not_change_with_scale(k: int) -> None:
+    # The counts are a ratio of powers, so a power of 2 on the samples leaves them, however far
+    # the powers and their mean leave the doubles (ADR 0803).
+    rng = np.random.default_rng(5)
+    x = rng.standard_normal(500) + 1j * rng.standard_normal(500)
+    levels = [-20.0, -3.0, 0.0, 3.0, 8.0]
+    base = sf.power_ccdf(x, levels)
+    r = sf.power_ccdf(np.ldexp(x.real, k) + 1j * np.ldexp(x.imag, k), levels)
+    assert list(r.probabilities) == list(base.probabilities)
+    want = math.ldexp(base.mean_power, 2 * k) if 2 * k < 1000 else math.inf
+    assert r.mean_power == want

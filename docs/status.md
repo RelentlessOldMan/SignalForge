@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `power_ccdf` sums powers unscaled: samples near `1e154` to `1e200` give a probability of 0
-     (`[1e200, 1e200, 2e200]` above 0 dB gives 0, not 1/3), and near `1e-170` "the mean power
-     must be positive"; `power_ccdf_level` already scales (ADR 0632).
    - `spectral_variation`'s `sq0·sq1` grows like the band width squared: identical frames on
      `f = [0, 1e200]` give 1, not 0; on `[0, 1e-200]` Python raises `ZeroDivisionError` and C#
      gives −inf.
@@ -6767,6 +6764,17 @@ Updated with every chunk of work. Dates are absolute.
   code; mutants 7 of 7.
   Python 18320 passed, 2 skipped; .NET 14761 passed; conformance 10278/10278 in both. Version
   2026.12.11.5.
+- **The power CCDF counts powers of the scaled record (ADR 0803)**, from the review of ADRs 0119
+  to 0140: `power_ccdf` formed `|x|²` as given, so samples near `10²⁰⁰` (or powers whose sum
+  left the doubles, from `10¹⁵⁴`) counted nothing above an infinite mean, `[1e200, 1e200,
+  2e200]` giving 0 above 0 dB for 1/3, and samples near `10⁻¹⁷⁰` were rejected as having no
+  power, in both languages. The counts now use the powers of the record times the power of 2
+  that brings its largest part into [1, 2), as `power_ccdf_level` did (ADR 0632), bit for bit
+  the old counts wherever nothing over- or underflowed; `mean_power` is the mean rounded into
+  the doubles, `inf` past them. 4 vectors by hand; tests in both over scales `2⁻⁵⁶⁰` to `2⁵²⁰`.
+  2 Python and 2 C# tests and 4 vectors fail on the old code; mutants 7 of 7.
+  Python 18328 passed, 2 skipped; .NET 14769 passed; conformance 10282/10282 in both. Version
+  2026.12.11.6.
 
 ## Not built
 
