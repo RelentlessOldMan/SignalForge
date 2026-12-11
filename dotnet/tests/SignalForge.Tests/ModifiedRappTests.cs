@@ -133,6 +133,7 @@ public class ModifiedRappTests
     [InlineData(1.0, 0.0, 4.0, "phaseSaturation")]
     [InlineData(1.0, -0.17, 4.0, "phaseSaturation")]
     [InlineData(1.0, double.PositiveInfinity, 4.0, "phaseSaturation")]
+    [InlineData(1.0, -0.17, double.NaN, "phaseSaturation")] // checked in order, as in Python
     [InlineData(1.0, 0.17, 0.0, "phasePower")]
     [InlineData(1.0, 0.17, -4.0, "phasePower")]
     [InlineData(1.0, 0.17, double.NaN, "phasePower")]

@@ -93,3 +93,17 @@ def test_returns_a_bin_below_one() -> None:
 def test_rejects_the_cold_temperature(tc: float) -> None:
     with pytest.raises(ValueError, match=r"^cold_temperature"):
         sf.noise_figure_y_factor_spectrum([2.0], [1.0], 15.0, cold_temperature=tc)
+
+
+@pytest.mark.parametrize(
+    ("hot", "cold", "enr", "match"),
+    [
+        ([2.0, math.nan], [1.0, 0.0], 15.0, "^bin 1: cold_psd must be positive$"),
+        ([2.0, 1.0], [1.0, 1.0], 15.0, "^bin 1: hot_psd must be greater than cold_psd$"),
+        ([2.0, 3.0], [1.0, 1.0], [4000.0, 15.0], "^bin 0: enr_db is too large$"),
+        ([2.0, 3.0], [1.0, 1.0], [15.0, 0.0], "^bin 1: the hot and cold powers give no finite"),
+    ],
+)
+def test_a_bin_error_names_the_spectra(hot: object, cold: object, enr: object, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        sf.noise_figure_y_factor_spectrum(hot, cold, enr, cold_temperature=580.0)  # type: ignore[arg-type]

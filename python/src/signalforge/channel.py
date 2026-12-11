@@ -479,9 +479,11 @@ def modified_rapp_amplifier(
     ADR 0795)."""
     a = real(phase_scale, "phase_scale")
     b = real(phase_saturation, "phase_saturation")
+    if b <= 0:  # each checked in turn, as in C#
+        raise ValueError("phase_saturation must be positive")
     q = real(phase_power, "phase_power")
-    if b <= 0 or q <= 0:
-        raise ValueError("phase_saturation and phase_power must be positive")
+    if q <= 0:
+        raise ValueError("phase_power must be positive")
     y = rapp_amplifier(samples, gain, saturation, smoothness)
     if a == 0:  # no AM/PM: Rapp exactly, even where r^q or b^q is past the doubles
         return y

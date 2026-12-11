@@ -54,4 +54,12 @@ public class NoiseFigureTests
     [InlineData(2.0, 1.0, 0.0, 580.0)]
     public void BadArguments(double hot, double cold, double enrDb, double tc) =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.NoiseFigureYFactor(hot, cold, enrDb, tc));
+
+    [Theory]
+    [InlineData(double.NaN, 0.0, 15.0, 290.0, "coldPower")] // cold first, as in Python
+    [InlineData(0.5, 1.0, 15.0, 290.0, "hotPower")]
+    [InlineData(2.0, 1.0, 4000.0, 290.0, "enrDb")] // ENR = 10^400 overflows
+    [InlineData(1e300, 1e-300, 15.0, 290.0, "hotPower")]
+    public void NamesTheArgument(double hot, double cold, double enrDb, double tc, string name) =>
+        Assert.Equal(name, Assert.ThrowsAny<ArgumentException>(() => Measurements.NoiseFigureYFactor(hot, cold, enrDb, tc)).ParamName);
 }

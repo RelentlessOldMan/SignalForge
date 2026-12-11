@@ -106,7 +106,7 @@ def test_rejects_arguments(i: int, bad: float, name: str) -> None:
     "args",
     [
         (2.0, 1.0, 3.0, 1.0, 0.0, 580.0),  # the system's F = -1
-        (30.0, 1.0, 2.0, 1.0, 0.0, 580.0),  # the receiver's F = -1
+        (3.0, 1.0, 20.0, 1.0, 10.0, 580.0),  # F12 = (10 - 3)/2, the receiver's F = -10/19
         (1e300, 1e-300, 2e-300, 1e-300, 15.0, 290.0),  # Y12 overflows
         (1e300, 1e299, 2e-300, 1e-300, 15.0, 290.0),  # Y12 = 10, Y2 = 2, G1 = 9e599 overflows
         (1.5, 0.5, 2.0, 1.0, 10.0, 290.0),  # F12 = 5, F2 = 10, G1 = 1: F1 = 5 - 9 = -4
@@ -115,4 +115,19 @@ def test_rejects_arguments(i: int, bad: float, name: str) -> None:
 )
 def test_rejects_measurements(args: tuple[float, ...]) -> None:
     with pytest.raises(ValueError):
+        sf.noise_figure_y_factor_corrected(*args[:5], cold_temperature=args[5])
+
+
+@pytest.mark.parametrize(
+    ("args", "match"),
+    [
+        ((2.0, 1.0, 3.0, 1.0, 0.0, 580.0), "^the hot and cold powers give"),
+        ((3.0, 1.0, 20.0, 1.0, 10.0, 580.0), "^the receiver's hot and cold powers give"),
+        ((3.0, 1.0, math.nan, 0.0, 10.0, 290.0), "^receiver_cold_power must be positive"),
+        ((1e300, 1e299, 2e-300, 1e-300, 15.0, 290.0), "^the device's gain"),
+        ((1.5, 0.5, 2.0, 1.0, 10.0, 290.0), "^the measurements give no finite positive"),
+    ],
+)
+def test_names_the_failing_pair(args: tuple[float, ...], match: str) -> None:
+    with pytest.raises(ValueError, match=match):
         sf.noise_figure_y_factor_corrected(*args[:5], cold_temperature=args[5])

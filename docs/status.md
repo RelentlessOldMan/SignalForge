@@ -6,11 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0771 to 0797** (2026-12-10), each to be confirmed by a probe
    first, worst first:
-   - `noise_figure_y_factor_corrected`: the "receiver F ≤ 0" vector and tests fail on the chain
-     pair instead, so the receiver's rejection is untested; Python's message reads "the
-     receiver_hot and cold powers". `noise_figure_y_factor_spectrum`: Python's bin errors name
-     the scalar arguments, C# repeats "(Parameter …)"; Python and C# check hot and cold in
-     different orders, and modified Rapp's phase arguments too.
    - C# `LeastSquares` with `tiny = 0` is not exactly the old `a[j,j] == 0` test when a diagonal
      is infinite (`0·∞`): keep the exact test for `tiny = 0`.
    - Speed: `noise_figure_y_factor_spectrum` loops in Python (`10⁶` bins take 7 s);
@@ -6696,6 +6691,19 @@ Updated with every chunk of work. Dates are absolute.
   scale-back exponent survived and was dropped: it is reachable only past two million orders.
   Python 18299 passed, 2 skipped; .NET 14745 passed; conformance 10277/10277 in both. Version
   2026.12.11.1.
+- **The Y-factor checks named alike in both languages**, from the review of ADRs 0771 to 0797:
+  the "receiver F ≤ 0" vector and tests of `noise_figure_y_factor_corrected` failed on the
+  chain pair first, so the receiver's rejection was never reached; they now use hot 3, cold 1,
+  receiver hot 20, ENR 10 dB at 580 K (`F₁₂ = 3.5`, the receiver's `F = −10/19`), and Python's
+  message reads "the receiver's hot and cold powers", not "the receiver_hot and cold powers".
+  Python checked hot before cold and C# cold before hot, so a call with both bad named
+  different arguments; Python now follows C#'s order, and modified Rapp's phase saturation and
+  power likewise. An ENR past the doubles names `enrDb` in C# as in Python, not the hot power.
+  `noise_figure_y_factor_spectrum`'s bin errors name `hot_psd` and `cold_psd` in Python, not
+  the scalar call's names, and C# builds each message once instead of wrapping it and repeating
+  "(Parameter …)". 6 Python and 7 C# tests fail on the old code; mutants 8 of 8.
+  Python 18313 passed, 2 skipped; .NET 14759 passed; conformance 10277/10277 in both. Version
+  2026.12.11.2.
 
 ## Not built
 

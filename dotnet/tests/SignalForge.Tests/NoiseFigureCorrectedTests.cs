@@ -100,7 +100,7 @@ public class NoiseFigureCorrectedTests
 
     [Theory]
     [InlineData(2.0, 1.0, 3.0, 1.0, 0.0, 580.0)] // the system's F = -1
-    [InlineData(30.0, 1.0, 2.0, 1.0, 0.0, 580.0)] // the receiver's F = -1
+    [InlineData(3.0, 1.0, 20.0, 1.0, 10.0, 580.0)] // F12 = (10 - 3)/2, the receiver's F = -10/19
     [InlineData(1e300, 1e-300, 2e-300, 1e-300, 15.0, 290.0)] // Y12 overflows
     [InlineData(1e300, 1e299, 2e-300, 1e-300, 15.0, 290.0)] // Y12 = 10, Y2 = 2, G1 = 9e599 overflows
     [InlineData(1.5, 0.5, 2.0, 1.0, 10.0, 290.0)] // F12 = 5, F2 = 10, G1 = 1: F1 = 5 - 9 = -4
@@ -108,4 +108,17 @@ public class NoiseFigureCorrectedTests
     [InlineData(7.0, 1.5, 3.0, 0.4, 4000.0, 290.0)] // ENR = 10^400 overflows
     public void RejectsMeasurements(double h, double c, double rh, double rc, double enrDb, double tc) =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.NoiseFigureYFactorCorrected(h, c, rh, rc, enrDb, tc));
+
+    [Theory]
+    [InlineData(2.0, 1.0, 3.0, 1.0, 0.0, 580.0, "hotPower", "the hot and cold powers give")]
+    [InlineData(3.0, 1.0, 20.0, 1.0, 10.0, 580.0, "receiverHotPower", "the receiver's hot and cold powers give")]
+    [InlineData(3.0, 1.0, double.NaN, 0.0, 10.0, 290.0, "receiverColdPower", "must be finite and positive")]
+    [InlineData(1e300, 1e299, 2e-300, 1e-300, 15.0, 290.0, "hotPower", "the device's gain")]
+    [InlineData(1.5, 0.5, 2.0, 1.0, 10.0, 290.0, "hotPower", "the measurements give no finite positive")]
+    public void NamesTheFailingPair(double h, double c, double rh, double rc, double enrDb, double tc, string name, string start)
+    {
+        var e = Assert.ThrowsAny<ArgumentException>(() => Measurements.NoiseFigureYFactorCorrected(h, c, rh, rc, enrDb, tc));
+        Assert.Equal(name, e.ParamName);
+        Assert.StartsWith(start, e.Message, StringComparison.Ordinal);
+    }
 }

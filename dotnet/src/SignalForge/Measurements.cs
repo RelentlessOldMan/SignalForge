@@ -760,7 +760,8 @@ public static partial class Measurements
     /// <param name="enrDb">The source's excess noise ratio in dB, finite.</param>
     /// <param name="coldTemperature">The cold source's temperature in kelvin, positive.</param>
     /// <returns>Y, F, the noise figure in dB and the noise temperature.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range, or F is not finite and positive.</exception>
+    /// <exception cref="ArgumentException">An argument is out of range, checked cold, hot, ENR, cold temperature,
+    /// the ENR is past the doubles, or F is not finite and positive.</exception>
     public static NoiseFigure NoiseFigureYFactor(double hotPower, double coldPower, double enrDb, double coldTemperature = 290)
     {
         var (y, f) = YNoiseFactor(hotPower, coldPower, enrDb, coldTemperature, nameof(hotPower), nameof(coldPower));
@@ -809,37 +810,37 @@ public static partial class Measurements
         double[] y = new double[n], f = new double[n], db = new double[n], te = new double[n];
         for (int i = 0; i < n; i++)
         {
-            try
-            {
-                (y[i], f[i]) = YNoiseFactor(hotPsd[i], coldPsd[i], enrDb[i], coldTemperature, nameof(hotPsd), nameof(coldPsd));
-            }
-            catch (ArgumentException e)
-            {
-                throw new ArgumentException($"bin {i}: {e.Message}", e.ParamName, e);
-            }
+            (y[i], f[i]) = YNoiseFactor(hotPsd[i], coldPsd[i], enrDb[i], coldTemperature, nameof(hotPsd), nameof(coldPsd), bin: i);
             db[i] = 10 * Math.Log10(f[i]);
             te[i] = 290 * (f[i] - 1);
         }
         return new NoiseFigureSpectrum(y, f, db, te);
     }
 
-    /// <summary>Y and F by the Y-factor formula, with its checks; the names are the power pair's.</summary>
-    private static (double Y, double F) YNoiseFactor(double hotPower, double coldPower, double enrDb, double coldTemperature, string hotName, string coldName)
+    /// <summary>Y and F by the Y-factor formula, with its checks in Python's order; the names are the
+    /// power pair's, and a bin at least 0 starts each message with "bin i: ".</summary>
+    private static (double Y, double F) YNoiseFactor(double hotPower, double coldPower, double enrDb, double coldTemperature, string hotName, string coldName,
+        string pair = "the hot and cold powers", int bin = -1)
     {
         const double t0 = 290;
         if (!(coldPower > 0) || !double.IsFinite(coldPower))
-            throw new ArgumentOutOfRangeException(coldName, coldPower, "must be finite and positive");
+            throw new ArgumentOutOfRangeException(coldName, coldPower, At("must be finite and positive"));
         if (!double.IsFinite(hotPower) || !(hotPower > coldPower))
-            throw new ArgumentOutOfRangeException(hotName, hotPower, $"must be finite and greater than {coldName}");
+            throw new ArgumentOutOfRangeException(hotName, hotPower, At($"must be finite and greater than {coldName}"));
         if (!double.IsFinite(enrDb))
-            throw new ArgumentOutOfRangeException(nameof(enrDb), enrDb, "must be finite");
+            throw new ArgumentOutOfRangeException(nameof(enrDb), enrDb, At("must be finite"));
         if (!(coldTemperature > 0) || !double.IsFinite(coldTemperature))
-            throw new ArgumentOutOfRangeException(nameof(coldTemperature), coldTemperature, "must be finite and positive");
+            throw new ArgumentOutOfRangeException(nameof(coldTemperature), coldTemperature, At("must be finite and positive"));
+        double enr = Math.Pow(10, enrDb / 10);
+        if (double.IsInfinity(enr))
+            throw new ArgumentOutOfRangeException(nameof(enrDb), enrDb, At("is too large"));
         double y = hotPower / coldPower;
-        double f = (Math.Pow(10, enrDb / 10) - y * (coldTemperature / t0 - 1)) / (y - 1);
+        double f = (enr - y * (coldTemperature / t0 - 1)) / (y - 1);
         if (!(f > 0) || !double.IsFinite(f))
-            throw new ArgumentException("the hot and cold powers give no finite positive noise factor", hotName);
+            throw new ArgumentException(At($"{pair} give no finite positive noise factor"), hotName);
         return (y, f);
+
+        string At(string message) => bin < 0 ? message : $"bin {bin}: {message}";
     }
 
     /// <summary>The device's noise figure from Y-factor measurements of the device and receiver
@@ -860,7 +861,8 @@ public static partial class Measurements
     {
         const double t0 = 290;
         double f12 = YNoiseFactor(hotPower, coldPower, enrDb, coldTemperature, nameof(hotPower), nameof(coldPower)).F;
-        double f2 = YNoiseFactor(receiverHotPower, receiverColdPower, enrDb, coldTemperature, nameof(receiverHotPower), nameof(receiverColdPower)).F;
+        double f2 = YNoiseFactor(receiverHotPower, receiverColdPower, enrDb, coldTemperature, nameof(receiverHotPower), nameof(receiverColdPower),
+            "the receiver's hot and cold powers").F;
         double g = (hotPower - coldPower) / (receiverHotPower - receiverColdPower);
         if (!(g > 0) || !double.IsFinite(g))
             throw new ArgumentException("the device's gain is not finite and positive", nameof(hotPower));

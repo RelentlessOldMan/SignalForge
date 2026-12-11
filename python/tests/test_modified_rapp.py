@@ -125,6 +125,7 @@ def test_a_phase_past_the_doubles_is_not_finite() -> None:
         ((1.0, 0.17, 0.0), "phase_power"),
         ((1.0, 0.17, -4.0), "phase_power"),
         ((1.0, 0.17, math.nan), "phase_power"),
+        ((1.0, -0.17, math.nan), "^phase_saturation"),  # checked in order, as in C#
     ],
 )
 def test_bad_phase_arguments(phase_params: tuple[float, float, float], match: str) -> None:

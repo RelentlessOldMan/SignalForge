@@ -96,9 +96,10 @@ for cid, change, why in (
     ("system_f_negative", {"hot_power": 2.0, "cold_power": 1.0, "receiver_hot_power": 3.0,
                            "enr_db": 0.0, "cold_temperature": 580.0},
      "by hand: ENR 1, Y12 = 2, T_c = 2 T0: the chain's F = (1 - 2)/1 = -1"),
-    ("receiver_f_negative", {"hot_power": 30.0, "cold_power": 1.0, "receiver_hot_power": 2.0,
-                             "enr_db": 0.0, "cold_temperature": 580.0},
-     "by hand: ENR 1, Y2 = 2, T_c = 2 T0: the receiver's F = -1"),
+    ("receiver_f_negative", {"hot_power": 3.0, "cold_power": 1.0, "receiver_hot_power": 20.0,
+                             "enr_db": 10.0, "cold_temperature": 580.0},
+     "by hand: ENR 10, T_c = 2 T0: Y12 = 3 gives F12 = (10 - 3)/2 = 3.5, but Y2 = 20 gives the "
+     "receiver's F = (10 - 20)/19 < 0"),
     ("y_overflows", {"hot_power": 1e300, "cold_power": 1e-300, "receiver_hot_power": 2e-300,
                      "receiver_cold_power": 1e-300, "enr_db": 15.0},
      "Y12 = 1e600 overflows, so the chain's F is not finite"),

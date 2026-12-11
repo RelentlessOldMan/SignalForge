@@ -55,3 +55,17 @@ def test_textbook_and_reduced_form() -> None:
 def test_bad_arguments(args: tuple[float, float, float, float]) -> None:
     with pytest.raises(ValueError):
         sf.noise_figure_y_factor(args[0], args[1], args[2], cold_temperature=args[3])
+
+
+@pytest.mark.parametrize(
+    ("args", "match"),
+    [
+        ((math.nan, 0.0, 15.0, 290.0), "^cold_power must be positive"),  # cold first, as in C#
+        ((0.5, 1.0, 15.0, 290.0), "^hot_power must be greater than cold_power"),
+        ((2.0, 1.0, 4000.0, 290.0), "^enr_db is too large"),
+        ((1e300, 1e-300, 15.0, 290.0), "^the hot and cold powers give no finite positive"),
+    ],
+)
+def test_names_the_argument(args: tuple[float, float, float, float], match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        sf.noise_figure_y_factor(args[0], args[1], args[2], cold_temperature=args[3])

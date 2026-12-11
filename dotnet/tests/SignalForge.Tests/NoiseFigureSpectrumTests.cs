@@ -91,7 +91,7 @@ public class NoiseFigureSpectrumTests
         { [2.0, 3], [1.0, 0], [15.0, 15], "coldPsd", "bin 1" },
         { [2.0, double.NaN], [1.0, 1], [15.0, 15], "hotPsd", "bin 1" },
         { [2.0, 3], [1.0, 1], [15.0, double.PositiveInfinity], "enrDb", "bin 1" },
-        { [2.0, 3], [1.0, 1], [4000.0, 15], "hotPsd", "bin 0" }, // ENR = 10^400 overflows
+        { [2.0, 3], [1.0, 1], [4000.0, 15], "enrDb", "bin 0" }, // ENR = 10^400 overflows
     };
 
     [Theory]
@@ -121,5 +121,19 @@ public class NoiseFigureSpectrumTests
         var e = Assert.ThrowsAny<ArgumentException>(() => Measurements.NoiseFigureYFactorSpectrum([2.0], [1.0], 15.0, tc));
         Assert.Equal("coldTemperature", e.ParamName);
         Assert.DoesNotContain("bin", e.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(new[] { 2.0, double.NaN }, new[] { 1.0, 0 }, 15.0, "coldPsd", "bin 1: must be finite and positive")]
+    [InlineData(new[] { 2.0, 1 }, new[] { 1.0, 1 }, 15.0, "hotPsd", "bin 1: must be finite and greater than coldPsd")]
+    [InlineData(new[] { 2.0, 3 }, new[] { 1.0, 1 }, 4000.0, "enrDb", "bin 0: is too large")]
+    [InlineData(new[] { 2.0, 3 }, new[] { 1.0, 1 }, 0.0, "hotPsd", "bin 0: the hot and cold powers give no finite")]
+    public void ABinErrorNamesTheSpectra(double[] hot, double[] cold, double enrDb, string name, string start)
+    {
+        var e = Assert.ThrowsAny<ArgumentException>(() =>
+            Measurements.NoiseFigureYFactorSpectrum(hot, cold, [enrDb, enrDb], 580));
+        Assert.Equal(name, e.ParamName);
+        Assert.StartsWith(start, e.Message, StringComparison.Ordinal);
+        Assert.Equal(2, e.Message.Split("(Parameter '").Length); // the parameter named once
     }
 }

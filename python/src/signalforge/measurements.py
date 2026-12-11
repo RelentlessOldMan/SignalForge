@@ -10548,20 +10548,26 @@ def noise_figure_y_factor(
 ) -> NoiseFigure:
     """Noise figure from the output powers with a noise source hot and cold (conventions: Noise
     figure; ADR 0105): ``F = (ENR - Y*(T_c/T0 - 1))/(Y - 1)``, ``T0 = 290 K``."""
-    y, f = _y_noise_factor(hot_power, cold_power, enr_db, cold_temperature, "")
+    y, f = _y_noise_factor(hot_power, cold_power, enr_db, cold_temperature)
     return NoiseFigure(y, f, 10 * math.log10(f), _T0 * (f - 1))
 
 
 def _y_noise_factor(
-    hot_power: float, cold_power: float, enr_db: float, cold_temperature: float, prefix: str
+    hot_power: float,
+    cold_power: float,
+    enr_db: float,
+    cold_temperature: float,
+    names: tuple[str, str, str] = ("hot_power", "cold_power", "the hot and cold powers"),
 ) -> tuple[float, float]:
-    """Y and F by the Y-factor formula, with its checks; ``prefix`` names the power pair."""
-    hot = real(hot_power, f"{prefix}hot_power")
-    cold = real(cold_power, f"{prefix}cold_power")
+    """Y and F by the Y-factor formula, with its checks in C#'s order; ``names`` are the hot and
+    cold arguments' and the pair's."""
+    hot_name, cold_name, pair = names
+    cold = real(cold_power, cold_name)
     if not cold > 0:
-        raise ValueError(f"{prefix}cold_power must be positive")
+        raise ValueError(f"{cold_name} must be positive")
+    hot = real(hot_power, hot_name)
     if not hot > cold:
-        raise ValueError(f"{prefix}hot_power must be greater than {prefix}cold_power")
+        raise ValueError(f"{hot_name} must be greater than {cold_name}")
     e = real(enr_db, "enr_db")
     tc = real(cold_temperature, "cold_temperature")
     if not tc > 0:
@@ -10573,7 +10579,7 @@ def _y_noise_factor(
     y = hot / cold
     f = (enr - y * (tc / _T0 - 1)) / (y - 1)
     if not (math.isfinite(f) and f > 0):
-        raise ValueError(f"the {prefix}hot and cold powers give no finite positive noise factor")
+        raise ValueError(f"{pair} give no finite positive noise factor")
     return y, f
 
 
@@ -10607,9 +10613,12 @@ def noise_figure_y_factor_spectrum(
     if not tc > 0:
         raise ValueError("cold_temperature must be positive")
     y, f = np.empty(hot.size), np.empty(hot.size)
+    pair = "the hot and cold powers"
     for i in range(hot.size):
         try:
-            y[i], f[i] = _y_noise_factor(float(hot[i]), float(cold[i]), float(e[i]), tc, "")
+            y[i], f[i] = _y_noise_factor(
+                float(hot[i]), float(cold[i]), float(e[i]), tc, ("hot_psd", "cold_psd", pair)
+            )
         except ValueError as err:
             raise ValueError(f"bin {i}: {err}") from None
     return NoiseFigureSpectrum(y, f, np.array([10 * math.log10(v) for v in f]), _T0 * (f - 1))
@@ -10645,9 +10654,13 @@ def noise_figure_y_factor_corrected(
     """The device's noise figure from Y-factor measurements of the device and receiver together
     and the receiver alone (conventions: Noise figure, Second-stage correction; ADR 0793):
     ``G1 = (hot - cold)/(receiver_hot - receiver_cold)``, ``T1 = T12 - T2/G1``."""
-    _, f12 = _y_noise_factor(hot_power, cold_power, enr_db, cold_temperature, "")
+    _, f12 = _y_noise_factor(hot_power, cold_power, enr_db, cold_temperature)
     _, f2 = _y_noise_factor(
-        receiver_hot_power, receiver_cold_power, enr_db, cold_temperature, "receiver_"
+        receiver_hot_power,
+        receiver_cold_power,
+        enr_db,
+        cold_temperature,
+        ("receiver_hot_power", "receiver_cold_power", "the receiver's hot and cold powers"),
     )
     g = (float(hot_power) - float(cold_power)) / (
         float(receiver_hot_power) - float(receiver_cold_power)

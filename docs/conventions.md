@@ -3067,7 +3067,9 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
 
 - **Call:** `noise_figure_y_factor(hot_power, cold_power, enr_db, *, cold_temperature=290.0)`.
   Linear powers in one unit; `cold_power` finite and positive, `hot_power` finite and above it;
-  `enr_db` finite; `cold_temperature` in kelvin, finite and positive. **(implemented)**
+  `enr_db` finite; `cold_temperature` in kelvin, finite and positive. They are checked in that
+  order, `cold_power` before `hot_power`, so both languages name the same argument; an `enr_db`
+  whose `ENR` is past the doubles is named as too large. **(implemented)**
 - **Formula:** `T₀ = 290 K` fixed, `Y = hot/cold`, `ENR = 10^(enr_db/10)`,
   `F = (ENR − Y·(T_c/T₀ − 1))/(Y − 1)` (so `ENR/(Y − 1)` when `T_c = T₀`). `F` not finite or
   `≤ 0` is `invalid_argument`; `0 < F < 1` is returned. No second-stage correction.
@@ -3086,7 +3088,8 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
   above in every bin of two power spectra taken with the source hot and cold. `hot_psd` and
   `cold_psd` 1-D, the same length `≥ 1`; `enr_db` one value for every bin or one per bin (an ENR
   table already interpolated to the bins). Each bin follows the scalar call's rules, and any bin
-  that breaks them is `invalid_argument` naming the bin; the values equal the scalar call's in
+  that breaks them is `invalid_argument` naming the bin and the spectrum (`bin 1: hot_psd must
+  be greater than cold_psd`; C# names the parameter once); the values equal the scalar call's in
   each bin. Result (`NoiseFigureSpectrum`): arrays `y_factor`, `noise_factor`, `noise_figure_db`,
   `noise_temperature`, one per bin. **(implemented)**
 - **Second-stage correction** (`noise_figure_y_factor_corrected(hot_power, cold_power,
@@ -3094,7 +3097,8 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
   [ADR 0793](adr/0793-noise-figure-second-stage.md)): the device and receiver measured hot and
   cold together, then the receiver alone (calibration), with the same source. Each pair gives a
   noise factor by the Y-factor formula above, `F₁₂` and `F₂`, each with that formula's argument
-  rules and its rejection of `F ≤ 0` or not finite (a receiver argument's message names it). The
+  rules and its rejection of `F ≤ 0` or not finite (a receiver argument's message names it, and
+  the receiver pair's `F` is rejected as "the receiver's hot and cold powers"). The
   device's gain `G₁ = (hot − cold)/(receiver_hot − receiver_cold)`, rejected unless finite and
   positive; `T₁₂ = T₀(F₁₂ − 1)`, `T₂ = T₀(F₂ − 1)`, `T₁ = T₁₂ − T₂/G₁`, `F₁ = 1 + T₁/T₀`, rejected
   unless finite and positive (`0 < F₁ < 1` is returned). Result (`CorrectedNoiseFigure`):
