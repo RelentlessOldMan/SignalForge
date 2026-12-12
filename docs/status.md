@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - Bin powers `psd·δ` may underflow in `_bins`/`Bins` for channel power, ACPR, NPR and
-     `acpr_rrc`, the callers not yet moved to `_scaled_bins`/`ScaledBins` (ADRs 0813 to 0816):
-     to be probed on a PSD near `2^−1000` at `2^−60` Hz spacing, as for the others.
    - `tone_metrics` on a tone of amplitude `1e-150` forms subnormal bin powers: THD off by
      `4·10⁻¹²` relative. (Its dB helper `_db`/`Db` was probed: window leakage keeps the noise
      within about 92 dB of the tone, so the quotient does not leave the doubles before the
@@ -6912,6 +6909,17 @@ Updated with every chunk of work. Dates are absolute.
   fail on the old code; mutants 10 of 10.
   Python 18603 passed, 2 skipped; .NET 14994 passed; conformance 10331/10331 in both. Version
   2026.12.11.19.
+- **Channel power, ACPR, NPR and RRC ACPR on scaled bins (ADR 0817)**, from the review of ADRs
+  0119 to 0140: they summed bin powers times overlaps as given, so on bins `2^−60` Hz wide on a
+  PSD near `2^−960` channel power gave 0 and ACPR and NPR raised "no power", on bins `2^600` Hz
+  wide channel power gave `inf` and ACPR and NPR NaN, and `acpr_rrc` was off in the eighth digit
+  near `2^−1000` and wrong at `2^−1068` spacing, in both languages. Each channel is now summed
+  over powers of 2 of its largest power and the widest bin, exactly, and scaled back once; a dB
+  value comes from the scaled sums where a power is not a normal double. 8 vectors by hand in
+  exact fractions. 13 Python and 13 C# tests and 8 vectors in each fail on the old code; mutants
+  10 of 10.
+  Python 18630 passed, 2 skipped; .NET 15021 passed; conformance 10339/10339 in both. Version
+  2026.12.11.20.
 
 ## Not built
 

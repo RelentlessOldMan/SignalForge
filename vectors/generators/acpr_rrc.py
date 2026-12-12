@@ -32,6 +32,36 @@ def err(case_id, args, why):
     return {"id": case_id, "op": "acpr_rrc", "args": args, "error": "invalid_argument",
             "source": why}
 
+# ADR 0817: bins 2^-60 Hz wide on a PSD near 2^-960 or 2^-1000, whose bin powers times the overlaps
+# are subnormal or 0, and bins 2^600 Hz wide, whose powers times the overlaps pass the doubles.
+# Every value by hand in exact fractions over P below; the powers are compared to 1e-12 relative.
+P = [1 + 2**-30, 2.0, 3 + 2**-20, 1.0, 1.0, 3.0, 2 + 2**-25, 1.0]
+EXACT = {"abs": 0.0, "rel": 1e-12}
+
+
+def scaled(v, e):
+    return [math.ldexp(x, e) for x in v]
+
+
+def exact(c):
+    return {**c, "tol": EXACT}
+
+
+def rrc_tiny(cid, j, k, src):
+    # center 3.5 rs, R = rs, alpha 0.5: flat 0.25 rs, edge 0.75 rs; bins 0.5 rs away weigh
+    # 0.5 (1 + cos(pi/2)) = 1/2, to the bit, and the rest 0
+    main, lower, upper = 0.5 * (P[3] + P[4]), 0.5 * (P[1] + P[2]), 0.5 * (P[5] + P[6])
+    return exact({
+        "id": cid, "op": "acpr_rrc",
+        "args": {"frequencies": scaled(range(8), j), "psd": scaled(P, k),
+                 "center": math.ldexp(3.5, j), "symbol_rate": math.ldexp(1.0, j), "alpha": 0.5,
+                 "offsets": [math.ldexp(2.0, j)]},
+        "expected": {"main_power": math.ldexp(main, j + k), "lower_power": [math.ldexp(lower, j + k)],
+                     "upper_power": [math.ldexp(upper, j + k)], "lower_dbc": [db(lower / main)],
+                     "upper_dbc": [db(upper / main)]},
+        "tol": TOL, "source": src})
+
+
 
 # Two-sided, bins at -16 ... 15 Hz, 1 Hz wide (edges -16.5 and 15.5).
 f2 = [float(k) for k in range(-16, 16)]
@@ -121,6 +151,13 @@ cases = [
     err("acpr_rrc.center_nan", {"frequencies": f2, "psd": flat, "center": "nan",
                                 "symbol_rate": 4.0, "alpha": 0.5, "offsets": [6.0]},
         "center must be finite"),
+    rrc_tiny("acpr_rrc.tiny_bins_tiny_psd", -60, -1000,
+             "by hand: bins 2^-60 Hz wide holding P_k 2^-1060 each, subnormal; main bins 3 and 4, "
+             "lower bins 1 and 2, upper bins 5 and 6, each at weight 1/2 (ADR 0817)"),
+    rrc_tiny("acpr_rrc.subnormal_spacing", -1068, 0,
+             "by hand: bins 2^-1068 Hz apart, so the distances and the symbol rate are subnormal; "
+             "main bins 3 and 4, lower bins 1 and 2, upper bins 5 and 6, each at weight 1/2 "
+             "(ADR 0817)"),
 ]
 
 doc = {

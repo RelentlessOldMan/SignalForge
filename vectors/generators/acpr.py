@@ -31,6 +31,21 @@ def case(case_id, args, main, lower, upper, src):
 def err(case_id, args, why):
     return {"id": case_id, "op": "acpr", "args": args, "error": "invalid_argument", "source": why}
 
+# ADR 0817: bins 2^-60 Hz wide on a PSD near 2^-960 or 2^-1000, whose bin powers times the overlaps
+# are subnormal or 0, and bins 2^600 Hz wide, whose powers times the overlaps pass the doubles.
+# Every value by hand in exact fractions over P below; the powers are compared to 1e-12 relative.
+P = [1 + 2**-30, 2.0, 3 + 2**-20, 1.0, 1.0, 3.0, 2 + 2**-25, 1.0]
+EXACT = {"abs": 0.0, "rel": 1e-12}
+
+
+def scaled(v, e):
+    return [math.ldexp(x, e) for x in v]
+
+
+def exact(c):
+    return {**c, "tol": EXACT}
+
+
 
 # Two-sided, bins at -8 ... 7 Hz, 1 Hz wide (edges at k +- 0.5).
 f2 = [float(k) for k in range(-8, 8)]
@@ -97,6 +112,31 @@ cases = [
                             "offsets": [3.0]}, "center must be finite"),
     err("acpr.psd_negative", {"frequencies": f2, "psd": [-1.0] + p2[1:], "center": 0.0,
                               "bandwidth": 3.0, "offsets": [3.0]}, "psd must be non-negative"),
+    exact({**case(
+        "acpr.tiny_bins_tiny_psd",
+        {"frequencies": scaled(range(8), -60), "psd": scaled(P, -960), "center": 3 * 2**-60,
+         "bandwidth": 3 * 2**-60, "offsets": [2 * 2**-60]},
+        math.ldexp(P[2] + P[3] + P[4], -1020), [math.ldexp(P[0] + P[1] + P[2], -1020)],
+        [math.ldexp(P[4] + P[5] + P[6], -1020)],
+        "by hand: bins w = 2^-60 Hz wide holding P_k 2^-960 w = P_k 2^-1020 each; main [1.5w, "
+        "4.5w] is bins 2..4, lower [-0.5w, 2.5w] bins 0..2, upper [3.5w, 6.5w] bins 4..6; each "
+        "bin power times its overlap w underflows (ADR 0817)"),
+      "expected": {
+          "main_power": math.ldexp(P[2] + P[3] + P[4], -1020),
+          "lower_power": [math.ldexp(P[0] + P[1] + P[2], -1020)],
+          "upper_power": [math.ldexp(P[4] + P[5] + P[6], -1020)],
+          "lower_dbc": [db((P[0] + P[1] + P[2]) / (P[2] + P[3] + P[4]))],
+          "upper_dbc": [db((P[4] + P[5] + P[6]) / (P[2] + P[3] + P[4]))]}}),
+    exact(case(
+        "acpr.wide_bins",
+        {"frequencies": scaled(range(8), 600), "psd": P, "center": 3 * 2.0**600,
+         "bandwidth": 2.5 * 2.0**600, "offsets": [2.5 * 2.0**600],
+         "adjacent_bandwidth": 1.5 * 2.0**600},
+        math.ldexp(0.75 * P[2] + P[3] + 0.75 * P[4], 600), [math.ldexp(0.75 * (P[0] + P[1]), 600)],
+        [math.ldexp(0.75 * (P[5] + P[6]), 600)],
+        "by hand: bins W = 2^600 Hz wide holding P_k W each; main [1.75W, 4.25W] takes 3/4 of bins "
+        "2 and 4 and bin 3, lower [-0.25W, 1.25W] 3/4 of bins 0 and 1, upper [4.75W, 6.25W] 3/4 "
+        "of bins 5 and 6; each power times its overlap passes the doubles (ADR 0817)")),
 ]
 
 doc = {

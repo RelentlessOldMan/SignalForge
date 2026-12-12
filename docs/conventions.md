@@ -2631,7 +2631,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     the ratio and its dB value from the scaled sums; the harmonic-to-noise ratio's two sums
     scaled back only as outputs ([ADR 0815](adr/0815-scaled-ratios-and-contrast.md)). Spectral
     slope, decrease, flux and variation take their densities so too
-    ([ADR 0816](adr/0816-slope-decrease-flux-variation-densities.md)).
+    ([ADR 0816](adr/0816-slope-decrease-flux-variation-densities.md)). Channel power, ACPR, NPR
+    and RRC ACPR sum the scaled bins over powers of 2 of their largest power and widest bin, and
+    take a dB value from those sums where a power is not a normal double
+    ([ADR 0817](adr/0817-channel-power-on-scaled-bins.md)).
   - An optional `span = (low, high)` clips every bin's interval to `[low, high]`; a clipped bin
     keeps its whole power, spread over the clipped width. `low ≤ f_0` and `high ≥` the last bin
     center are required. A one-sided PSD needs its `span` `(0, fs/2)`: its DC bin (and Nyquist bin,

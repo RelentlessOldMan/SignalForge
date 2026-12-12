@@ -82,3 +82,32 @@ def test_bad_edges(band: tuple[float, float], notch: tuple[float, float]) -> Non
     f = np.arange(513.0)
     with pytest.raises(ValueError):
         sf.noise_power_ratio(f, np.ones(513), band, notch)
+
+
+SCALED_P = np.array([1 + 2.0**-30, 2.0, 3 + 2.0**-20, 1.0, 1.0, 3.0, 2 + 2.0**-25, 1.0])
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -960), (-60, -1000), (-1068, 0), (600, 0), (300, 700), (-10, 1021)]
+)
+def test_tiny_and_wide_bins_scale_exactly(j: int, k: int) -> None:
+    # ADR 0817: tiny bins on a tiny PSD gave subnormal or zero products power * overlap, wide
+    # bins products past the doubles; every power scales by 2^(j + k) exactly, and each dB value
+    # to rounding
+    f, p = np.arange(8.0), SCALED_P
+    want = sf.noise_power_ratio(f, p, (-0.5, 7.25), (2.75, 4.5))
+    got = sf.noise_power_ratio(
+        np.ldexp(f, j), np.ldexp(p, k), np.ldexp((-0.5, 7.25), j), np.ldexp((2.75, 4.5), j)
+    )
+    assert got.loaded_density == math.ldexp(want.loaded_density, k)
+    assert got.notch_density == math.ldexp(want.notch_density, k)
+    assert got.npr_db == pytest.approx(want.npr_db, rel=0, abs=1e-12)
+
+
+def test_subnormal_densities_keep_their_digits() -> None:
+    # ADR 0817: a PSD of whole multiples of the least subnormal gives densities that round to a
+    # few bits; the ratio comes from the unrounded sums, as for the PSD times 2^1074
+    f, q = np.arange(8.0), np.array([3.0, 5.0, 7.0, 1.0, 2.0, 6.0, 4.0, 9.0])
+    want = sf.noise_power_ratio(f, q, (-0.5, 7.25), (2.75, 4.5))
+    got = sf.noise_power_ratio(f, np.ldexp(q, -1074), (-0.5, 7.25), (2.75, 4.5))
+    assert got.npr_db == pytest.approx(want.npr_db, rel=0, abs=1e-12)

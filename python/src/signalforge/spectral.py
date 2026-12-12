@@ -2055,27 +2055,67 @@ def acpr(
     o = reals(offsets, "offsets")
     if o.ndim != 1 or o.size == 0 or not np.all(np.isfinite(o) & (o > 0)):
         raise ValueError("offsets must be a non-empty list of finite values > 0")
-    power, left, right = _bins(frequencies, psd, span)
+    power, left, right, s = _scaled_bins(frequencies, psd, span)  # over 2^s (ADR 0817)
     slack = 1e-9 * float(np.max(right - left))  # rounding in center +- offset +- width/2
 
-    def channel(low: float, high: float) -> float:
+    def channel(low: float, high: float) -> tuple[float, int]:
         if low < left[0] - slack or high > right[-1] + slack:
             raise ValueError(
                 f"channel [{low}, {high}] leaves the spectrum [{left[0]}, {right[-1]}]"
             )
         overlap = np.clip(np.minimum(right, high) - np.maximum(left, low), 0.0, None)
-        return float(np.sum(power * overlap / (right - left)))
+        return _channel(power, overlap, right - left, s)
 
     main = channel(c - b / 2, c + b / 2)
-    if not main > 0:
+    if not main[0] > 0:
         raise ValueError("the main channel has no power")
-    lower = np.array([channel(c - v - ba / 2, c - v + ba / 2) for v in o])
-    upper = np.array([channel(c + v - ba / 2, c + v + ba / 2) for v in o])
-    with np.errstate(divide="ignore"):
-        db_main = math.log10(main)  # a difference of logs: the ratio itself could underflow
-        return Acpr(
-            main, lower, upper, 10 * (np.log10(lower) - db_main), 10 * (np.log10(upper) - db_main)
-        )
+    lower = [channel(c - v - ba / 2, c - v + ba / 2) for v in o]
+    upper = [channel(c + v - ba / 2, c + v + ba / 2) for v in o]
+    return _acpr(main, lower, upper)
+
+
+def _channel(
+    power: NDArray[np.float64], weight: NDArray[np.float64], width: NDArray[np.float64], s: int
+) -> tuple[float, int]:
+    """A channel's power ``sum(power * weight / width)`` of the scaled bins' powers (over ``2**s``)
+    as ``(a, e)``, the power ``a * 2**e``: the powers the channel takes over the power of 2 of
+    their largest, and the weights and widths over that of the widest bin, all exactly, so no
+    product leaves the doubles; ``a * 2**e`` is the old sum to the bit wherever that had no
+    subnormal or infinite term (ADR 0817)."""
+    taken = np.where(weight > 0, power, 0.0)
+    e, ew = _largest_exponent(taken), _largest_exponent(width)
+    a = float(np.sum(np.ldexp(taken, -e) * np.ldexp(weight, -ew) / np.ldexp(width, -ew)))
+    return a, e + s
+
+
+def _scaled_back(a: float, e: int) -> float:
+    """``a * 2**e``: 0 below the doubles, ``inf`` past them."""
+    with np.errstate(over="ignore", under="ignore"):
+        return float(np.ldexp(a, e))
+
+
+def _acpr(
+    main: tuple[float, int], lower: list[tuple[float, int]], upper: list[tuple[float, int]]
+) -> Acpr:
+    """The ACPR from the channels' ``(a, e)``: each dBc value the difference of the logs of the
+    scaled-back powers wherever both are normal doubles, as before, else of the ``a`` and their
+    exponents, so a channel that underflows keeps its digits (ADR 0817)."""
+    tiny = sys.float_info.min
+    m = _scaled_back(*main)
+    db_main = math.log10(m) if m >= tiny else math.nan
+
+    def side(parts: list[tuple[float, int]]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        a = np.array([p[0] for p in parts])
+        e = np.array([p[1] - main[1] for p in parts], dtype=float)
+        out = np.array([_scaled_back(*p) for p in parts])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            old = 10 * (np.log10(out) - db_main)
+            new = 10 * (np.log10(a) - math.log10(main[0]) + e * math.log10(2))
+        normal = (out >= tiny) & (out < math.inf) & (tiny <= m < math.inf)
+        return out, np.where(normal, old, new)
+
+    (lo, lo_db), (up, up_db) = side(lower), side(upper)
+    return Acpr(m, lo, up, lo_db, up_db)
 
 
 @dataclass(frozen=True)
@@ -2107,21 +2147,37 @@ def noise_power_ratio(
     b_lo, b_hi, n_lo, n_hi = float(b[0]), float(b[1]), float(n[0]), float(n[1])
     if not b_lo < n_lo < n_hi < b_hi:
         raise ValueError("need band low < notch low < notch high < band high")
-    power, left, right = _bins(frequencies, psd, span)
+    power, left, right, s = _scaled_bins(frequencies, psd, span)  # over 2^s (ADR 0817)
     slack = 1e-9 * float(np.max(right - left))  # as for acpr
     if b_lo < left[0] - slack or b_hi > right[-1] + slack:
         raise ValueError(f"band [{b_lo}, {b_hi}] leaves the spectrum [{left[0]}, {right[-1]}]")
 
-    def channel(low: float, high: float) -> float:
+    def channel(low: float, high: float) -> tuple[float, int]:
         overlap = np.clip(np.minimum(right, high) - np.maximum(left, low), 0.0, None)
-        return float(np.sum(power * overlap / (right - left)))
+        return _channel(power, overlap, right - left, s)
 
-    loaded = (channel(b_lo, n_lo) + channel(n_hi, b_hi)) / ((n_lo - b_lo) + (b_hi - n_hi))
-    if not loaded > 0:
+    def density(parts: list[tuple[float, int]], width: float) -> tuple[float, int]:
+        # the parts on a common power of 2, and the width over its own, exactly (ADR 0817)
+        e = max((p[1] for p in parts if p[0] > 0), default=0)
+        total = sum(_scaled_back(a, x - e) for a, x in parts)
+        ew = math.frexp(width)[1] - 1
+        return total / math.ldexp(width, -ew), e - ew
+
+    loaded = density([channel(b_lo, n_lo), channel(n_hi, b_hi)], (n_lo - b_lo) + (b_hi - n_hi))
+    if not loaded[0] > 0:
         raise ValueError("the loaded band has no power")
-    inside = channel(n_lo, n_hi) / (n_hi - n_lo)
-    npr = math.inf if inside == 0 else 10 * (math.log10(loaded) - math.log10(inside))
-    return NoisePowerRatio(loaded, inside, npr)
+    inside = density([channel(n_lo, n_hi)], n_hi - n_lo)
+    lo, ni = _scaled_back(*loaded), _scaled_back(*inside)
+    tiny = sys.float_info.min
+    if inside[0] == 0:
+        npr = math.inf
+    elif tiny <= lo < math.inf and tiny <= ni < math.inf:
+        npr = 10 * (math.log10(lo) - math.log10(ni))
+    else:  # from the scaled densities, so a density that underflows keeps its digits
+        npr = 10 * (
+            math.log10(loaded[0]) - math.log10(inside[0]) + (loaded[1] - inside[1]) * math.log10(2)
+        )
+    return NoisePowerRatio(lo, ni, npr)
 
 
 @dataclass(frozen=True)
@@ -3935,31 +3991,31 @@ def acpr_rrc(
     o = reals(offsets, "offsets")
     if o.ndim != 1 or o.size == 0 or not np.all(np.isfinite(o) & (o > 0)):
         raise ValueError("offsets must be a non-empty list of finite values > 0")
-    power, left, right = _bins(frequencies, psd, span)
+    power, left, right, s = _scaled_bins(frequencies, psd, span)  # over 2^s (ADR 0817)
     f = reals(frequencies, "frequencies")
     slack = 1e-9 * float(np.max(right - left))  # rounding in center +- offset +- support
-    flat, edge = (1 - a) * rs / 2, (1 + a) * rs / 2
+    edge = (1 + a) * rs / 2
+    er = math.frexp(rs)[1] - 1
+    rs_r = math.ldexp(rs, -er)
+    flat_r, edge_r = (1 - a) * rs_r / 2, (1 + a) * rs_r / 2
 
-    def channel(at: float) -> float:
+    def channel(at: float) -> tuple[float, int]:
         if at - edge < left[0] - slack or at + edge > right[-1] + slack:
             raise ValueError(
                 f"channel [{at - edge}, {at + edge}] leaves the spectrum [{left[0]}, {right[-1]}]"
             )
-        x = np.abs(f - at)
-        taper = 0.5 * (1 + np.cos(np.pi * (x - flat) / (a * rs)))
-        g = np.where(x <= flat, 1.0, np.where(x < edge, taper, 0.0))
-        return float(np.sum(power * g))
+        # the distances and the symbol rate over the power of 2 of the rate, exactly, so the taper
+        # is not taken on subnormals (ADR 0817)
+        with np.errstate(over="ignore", invalid="ignore"):  # far bins: inf, then a weight of 0
+            x = np.ldexp(np.abs(f - at), -er)
+            taper = 0.5 * (1 + np.cos(np.pi * (x - flat_r) / (a * rs_r)))
+        g = np.where(x <= flat_r, 1.0, np.where(x < edge_r, taper, 0.0))
+        return _channel(power, g, np.ones_like(g), s)
 
     main = channel(c)
-    if not main > 0:
+    if not main[0] > 0:
         raise ValueError("the main channel has no power")
-    lower = np.array([channel(c - v) for v in o])
-    upper = np.array([channel(c + v) for v in o])
-    with np.errstate(divide="ignore"):
-        db_main = math.log10(main)  # a difference of logs: the ratio itself could underflow
-        return Acpr(
-            main, lower, upper, 10 * (np.log10(lower) - db_main), 10 * (np.log10(upper) - db_main)
-        )
+    return _acpr(main, [channel(c - v) for v in o], [channel(c + v) for v in o])
 
 
 def channel_power(
@@ -3977,9 +4033,9 @@ def channel_power(
     lo, hi = real(low, "low"), real(high, "high")
     if not lo < hi:
         raise ValueError("need finite low < high")
-    power, left, right = _bins(frequencies, psd, span)
+    power, left, right, s = _scaled_bins(frequencies, psd, span)  # over 2^s (ADR 0817)
     overlap = np.clip(np.minimum(right, hi) - np.maximum(left, lo), 0.0, None)
-    return float(np.sum(power * overlap / (right - left)))
+    return _scaled_back(*_channel(power, overlap, right - left, s))
 
 
 def analytic_signal(samples: ArrayLike) -> NDArray[np.complex128]:

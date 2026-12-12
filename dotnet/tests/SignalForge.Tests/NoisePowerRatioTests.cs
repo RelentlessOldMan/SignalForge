@@ -105,4 +105,40 @@ public class NoisePowerRatioTests
         double[] p = [.. f.Select(_ => 1.0)];
         Assert.ThrowsAny<ArgumentException>(() => Spectral.NoisePowerRatio(f, p, (bLo, bHi), (nLo, nHi)));
     }
+
+    private static readonly double[] ScaledP = [1 + Math.ScaleB(1, -30), 2, 3 + Math.ScaleB(1, -20), 1, 1, 3, 2 + Math.ScaleB(1, -25), 1];
+    private static readonly double[] Eight = [0, 1, 2, 3, 4, 5, 6, 7];
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -960)]
+    [InlineData(-60, -1000)]
+    [InlineData(-1068, 0)]
+    [InlineData(600, 0)]
+    [InlineData(300, 700)]
+    [InlineData(-10, 1021)]
+    public void TinyAndWideBinsScaleExactly(int j, int k)
+    {
+        // ADR 0817: tiny bins on a tiny PSD gave subnormal or zero products power·overlap, wide
+        // bins products past the doubles; every power scales by 2^(j + k) exactly, and each dB
+        // value to rounding
+        var want = Spectral.NoisePowerRatio(Eight, ScaledP, (-0.5, 7.25), (2.75, 4.5));
+        var got = Spectral.NoisePowerRatio(Scaled(Eight, j), Scaled(ScaledP, k), (Math.ScaleB(-0.5, j), Math.ScaleB(7.25, j)),
+            (Math.ScaleB(2.75, j), Math.ScaleB(4.5, j)));
+        Assert.Equal(Math.ScaleB(want.LoadedDensity, k), got.LoadedDensity);
+        Assert.Equal(Math.ScaleB(want.NotchDensity, k), got.NotchDensity);
+        Assert.Equal(want.NprDb, got.NprDb, 1e-12);
+    }
+
+    [Fact]
+    public void SubnormalDensitiesKeepTheirDigits()
+    {
+        // ADR 0817: a PSD of whole multiples of the least subnormal gives densities that round to
+        // a few bits; the ratio comes from the unrounded sums, as for the PSD times 2^1074
+        double[] q = [3, 5, 7, 1, 2, 6, 4, 9];
+        var want = Spectral.NoisePowerRatio(Eight, q, (-0.5, 7.25), (2.75, 4.5));
+        var got = Spectral.NoisePowerRatio(Eight, Scaled(q, -1074), (-0.5, 7.25), (2.75, 4.5));
+        Assert.Equal(want.NprDb, got.NprDb, 1e-12);
+    }
 }

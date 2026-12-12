@@ -1853,14 +1853,77 @@ public static partial class Spectral
     {
         if (!(double.IsFinite(low) && double.IsFinite(high) && low < high))
             throw new ArgumentException("need finite low < high", nameof(low));
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (power, left, right, s) = ScaledBins(frequencies, psd, span); // over 2^s (ADR 0817)
+        var (a, e) = ChannelSum(power, Overlaps(left, right, low, high), Widths(left, right), s);
+        return Math.ScaleB(a, e);
+    }
+
+    /// <summary>
+    /// A channel's power Σ power·weight/width of the scaled bins' powers (over 2^s) as (a, e), the
+    /// power a·2^e: the powers the channel takes over the power of 2 of their largest, and the
+    /// weights and widths over that of the widest bin, all exactly, so no product leaves the
+    /// doubles; a·2^e is the old sum to the bit wherever that had no subnormal or infinite term
+    /// (ADR 0817).
+    /// </summary>
+    private static (double A, int E) ChannelSum(double[] power, double[] weight, double[] width, int s)
+    {
+        double top = 0, wide = 0;
+        for (int k = 0; k < power.Length; k++)
+        {
+            if (weight[k] > 0)
+                top = Math.Max(top, power[k]);
+            wide = Math.Max(wide, width[k]);
+        }
+        int e = WeightExponent(top), ew = WeightExponent(wide);
         double sum = 0;
         for (int k = 0; k < power.Length; k++)
         {
-            double overlap = Math.Max(Math.Min(right[k], high) - Math.Max(left[k], low), 0.0);
-            sum += power[k] * overlap / (right[k] - left[k]);
+            if (weight[k] > 0)
+                sum += Math.ScaleB(power[k], -e) * Math.ScaleB(weight[k], -ew) / Math.ScaleB(width[k], -ew);
         }
-        return sum;
+        return (sum, e + s);
+    }
+
+    private static double[] Overlaps(double[] left, double[] right, double low, double high)
+    {
+        var overlap = new double[left.Length];
+        for (int k = 0; k < left.Length; k++)
+            overlap[k] = Math.Max(Math.Min(right[k], high) - Math.Max(left[k], low), 0.0);
+        return overlap;
+    }
+
+    private static double[] Widths(double[] left, double[] right)
+    {
+        var width = new double[left.Length];
+        for (int k = 0; k < left.Length; k++)
+            width[k] = right[k] - left[k];
+        return width;
+    }
+
+    /// <summary>
+    /// The ACPR from the channels' (a, e): each dBc value the difference of the logs of the
+    /// scaled-back powers wherever both are normal doubles, as before, else of the a and their
+    /// exponents, so a channel that underflows keeps its digits (ADR 0817).
+    /// </summary>
+    private static Acpr AcprOf((double A, int E) main, (double A, int E)[] lower, (double A, int E)[] upper)
+    {
+        double m = Math.ScaleB(main.A, main.E);
+        int n = lower.Length;
+        double[] lowerOut = new double[n], upperOut = new double[n], lowerDbc = new double[n], upperDbc = new double[n];
+        for (int i = 0; i < n; i++)
+        {
+            (lowerOut[i], lowerDbc[i]) = Dbc(lower[i]);
+            (upperOut[i], upperDbc[i]) = Dbc(upper[i]);
+        }
+        return new Acpr(m, lowerOut, upperOut, lowerDbc, upperDbc);
+
+        (double Out, double Db) Dbc((double A, int E) c)
+        {
+            double x = Math.ScaleB(c.A, c.E);
+            if (double.IsNormal(x) && double.IsNormal(m))
+                return (x, 10 * (Math.Log10(x) - Math.Log10(m))); // the ratio itself could underflow
+            return (x, 10 * (Math.Log10(c.A) - Math.Log10(main.A) + (c.E - main.E) * Math.Log10(2)));
+        }
     }
 
     /// <summary>
@@ -1885,34 +1948,31 @@ public static partial class Spectral
             throw new ArgumentException("at least one offset required", nameof(offsets));
         foreach (double o in offsets)
             Check.PositiveFinite(o, nameof(offsets));
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (power, left, right, s) = ScaledBins(frequencies, psd, span); // over 2^s (ADR 0817)
+        double[] width = Widths(left, right);
         double slack = 0; // rounding in center ± offset ± width/2
         for (int k = 0; k < power.Length; k++)
-            slack = Math.Max(slack, 1e-9 * (right[k] - left[k]));
+            slack = Math.Max(slack, 1e-9 * width[k]);
 
-        double Channel(double low, double high, string param)
+        (double A, int E) Channel(double low, double high, string param)
         {
             if (low < left[0] - slack || high > right[^1] + slack)
                 throw new ArgumentException($"channel [{low}, {high}] leaves the spectrum [{left[0]}, {right[^1]}]", param);
-            double sum = 0;
-            for (int k = 0; k < power.Length; k++)
-                sum += power[k] * Math.Max(Math.Min(right[k], high) - Math.Max(left[k], low), 0.0) / (right[k] - left[k]);
-            return sum;
+            return ChannelSum(power, Overlaps(left, right, low, high), width, s);
         }
 
-        double main = Channel(center - b / 2, center + b / 2, nameof(center));
-        if (!(main > 0))
+        var main = Channel(center - b / 2, center + b / 2, nameof(center));
+        if (!(main.A > 0))
             throw new ArgumentException("the main channel has no power", nameof(psd));
         int n = offsets.Length;
-        double[] lower = new double[n], upper = new double[n], lowerDbc = new double[n], upperDbc = new double[n];
+        var lower = new (double A, int E)[n];
+        var upper = new (double A, int E)[n];
         for (int i = 0; i < n; i++)
         {
             lower[i] = Channel(center - offsets[i] - ba / 2, center - offsets[i] + ba / 2, nameof(offsets));
             upper[i] = Channel(center + offsets[i] - ba / 2, center + offsets[i] + ba / 2, nameof(offsets));
-            lowerDbc[i] = 10 * (Math.Log10(lower[i]) - Math.Log10(main)); // the ratio itself could underflow
-            upperDbc[i] = 10 * (Math.Log10(upper[i]) - Math.Log10(main));
         }
-        return new Acpr(main, lower, upper, lowerDbc, upperDbc);
+        return AcprOf(main, lower, upper);
     }
 
     /// <summary>
@@ -1934,28 +1994,45 @@ public static partial class Spectral
             throw new ArgumentException("band and notch edges must be finite", nameof(band));
         if (!(band.Low < notch.Low && notch.Low < notch.High && notch.High < band.High))
             throw new ArgumentException("need band low < notch low < notch high < band high", nameof(notch));
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (power, left, right, s) = ScaledBins(frequencies, psd, span); // over 2^s (ADR 0817)
+        double[] width = Widths(left, right);
         double slack = 0; // as for Acpr
         for (int k = 0; k < power.Length; k++)
-            slack = Math.Max(slack, 1e-9 * (right[k] - left[k]));
+            slack = Math.Max(slack, 1e-9 * width[k]);
         if (band.Low < left[0] - slack || band.High > right[^1] + slack)
             throw new ArgumentException($"band [{band.Low}, {band.High}] leaves the spectrum [{left[0]}, {right[^1]}]", nameof(band));
 
-        double Channel(double low, double high)
-        {
-            double sum = 0;
-            for (int k = 0; k < power.Length; k++)
-                sum += power[k] * Math.Max(Math.Min(right[k], high) - Math.Max(left[k], low), 0.0) / (right[k] - left[k]);
-            return sum;
-        }
+        (double A, int E) Channel(double low, double high) => ChannelSum(power, Overlaps(left, right, low, high), width, s);
 
-        double loaded = (Channel(band.Low, notch.Low) + Channel(notch.High, band.High))
-            / ((notch.Low - band.Low) + (band.High - notch.High));
-        if (!(loaded > 0))
+        var loaded = Density([Channel(band.Low, notch.Low), Channel(notch.High, band.High)],
+            (notch.Low - band.Low) + (band.High - notch.High));
+        if (!(loaded.A > 0))
             throw new ArgumentException("the loaded band has no power", nameof(psd));
-        double inside = Channel(notch.Low, notch.High) / (notch.High - notch.Low);
-        double npr = inside == 0 ? double.PositiveInfinity : 10 * (Math.Log10(loaded) - Math.Log10(inside));
-        return new NoisePowerRatio(loaded, inside, npr);
+        var inside = Density([Channel(notch.Low, notch.High)], notch.High - notch.Low);
+        double lo = Math.ScaleB(loaded.A, loaded.E), ni = Math.ScaleB(inside.A, inside.E);
+        double npr = inside.A == 0 ? double.PositiveInfinity
+            : double.IsNormal(lo) && double.IsNormal(ni) ? 10 * (Math.Log10(lo) - Math.Log10(ni))
+            // from the scaled densities, so a density that underflows keeps its digits
+            : 10 * (Math.Log10(loaded.A) - Math.Log10(inside.A) + (loaded.E - inside.E) * Math.Log10(2));
+        return new NoisePowerRatio(lo, ni, npr);
+
+        // the parts on a common power of 2, and the width over its own, exactly (ADR 0817)
+        static (double A, int E) Density((double A, int E)[] parts, double w)
+        {
+            int e = int.MinValue;
+            foreach (var p in parts)
+            {
+                if (p.A > 0)
+                    e = Math.Max(e, p.E);
+            }
+            if (e == int.MinValue)
+                e = 0;
+            double total = 0;
+            foreach (var p in parts)
+                total += Math.ScaleB(p.A, p.E - e);
+            int ew = double.IsFinite(w) ? Math.ILogB(w) : -1;
+            return (total / Math.ScaleB(w, -ew), e - ew);
+        }
     }
 
     /// <summary>
@@ -3604,40 +3681,43 @@ public static partial class Spectral
             throw new ArgumentException("at least one offset required", nameof(offsets));
         foreach (double o in offsets)
             Check.PositiveFinite(o, nameof(offsets));
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (power, left, right, s) = ScaledBins(frequencies, psd, span); // over 2^s (ADR 0817)
         double[] f = frequencies.ToArray();
         double slack = 0; // rounding in center ± offset ± support
         for (int k = 0; k < power.Length; k++)
             slack = Math.Max(slack, 1e-9 * (right[k] - left[k]));
-        double flat = (1 - alpha) * rs / 2, edge = (1 + alpha) * rs / 2;
+        double edge = (1 + alpha) * rs / 2;
+        // the distances and the symbol rate over the power of 2 of the rate, exactly, so the taper
+        // is not taken on subnormals (ADR 0817)
+        int er = Math.ILogB(rs);
+        double rsR = Math.ScaleB(rs, -er), flatR = (1 - alpha) * rsR / 2, edgeR = (1 + alpha) * rsR / 2;
+        double[] ones = [.. Enumerable.Repeat(1.0, power.Length)];
 
-        double Channel(double at, string param)
+        (double A, int E) Channel(double at, string param)
         {
             if (at - edge < left[0] - slack || at + edge > right[^1] + slack)
                 throw new ArgumentException($"channel [{at - edge}, {at + edge}] leaves the spectrum [{left[0]}, {right[^1]}]", param);
-            double sum = 0;
+            var g = new double[power.Length];
             for (int k = 0; k < power.Length; k++)
             {
-                double x = Math.Abs(f[k] - at);
-                double g = x <= flat ? 1 : x < edge ? 0.5 * (1 + Math.Cos(Math.PI * (x - flat) / (alpha * rs))) : 0;
-                sum += power[k] * g;
+                double x = Math.ScaleB(Math.Abs(f[k] - at), -er);
+                g[k] = x <= flatR ? 1 : x < edgeR ? 0.5 * (1 + Math.Cos(Math.PI * (x - flatR) / (alpha * rsR))) : 0;
             }
-            return sum;
+            return ChannelSum(power, g, ones, s);
         }
 
-        double main = Channel(center, nameof(center));
-        if (!(main > 0))
+        var main = Channel(center, nameof(center));
+        if (!(main.A > 0))
             throw new ArgumentException("the main channel has no power", nameof(psd));
         int n = offsets.Length;
-        double[] lower = new double[n], upper = new double[n], lowerDbc = new double[n], upperDbc = new double[n];
+        var lower = new (double A, int E)[n];
+        var upper = new (double A, int E)[n];
         for (int i = 0; i < n; i++)
         {
             lower[i] = Channel(center - offsets[i], nameof(offsets));
             upper[i] = Channel(center + offsets[i], nameof(offsets));
-            lowerDbc[i] = 10 * (Math.Log10(lower[i]) - Math.Log10(main)); // the ratio itself could underflow
-            upperDbc[i] = 10 * (Math.Log10(upper[i]) - Math.Log10(main));
         }
-        return new Acpr(main, lower, upper, lowerDbc, upperDbc);
+        return AcprOf(main, lower, upper);
     }
 
     /// <summary>

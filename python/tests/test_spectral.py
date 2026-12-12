@@ -268,3 +268,35 @@ def test_occupied_bandwidth_on_tiny_bins_and_a_tiny_psd_scales_exactly(j: int, k
     a = spectral.occupied_bandwidth(f, p, 0.9)
     b = spectral.occupied_bandwidth(np.ldexp(f, j), np.ldexp(p, k), 0.9)
     assert (b.lower, b.upper) == (math.ldexp(a.lower, j), math.ldexp(a.upper, j))
+
+
+SCALED_P = np.array([1 + 2.0**-30, 2.0, 3 + 2.0**-20, 1.0, 1.0, 3.0, 2 + 2.0**-25, 1.0])
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -960), (-60, -1000), (-1068, 0), (600, 0), (300, 700), (-10, 1021)]
+)
+def test_channel_power_and_acpr_scale_exactly(j: int, k: int) -> None:
+    # ADR 0817: tiny bins on a tiny PSD gave subnormal or zero products power * overlap, wide
+    # bins products past the doubles; every power scales by 2^(j + k) exactly, and each dB value
+    # to rounding
+    f, p = np.arange(8.0), SCALED_P
+    fs, ps = np.ldexp(f, j), np.ldexp(p, k)
+    a = spectral.channel_power(f, p, 1.5, 4.25)
+    assert spectral.channel_power(fs, ps, math.ldexp(1.5, j), math.ldexp(4.25, j)) == math.ldexp(
+        a, j + k
+    )
+    want = spectral.acpr(f, p, 3.5, 2.0, [2.0, 2.5], adjacent_bandwidth=1.5)
+    got = spectral.acpr(
+        fs,
+        ps,
+        math.ldexp(3.5, j),
+        math.ldexp(2.0, j),
+        np.ldexp([2.0, 2.5], j),
+        adjacent_bandwidth=math.ldexp(1.5, j),
+    )
+    assert got.main_power == math.ldexp(want.main_power, j + k)
+    for x, y in ((got.lower_power, want.lower_power), (got.upper_power, want.upper_power)):
+        assert list(x) == [math.ldexp(v, j + k) for v in y]
+    for x, y in ((got.lower_dbc, want.lower_dbc), (got.upper_dbc, want.upper_dbc)):
+        assert x == pytest.approx(y, rel=0, abs=1e-12)

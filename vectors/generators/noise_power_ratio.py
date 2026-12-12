@@ -29,6 +29,21 @@ def err(cid, args, why):
     return {"id": f"{OP}.{cid}", "op": OP, "args": args, "error": "invalid_argument",
             "source": why}
 
+# ADR 0817: bins 2^-60 Hz wide on a PSD near 2^-960 or 2^-1000, whose bin powers times the overlaps
+# are subnormal or 0, and bins 2^600 Hz wide, whose powers times the overlaps pass the doubles.
+# Every value by hand in exact fractions over P below; the powers are compared to 1e-12 relative.
+P = [1 + 2**-30, 2.0, 3 + 2**-20, 1.0, 1.0, 3.0, 2 + 2**-25, 1.0]
+EXACT = {"abs": 0.0, "rel": 1e-12}
+
+
+def scaled(v, e):
+    return [math.ldexp(x, e) for x in v]
+
+
+def exact(c):
+    return {**c, "tol": EXACT}
+
+
 
 # Two-sided, bins at -8 ... 7 Hz, 1 Hz wide (edges at k +- 0.5).
 f2 = [float(k) for k in range(-8, 8)]
@@ -74,6 +89,23 @@ cases = [
         "band edges must be finite"),
     err("psd_negative", {"frequencies": f2, "psd": [-1.0] + p2[1:], "band": [-6.5, 6.5],
                          "notch": [-0.5, 0.5]}, "psd must be non-negative"),
+    exact(case(
+        "tiny_bins_tiny_psd",
+        {"frequencies": scaled(range(8), -60), "psd": scaled(P, -1000),
+         "band": [-0.5 * 2**-60, 7.5 * 2**-60], "notch": [2.5 * 2**-60, 4.5 * 2**-60]},
+        math.ldexp((P[0] + P[1] + P[2] + P[5] + P[6] + P[7]) / 6, -1000),
+        math.ldexp((P[3] + P[4]) / 2, -1000),
+        "by hand: bins w = 2^-60 Hz wide holding P_k 2^-1000 w each, whose products with the "
+        "overlaps are 0; the loaded parts are bins 0..2 and 5..7 over 6w, the notch bins 3 and 4 "
+        "over 2w (ADR 0817)")),
+    exact(case(
+        "wide_bins",
+        {"frequencies": scaled(range(8), 600), "psd": P, "band": [-0.5 * 2.0**600, 7.5 * 2.0**600],
+         "notch": [2.75 * 2.0**600, 4.5 * 2.0**600]},
+        (P[0] + P[1] + P[2] + 0.25 * P[3] + P[5] + P[6] + P[7]) / 6.25, (0.75 * P[3] + P[4]) / 1.75,
+        "by hand: bins W = 2^600 Hz wide; the loaded parts [-0.5W, 2.75W] (bins 0..2 and 1/4 of "
+        "bin 3) and [4.5W, 7.5W] (bins 5..7) over 6.25W, the notch 3/4 of bin 3 and bin 4 over "
+        "1.75W; each power times its overlap passes the doubles (ADR 0817)")),
 ]
 
 doc = {

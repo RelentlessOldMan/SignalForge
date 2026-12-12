@@ -73,4 +73,34 @@ public class AcprRrcTests
     public void BadArgumentsThrow(double alpha, double center, double rs, double offset) =>
         Assert.ThrowsAny<ArgumentException>(() =>
             Spectral.AcprRrc(F, [.. F.Select(_ => 1.0)], center, rs, alpha, [offset]));
+
+    private static readonly double[] ScaledP = [1 + Math.ScaleB(1, -30), 2, 3 + Math.ScaleB(1, -20), 1, 1, 3, 2 + Math.ScaleB(1, -25), 1];
+    private static readonly double[] Eight = [0, 1, 2, 3, 4, 5, 6, 7];
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -960)]
+    [InlineData(-60, -1000)]
+    [InlineData(-1068, 0)]
+    [InlineData(600, 0)]
+    [InlineData(300, 700)]
+    [InlineData(-10, 1021)]
+    public void TinyAndWideBinsScaleExactly(int j, int k)
+    {
+        // ADR 0817: tiny bins on a tiny PSD gave subnormal or zero products power·overlap, wide
+        // bins products past the doubles; every power scales by 2^(j + k) exactly, and each dB
+        // value to rounding
+        var want = Spectral.AcprRrc(Eight, ScaledP, 3.5, 1.0, 0.5, [2.0, 2.25]);
+        var got = Spectral.AcprRrc(Scaled(Eight, j), Scaled(ScaledP, k), Math.ScaleB(3.5, j), Math.ScaleB(1.0, j), 0.5,
+            Scaled([2.0, 2.25], j));
+        Assert.Equal(Math.ScaleB(want.MainPower, j + k), got.MainPower);
+        Assert.Equal(Scaled(want.LowerPower, j + k), got.LowerPower);
+        Assert.Equal(Scaled(want.UpperPower, j + k), got.UpperPower);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Equal(want.LowerDbc[i], got.LowerDbc[i], 1e-12);
+            Assert.Equal(want.UpperDbc[i], got.UpperDbc[i], 1e-12);
+        }
+    }
 }

@@ -81,3 +81,30 @@ def test_bad_arguments(kwargs: dict[str, object], match: str) -> None:
     args.update(kwargs)
     with pytest.raises(ValueError, match=match):
         acpr_rrc(F, np.ones(F.size), **args)  # type: ignore[arg-type]
+
+
+SCALED_P = np.array([1 + 2.0**-30, 2.0, 3 + 2.0**-20, 1.0, 1.0, 3.0, 2 + 2.0**-25, 1.0])
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -960), (-60, -1000), (-1068, 0), (600, 0), (300, 700), (-10, 1021)]
+)
+def test_tiny_and_wide_bins_scale_exactly(j: int, k: int) -> None:
+    # ADR 0817: tiny bins on a tiny PSD gave subnormal or zero products power * overlap, wide
+    # bins products past the doubles; every power scales by 2^(j + k) exactly, and each dB value
+    # to rounding
+    f, p = np.arange(8.0), SCALED_P
+    want = acpr_rrc(f, p, 3.5, 1.0, 0.5, [2.0, 2.25])
+    got = acpr_rrc(
+        np.ldexp(f, j),
+        np.ldexp(p, k),
+        math.ldexp(3.5, j),
+        math.ldexp(1.0, j),
+        0.5,
+        np.ldexp([2.0, 2.25], j),
+    )
+    assert got.main_power == math.ldexp(want.main_power, j + k)
+    for x, y in ((got.lower_power, want.lower_power), (got.upper_power, want.upper_power)):
+        assert list(x) == [math.ldexp(v, j + k) for v in y]
+    for x, y in ((got.lower_dbc, want.lower_dbc), (got.upper_dbc, want.upper_dbc)):
+        assert x == pytest.approx(y, rel=0, abs=1e-12)
