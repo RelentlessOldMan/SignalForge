@@ -286,4 +286,18 @@ public class SpectralTests
         double[] f = [0, 1, 2, 3, 4, 5, 6, 7, 8], p = [1e-200, 1e-200, 1e-200, 1e-200, 1e200, 1e-200, 1e-200, 1e-200, 1e-200];
         Assert.Equal(-4000, Spectral.Acpr(f, p, 4, 1, [2]).LowerDbc[0], 1e-9);
     }
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    public void OccupiedBandwidthOnTinyBinsAndATinyPsdScalesExactly(int j, int k)
+    {
+        // ADR 0813: the bin powers psd·Δ are subnormal or 0; the edges come from scaled ones
+        double[] f = [0, 1, 2, 3, 4, 5, 6], p = [0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1];
+        var a = Spectral.OccupiedBandwidth(f, p, 0.9);
+        var b = Spectral.OccupiedBandwidth([.. f.Select(v => Math.ScaleB(v, j))], [.. p.Select(v => Math.ScaleB(v, k))], 0.9);
+        Assert.Equal(Math.ScaleB(a.Lower, j), b.Lower);
+        Assert.Equal(Math.ScaleB(a.Upper, j), b.Upper);
+    }
 }

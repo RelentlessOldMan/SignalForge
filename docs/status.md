@@ -6,12 +6,14 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - The measurements' dB helper (`_db` in Python, `Db` in C#, used by `sinad`, `snr_db`,
-     `thd_db` and others) takes `10 log10(num/den)` from the quotient, as the spectral ratios did
-     before ADR 0809: probe a ratio past the doubles.
-   - Bin powers `psd·δ` underflow before `d = power/width` in `_bins`/`Bins`: rolloff off by a
-     quarter bin and crest off by `10⁻⁵` relative on `1e-303` PSDs at `1e-20` Hz spacing, and
-     "the band has no power" at `1e-310`.
+   - Bin powers `psd·δ` underflow in `_bins`/`Bins` for the callers not yet moved to
+     `_scaled_bins`/`ScaledBins` (ADR 0813): on a `1e-303` PSD at `1e-20` Hz spacing flatness
+     gives 0, and rolloff, crest, entropy, irregularity, decrease, slope, flux, variation,
+     contrast, the band ratios, channel power, ACPR and NPR are to be probed the same way.
+   - `tone_metrics` on a tone of amplitude `1e-150` forms subnormal bin powers: THD off by
+     `4·10⁻¹²` relative. (Its dB helper `_db`/`Db` was probed: window leakage keeps the noise
+     within about 92 dB of the tone, so the quotient does not leave the doubles before the
+     powers do.)
    - `db_bandwidth` gives NaN when `10^(−drop/10)` rounds to 1 and a neighbour ties the peak.
    - `kay_frequency` multiplies by the sample rate before dividing by 2π: inf at `fs = 1e308`.
    - Errors naming different arguments: `inharmonicity` (C# checks the fundamental first, and
@@ -6862,6 +6864,20 @@ Updated with every chunk of work. Dates are absolute.
   the old code; mutants 10 of 10.
   Python 18449 passed, 2 skipped; .NET 14891 passed; conformance 10315/10315 in both. Version
   2026.12.11.15.
+- **Bin powers that do not underflow (ADR 0813)**, from the review of ADRs 0119 to 0140:
+  `_bins`/`Bins` formed `psd·Δ` as given, so a `1e-303` PSD at `1e-20` Hz spacing gave subnormal
+  bin powers, and occupied bandwidth spanned the whole band, the centroid was off by 3 % and the
+  skewness by 70 %, in both languages. A new `_scaled_bins`/`ScaledBins` gives the powers times
+  `2^−s`, `s ≤ 0`, exactly, as far as leaves the largest below `2^960` and the spacing below
+  `2^1000`; `_bins`/`Bins` scale them back, so callers not moved are unchanged. Occupied
+  bandwidth, `spectral_moments` and `spectral_shape` now use the scaled powers, the densities
+  over widths scaled the same way, bit for bit wherever the old powers were normal. 3 vectors by
+  hand in exact fractions; tests in both over powers of 2. 9 Python and 9 C# tests and 3 vectors
+  in each fail on the old code; mutants 12 of 13, one equivalent (the overflow check on the
+  scaled total, which overflows exactly when the true one does). The `_db`/`Db` lead was probed
+  and is not reachable; see Next.
+  Python 18461 passed, 2 skipped; .NET 14903 passed; conformance 10318/10318 in both. Version
+  2026.12.11.16.
 
 ## Not built
 

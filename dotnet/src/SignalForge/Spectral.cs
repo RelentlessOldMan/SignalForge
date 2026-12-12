@@ -1822,7 +1822,8 @@ public static partial class Spectral
     {
         if (!(fraction > 0 && fraction <= 1))
             throw new ArgumentException("fraction must be in (0, 1]", nameof(fraction));
-        var (power, left, right) = Bins(frequencies, psd, span);
+        // the powers over 2^s, scaled back only for the total (ADR 0813)
+        var (power, left, right, s) = ScaledBins(frequencies, psd, span);
         int n = power.Length;
         var cum = new double[n + 1]; // cum[k] = power before bin k
         for (int k = 0; k < n; k++)
@@ -1840,7 +1841,7 @@ public static partial class Spectral
             kHi--;
         double lower = left[kLo] + (loTarget - cum[kLo]) / power[kLo] * (right[kLo] - left[kLo]);
         double upper = left[kHi] + (hiTarget - cum[kHi]) / power[kHi] * (right[kHi] - left[kHi]);
-        return new OccupiedBandwidth(upper - lower, lower, upper, total, fraction);
+        return new OccupiedBandwidth(upper - lower, lower, upper, Math.ScaleB(total, s), fraction);
     }
 
     /// <summary>
@@ -2054,7 +2055,7 @@ public static partial class Spectral
     public static SpectralMoments SpectralMoments(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (power, left, right, s) = ScaledBins(frequencies, psd, span); // over 2^s (ADR 0813)
         var (lo, hi) = BandEdges(band, left, right);
         int n = power.Length;
         double[] a = new double[n], b = new double[n], d = new double[n];
@@ -2063,7 +2064,7 @@ public static partial class Spectral
             a[k] = Math.Max(left[k], lo);
             b[k] = Math.Min(right[k], hi);
             if (b[k] > a[k])
-                d[k] = power[k] / (right[k] - left[k]);
+                d[k] = power[k] / Math.ScaleB(right[k] - left[k], -s);
         }
         // Edges past 2^±200 divided by 2^e, exactly, so no cube leaves the doubles; power,
         // centroid and RMS bandwidth are times 2^e (ADR 0658). A density past 2^±200 divided by
@@ -2188,7 +2189,7 @@ public static partial class Spectral
     public static SpectralShape SpectralShape(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (power, left, right, s) = ScaledBins(frequencies, psd, span); // over 2^s (ADR 0813)
         var (lo, hi) = BandEdges(band, left, right);
         int n = power.Length;
         double[] a = new double[n], b = new double[n], d = new double[n];
@@ -2197,7 +2198,7 @@ public static partial class Spectral
             a[k] = Math.Max(left[k], lo);
             b[k] = Math.Min(right[k], hi);
             if (b[k] > a[k])
-                d[k] = power[k] / (right[k] - left[k]);
+                d[k] = power[k] / Math.ScaleB(right[k] - left[k], -s);
         }
         // The shape does not depend on the scale: edges past 2^±200 divided by 2^e (ADR 0658),
         // and a density past 2^±200 by a power of 2 of its own (ADR 0694).
@@ -3613,6 +3614,22 @@ public static partial class Spectral
     private static (double[] Power, double[] Left, double[] Right) Bins(ReadOnlySpan<double> f, ReadOnlySpan<double> psd,
         (double Low, double High)? span)
     {
+        var (power, left, right, s) = ScaledBins(f, psd, span);
+        for (int k = 0; k < power.Length; k++)
+            power[k] = Math.ScaleB(power[k], s);
+        return (power, left, right);
+    }
+
+    /// <summary>
+    /// As <see cref="Bins"/>, with the powers over 2^s, s ≤ 0: the spacing times 2^-s, exactly,
+    /// as far as leaves the largest power below 2^960 and the spacing below 2^1000, so tiny bins
+    /// on a tiny PSD do not underflow. power·2^s is PSD·Δ to the bit wherever that is normal, and
+    /// a density is the power over the width times 2^-s; s is 0 when the largest power is already
+    /// past 2^959 (ADR 0813).
+    /// </summary>
+    private static (double[] Power, double[] Left, double[] Right, int Scale) ScaledBins(ReadOnlySpan<double> f,
+        ReadOnlySpan<double> psd, (double Low, double High)? span)
+    {
         if (f.Length != psd.Length)
             throw new ArgumentException("frequencies and psd must have the same length", nameof(psd));
         if (f.Length < 2)
@@ -3640,9 +3657,15 @@ public static partial class Spectral
         var power = new double[n];
         var left = new double[n];
         var right = new double[n];
+        double top = 0;
+        foreach (double p in psd)
+            top = Math.Max(top, p);
+        int ed = Math.ILogB(delta) + 1;
+        int scale = top > 0 ? Math.Min(0, Math.Max(Math.ILogB(top) + 1 + ed - 960, ed - 1000)) : 0;
+        double step = Math.ScaleB(delta, -scale);
         for (int k = 0; k < n; k++)
         {
-            power[k] = psd[k] * delta;
+            power[k] = psd[k] * step;
             left[k] = Math.Max(f[k] - delta / 2, lo);
             right[k] = Math.Min(f[k] + delta / 2, hi);
             if (!(right[k] > left[k]))
@@ -3651,9 +3674,9 @@ public static partial class Spectral
         double total = 0;
         foreach (double p in power)
             total += p;
-        if (!double.IsFinite(total))
+        if (!double.IsFinite(Math.ScaleB(total, scale)))
             throw new ArgumentException("psd too large: the bin powers or their sum overflow", nameof(psd));
-        return (power, left, right);
+        return (power, left, right, scale);
     }
 
     private static Complex[] ToComplex(ReadOnlySpan<double> x)

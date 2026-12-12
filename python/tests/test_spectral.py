@@ -259,3 +259,12 @@ def test_acpr_tiny_ratio_does_not_underflow() -> None:
     p = np.array([1e-200] * 4 + [1e200] + [1e-200] * 4)
     r = spectral.acpr(np.arange(9.0), p, 4, 1, [2])
     assert r.lower_dbc[0] == pytest.approx(-4000.0)
+
+
+@pytest.mark.parametrize(("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900)])
+def test_occupied_bandwidth_on_tiny_bins_and_a_tiny_psd_scales_exactly(j: int, k: int) -> None:
+    # ADR 0813: the bin powers psd * delta are subnormal or 0; the edges come from scaled ones
+    f, p = np.arange(7.0), np.array([0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1])
+    a = spectral.occupied_bandwidth(f, p, 0.9)
+    b = spectral.occupied_bandwidth(np.ldexp(f, j), np.ldexp(p, k), 0.9)
+    assert (b.lower, b.upper) == (math.ldexp(a.lower, j), math.ldexp(a.upper, j))

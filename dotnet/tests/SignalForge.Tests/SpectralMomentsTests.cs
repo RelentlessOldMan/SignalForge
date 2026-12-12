@@ -83,4 +83,18 @@ public class SpectralMomentsTests
         Assert.Equal(a.Centroid, b.Centroid);
         Assert.Equal(a.RmsBandwidth, b.RmsBandwidth);
     }
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k)
+    {
+        // ADR 0813: the bin powers psd·Δ are subnormal or 0, but the densities are not
+        double[] p = [0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1];
+        var a = Spectral.SpectralMoments(Axis(7), p);
+        var b = Spectral.SpectralMoments(Axis(7, Math.ScaleB(1, j)), [.. p.Select(v => Math.ScaleB(v, k))]);
+        Assert.Equal(Math.ScaleB(a.Centroid, j), b.Centroid);
+        Assert.Equal(Math.ScaleB(a.RmsBandwidth, j), b.RmsBandwidth);
+    }
 }

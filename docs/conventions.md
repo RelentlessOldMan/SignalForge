@@ -2617,6 +2617,11 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   two bins, PSD finite and ≥ 0. Every bin power `PSD_k·Δ` and their sum must be finite, and every
   bin's (clipped) width must be positive in floating point (half a bin must not round away at the
   bin's frequency); otherwise `invalid_argument`.
+  - A bin power that is subnormal or 0 in floating point while its PSD is not is no reason to lose
+    it: occupied bandwidth, the spectral moments and the spectral shape take the powers times
+    `2^−s`, exactly, with `s ≤ 0` as far as leaves the largest below `2^960`, and the densities
+    as those over the widths times `2^−s`; a power is scaled back only where it is an output
+    ([ADR 0813](adr/0813-scaled-bin-powers.md)).
   - An optional `span = (low, high)` clips every bin's interval to `[low, high]`; a clipped bin
     keeps its whole power, spread over the clipped width. `low ≤ f_0` and `high ≥` the last bin
     center are required. A one-sided PSD needs its `span` `(0, fs/2)`: its DC bin (and Nyquist bin,

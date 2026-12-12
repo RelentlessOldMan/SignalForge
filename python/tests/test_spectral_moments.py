@@ -71,3 +71,18 @@ def test_a_scaled_psd_scales_only_the_power(shift: int) -> None:
     a, b = sf.spectral_moments(f, p), sf.spectral_moments(f, np.ldexp(p, shift))
     assert b.power == math.ldexp(a.power, shift)
     assert (b.centroid, b.rms_bandwidth) == (a.centroid, a.rms_bandwidth)
+
+
+MIXED = np.array([0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1])
+
+
+@pytest.mark.parametrize(("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(j: int, k: int) -> None:
+    # ADR 0813: the bin powers psd * delta are subnormal or 0, but the densities are not
+    f = np.arange(7.0)
+    a = sf.spectral_moments(f, MIXED)
+    b = sf.spectral_moments(np.ldexp(f, j), np.ldexp(MIXED, k))
+    assert (b.centroid, b.rms_bandwidth) == (
+        math.ldexp(a.centroid, j),
+        math.ldexp(a.rms_bandwidth, j),
+    )

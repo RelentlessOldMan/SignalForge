@@ -100,6 +100,11 @@ case("offset_axis_psd_huge", {"frequencies": [1000.0, 1001.0, 1002.0],
 case("leaning_low_psd_tiny", {"frequencies": F4, "psd": [math.ldexp(v, -1062) for v in
                                                      [4.0, 2.0, 1.0, 1.0]]},
      "leaning_low with the PSD times 2^-1062, subnormal: the same shape (ADR 0694)")
+case("tiny_bins_tiny_psd", {"frequencies": [0.0, 2.0**-60],
+                            "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                    math.ldexp(2 + 2.0**-20, -1000)]},
+     "two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the "
+     "densities are not formed from them (ADR 0813)", scale=-60)
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

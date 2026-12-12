@@ -1931,6 +1931,19 @@ def _bins(
     frequencies: ArrayLike, psd: ArrayLike, span: Span | ArrayLike | None
 ) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """Validated bin powers ``psd*delta`` and bin edges ``left``, ``right``, clipped to span."""
+    power, left, right, s = _scaled_bins(frequencies, psd, span)
+    with np.errstate(under="ignore"):
+        return np.ldexp(power, s), left, right
+
+
+def _scaled_bins(
+    frequencies: ArrayLike, psd: ArrayLike, span: Span | ArrayLike | None
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64], int]:
+    """As ``_bins``, with the powers over ``2**s``, ``s <= 0``: the spacing times ``2**-s``,
+    exactly, as far as leaves the largest power below ``2**960`` and the spacing below
+    ``2**1000``, so tiny bins on a tiny PSD do not underflow. ``power * 2**s`` is ``psd*delta``
+    to the bit wherever that is normal, and a density is ``power`` over the width times
+    ``2**-s``; ``s`` is 0 when the largest power is already past ``2**959`` (ADR 0813)."""
     f = reals(frequencies, "frequencies")
     p = reals(psd, "psd")
     if f.ndim != 1 or p.shape != f.shape:
@@ -1956,12 +1969,15 @@ def _bins(
         left, right = np.maximum(left, s[0]), np.minimum(right, s[1])
     if not np.all(right > left):
         raise ValueError("half a bin rounds to nothing at these frequencies")
+    ed = math.frexp(delta)[1]
+    up = max(_largest_exponent(p) + 1 + ed - 960, ed - 1000) if np.any(p > 0) else 0
+    scale = min(0, up)
+    power = p * math.ldexp(delta, -scale)
     with np.errstate(over="ignore"):
-        power = p * delta
-        total = float(np.sum(power))
+        total = float(np.ldexp(np.sum(power), scale))
     if not math.isfinite(total):
         raise ValueError("psd too large: the bin powers or their sum overflow")
-    return power, left, right
+    return power, left, right, scale
 
 
 @dataclass(frozen=True)
@@ -1988,7 +2004,8 @@ def occupied_bandwidth(
     """
     if not 0 < fraction <= 1:
         raise ValueError("fraction must be in (0, 1]")
-    power, left, right = _bins(frequencies, psd, span)
+    # the powers over 2^s, scaled back only for the total (ADR 0813)
+    power, left, right, s = _scaled_bins(frequencies, psd, span)
     cum = np.concatenate(([0.0], np.cumsum(power)))  # cum[k] = power before bin k
     total = float(cum[-1])
     if not total > 0:
@@ -1999,6 +2016,8 @@ def occupied_bandwidth(
     lower = float(left[k_lo] + (lo_target - cum[k_lo]) / power[k_lo] * (right[k_lo] - left[k_lo]))
     k_hi = int(np.nonzero(cum[:-1] < hi_target)[0][-1])
     upper = float(left[k_hi] + (hi_target - cum[k_hi]) / power[k_hi] * (right[k_hi] - left[k_hi]))
+    with np.errstate(under="ignore"):
+        total = math.ldexp(total, s)
     return OccupiedBandwidth(
         bandwidth=upper - lower, lower=lower, upper=upper, total_power=total, fraction=fraction
     )
@@ -2303,11 +2322,11 @@ def spectral_moments(
 ) -> SpectralMoments:
     """Power, centroid and RMS bandwidth of the PSD taken as constant over each bin, integrated
     exactly over ``band = (low, high)`` in Hz (the whole spectrum by default)."""
-    power, left, right = _bins(frequencies, psd, span)
+    power, left, right, s = _scaled_bins(frequencies, psd, span)  # over 2^s (ADR 0813)
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    a, b, d = a[keep], b[keep], (power / np.ldexp(right - left, -s))[keep]
     # Edges past 2^+-200 divided by 2^e, exactly, so no cube leaves the doubles; power,
     # centroid and RMS bandwidth are times 2^e (ADR 0658).
     e = _exponent_past_200(np.concatenate([a, b]))
@@ -2320,7 +2339,7 @@ def spectral_moments(
         raise ValueError("the band has no power")
     c = float(np.sum(d * (b - a) * (a + b) / 2)) / total
     var = float(np.sum(d * ((b - c) ** 3 - (a - c) ** 3) / 3)) / total
-    with np.errstate(over="ignore"):
+    with np.errstate(over="ignore", under="ignore"):
         back = np.ldexp([total, c, math.sqrt(max(var, 0.0))], [e + g, e, e])
     return SpectralMoments(float(back[0]), float(back[1]), float(back[2]))
 
@@ -2334,11 +2353,11 @@ def spectral_shape(
 ) -> SpectralShape:
     """Skewness and kurtosis of the PSD taken as constant over each bin, integrated exactly about
     the centroid over ``band = (low, high)`` in Hz (the whole spectrum by default)."""
-    power, left, right = _bins(frequencies, psd, span)
+    power, left, right, s = _scaled_bins(frequencies, psd, span)  # over 2^s (ADR 0813)
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    a, b, d = a[keep], b[keep], (power / np.ldexp(right - left, -s))[keep]
     # The shape does not depend on the scale: edges past 2^+-200 divided by 2^e (ADR 0658),
     # and a density past 2^+-200 by a power of 2 of its own (ADR 0694).
     e = _exponent_past_200(np.concatenate([a, b]))

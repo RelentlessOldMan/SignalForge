@@ -56,3 +56,9 @@ def test_a_scaled_psd_has_the_same_shape(shift: int) -> None:
     # the density lost bits; past 2^+-200 it is now taken at a power-of-2 scale (ADR 0694)
     p = np.array([0.0, 1.0, 3.0, 2.0, 5.0, 0.5, 0.0, 4.0, 1.0, 0.25])
     assert sf.spectral_shape(F, np.ldexp(p, shift)) == sf.spectral_shape(F, p)
+
+
+@pytest.mark.parametrize(("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900)])
+def test_tiny_bins_on_a_tiny_psd_change_nothing(j: int, k: int) -> None:
+    # ADR 0813: the bin powers psd * delta are subnormal or 0, but the densities are not
+    assert sf.spectral_shape(np.ldexp(F, j), np.ldexp(P, k)) == sf.spectral_shape(F, P)

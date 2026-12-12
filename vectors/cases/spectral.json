@@ -305,6 +305,14 @@
       "source": "2.5 of 10 out on each side: 2.5 Hz in from -5.5 and from 4.5"
     },
     {
+      "id": "occupied_bandwidth.tiny_bins_tiny_psd",
+      "op": "occupied_bandwidth",
+      "args": {"frequencies": [0.0, 8.673617379884035e-19], "psd": [9.332636193723884e-302, 1.866528127035981e-301], "fraction": 0.5},
+      "expected": {"bandwidth": 7.589413659463864e-19, "lower": 2.1684064088835705e-19, "upper": 9.757820068347434e-19, "total_power": 2.42843e-319, "fraction": 0.5},
+      "tol": {"abs": 1e-323, "rel": 1e-12},
+      "source": "two bins 2^-60 Hz wide, PSD a = (1 + 2^-30) 2^-1000 and b = (2 + 2^-20) 2^-1000, whose bin powers are subnormal (ADR 0813): total T = (a + b) 2^-60, subnormal, to one unit; T/4 falls in bin 0 at -2^-61 + (a + b)/(4a) 2^-60 and 3T/4 in bin 1 at 2^-61 + (3(a + b)/4 - a)/b 2^-60, in exact fractions"
+    },
+    {
       "id": "occupied_bandwidth.single_bin", "op": "occupied_bandwidth",
       "args": {"frequencies": [0, 1, 2, 3, 4], "psd": [0, 0, 4, 0, 0]},
       "expected": {"bandwidth": 0.99, "lower": 1.505, "upper": 2.495, "total_power": 4},

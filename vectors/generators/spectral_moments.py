@@ -95,6 +95,12 @@ case("two_ends_psd_tiny", {"frequencies": F4, "psd": [math.ldexp(v, -1065) for v
                                                   [1.0, 0.0, 0.0, 1.0]]},
      "two_ends with the PSD times 2^-1065, subnormal: power 2^-1064, the centroid and RMS "
      "bandwidth unchanged (ADR 0694)", F(7, 3))
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+case("tiny_bins_tiny_psd", TINY,
+     "two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the "
+     "densities are not formed from them (ADR 0813); the power is subnormal, to one unit",
+     tol={"abs": 1e-323, "rel": 1e-12})
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

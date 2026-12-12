@@ -61,4 +61,16 @@ public class SpectralShapeTests
         double[] p = [0, 1, 3, 2, 5, 0.5, 0, 4, 1, 0.25];
         Assert.Equal(Spectral.SpectralShape(Ten, p), Spectral.SpectralShape(Ten, [.. p.Select(v => Math.ScaleB(v, shift))]));
     }
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    public void TinyBinsOnATinyPsdChangeNothing(int j, int k)
+    {
+        // ADR 0813: the bin powers psd·Δ are subnormal or 0, but the densities are not
+        var a = Spectral.SpectralShape(Ten, P);
+        var b = Spectral.SpectralShape([.. Ten.Select(v => Math.ScaleB(v, j))], [.. P.Select(v => Math.ScaleB(v, k))]);
+        Assert.Equal(a, b);
+    }
 }
