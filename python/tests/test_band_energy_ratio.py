@@ -46,3 +46,22 @@ def test_ratios_past_the_doubles_keep_their_db(k: int) -> None:
     want = 20 * k * math.log10(2)
     assert sf.band_energy_ratio(F, p, 4.5).ratio_db == pytest.approx(want, rel=1e-14, abs=0)
     assert sf.band_energy_ratio(F, 1 / p, 4.5).ratio_db == pytest.approx(-want, rel=1e-14, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0815: the bin powers psd * delta and the products width * density are subnormal or 0
+    a = sf.band_energy_ratio(F, P, 3.5, band=band)
+    b = sf.band_energy_ratio(
+        np.ldexp(F, j),
+        np.ldexp(P, k),
+        math.ldexp(3.5, j),
+        band=None if band is None else np.ldexp(band, j),
+    )
+    low, high = math.ldexp(a.low, j + k), math.ldexp(a.high, j + k)
+    assert b == sf.BandEnergyRatio(low, high, a.ratio, a.ratio_db)

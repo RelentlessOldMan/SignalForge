@@ -7,10 +7,10 @@ Updated with every chunk of work. Dates are absolute.
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
    - Bin powers `psd·δ` underflow in `_bins`/`Bins` for the callers not yet moved to
-     `_scaled_bins`/`ScaledBins` (ADRs 0813, 0814). Probed on a random PSD times `1e-303` at
-     `1e-20` Hz spacing: spectral flux gives `6·10⁸` for `0.058`, entropy's normalized value
-     0.825 for 0.891, decrease, variation, contrast, the band energy ratio and the slope's level
-     are off by 1 to 100 %; channel power, ACPR, NPR and `acpr_rrc` to be probed the same way.
+     `_scaled_bins`/`ScaledBins` (ADRs 0813 to 0815). Probed on a random PSD times `1e-303` at
+     `1e-20` Hz spacing: spectral flux gives `6·10⁸` for `0.058`, decrease, variation and the
+     slope's level are off by 1 to 100 %; channel power, ACPR, NPR and `acpr_rrc` to be probed
+     the same way.
    - `tone_metrics` on a tone of amplitude `1e-150` forms subnormal bin powers: THD off by
      `4·10⁻¹²` relative. (Its dB helper `_db`/`Db` was probed: window leakage keeps the noise
      within about 92 dB of the tone, so the quotient does not leave the doubles before the
@@ -6891,6 +6891,19 @@ Updated with every chunk of work. Dates are absolute.
   old code; mutants 15 of 15.
   Python 18519 passed, 2 skipped; .NET 14945 passed; conformance 10322/10322 in both. Version
   2026.12.11.17.
+- **Entropy, contrast and the band ratios on tiny bins (ADR 0815)**, from the review of ADRs 0119
+  to 0140: spectral entropy, spectral contrast, the band energy ratio and the harmonic-to-noise
+  ratio formed bin powers `psd·Δ` as given, so on a PSD near `2^−1000` at `2^−60` Hz spacing the
+  ratios gave 2 for 2.0000009518 and contrast and entropy were off in the seventh digit, in both
+  languages. They now take the scaled bins (ADR 0813); contrast's overlaps and each of its means'
+  densities, and the band energy ratio's overlaps and each side's densities, are divided by the
+  powers of 2 of their largest, exactly, and only the outputs scaled back: bit for bit wherever
+  nothing was subnormal. One common power of 2 for both means or both sides was tried first and
+  sent a valley `2^−1400` below the peak to 0. 4 vectors by hand in exact fractions; tests in
+  both over powers of 2 on the axis and the PSD. 28 Python and 16 C# tests and 4 vectors in each
+  fail on the old code; mutants 18 of 18.
+  Python 18558 passed, 2 skipped; .NET 14969 passed; conformance 10326/10326 in both. Version
+  2026.12.11.18.
 
 ## Not built
 

@@ -74,4 +74,25 @@ public class SpectralEntropyTests
         // e^h rounds up on 0.1 Hz bins; the exact value is 1 (ADR 0810)
         Assert.Equal(1.0, Spectral.SpectralEntropy([.. Ten.Select(f => f * 0.1)], [.. Ten.Select(_ => 1.0)]).Normalized);
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    [InlineData(-1068, 0)]
+    [InlineData(-10, 1021)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k)
+    {
+        // ADR 0815: the bin powers psd·Δ are subnormal or 0, but the densities are not
+        foreach (bool banded in new[] { false, true })
+        {
+            var a = Spectral.SpectralEntropy(Ten, P, banded ? (0.25, 8.75) : null);
+            var b = Spectral.SpectralEntropy(Scaled(Ten, j), Scaled(P, k),
+                banded ? (Math.ScaleB(0.25, j), Math.ScaleB(8.75, j)) : null);
+            Assert.Equal((Math.ScaleB(a.EntropyBandwidth, j), a.Normalized), (b.EntropyBandwidth, b.Normalized));
+            Assert.Equal(a.Entropy + j * Math.Log(2), b.Entropy, 1e-12);
+        }
+    }
 }

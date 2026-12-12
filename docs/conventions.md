@@ -2624,7 +2624,12 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     ([ADR 0813](adr/0813-scaled-bin-powers.md)). Flatness, crest, rolloff and irregularity take
     the densities so too, and weigh them by the band overlaps over the power of 2 of the largest,
     the densities over that of theirs, exactly, scaling back the means and the rolloff's offset
-    in its bin ([ADR 0814](adr/0814-scaled-band-weights.md)).
+    in its bin ([ADR 0814](adr/0814-scaled-band-weights.md)). Entropy, contrast, the band energy
+    ratio and the harmonic-to-noise ratio take them so too: contrast's overlaps over the power of
+    2 of the largest and each mean's densities over that of the largest it takes; the band energy
+    ratio's each side's densities over that of its own largest, `low` and `high` scaled back and
+    the ratio and its dB value from the scaled sums; the harmonic-to-noise ratio's two sums
+    scaled back only as outputs ([ADR 0815](adr/0815-scaled-ratios-and-contrast.md)).
   - An optional `span = (low, high)` clips every bin's interval to `[low, high]`; a clipped bin
     keeps its whole power, spread over the clipped width. `low ≤ f_0` and `high ≥` the last bin
     center are required. A one-sided PSD needs its `span` `(0, fs/2)`: its DC bin (and Nyquist bin,

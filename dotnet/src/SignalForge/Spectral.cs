@@ -3116,24 +3116,43 @@ public static partial class Spectral
     {
         if (!double.IsFinite(split))
             throw new ArgumentOutOfRangeException(nameof(split), "split must be a finite number");
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
         if (!(lo < split && split < hi))
             throw new ArgumentOutOfRangeException(nameof(split), "split must be strictly inside the band");
-        double low = 0, high = 0;
-        for (int k = 0; k < power.Length; k++)
+        int n = dens.Length;
+        double[] below = new double[n], above = new double[n];
+        double topW = 0, topLow = 0, topHigh = 0;
+        for (int k = 0; k < n; k++)
         {
-            double d = power[k] / (right[k] - left[k]);
-            low += d * Math.Max(Math.Min(right[k], split) - Math.Max(left[k], lo), 0);
-            high += d * Math.Max(Math.Min(right[k], hi) - Math.Max(left[k], split), 0);
+            below[k] = Math.Max(Math.Min(right[k], split) - Math.Max(left[k], lo), 0);
+            above[k] = Math.Max(Math.Min(right[k], hi) - Math.Max(left[k], split), 0);
+            topW = Math.Max(topW, Math.Max(below[k], above[k]));
+            if (below[k] > 0)
+                topLow = Math.Max(topLow, dens[k]);
+            if (above[k] > 0)
+                topHigh = Math.Max(topHigh, dens[k]);
+        }
+        // the overlaps over the power of 2 of their largest, and each side's densities over the
+        // power of 2 of its own largest, exactly; the two powers scaled back, and the ratio taken
+        // from the scaled ones (ADR 0815)
+        int ew = WeightExponent(topW), el = WeightExponent(topLow), eh = WeightExponent(topHigh);
+        double low = 0, high = 0;
+        for (int k = 0; k < n; k++)
+        {
+            if (below[k] > 0)
+                low += Math.ScaleB(dens[k], -el) * Math.ScaleB(below[k], -ew);
+            if (above[k] > 0)
+                high += Math.ScaleB(dens[k], -eh) * Math.ScaleB(above[k], -ew);
         }
         if (!(low + high > 0))
             throw new ArgumentException("the band has no power", nameof(psd));
+        double lowOut = Math.ScaleB(low, el + ew), highOut = Math.ScaleB(high, eh + ew);
         if (low == 0)
-            return new BandEnergyRatio(low, high, double.PositiveInfinity, double.PositiveInfinity);
+            return new BandEnergyRatio(lowOut, highOut, double.PositiveInfinity, double.PositiveInfinity);
         if (high == 0)
-            return new BandEnergyRatio(low, high, 0, double.NegativeInfinity);
-        return new BandEnergyRatio(low, high, high / low, RatioDb(high, low));
+            return new BandEnergyRatio(lowOut, highOut, 0, double.NegativeInfinity);
+        return new BandEnergyRatio(lowOut, highOut, Math.ScaleB(high / low, eh - el), RatioDb(high, low, eh - el));
     }
 
     /// <summary>
@@ -3153,7 +3172,7 @@ public static partial class Spectral
             throw new ArgumentOutOfRangeException(nameof(fundamental), "fundamental must be finite and > 0");
         if (!(halfWidth >= 0 && halfWidth < fundamental / 2))
             throw new ArgumentOutOfRangeException(nameof(halfWidth), "halfWidth must be >= 0 and below half the fundamental");
-        var (power, _, _) = Bins(frequencies, psd, null);
+        var (power, _, _, s) = ScaledBins(frequencies, psd, null); // over 2^s (ADR 0815)
         double harmonic = 0, noise = 0;
         for (int k = 0; k < power.Length; k++)
         {
@@ -3165,19 +3184,21 @@ public static partial class Spectral
         }
         if (!(harmonic + noise > 0))
             throw new ArgumentException("the spectrum has no power", nameof(psd));
+        double harmonicOut = Math.ScaleB(harmonic, s), noiseOut = Math.ScaleB(noise, s);
         if (noise == 0)
-            return new HarmonicToNoise(harmonic, noise, double.PositiveInfinity, double.PositiveInfinity);
+            return new HarmonicToNoise(harmonicOut, noiseOut, double.PositiveInfinity, double.PositiveInfinity);
         if (harmonic == 0)
-            return new HarmonicToNoise(harmonic, noise, 0, double.NegativeInfinity);
-        return new HarmonicToNoise(harmonic, noise, harmonic / noise, RatioDb(harmonic, noise));
+            return new HarmonicToNoise(harmonicOut, noiseOut, 0, double.NegativeInfinity);
+        return new HarmonicToNoise(harmonicOut, noiseOut, harmonic / noise, RatioDb(harmonic, noise));
     }
 
     // 10 log10(num/den) for positive num and den: from the quotient when it is a normal double,
     // else from the difference of the logs, so a ratio past the doubles is still finite (ADR 0809).
-    private static double RatioDb(double num, double den)
+    private static double RatioDb(double num, double den, int shift = 0)
     {
-        double q = num / den;
-        return double.IsNormal(q) ? 10 * Math.Log10(q) : 10 * (Math.Log10(num) - Math.Log10(den));
+        // 10 log10(2^shift num/den) (ADR 0809, 0815)
+        double q = Math.ScaleB(num / den, shift);
+        return double.IsNormal(q) ? 10 * Math.Log10(q) : 10 * (Math.Log10(num) - Math.Log10(den) + shift * Math.Log10(2));
     }
 
     /// <summary>
@@ -3198,21 +3219,21 @@ public static partial class Spectral
     {
         if (!(double.IsFinite(fraction) && fraction > 0 && fraction <= 0.5))
             throw new ArgumentOutOfRangeException(nameof(fraction), "fraction must be in (0, 1/2]");
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
+        var (u, _) = BandWeights(dens, left, right, lo, hi); // the widths over a power of 2 (ADR 0815)
         var pieces = new List<(double W, double D)>();
-        double total = 0, sum = 0;
-        for (int k = 0; k < power.Length; k++)
+        double sum = 0;
+        bool any = false;
+        for (int k = 0; k < dens.Length; k++)
         {
-            double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
-            if (!(b > a))
+            if (!(u[k] > 0))
                 continue;
-            double d = power[k] / (right[k] - left[k]);
-            pieces.Add((b - a, d));
-            total += d * (b - a);
-            sum += b - a;
+            pieces.Add((u[k], dens[k]));
+            sum += u[k];
+            any |= dens[k] > 0;
         }
-        if (!(total > 0))
+        if (!any)
             throw new ArgumentException("the band has no power", nameof(psd));
         double width = fraction * sum;
         var up = pieces.Select((p, i) => (p, i)).OrderBy(t => t.p.D).ThenBy(t => t.i).Select(t => t.p).ToList();
@@ -3224,16 +3245,24 @@ public static partial class Spectral
 
     private static double Fill(IEnumerable<(double W, double D)> pieces, double width)
     {
-        double taken = 0, acc = 0;
+        // the densities taken over the power of 2 of the largest of them, exactly, and the mean
+        // scaled back (ADR 0815)
+        var parts = new List<(double T, double D)>();
+        double taken = 0, top = 0;
         foreach (var (w, d) in pieces)
         {
             double t = Math.Min(w, width - taken);
             if (!(t > 0))
                 break;
-            acc += t * d;
+            parts.Add((t, d));
             taken += t;
+            top = Math.Max(top, d);
         }
-        return acc / width;
+        int e = WeightExponent(top);
+        double acc = 0;
+        foreach (var (t, d) in parts)
+            acc += t * Math.ScaleB(d, -e);
+        return Math.ScaleB(acc / width, e);
     }
 
     /// <summary>
@@ -3250,9 +3279,9 @@ public static partial class Spectral
     public static SpectralEntropy SpectralEntropy(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span); // ADR 0815
         var (lo, hi) = BandEdges(band, left, right);
-        int n = power.Length;
+        int n = dens.Length;
         double[] a = new double[n], b = new double[n], d = new double[n];
         // The axis over 2^s, s the exponent of the farther band edge, and the densities over 2^e
         // of their largest, both exactly, so the unit-power densities stay inside the doubles;
@@ -3265,7 +3294,7 @@ public static partial class Spectral
             b[k] = Math.Min(right[k], hi);
             if (!(b[k] > a[k]))
                 continue;
-            d[k] = power[k] / (right[k] - left[k]);
+            d[k] = dens[k];
             a[k] = Math.ScaleB(a[k], -s);
             b[k] = Math.ScaleB(b[k], -s);
             top = Math.Max(top, d[k]);

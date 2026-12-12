@@ -55,4 +55,20 @@ public class HarmonicToNoiseTests
             Assert.Equal(want, Spectral.HarmonicToNoise(Freqs, p, 35, 0).RatioDb, Math.Abs(want) * 1e-14);
         }
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    [InlineData(-1068, 0)]
+    [InlineData(-10, 1021)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k)
+    {
+        // ADR 0815: the bin powers psd·Δ are subnormal or 0
+        var a = Spectral.HarmonicToNoise(Freqs, Psd, 40, 5);
+        var b = Spectral.HarmonicToNoise(Scaled(Freqs, j), Scaled(Psd, k), Math.ScaleB(40.0, j), Math.ScaleB(5.0, j));
+        Assert.Equal(a with { Harmonic = Math.ScaleB(a.Harmonic, j + k), Noise = Math.ScaleB(a.Noise, j + k) }, b);
+    }
 }

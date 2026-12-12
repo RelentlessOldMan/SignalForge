@@ -56,4 +56,24 @@ public class BandEnergyRatioTests
         Assert.Equal(want, Spectral.BandEnergyRatio(Ten, p, 4.5).RatioDb, want * 1e-14);
         Assert.Equal(-want, Spectral.BandEnergyRatio(Ten, [.. p.Select(v => 1 / v)], 4.5).RatioDb, want * 1e-14);
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    [InlineData(-1068, 0)]
+    [InlineData(-10, 1021)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k)
+    {
+        // ADR 0815: the bin powers psd·Δ and the products width·density are subnormal or 0
+        foreach (bool banded in new[] { false, true })
+        {
+            var a = Spectral.BandEnergyRatio(Ten, P, 3.5, banded ? (0.25, 8.75) : null);
+            var b = Spectral.BandEnergyRatio(Scaled(Ten, j), Scaled(P, k), Math.ScaleB(3.5, j),
+                banded ? (Math.ScaleB(0.25, j), Math.ScaleB(8.75, j)) : null);
+            Assert.Equal(a with { Low = Math.ScaleB(a.Low, j + k), High = Math.ScaleB(a.High, j + k) }, b);
+        }
+    }
 }

@@ -55,4 +55,24 @@ public class SpectralContrastTests
         double want = 20 * k * Math.Log10(2);
         Assert.Equal(want, Spectral.SpectralContrast(Ten, p).ContrastDb, want * 1e-14);
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    [InlineData(-1068, 0)]
+    [InlineData(-10, 1021)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k)
+    {
+        // ADR 0815: the bin powers psd·Δ and the products width·density are subnormal or 0
+        foreach (bool banded in new[] { false, true })
+        {
+            var a = Spectral.SpectralContrast(Ten, P, banded ? (0.25, 8.75) : null);
+            var b = Spectral.SpectralContrast(Scaled(Ten, j), Scaled(P, k),
+                banded ? (Math.ScaleB(0.25, j), Math.ScaleB(8.75, j)) : null);
+            Assert.Equal(a with { Peak = Math.ScaleB(a.Peak, k), Valley = Math.ScaleB(a.Valley, k) }, b);
+        }
+    }
 }

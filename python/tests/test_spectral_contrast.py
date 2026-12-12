@@ -45,3 +45,19 @@ def test_contrasts_past_the_doubles_keep_their_db(k: int) -> None:
     p = np.where(F < 5, 2.0**-k, 2.0**k)
     got = sf.spectral_contrast(F, p).contrast_db
     assert got == pytest.approx(20 * k * math.log10(2), rel=1e-14, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0815: the bin powers psd * delta and the products width * density are subnormal or 0
+    a = sf.spectral_contrast(F, P, band=band)
+    b = sf.spectral_contrast(
+        np.ldexp(F, j), np.ldexp(P, k), band=None if band is None else np.ldexp(band, j)
+    )
+    peak, valley = math.ldexp(a.peak, k), math.ldexp(a.valley, k)
+    assert b == sf.SpectralContrast(peak, valley, a.contrast_db)

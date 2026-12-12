@@ -31,7 +31,7 @@ def flt(x):
     return "inf" if x >= F(2) ** 1024 else float(x)
 
 
-def case(cid, psd, f0, half_width, harmonic_bins, why, freqs=FREQS):
+def case(cid, psd, f0, half_width, harmonic_bins, why, freqs=FREQS, tol=TOL):
     delta = (F(freqs[-1]) - F(freqs[0])) / (len(freqs) - 1)
     rule = []
     for k, f in enumerate(freqs):
@@ -51,7 +51,7 @@ def case(cid, psd, f0, half_width, harmonic_bins, why, freqs=FREQS):
     cases.append({"id": f"harmonic_to_noise.{cid}", "op": "harmonic_to_noise", "args": args,
                   "expected": {"harmonic": float(harmonic), "noise": float(noise),
                                "ratio": ratio, "ratio_db": db},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -80,6 +80,13 @@ case("ratio_huge", HUGE, 30.0, 0.0, [3, 6, 9],
      "2^1000 on the harmonics, 2^-1000 elsewhere: ratio (3/7) 2^2000, past the doubles (ADR 0809)")
 case("ratio_vanishing", [1 / v for v in HUGE], 30.0, 0.0, [3, 6, 9],
      "the reverse: ratio (3/7) 2^-2000, 0 as a double (ADR 0809)")
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
+case("tiny_bins_tiny_psd", TINY["psd"], 2.0**-60, 0.0, [1],
+     "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the ratios are not formed from them (ADR 0815); bin 1 is the fundamental and bin 0 noise, "
+     "so the ratio is b/a", freqs=TINY["frequencies"], tol=TINY_TOL)
+
 err("silent", {"psd": [0.0] * 10}, "the spectrum has no power")
 err("half_width_half_f0", {"half_width": 15.0}, "half_width must be below f0/2")
 err("negative_half_width", {"half_width": -1.0}, "half_width must be >= 0")

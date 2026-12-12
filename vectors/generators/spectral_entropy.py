@@ -43,7 +43,7 @@ def ln(x):
     return math.log(x.numerator) - math.log(x.denominator)
 
 
-def case(cid, args, why, flat_width=None):
+def case(cid, args, why, flat_width=None, tol=TOL):
     ps, width = pieces(args["frequencies"], args["psd"], args.get("band"), args.get("span"))
     power = sum(w * d for w, d in ps)
     live = [(w * d / power, d) for w, d in ps if d > 0]
@@ -61,7 +61,7 @@ def case(cid, args, why, flat_width=None):
     cases.append({"id": f"spectral_entropy.{cid}", "op": "spectral_entropy", "args": args,
                   "expected": {"entropy": h, "entropy_bandwidth": bw,
                                "normalized": normalized},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -94,6 +94,12 @@ case("flat_subnormal", {"frequencies": [k * 2.0**-1060 for k in range(4)], "psd"
 case("flat_near_largest", {"frequencies": [k * 2.0**-10 for k in range(4)], "psd": [2.0**1023] * 4},
      "flat at 2^1023 on 2^-10 Hz bins: entropy ln(2^-8), bandwidth 2^-8, normalized 1; the power "
      "stays a double once the axis is scaled only if the densities are too (ADR 0810)", F(2) ** -8)
+
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
+case("tiny_bins_tiny_psd", TINY, "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the ratios are not formed from them (ADR 0815); shares a/(a + b) "
+     "and b/(a + b) on 2^-60 Hz bins", tol=TINY_TOL)
 
 err("no_power", {"frequencies": F4, "psd": [0.0, 0.0, 1.0, 0.0], "band": [-0.5, 1.5]},
     "the band has no power")

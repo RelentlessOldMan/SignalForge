@@ -3495,22 +3495,29 @@ def band_energy_ratio(
     """The PSD's power above ``split`` (Hz) over its power below, the PSD taken as constant over
     each bin, over ``band = (low, high)`` in Hz (the whole spectrum by default)."""
     s = real(split, "split")
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)
     lo, hi = _band_edges(band, left, right)
     if not lo < s < hi:
         raise ValueError("split must be strictly inside the band")
-    d = power / (right - left)
-    below = np.minimum(right, s) - np.maximum(left, lo)
-    above = np.minimum(right, hi) - np.maximum(left, s)
-    low = float(np.sum(d * np.maximum(below, 0.0)))
-    high = float(np.sum(d * np.maximum(above, 0.0)))
+    below = np.maximum(np.minimum(right, s) - np.maximum(left, lo), 0.0)
+    above = np.maximum(np.minimum(right, hi) - np.maximum(left, s), 0.0)
+    # the overlaps over the power of 2 of their largest, and each side's densities over the power
+    # of 2 of its own largest, exactly; the two powers scaled back, and the ratio taken from the
+    # scaled ones (ADR 0815)
+    ew = _largest_exponent(np.maximum(below, above))
+    el, eh = _largest_exponent(d[below > 0]), _largest_exponent(d[above > 0])
+    low = float(np.sum(np.ldexp(np.where(below > 0, d, 0.0), -el) * np.ldexp(below, -ew)))
+    high = float(np.sum(np.ldexp(np.where(above > 0, d, 0.0), -eh) * np.ldexp(above, -ew)))
     if not low + high > 0:
         raise ValueError("the band has no power")
+    out = math.ldexp(low, el + ew), math.ldexp(high, eh + ew)
     if low == 0:
-        return BandEnergyRatio(low, high, math.inf, math.inf)
+        return BandEnergyRatio(*out, math.inf, math.inf)
     if high == 0:
-        return BandEnergyRatio(low, high, 0.0, -math.inf)
-    return BandEnergyRatio(low, high, high / low, _ratio_db(high, low))
+        return BandEnergyRatio(*out, 0.0, -math.inf)
+    with np.errstate(over="ignore", under="ignore"):
+        ratio = float(np.ldexp(high / low, eh - el))
+    return BandEnergyRatio(*out, ratio, _ratio_db(high, low, eh - el))
 
 
 def harmonic_to_noise(
@@ -3524,7 +3531,7 @@ def harmonic_to_noise(
     w = real(half_width, "half_width")
     if not 0 <= w < f0 / 2:
         raise ValueError("half_width must be >= 0 and below half the fundamental")
-    power, _, _ = _bins(frequencies, psd, None)
+    power, _, _, s = _scaled_bins(frequencies, psd, None)  # over 2^s (ADR 0815)
     f = reals(frequencies, "frequencies")
     m = np.floor(f / f0 + 0.5)
     near = (m >= 1) & (np.abs(f - m * f0) <= w)
@@ -3532,33 +3539,43 @@ def harmonic_to_noise(
     noise = float(np.sum(power[~near]))
     if not harmonic + noise > 0:
         raise ValueError("the spectrum has no power")
+    out = math.ldexp(harmonic, s), math.ldexp(noise, s)
     if noise == 0:
-        return HarmonicToNoise(harmonic, noise, math.inf, math.inf)
+        return HarmonicToNoise(*out, math.inf, math.inf)
     if harmonic == 0:
-        return HarmonicToNoise(harmonic, noise, 0.0, -math.inf)
-    return HarmonicToNoise(harmonic, noise, harmonic / noise, _ratio_db(harmonic, noise))
+        return HarmonicToNoise(*out, 0.0, -math.inf)
+    return HarmonicToNoise(*out, harmonic / noise, _ratio_db(harmonic, noise))
 
 
-def _ratio_db(num: float, den: float) -> float:
-    """10 log10(num/den) for positive num and den: from the quotient when it is a normal double,
-    else from the difference of the logs, so a ratio past the doubles is still finite (ADR
-    0809)."""
-    q = num / den
+def _ratio_db(num: float, den: float, shift: int = 0) -> float:
+    """10 log10(2^shift num/den) for positive num and den: from the quotient when it is a normal
+    double, else from the difference of the logs, so a ratio past the doubles is still finite (ADR
+    0809, 0815)."""
+    with np.errstate(over="ignore", under="ignore"):
+        q = float(np.ldexp(num / den, shift))
     if sys.float_info.min <= q < math.inf:
         return 10 * math.log10(q)
-    return 10 * (math.log10(num) - math.log10(den))
+    return 10 * (math.log10(num) - math.log10(den) + shift * math.log10(2))
 
 
 def _fill(w: NDArray[np.float64], d: NDArray[np.float64], width: float) -> float:
-    """The mean of ``d`` over the first ``width`` of the widths ``w``, in order."""
-    taken = acc = 0.0
-    for wi, di in zip(w, d, strict=True):
+    """The mean of ``d`` over the first ``width`` of the widths ``w``, in order: the densities
+    taken over the power of 2 of the largest of them, exactly, and the mean scaled back (ADR
+    0815)."""
+    taken = 0.0
+    parts: list[float] = []
+    for wi in w:
         t = min(float(wi), width - taken)
         if not t > 0:
             break
-        acc += t * float(di)
+        parts.append(t)
         taken += t
-    return acc / width
+    e = _largest_exponent(d[: len(parts)])
+    acc = 0.0
+    for t, di in zip(parts, np.ldexp(d[: len(parts)], -e), strict=True):
+        acc += t * float(di)
+    with np.errstate(over="ignore"):
+        return float(np.ldexp(acc / width, e))
 
 
 def spectral_contrast(
@@ -3575,13 +3592,14 @@ def spectral_contrast(
     q = real(fraction, "fraction")
     if not 0 < q <= 0.5:
         raise ValueError("fraction must be in (0, 1/2]")
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    w, d = (b - a)[keep], (power / (right - left))[keep]
-    if not float(np.sum(d * w)) > 0:
+    w, d = (b - a)[keep], d[keep]
+    if not np.any(d > 0):
         raise ValueError("the band has no power")
+    w = np.ldexp(w, -_largest_exponent(w))  # the widths over a power of 2, exactly (ADR 0815)
     width = q * float(np.sum(w))
     up = np.argsort(d, kind="stable")
     down = up[::-1]
@@ -3599,11 +3617,11 @@ def spectral_entropy(
 ) -> SpectralEntropy:
     """The differential entropy of the PSD, taken as constant over each bin and normalized to
     unit power, over ``band = (low, high)`` in Hz (the whole spectrum by default)."""
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)  # ADR 0815
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    a, b, d = a[keep], b[keep], d[keep]
     # The axis over 2^s, s the exponent of the farther band edge, and the densities over 2^e of
     # their largest, both exactly, so the unit-power densities stay inside the doubles; then
     # h = h' + s ln 2 and the width is e^h' 2^s, inf only past the doubles (ADR 0810).

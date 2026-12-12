@@ -60,7 +60,7 @@ def flt(x):
     return "inf" if x >= F(2) ** 1024 else float(x)
 
 
-def case(cid, args, peak, valley, why):
+def case(cid, args, peak, valley, why, tol=TOL):
     got = contrast(args["frequencies"], args["psd"], args.get("band"), args.get("span"),
                    args.get("fraction", 0.2))
     assert got == (peak, valley), (cid, got, peak, valley)
@@ -68,7 +68,7 @@ def case(cid, args, peak, valley, why):
                   "expected": {"peak": float(peak), "valley": float(valley),
                                "contrast_db": "inf" if valley == 0
                                else decibels(peak / valley)},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -107,6 +107,13 @@ case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "span": [0
      "4 x 1/2 + 4 x 1/2 + 1 x 1/2 over 3/2, bottom 1 + 1 x 1/2 over 3/2")
 case("zero_valley", {"frequencies": F4, "psd": [0.0, 1.0, 2.0, 3.0], "fraction": 0.25},
      F(3), F(0), "the quietest quarter is the empty bin: valley 0, contrast +inf")
+
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
+case("tiny_bins_tiny_psd", {**TINY, "fraction": 0.5}, F(TINY["psd"][1]), F(TINY["psd"][0]),
+     "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the ratios are not formed from them (ADR 0815); fraction 1/2 is one bin each, so peak b and "
+     "valley a", tol=TINY_TOL)
 
 err("fraction_zero", {"frequencies": F4, "psd": RAMP, "fraction": 0.0}, "fraction must be > 0")
 err("fraction_over_half", {"frequencies": F4, "psd": RAMP, "fraction": 0.6},

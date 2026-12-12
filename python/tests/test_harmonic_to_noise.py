@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -43,3 +45,16 @@ def test_ratios_past_the_doubles_keep_their_db(k: int) -> None:
     p = np.where(near, PSD * 2.0**-k, PSD * 2.0**k)
     got = sf.harmonic_to_noise(FREQS, p, 35.0, 0.0).ratio_db
     assert got == pytest.approx(base - 20 * k * np.log10(2), rel=1e-14, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(j: int, k: int) -> None:
+    # ADR 0815: the bin powers psd * delta are subnormal or 0
+    a = sf.harmonic_to_noise(FREQS, PSD, 40.0, 5.0)
+    b = sf.harmonic_to_noise(
+        np.ldexp(FREQS, j), np.ldexp(PSD, k), math.ldexp(40.0, j), math.ldexp(5.0, j)
+    )
+    harmonic, noise = math.ldexp(a.harmonic, j + k), math.ldexp(a.noise, j + k)
+    assert b == sf.HarmonicToNoise(harmonic, noise, a.ratio, a.ratio_db)

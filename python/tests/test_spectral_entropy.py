@@ -58,3 +58,19 @@ def test_powers_of_two_on_the_axis_add_k_ln2(k: int, j: int) -> None:
 def test_flat_normalized_is_at_most_one() -> None:
     # e^h rounds up on 0.1 Hz bins; the exact value is 1 (ADR 0810)
     assert sf.spectral_entropy(np.arange(10) * 0.1, np.ones(10)).normalized == 1.0
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0815: the bin powers psd * delta are subnormal or 0, but the densities are not
+    a = sf.spectral_entropy(F, P, band=band)
+    b = sf.spectral_entropy(
+        np.ldexp(F, j), np.ldexp(P, k), band=None if band is None else np.ldexp(band, j)
+    )
+    assert (b.entropy_bandwidth, b.normalized) == (math.ldexp(a.entropy_bandwidth, j), a.normalized)
+    assert b.entropy == pytest.approx(a.entropy + j * math.log(2), rel=1e-15, abs=1e-12)

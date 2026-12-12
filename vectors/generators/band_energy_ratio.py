@@ -47,7 +47,7 @@ def flt(x):
     return "inf" if x >= F(2) ** 1024 else float(x)
 
 
-def case(cid, args, low, high, why):
+def case(cid, args, low, high, why, tol=TOL):
     got = powers(args["frequencies"], args["psd"], args["split"], args.get("band"),
                  args.get("span"))
     assert got == (low, high), (cid, got, low, high)
@@ -60,7 +60,7 @@ def case(cid, args, low, high, why):
     cases.append({"id": f"band_energy_ratio.{cid}", "op": "band_energy_ratio", "args": args,
                   "expected": {"low": float(low), "high": float(high), "ratio": ratio,
                                "ratio_db": db},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -99,6 +99,14 @@ case("no_low_power", {"frequencies": F4, "psd": [0.0, 0.0, 3.0, 4.0], "split": 1
      F(7), "nothing below the split: ratio and dB +inf")
 case("no_high_power", {"frequencies": F4, "psd": [1.0, 2.0, 0.0, 0.0], "split": 1.5}, F(3),
      F(0), "nothing above the split: ratio 0, dB -inf")
+
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
+_A, _B = (F(p) for p in TINY["psd"])
+case("tiny_bins_tiny_psd", {**TINY, "split": 2.0**-61}, _A * F(1, 2**60), _B * F(1, 2**60),
+     "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the ratios are not formed from them (ADR 0815); split at the edge between the bins, so low "
+     "and high are a and b times 2^-60, ratio b/a", tol=TINY_TOL)
 
 err("split_at_edge", {"frequencies": F4, "psd": RAMP, "split": -0.5},
     "split must be strictly inside the band")
