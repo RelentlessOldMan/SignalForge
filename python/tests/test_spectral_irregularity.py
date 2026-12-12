@@ -30,3 +30,18 @@ def test_reversing_the_psd_changes_nothing() -> None:
 def test_uncut_bins_match_jensens_form() -> None:
     want = float(np.sum(np.diff(P) ** 2) / np.sum(P * P))
     assert sf.spectral_irregularity(F, P) == pytest.approx(want, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_change_nothing(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0814: the bin powers psd * delta are subnormal or 0, but the densities are not
+    a = sf.spectral_irregularity(F, P, band=band)
+    b = sf.spectral_irregularity(
+        np.ldexp(F, j), np.ldexp(P, k), band=None if band is None else np.ldexp(band, j)
+    )
+    assert b == a

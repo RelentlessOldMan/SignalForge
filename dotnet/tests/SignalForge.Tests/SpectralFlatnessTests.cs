@@ -125,4 +125,28 @@ public class SpectralFlatnessTests
         Assert.Equal(Math.ScaleB(1.0, 1022), r.ArithmeticMean);
         Assert.Equal(-10475 * Math.Log10(2), r.FlatnessDb, 10475 * Math.Log10(2) * 1e-15);
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000, false)]
+    [InlineData(-20, -1015, false)]
+    [InlineData(-200, -900, false)]
+    [InlineData(-60, -1000, true)]
+    [InlineData(-20, -1015, true)]
+    [InlineData(-200, -900, true)]
+    [InlineData(-10, 1021, false)]
+    [InlineData(-10, 1021, true)]
+    [InlineData(-1068, 0, false)]
+    [InlineData(-1068, 0, true)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k, bool banded)
+    {
+        // ADR 0814: the bin powers psd·Δ and the products width·density are subnormal or 0
+        double[] f = [0, 1, 2, 3, 4, 5, 6], p = [0.3, 1.7, 2.9, 0.1, 5.3, 0.4, 1.1];
+        (double, double)? band = banded ? (0.25, 5.75) : null;
+        var a = Spectral.SpectralFlatness(f, p, band);
+        var b = Spectral.SpectralFlatness(Scaled(f, j), Scaled(p, k),
+            banded ? (Math.ScaleB(0.25, j), Math.ScaleB(5.75, j)) : null);
+        Assert.Equal(a with { GeometricMean = Math.ScaleB(a.GeometricMean, k), ArithmeticMean = Math.ScaleB(a.ArithmeticMean, k) }, b);
+    }
 }

@@ -72,6 +72,11 @@ case("cut_band_top", {"frequencies": F4, "psd": [math.ldexp(p, 1020) for p in (1
                       "band": [0.25, 3.0]},
      F(19, 170), "cut_band times 2^1020: still 19/170; the densities themselves are near the top")
 
+_A, _B = (F(math.ldexp(1 + 2.0**-30, -1000)), F(math.ldexp(2 + 2.0**-20, -1000)))
+case("tiny_bins_tiny_psd", {"frequencies": [0.0, 2.0**-60], "psd": [float(_A), float(_B)]},
+     (_B - _A) ** 2 / (_A**2 + _B**2),
+     "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the weights are not formed from them (ADR 0814); (b - a)^2 / (a^2 + b^2)")
+
 err("one_piece", {"frequencies": F4, "psd": [1.0] * 4, "band": [0.0, 0.4]},
     "the band holds one bin")
 err("no_power", {"frequencies": F4, "psd": [0.0] * 4}, "the band has no power")

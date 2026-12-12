@@ -59,4 +59,29 @@ public class SpectralCrestTests
         Assert.Equal(1.0, got.Crest);
         Assert.Equal(0.0, got.CrestDb);
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000, false)]
+    [InlineData(-20, -1015, false)]
+    [InlineData(-200, -900, false)]
+    [InlineData(-60, -1000, true)]
+    [InlineData(-20, -1015, true)]
+    [InlineData(-200, -900, true)]
+    [InlineData(-10, 1021, false)]
+    [InlineData(-10, 1021, true)]
+    [InlineData(-1068, 0, false)]
+    [InlineData(-1068, 0, true)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k, bool banded)
+    {
+        // ADR 0814: the bin powers psd·Δ and the products width·density are subnormal or 0
+        double[] f = [0, 1, 2, 3, 4, 5, 6], p = [0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1];
+        (double, double)? band = banded ? (0.25, 5.75) : null;
+        var a = Spectral.SpectralCrest(f, p, band);
+        var b = Spectral.SpectralCrest(Scaled(f, j), Scaled(p, k),
+            banded ? (Math.ScaleB(0.25, j), Math.ScaleB(5.75, j)) : null);
+        Assert.Equal((Math.ScaleB(a.Peak, k), Math.ScaleB(a.Mean, k), a.Crest), (b.Peak, b.Mean, b.Crest));
+        Assert.Equal(a.CrestDb, b.CrestDb, 1e-13 * Math.Abs(a.CrestDb)); // log10 differences
+    }
 }

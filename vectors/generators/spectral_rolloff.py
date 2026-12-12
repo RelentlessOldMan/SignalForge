@@ -11,6 +11,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import sys
 from fractions import Fraction as F
@@ -41,12 +42,12 @@ def rolloff(freqs, psd, fraction, band=None, span=None):
     raise AssertionError("unreachable in exact arithmetic")
 
 
-def case(cid, args, want, why):
+def case(cid, args, want, why, tol=TOL):
     got = rolloff(args["frequencies"], args["psd"], args["fraction"], args.get("band"),
                   args.get("span"))
     assert got == want, (cid, got, want)
     cases.append({"id": f"spectral_rolloff.{cid}", "op": "spectral_rolloff", "args": args,
-                  "expected": float(want), "tol": TOL, "source": why})
+                  "expected": float(want), "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -85,6 +86,14 @@ case("offset_axis", {"frequencies": [1000.0, 1001.0, 1002.0], "psd": [1.0, 4.0, 
                      "fraction": 0.95}, F(5011, 5),
      "power 6, target 5.7: bins 0 and 1 hold 5, then 0.7 of bin 2 (density 1): 1001.5 + 0.7 "
      "= 1002.2")
+
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
+_A, _B = (F(p) for p in TINY["psd"])
+case("tiny_bins_tiny_psd", {**TINY, "fraction": 0.5}, F(1, 2**61) + F(1, 2**60) * (_B - _A) / (2 * _B),
+     "by hand in exact fractions: " + "two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the weights are not formed from them (ADR 0814)" + "; half the power is a + b over 2 "
+     "bins of width 2^-60, so the rolloff is 2^-61 + 2^-60 (b - a)/(2b)", tol=TINY_TOL)
 
 err("fraction_zero", {"frequencies": F4, "psd": FLAT, "fraction": 0.0},
     "fraction must be in (0, 1]")

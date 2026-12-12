@@ -55,4 +55,28 @@ public class SpectralRolloffTests
     [Fact]
     public void BandCutsBins() =>
         Assert.Equal(3.0, Spectral.SpectralRolloff(Ten, Ones, 0.5, band: (2.25, 3.75)), 1e-12);
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000, false)]
+    [InlineData(-20, -1015, false)]
+    [InlineData(-200, -900, false)]
+    [InlineData(-60, -1000, true)]
+    [InlineData(-20, -1015, true)]
+    [InlineData(-200, -900, true)]
+    [InlineData(-10, 1021, false)]
+    [InlineData(-10, 1021, true)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k, bool banded)
+    {
+        // ADR 0814: the bin powers psd·Δ and the pieces density·width are subnormal or 0
+        double[] f = [0, 1, 2, 3, 4, 5, 6], p = [0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1];
+        foreach (double fraction in new[] { 0.1, 0.85, 1.0 })
+        {
+            double a = Spectral.SpectralRolloff(f, p, fraction, banded ? (0.25, 5.75) : null);
+            double b = Spectral.SpectralRolloff(Scaled(f, j), Scaled(p, k), fraction,
+                banded ? (Math.ScaleB(0.25, j), Math.ScaleB(5.75, j)) : null);
+            Assert.Equal(Math.ScaleB(a, j), b);
+        }
+    }
 }

@@ -36,14 +36,14 @@ def peak_mean(freqs, psd, band=None, span=None):
     return max(ds), sum(w * d for w, d in zip(ws, ds)) / sum(ws)
 
 
-def case(cid, args, peak, mean, why):
+def case(cid, args, peak, mean, why, tol=TOL):
     assert peak_mean(args["frequencies"], args["psd"], args.get("band"), args.get("span")) == (
         peak, mean), cid
     cases.append({"id": f"spectral_crest.{cid}", "op": "spectral_crest", "args": args,
                   "expected": {"peak": float(peak), "mean": float(mean),
                                "crest": float(peak / mean),
                                "crest_db": 10 * (math.log10(peak) - math.log10(mean))},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -70,6 +70,12 @@ case("span_clipped", {"frequencies": F4, "psd": [2.0, 1.0, 1.0, 2.0], "span": [0
      F(4), F(2),
      "span (0, 3) halves bins 0 and 3, which keep power 2 at density 4: peak 4; mean "
      "(2 + 1 + 1 + 2) / 3 = 2")
+
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
+case("tiny_bins_tiny_psd", TINY, F(TINY["psd"][1]), (F(TINY["psd"][0]) + F(TINY["psd"][1])) / 2,
+     "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the weights are not formed from them (ADR 0814)", tol=TINY_TOL)
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

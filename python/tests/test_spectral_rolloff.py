@@ -37,3 +37,18 @@ def test_symmetric_psd_halves_at_its_centre() -> None:
 
 def test_band_cuts_bins() -> None:
     assert sf.spectral_rolloff(F, np.ones(10), 0.5, band=(2.25, 3.75)) == pytest.approx(3.0)
+
+
+@pytest.mark.parametrize(("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-10, 1021)])
+@pytest.mark.parametrize("band", [None, (0.25, 5.75)])
+@pytest.mark.parametrize("fraction", [0.1, 0.85, 1.0])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None, fraction: float
+) -> None:
+    # ADR 0814: the bin powers psd * delta and the pieces density * width are subnormal or 0
+    f, p = np.arange(7.0), np.array([0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1])
+    a = sf.spectral_rolloff(f, p, fraction, band=band)
+    b = sf.spectral_rolloff(
+        np.ldexp(f, j), np.ldexp(p, k), fraction, band=None if band is None else np.ldexp(band, j)
+    )
+    assert b == float(np.ldexp(a, j))

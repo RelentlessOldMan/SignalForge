@@ -8,6 +8,7 @@ Run from the repo root: python vectors/generators/spectral_flatness.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
 """
 
+import decimal
 import json
 import math
 import pathlib
@@ -74,6 +75,19 @@ case("geometric_mean_past_exp", {"frequencies": [0.0, 1.0], "psd": [5e-324, math
      "dB = -10475 log10 2 (ADR 0703)",
      flat=math.ldexp(math.sqrt(2), -1048), db=-10475 * math.log10(2),
      tol={"abs": 1e-323, "rel": 1e-12})
+
+TINY = {"frequencies": [0.0, 2.0**-60], "psd": [math.ldexp(1 + 2.0**-30, -1000),
+                                                math.ldexp(2 + 2.0**-20, -1000)]}
+TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
+# G = 2^-1000 sqrt((1 + 2^-30)(2 + 2^-20)) to 50 digits; A = (a + b)/2 exactly
+_D = decimal.Context(prec=50)
+_R = _D.sqrt(_D.multiply(1 + decimal.Decimal(2) ** -30, 2 + decimal.Decimal(2) ** -20))
+_ARITH = (1 + 2.0**-30 + 2 + 2.0**-20) / 2  # exact: 34 bits
+_FLAT = _D.divide(_R, decimal.Decimal(_ARITH))
+case("tiny_bins_tiny_psd", TINY, math.ldexp(float(_R), -1000), math.ldexp(_ARITH, -1000),
+     "by hand: " + "two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the weights are not formed from them (ADR 0814)" + "; G = 2^-1000 ((1 + 2^-30)(2 + 2^-20))^(1/2) and "
+     "A = 2^-1000 (3 + 2^-20 + 2^-30)/2, both to 50 digits",
+     flat=float(_FLAT), db=float(10 * _D.log10(_FLAT)), tol=TINY_TOL)
 
 err("band_reversed", {"frequencies": F4, "psd": [1.0] * 4, "band": [2.0, 1.0]},
     "band low must be below band high")

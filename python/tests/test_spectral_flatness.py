@@ -97,3 +97,21 @@ def test_geometric_mean_far_below_the_mean() -> None:
     assert r.geometric_mean == pytest.approx(2.0**-26 * math.sqrt(2), rel=1e-12, abs=0)
     assert r.arithmetic_mean == 2.0**1022
     assert r.flatness_db == pytest.approx(-10475 * math.log10(2), rel=1e-15, abs=0)
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 5.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0814: the bin powers psd * delta and the products width * density are subnormal or 0
+    f, p = np.arange(7.0), np.array([0.3, 1.7, 2.9, 0.1, 5.3, 0.4, 1.1])
+    a = sf.spectral_flatness(f, p, band=band)
+    b = sf.spectral_flatness(
+        np.ldexp(f, j), np.ldexp(p, k), band=None if band is None else np.ldexp(band, j)
+    )
+    assert b == sf.SpectralFlatness(
+        math.ldexp(a.geometric_mean, k), math.ldexp(a.arithmetic_mean, k), a.flatness, a.flatness_db
+    )

@@ -2142,19 +2142,27 @@ public static partial class Spectral
     {
         if (!(double.IsFinite(fraction) && fraction > 0 && fraction <= 1))
             throw new ArgumentOutOfRangeException(nameof(fraction), "fraction must be in (0, 1]");
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
-        int n = power.Length;
+        int n = dens.Length;
         double[] a = new double[n], b = new double[n], d = new double[n], piece = new double[n];
-        double total = 0;
+        double topW = 0, topD = 0;
         for (int k = 0; k < n; k++)
         {
             a[k] = Math.Max(left[k], lo);
             b[k] = Math.Min(right[k], hi);
+            if (b[k] > a[k])
+                (topW, topD) = (Math.Max(topW, b[k] - a[k]), Math.Max(topD, dens[k]));
+        }
+        // the pieces over 2^(ew + e), exactly, the offset in a bin scaled back by 2^ew (ADR 0814)
+        int ew = WeightExponent(topW), e = WeightExponent(topD);
+        double total = 0;
+        for (int k = 0; k < n; k++)
+        {
             if (!(b[k] > a[k]))
                 continue;
-            d[k] = power[k] / (right[k] - left[k]);
-            piece[k] = d[k] * (b[k] - a[k]);
+            d[k] = Math.ScaleB(dens[k], -e);
+            piece[k] = d[k] * Math.ScaleB(b[k] - a[k], -ew);
             total += piece[k];
         }
         if (!(total > 0))
@@ -2169,7 +2177,7 @@ public static partial class Spectral
                 last = k;
             double after = running + piece[k];
             if (after >= target)
-                return Math.Min(Math.Max(a[k] + (target - running) / d[k], a[k]), b[k]);
+                return Math.Min(Math.Max(a[k] + Math.ScaleB((target - running) / d[k], ew), a[k]), b[k]);
             running = after;
         }
         return b[last]; // rounding left the running sum short of 1·power
@@ -3427,37 +3435,35 @@ public static partial class Spectral
     public static double SpectralIrregularity(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
         var pieces = new List<(double W, double D)>();
-        for (int k = 0; k < power.Length; k++)
+        for (int k = 0; k < dens.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (b > a)
-                pieces.Add((b - a, power[k] / (right[k] - left[k])));
+                pieces.Add((b - a, dens[k]));
         }
         if (pieces.Count < 2)
             throw new ArgumentException("the band must hold at least two bins", nameof(band));
-        double total = 0, top = 0;
+        double top = 0, topW = 0;
         foreach (var (w, d) in pieces)
-        {
-            total += d * w;
-            top = Math.Max(top, Math.Abs(d));
-        }
-        if (!(total > 0))
+            (top, topW) = (Math.Max(top, Math.Abs(d)), Math.Max(topW, w));
+        if (!(top > 0))
             throw new ArgumentException("the band has no power", nameof(psd));
         // The ratio does not depend on the PSD's scale: divided by 2^e, the exponent of the
-        // largest density, exactly, so no square leaves the doubles (ADR 0659).
-        int e = double.IsFinite(top) ? Math.ILogB(top) : 0;
+        // largest density, exactly, so no square leaves the doubles (ADR 0659); nor on the
+        // widths' (ADR 0814).
+        int e = WeightExponent(top), ew = WeightExponent(topW);
         double norm = 0, jumps = 0;
         for (int k = 0; k < pieces.Count; k++)
         {
-            double w = pieces[k].W, d = Math.ScaleB(pieces[k].D, -e);
+            double w = Math.ScaleB(pieces[k].W, -ew), d = Math.ScaleB(pieces[k].D, -e);
             norm += d * d * w;
             if (k + 1 < pieces.Count)
             {
                 double step = Math.ScaleB(pieces[k + 1].D, -e) - d;
-                jumps += step * step * (w + pieces[k + 1].W) / 2;
+                jumps += step * step * (w + Math.ScaleB(pieces[k + 1].W, -ew)) / 2;
             }
         }
         return jumps / norm;
@@ -3477,22 +3483,21 @@ public static partial class Spectral
     public static SpectralFlatness SpectralFlatness(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
+        var (u, e) = BandWeights(dens, left, right, lo, hi);
         double total = 0, sum = 0;
         bool zero = false;
-        for (int k = 0; k < power.Length; k++)
+        for (int k = 0; k < dens.Length; k++)
         {
-            double w = Math.Max(Math.Min(right[k], hi) - Math.Max(left[k], lo), 0.0);
-            if (!(w > 0))
+            if (!(u[k] > 0))
                 continue;
-            double d = power[k] / (right[k] - left[k]);
-            total += w;
-            sum += w * d;
-            if (d == 0)
+            total += u[k];
+            sum += u[k] * Math.ScaleB(dens[k], -e);
+            if (dens[k] == 0)
                 zero = true;
         }
-        double arith = sum / total;
+        double arith = Math.ScaleB(sum / total, e); // the mean over 2^e, scaled back (ADR 0814)
         if (!(arith > 0))
             throw new ArgumentException("the band has no power", nameof(psd));
         if (zero)
@@ -3501,14 +3506,12 @@ public static partial class Spectral
         // its rounding scales with the spread, not with |ln d| (ADR 0703)
         int ea = Math.ILogB(arith);
         double logSum = 0;
-        for (int k = 0; k < power.Length; k++)
+        for (int k = 0; k < dens.Length; k++)
         {
-            double w = Math.Max(Math.Min(right[k], hi) - Math.Max(left[k], lo), 0.0);
-            if (!(w > 0))
+            if (!(u[k] > 0))
                 continue;
-            double d = power[k] / (right[k] - left[k]);
-            int e = Math.ILogB(d);
-            logSum += w * (Math.Log(Math.ScaleB(d, -e)) + (e - ea) * Math.Log(2.0));
+            int ek = Math.ILogB(dens[k]);
+            logSum += u[k] * (Math.Log(Math.ScaleB(dens[k], -ek)) + (ek - ea) * Math.Log(2.0));
         }
         double t = logSum / total; // ln G - ea ln 2
         double lr = Math.Min(t - Math.Log(Math.ScaleB(arith, -ea)), 0.0); // ln(G/A), at most 0 by the AM-GM inequality
@@ -3531,20 +3534,19 @@ public static partial class Spectral
     public static SpectralCrest SpectralCrest(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span);
         var (lo, hi) = BandEdges(band, left, right);
+        var (u, e) = BandWeights(dens, left, right, lo, hi);
         double total = 0, sum = 0, peak = 0;
-        for (int k = 0; k < power.Length; k++)
+        for (int k = 0; k < dens.Length; k++)
         {
-            double w = Math.Max(Math.Min(right[k], hi) - Math.Max(left[k], lo), 0.0);
-            if (!(w > 0))
+            if (!(u[k] > 0))
                 continue;
-            double d = power[k] / (right[k] - left[k]);
-            total += w;
-            sum += w * d;
-            peak = Math.Max(peak, d);
+            total += u[k];
+            sum += u[k] * Math.ScaleB(dens[k], -e);
+            peak = Math.Max(peak, dens[k]);
         }
-        double mean = sum / total;
+        double mean = Math.ScaleB(sum / total, e); // the mean over 2^e, scaled back (ADR 0814)
         if (!(mean > 0))
             throw new ArgumentException("the band has no power", nameof(psd));
         return new SpectralCrest(peak, mean, peak / mean, 10 * (Math.Log10(peak) - Math.Log10(mean)));
@@ -3609,6 +3611,43 @@ public static partial class Spectral
         }
         return new Acpr(main, lower, upper, lowerDbc, upperDbc);
     }
+
+    /// <summary>
+    /// Each bin's density, its power over its width, and the bin edges, clipped to the span: from the
+    /// scaled bins, so no density is lost where PSD·Δ is subnormal (ADR 0814).
+    /// </summary>
+    private static (double[] D, double[] Left, double[] Right) Densities(ReadOnlySpan<double> f, ReadOnlySpan<double> psd,
+        (double Low, double High)? span)
+    {
+        var (power, left, right, s) = ScaledBins(f, psd, span);
+        for (int k = 0; k < power.Length; k++)
+            power[k] /= Math.ScaleB(right[k] - left[k], -s);
+        return (power, left, right);
+    }
+
+    /// <summary>
+    /// Each bin's overlap with [lo, hi] over the power of 2 of the largest, exactly, and the exponent e
+    /// of the largest density in the band: no product of a weight and a density over 2^e
+    /// leaves the doubles unless it is 2^-1022 below the largest (ADR 0814).
+    /// </summary>
+    private static (double[] U, int E) BandWeights(double[] dens, double[] left, double[] right, double lo, double hi)
+    {
+        var u = new double[dens.Length];
+        double topW = 0, topD = 0;
+        for (int k = 0; k < dens.Length; k++)
+        {
+            u[k] = Math.Max(Math.Min(right[k], hi) - Math.Max(left[k], lo), 0.0);
+            if (u[k] > 0)
+                (topW, topD) = (Math.Max(topW, u[k]), Math.Max(topD, dens[k]));
+        }
+        int ew = WeightExponent(topW);
+        for (int k = 0; k < u.Length; k++)
+            u[k] = Math.ScaleB(u[k], -ew);
+        return (u, WeightExponent(topD));
+    }
+
+    /// <summary>The e with 2^e ≤ top &lt; 2^(e+1), 0 when top is 0 or not finite.</summary>
+    private static int WeightExponent(double top) => top > 0 && double.IsFinite(top) ? Math.ILogB(top) : 0;
 
     /// <summary>Validates a PSD's bins; returns each bin's power PSD·Δ and its edges, clipped to the span.</summary>
     private static (double[] Power, double[] Left, double[] Right) Bins(ReadOnlySpan<double> f, ReadOnlySpan<double> psd,

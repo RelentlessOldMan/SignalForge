@@ -3701,6 +3701,25 @@ def spectral_variation(
     return 1.0 - cross / math.sqrt(float(np.sum(d0 * d0 * w)) * float(np.sum(d1 * d1 * w)))
 
 
+def _densities(
+    frequencies: ArrayLike, psd: ArrayLike, span: Span | ArrayLike | None
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+    """Each bin's density, its power over its width, and the bin edges, clipped to span: from the
+    scaled bins, so no density is lost where ``psd*delta`` is subnormal (ADR 0814)."""
+    power, left, right, s = _scaled_bins(frequencies, psd, span)
+    return power / np.ldexp(right - left, -s), left, right
+
+
+def _weights(
+    w: NDArray[np.float64], d: NDArray[np.float64]
+) -> tuple[NDArray[np.float64], NDArray[np.float64], int]:
+    """The widths and densities over the powers of 2 of their largest, exactly, and the densities'
+    exponent: no product of the two leaves the doubles unless it is ``2**-1022`` below the
+    largest (ADR 0814)."""
+    e = _largest_exponent(d)
+    return np.ldexp(w, -_largest_exponent(w)), np.ldexp(d, -e), e
+
+
 def spectral_irregularity(
     frequencies: ArrayLike,
     psd: ArrayLike,
@@ -3711,18 +3730,18 @@ def spectral_irregularity(
     """How jagged the PSD is from bin to bin: the squared jumps between neighbouring pieces,
     each weighted by the two pieces' mean width, over the PSD's squared norm (conventions:
     Spectra, Spectral irregularity; ADR 0132)."""
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    w, d = (b - a)[keep], (power / (right - left))[keep]
+    w, d = (b - a)[keep], d[keep]
     if d.size < 2:
         raise ValueError("the band must hold at least two bins")
-    if not float(np.sum(d * w)) > 0:
+    if not np.any(d > 0):
         raise ValueError("the band has no power")
     # The ratio does not depend on the PSD's scale: divided by 2^e, the exponent of the largest
-    # density, exactly, so no square leaves the doubles (ADR 0659).
-    d = np.ldexp(d, -_largest_exponent(d))
+    # density, exactly, so no square leaves the doubles (ADR 0659); nor on the widths' (ADR 0814).
+    w, d, _ = _weights(w, d)
     jumps = float(np.sum(np.diff(d) ** 2 * (w[:-1] + w[1:]) / 2))
     return jumps / float(np.sum(d * d * w))
 
@@ -3736,13 +3755,14 @@ def spectral_flatness(
 ) -> SpectralFlatness:
     """The PSD's geometric mean over its arithmetic mean across ``band = (low, high)`` in Hz (the
     whole spectrum by default), each bin weighted by its overlap with the band."""
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)
     lo, hi = _band_edges(band, left, right)
     w = np.clip(np.minimum(right, hi) - np.maximum(left, lo), 0.0, None)
     keep = w > 0
-    w, d = w[keep], (power / (right - left))[keep]
-    total = float(np.sum(w))
-    arith = float(np.sum(w * d)) / total
+    w, d = w[keep], d[keep]
+    u, du, e = _weights(w, d)  # the mean over 2^e, scaled back (ADR 0814)
+    w, total = u, float(np.sum(u))
+    arith = math.ldexp(float(np.sum(u * du)) / total, e)
     if not arith > 0:
         raise ValueError("the band has no power")
     if np.any(d == 0):
@@ -3772,12 +3792,15 @@ def spectral_rolloff(
     q = real(fraction, "fraction")
     if not 0 < q <= 1:
         raise ValueError("fraction must be in (0, 1]")
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    a, b, d = a[keep], b[keep], (power / (right - left))[keep]
-    pieces = d * (b - a)
+    a, b, d = a[keep], b[keep], d[keep]
+    # the pieces over 2^(ew + e), exactly, the offset in a bin scaled back by 2^ew (ADR 0814)
+    ew = _largest_exponent(b - a)
+    u, d, _ = _weights(b - a, d)
+    pieces = d * u
     total = float(np.sum(pieces))
     if not total > 0:
         raise ValueError("the band has no power")
@@ -3786,7 +3809,7 @@ def spectral_rolloff(
     for k in range(a.size):
         after = running + float(pieces[k])
         if after >= target:
-            at = float(a[k]) + (target - running) / float(d[k])
+            at = float(a[k]) + math.ldexp((target - running) / float(d[k]), ew)
             return min(max(at, float(a[k])), float(b[k]))
         running = after
     k = int(np.flatnonzero(pieces > 0)[-1])  # rounding left the running sum short of 1·power
@@ -3802,12 +3825,13 @@ def spectral_crest(
 ) -> SpectralCrest:
     """The PSD's peak over its mean across ``band = (low, high)`` in Hz (the whole spectrum by
     default), the mean weighted by each bin's overlap with the band."""
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)
     lo, hi = _band_edges(band, left, right)
     w = np.clip(np.minimum(right, hi) - np.maximum(left, lo), 0.0, None)
     keep = w > 0
-    w, d = w[keep], (power / (right - left))[keep]
-    mean = float(np.sum(w * d)) / float(np.sum(w))
+    w, d = w[keep], d[keep]
+    u, du, e = _weights(w, d)  # the mean over 2^e, scaled back (ADR 0814)
+    mean = math.ldexp(float(np.sum(u * du)) / float(np.sum(u)), e)
     if not mean > 0:
         raise ValueError("the band has no power")
     peak = float(np.max(d))

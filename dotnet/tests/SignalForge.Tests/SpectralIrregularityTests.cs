@@ -42,4 +42,26 @@ public class SpectralIrregularityTests
         }
         Assert.Equal(num / den, Spectral.SpectralIrregularity(Ten, P), 1e-12 * num / den);
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000, false)]
+    [InlineData(-20, -1015, false)]
+    [InlineData(-200, -900, false)]
+    [InlineData(-60, -1000, true)]
+    [InlineData(-20, -1015, true)]
+    [InlineData(-200, -900, true)]
+    [InlineData(-10, 1021, false)]
+    [InlineData(-10, 1021, true)]
+    [InlineData(-1068, 0, false)]
+    [InlineData(-1068, 0, true)]
+    public void TinyBinsOnATinyPsdChangeNothing(int j, int k, bool banded)
+    {
+        // ADR 0814: the bin powers psd·Δ are subnormal or 0, but the densities are not
+        double a = Spectral.SpectralIrregularity(Ten, P, banded ? (0.25, 8.75) : null);
+        double b = Spectral.SpectralIrregularity(Scaled(Ten, j), Scaled(P, k),
+            banded ? (Math.ScaleB(0.25, j), Math.ScaleB(8.75, j)) : null);
+        Assert.Equal(a, b);
+    }
 }

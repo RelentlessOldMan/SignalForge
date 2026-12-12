@@ -47,3 +47,20 @@ def test_flat_is_one() -> None:
     got = sf.spectral_crest(F, np.full(10, 3.5))
     assert (got.crest, got.crest_db) == (1.0, 0.0)
     assert math.isclose(got.mean, 3.5)
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 5.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0814: the bin powers psd * delta and the products width * density are subnormal or 0
+    f, p = np.arange(7.0), np.array([0.3, 1.7, 2.9, 0.1, 5.3, 0.0, 1.1])
+    a = sf.spectral_crest(f, p, band=band)
+    b = sf.spectral_crest(
+        np.ldexp(f, j), np.ldexp(p, k), band=None if band is None else np.ldexp(band, j)
+    )
+    assert (b.peak, b.mean, b.crest) == (math.ldexp(a.peak, k), math.ldexp(a.mean, k), a.crest)
+    assert b.crest_db == pytest.approx(a.crest_db, rel=1e-13, abs=1e-13)  # log10 differences
