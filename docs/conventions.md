@@ -187,7 +187,9 @@ rule for code not written yet.
 - **Single-tone frequency (Kay)** ([ADR 0123](adr/0123-kay-frequency.md);
   `kay_frequency(samples, sample_rate)`, C# `Measurements.KayFrequency`): `Δ_n = atan2` of
   `z_n = x[n+1]·conj x[n]`, written `(ac + bd) + i(bc − ad)`, for `n = 0 … N − 2`; weights
-  `w_n = 3N/(2(N² − 1))·(1 − ((n − (N/2 − 1))/(N/2))²)` (sum 1); `f = fs·Σ w_n Δ_n / (2π)` Hz.
+  `w_n = 3N/(2(N² − 1))·(1 − ((n − (N/2 − 1))/(N/2))²)` (sum 1); `f = fs·Σ w_n Δ_n / (2π)` Hz,
+  formed as `(m·Σ w_n Δ_n / (2π))·2^e` for `fs = m·2^e`, so a huge `fs` does not overflow
+  ([ADR 0820](adr/0820-kay-frequency-at-a-huge-sample-rate.md)).
   At least two samples, all finite and non-zero; `sample_rate` finite and positive. Each sample
   is first multiplied by the power of 2 that brings its larger real or imaginary magnitude into
   [1, 2), which leaves every `Δ_n` as it was and keeps `z_n` in range

@@ -42,3 +42,12 @@ def test_variance_is_near_the_crlb_at_high_snr() -> None:
 
 def test_real_input_is_read_as_complex() -> None:
     assert sf.kay_frequency([1.0, 1.0, 1.0], 1.0) == 0.0
+
+
+@pytest.mark.parametrize("fs", [1.7e308, 2.0**1023, 1.7976931348623157e308, 2.0**-1000])
+def test_huge_sample_rate_scales_exactly(fs: float) -> None:
+    # ADR 0820: fs times the weighted step passed the doubles though the frequency is below fs/2;
+    # fs is divided by its power of 2, exactly, so the result is that of the mantissa scaled back
+    x = np.exp(3j * np.arange(64))
+    m, e = math.frexp(fs)
+    assert sf.kay_frequency(x, fs) == math.ldexp(sf.kay_frequency(x, m), e)

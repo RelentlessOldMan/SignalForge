@@ -57,4 +57,18 @@ public class KayFrequencyTests
     [Fact]
     public void ZeroSampleIsRejected() =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.KayFrequency([Complex.One, Complex.Zero], 1.0));
+
+    [Theory]
+    [InlineData(1.7e308)]
+    [InlineData(8.98846567431158e307)]
+    [InlineData(double.MaxValue)]
+    [InlineData(9.332636185032189e-302)]
+    public void HugeSampleRateScalesExactly(double fs)
+    {
+        // ADR 0820: fs times the weighted step passed the doubles though the frequency is below fs/2;
+        // fs is divided by its power of 2, exactly, so the result is that of the mantissa scaled back
+        Complex[] x = [.. Enumerable.Range(0, 64).Select(n => Complex.Exp(new Complex(0, 3.0 * n)))];
+        int e = Math.ILogB(fs);
+        Assert.Equal(Math.ScaleB(Measurements.KayFrequency(x, Math.ScaleB(fs, -e)), e), Measurements.KayFrequency(x, fs));
+    }
 }

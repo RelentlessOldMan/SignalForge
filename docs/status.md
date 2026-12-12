@@ -6,7 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `kay_frequency` multiplies by the sample rate before dividing by 2π: inf at `fs = 1e308`.
    - Errors naming different arguments: `inharmonicity` (C# checks the fundamental first, and
      element by element), `interpolate_peak` (Python checks the index first), `spectral_flux`
      (suspected).
@@ -6933,6 +6932,13 @@ Updated with every chunk of work. Dates are absolute.
   C# test and 1 vector in each fail on the old code; mutants 4 of 4.
   Python 18653 passed, 2 skipped; .NET 15039 passed; conformance 10344/10344 in both. Version
   2026.12.11.22.
+- **Kay frequency at a huge sample rate (ADR 0820)**, from the review of ADRs 0119 to 0140:
+  `kay_frequency` multiplied by the sample rate before dividing by 2π, so above about `5.7·10³⁰⁷`
+  Hz a frequency below `fs/2` gave `inf`, in both languages. The sample rate is now divided by its
+  power of 2, exactly, and the result scaled back, bit for bit wherever it was finite. 1 vector
+  by hand. 3 Python and 3 C# tests and 1 vector in each fail on the old code; mutants 2 of 2.
+  Python 18658 passed, 2 skipped; .NET 15044 passed; conformance 10345/10345 in both. Version
+  2026.12.11.23.
 
 ## Not built
 

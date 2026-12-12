@@ -9841,7 +9841,9 @@ def kay_frequency(samples: ArrayLike, sample_rate: float) -> float:
     n = np.arange(n_total - 1, dtype=np.float64)
     half = n_total / 2
     w = 3 * n_total / (2 * (n_total * n_total - 1)) * (1 - ((n - (half - 1)) / half) ** 2)
-    return fs * float(np.sum(w * steps)) / (2 * math.pi)
+    # fs over its power of 2, exactly, so fs times the step cannot pass the doubles (ADR 0820)
+    m, e = math.frexp(fs)
+    return math.ldexp(m * float(np.sum(w * steps)) / (2 * math.pi), e)
 
 
 @dataclass(frozen=True)

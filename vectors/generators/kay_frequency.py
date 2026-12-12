@@ -56,6 +56,9 @@ case("quarter_steps", [1, 1j, -1, -1j], 4.0, 1.0,
      "steps of pi/2 at fs 4: f = 4 x (pi/2) / (2 pi) = 1")
 case("quarter_steps_down", [1, -1j, -1, 1j], 4.0, -1.0,
      "steps of -pi/2 at fs 4: f = -1")
+case("huge_sample_rate", [1, 1j, -1, -1j], 1.5 * 2.0**1023, 1.5 * 2.0**1021,
+     "steps of pi/2 at fs 1.5 x 2^1023: f = fs/4 = 1.5 x 2^1021, though fs x (pi/2) passes the "
+     "doubles (ADR 0820)")
 case("mixed_three", [1, 1, 1j], 8.0, 1.0,
      "steps 0 and pi/2, weights 1/2 and 1/2: f = 8 x (pi/4) / (2 pi) = 1")
 case("mixed_five", [1, 1j, 1j, 1j, -1], 10.0, 1.0,

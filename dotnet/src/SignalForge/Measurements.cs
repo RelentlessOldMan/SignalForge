@@ -555,7 +555,9 @@ public static partial class Measurements
             double u = (n - (half - 1)) / half;
             sum += scale * (1 - u * u) * Math.Atan2(b * c - a * d, a * c + b * d);
         }
-        return sampleRate * sum / (2 * Math.PI);
+        // the sample rate over its power of 2, exactly, so it times the step cannot pass the doubles (ADR 0820)
+        int e = Math.ILogB(sampleRate);
+        return Math.ScaleB(Math.ScaleB(sampleRate, -e) * sum / (2 * Math.PI), e);
     }
 
     private static void CheckProbability(double probability)
