@@ -127,6 +127,18 @@ case("falls_unrectified_huge", {"frequencies": F4, "previous": [2.0**1000 * v fo
      "falls_unrectified times 2^1000: only a fall, whose square is past the doubles; flux 2^1000 "
      "(ADR 0807)")
 
+W = 2.0**-60
+TA, TB = math.ldexp(1 + 2.0**-30, -1000), math.ldexp(2 + 2.0**-20, -1000)
+case("tiny_bins_tiny_psd_raw", {"frequencies": [0.0, W], "previous": [TA, TB],
+                                "current": [TB, TA], "normalize": False},
+     (F(TB) - F(TA)) ** 2 * F(W), "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD a = (1 + 2^-30) 2^-1000, b = (2 + 2^-20) 2^-1000, whose bin powers are subnormal: the densities are not formed from them (ADR 0816); the frame "
+     "reversed, so bin 0 rises by b - a over a width w: flux^2 = (b - a)^2 w",
+     {"abs": 1e-323, "rel": 1e-12})
+case("tiny_bins_tiny_psd", {"frequencies": [0.0, W], "previous": [TA, TB], "current": [TB, TA]},
+     ((F(TB) - F(TA)) / (F(TA) + F(TB))) ** 2 / F(W), "by hand in exact fractions: the same, "
+     "normalized: both frames have power (a + b) w, so bin 0 rises by (b - a)/((a + b) w): "
+     "flux^2 = ((b - a)/(a + b))^2 / w")
+
 err("no_power_normalized", {"frequencies": F4, "previous": [0.0] * 4, "current": ONES},
     "with normalize, each frame needs power in the band")
 err("length_mismatch", {"frequencies": F4, "previous": ONES, "current": [1.0, 1.0, 1.0]},

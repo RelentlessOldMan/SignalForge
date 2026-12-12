@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -65,3 +67,24 @@ def test_subnormal_widths_scale_the_flux_exactly(normalize: bool) -> None:
     want = sf.spectral_flux(f, p0, p1, normalize=normalize, rectify=False)
     got = sf.spectral_flux(np.ldexp(f, -1060), p0, p1, normalize=normalize, rectify=False)
     assert got == np.ldexp(want, 530 if normalize else -530)
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0816: the bin powers psd * delta are subnormal or 0, but the densities are not; j is
+    # even, so the flux scales by a power of 2
+    for normalize in (True, False):
+        a = sf.spectral_flux(F, A, B, band=band, normalize=normalize)
+        b = sf.spectral_flux(
+            np.ldexp(F, j),
+            np.ldexp(A, k),
+            np.ldexp(B, k),
+            band=None if band is None else np.ldexp(band, j),
+            normalize=normalize,
+        )
+        assert b == math.ldexp(a, -j // 2 if normalize else k + j // 2)

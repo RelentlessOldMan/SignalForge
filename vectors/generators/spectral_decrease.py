@@ -9,6 +9,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 """
 
 import json
+import math
 import pathlib
 import sys
 from fractions import Fraction as F
@@ -74,6 +75,12 @@ case("near_largest_narrow", {"frequencies": [0.0, 2.0**-10, 2.0**-9, 3 * 2.0**-1
      F(11, 54), "1 then three bins at 3/2 (times 2^1023) on 2^-10 Hz bins: (1/2)(1 + 1/2 + 1/3) "
      "over 9/2 = 11/54; the power is a double, and stays one with the axis scaled only if the "
      "PSD is too (ADR 0808)")
+W = 2.0**-60
+TA, TB = math.ldexp(1 + 2.0**-30, -1000), math.ldexp(2 + 2.0**-20, -1000)
+case("tiny_bins_tiny_psd", {"frequencies": [0.0, W], "psd": [TA, TB]},
+     (F(TB) - F(TA)) / F(TB), "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD a = (1 + 2^-30) 2^-1000, b = (2 + 2^-20) 2^-1000, whose bin powers are subnormal: the densities are not formed from them (ADR 0816); one change, b - a, "
+     "one bin away, over the power b: (b - a)/b")
+
 err("one_piece", {"frequencies": F4, "psd": [1.0] * 4, "band": [0.0, 0.4]},
     "the band holds one bin")
 err("no_power_after_first", {"frequencies": F4, "psd": [1.0, 0.0, 0.0, 0.0]},

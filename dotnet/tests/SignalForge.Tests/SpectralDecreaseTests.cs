@@ -50,4 +50,22 @@ public class SpectralDecreaseTests
         double want = Spectral.SpectralDecrease(Ten, P);
         Assert.Equal(want, Spectral.SpectralDecrease([.. Ten.Select(v => Math.ScaleB(v, k))], [.. P.Select(v => Math.ScaleB(v, j))]));
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    [InlineData(-1068, 0)]
+    [InlineData(-10, 1021)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k)
+    {
+        // ADR 0816: the bin powers psd·Δ are subnormal or 0, but the densities are not
+        foreach (bool banded in new[] { false, true })
+        {
+            (double, double)? band = banded ? (0.25, 8.75) : null, scaled = banded ? (Math.ScaleB(0.25, j), Math.ScaleB(8.75, j)) : null;
+            Assert.Equal(Spectral.SpectralDecrease(Ten, P, band), Spectral.SpectralDecrease(Scaled(Ten, j), Scaled(P, k), scaled));
+        }
+    }
 }

@@ -44,3 +44,23 @@ def test_axis_scale_changes_nothing(k: int) -> None:
     # norms stays finite and nonzero: the same value to the bit (ADR 0805)
     want = sf.spectral_variation(F, A, B)
     assert sf.spectral_variation(np.ldexp(F, k), A, B) == want
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0816: the bin powers psd * delta are subnormal or 0, but the densities are not
+    a = sf.spectral_variation(F, A, B, band=band)
+    assert (
+        sf.spectral_variation(
+            np.ldexp(F, j),
+            np.ldexp(A, k),
+            np.ldexp(B, k),
+            band=None if band is None else np.ldexp(band, j),
+        )
+        == a
+    )

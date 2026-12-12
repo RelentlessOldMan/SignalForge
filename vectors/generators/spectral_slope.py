@@ -54,7 +54,7 @@ def fit(freqs, psd, band=None, span=None, db=False):
     return center, (t0 - slope * s1) / s0 + slope * center, slope
 
 
-def case(cid, args, why, slope=None, level=None):
+def case(cid, args, why, slope=None, level=None, tol=TOL):
     c, lv, sl = fit(args["frequencies"], args["psd"], args.get("band"), args.get("span"),
                     args.get("db", False))
     if slope is not None:
@@ -63,7 +63,7 @@ def case(cid, args, why, slope=None, level=None):
         assert lv == level, (cid, lv, level)
     cases.append({"id": f"spectral_slope.{cid}", "op": "spectral_slope", "args": args,
                   "expected": {"center": float(c), "level": float(lv), "slope": float(sl)},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -103,6 +103,13 @@ case("flat_near_largest", {"frequencies": [0.0, 0.25, 0.5, 0.75], "psd": [1.5 * 
      "flat at 1.5 x 2^1023 on quarter-Hz bins: the band power 1.5 x 2^1023 is a double, and so is "
      "the power over the axis taken to [1, 2); level 1.5 x 2^1023, slope 0 (ADR 0806)",
      0, F(3 * 2**1022))
+
+W = 2.0**-60
+TA, TB = math.ldexp(1 + 2.0**-30, -1000), math.ldexp(2 + 2.0**-20, -1000)
+case("tiny_bins_tiny_psd", {"frequencies": [0.0, W], "psd": [TA, TB]},
+     "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD a = (1 + 2^-30) 2^-1000, b = (2 + 2^-20) 2^-1000, whose bin powers are subnormal: the densities are not formed from them (ADR 0816); a step from a to b at the middle of [-w, w] "
+     "has slope cov/var = ((b - a) w/4)/(w^2/3) = 3(b - a)/(4w) and level (a + b)/2",
+     3 * (F(TB) - F(TA)) / (4 * F(W)), (F(TA) + F(TB)) / 2, tol={"abs": 1e-323, "rel": 1e-12})
 
 err("db_zero_bin", {"frequencies": F4, "psd": [1.0, 0.0, 1.0, 1.0], "db": True},
     "with db, every bin in the band must have a positive PSD")

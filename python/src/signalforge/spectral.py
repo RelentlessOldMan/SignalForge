@@ -2386,11 +2386,11 @@ def spectral_slope(
 ) -> SpectralSlope:
     """The continuous least-squares line through the PSD, taken as constant over each bin (in dB
     with ``db``), over ``band = (low, high)`` in Hz (the whole spectrum by default)."""
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)  # ADR 0816
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    a, b, d = a[keep], b[keep], d[keep]
     if not np.any(d > 0):
         raise ValueError("the band has no power")
     if db:
@@ -2429,13 +2429,13 @@ def spectral_decrease(
     """How fast the PSD falls from the band's first bin: each later piece's change in density
     over its distance in bins, weighted by width, over the later pieces' power (conventions:
     Spectra, Spectral decrease; ADR 0130)."""
-    power, left, right = _bins(frequencies, psd, span)
+    d, left, right = _densities(frequencies, psd, span)  # ADR 0816
     lo, hi = _band_edges(band, left, right)
     f = np.asarray(frequencies, dtype=float)
     step = float(f[1] - f[0])
     a, b = np.maximum(left, lo), np.minimum(right, hi)
     keep = b > a
-    a, b, d = a[keep], b[keep], (power / (right - left))[keep]
+    a, b, d = a[keep], b[keep], d[keep]
     if d.size < 2:
         raise ValueError("the band must hold at least two bins")
     # The decrease depends on neither scale: the axis over 2^k, k the exponent of the farther band
@@ -3662,11 +3662,11 @@ def spectral_flux(
     frames = []
     v = 0
     for x in (previous, current):
-        power, left, right = _bins(frequencies, x, span)
+        d, left, right = _densities(frequencies, x, span)  # ADR 0816
         lo, hi = _band_edges(band, left, right)
         a, b = np.maximum(left, lo), np.minimum(right, hi)
         keep = b > a
-        w, d = (b - a)[keep], (power / (right - left))[keep]
+        w, d = (b - a)[keep], d[keep]
         v = _largest_exponent(w) & ~1
         w = np.ldexp(w, -v)
         if normalize:
@@ -3699,11 +3699,11 @@ def spectral_variation(
     Spectral variation; ADR 0131)."""
     frames = []
     for x in (previous, current):
-        power, left, right = _bins(frequencies, x, span)
+        d, left, right = _densities(frequencies, x, span)  # ADR 0816
         lo, hi = _band_edges(band, left, right)
         a, b = np.maximum(left, lo), np.minimum(right, hi)
         keep = b > a
-        w, d = (b - a)[keep], (power / (right - left))[keep]
+        w, d = (b - a)[keep], d[keep]
         # The variation does not depend on either frame's scale: each divided by 2^e, the
         # exponent of its largest density, exactly, so no product leaves the doubles (ADR 0690).
         d = np.ldexp(d, -_largest_exponent(d))

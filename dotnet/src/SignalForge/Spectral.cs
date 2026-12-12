@@ -2255,17 +2255,17 @@ public static partial class Spectral
     public static SpectralSlope SpectralSlope(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null, bool db = false)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span); // ADR 0816
         var (lo, hi) = BandEdges(band, left, right);
         var pieces = new List<(double A, double B, double Y)>();
         bool positive = false, zero = false;
         double top = 0;
-        for (int k = 0; k < power.Length; k++)
+        for (int k = 0; k < dens.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (!(b > a))
                 continue;
-            double d = power[k] / (right[k] - left[k]);
+            double d = dens[k];
             positive |= d > 0;
             zero |= d == 0;
             double y = db ? 10 * Math.Log10(d) : d;
@@ -2307,7 +2307,7 @@ public static partial class Spectral
     public static double SpectralDecrease(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> psd,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (power, left, right) = Bins(frequencies, psd, span);
+        var (dens, left, right) = Densities(frequencies, psd, span); // ADR 0816
         var (lo, hi) = BandEdges(band, left, right);
         // The decrease depends on neither scale: the axis over 2^s, s the exponent of the farther
         // band edge, and the PSD over 2^e of its largest, exactly, so no product leaves the
@@ -2316,12 +2316,12 @@ public static partial class Spectral
         int s = far > 0 ? Math.ILogB(far) : 0;
         double step = Math.ScaleB(frequencies[1] - frequencies[0], -s);
         var pieces = new List<(double W, double M, double D)>();
-        for (int k = 0; k < power.Length; k++)
+        for (int k = 0; k < dens.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (!(b > a))
                 continue;
-            double d = power[k] / (right[k] - left[k]);
+            double d = dens[k];
             a = Math.ScaleB(a, -s);
             b = Math.ScaleB(b, -s);
             pieces.Add((b - a, (a + b) / 2, d));
@@ -3343,8 +3343,8 @@ public static partial class Spectral
     public static double SpectralFlux(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> previous, ReadOnlySpan<double> current,
         (double Low, double High)? band = null, (double Low, double High)? span = null, bool normalize = true, bool rectify = true)
     {
-        var (p0, left, right) = Bins(frequencies, previous, span);
-        var (p1, _, _) = Bins(frequencies, current, span);
+        var (d0s, left, right) = Densities(frequencies, previous, span); // ADR 0816
+        var (d1s, _, _) = Densities(frequencies, current, span);
         var (lo, hi) = BandEdges(band, left, right);
         // The widths over 2^v, v even, the exponent of the widest rounded down; with normalize the
         // densities over 2^e of their largest before the power, both exactly, so the power and the
@@ -3352,16 +3352,15 @@ public static partial class Spectral
         // their squares do; the flux is scaled back at the end (ADR 0807).
         var pieces = new List<(double W, double D0, double D1)>();
         double wide = 0, top0 = 0, top1 = 0;
-        for (int k = 0; k < p0.Length; k++)
+        for (int k = 0; k < d0s.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (!(b > a))
                 continue;
-            double width = right[k] - left[k];
-            pieces.Add((b - a, p0[k] / width, p1[k] / width));
+            pieces.Add((b - a, d0s[k], d1s[k]));
             wide = Math.Max(wide, b - a);
-            top0 = Math.Max(top0, p0[k] / width);
-            top1 = Math.Max(top1, p1[k] / width);
+            top0 = Math.Max(top0, d0s[k]);
+            top1 = Math.Max(top1, d1s[k]);
         }
         int v = Exponent(wide) & ~1, e0 = normalize ? Exponent(top0) : 0, e1 = normalize ? Exponent(top1) : 0;
         double total0 = 0, total1 = 0;
@@ -3408,17 +3407,17 @@ public static partial class Spectral
     public static double SpectralVariation(ReadOnlySpan<double> frequencies, ReadOnlySpan<double> previous, ReadOnlySpan<double> current,
         (double Low, double High)? band = null, (double Low, double High)? span = null)
     {
-        var (p0, left, right) = Bins(frequencies, previous, span);
-        var (p1, _, _) = Bins(frequencies, current, span);
+        var (d0s, left, right) = Densities(frequencies, previous, span); // ADR 0816
+        var (d1s, _, _) = Densities(frequencies, current, span);
         var (lo, hi) = BandEdges(band, left, right);
         var pieces = new List<(double W, double D0, double D1)>();
         double top0 = 0, top1 = 0;
-        for (int k = 0; k < p0.Length; k++)
+        for (int k = 0; k < d0s.Length; k++)
         {
             double a = Math.Max(left[k], lo), b = Math.Min(right[k], hi);
             if (!(b > a))
                 continue;
-            double d0 = p0[k] / (right[k] - left[k]), d1 = p1[k] / (right[k] - left[k]);
+            double d0 = d0s[k], d1 = d1s[k];
             pieces.Add((b - a, d0, d1));
             top0 = Math.Max(top0, d0);
             top1 = Math.Max(top1, d1);

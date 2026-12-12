@@ -2629,7 +2629,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     2 of the largest and each mean's densities over that of the largest it takes; the band energy
     ratio's each side's densities over that of its own largest, `low` and `high` scaled back and
     the ratio and its dB value from the scaled sums; the harmonic-to-noise ratio's two sums
-    scaled back only as outputs ([ADR 0815](adr/0815-scaled-ratios-and-contrast.md)).
+    scaled back only as outputs ([ADR 0815](adr/0815-scaled-ratios-and-contrast.md)). Spectral
+    slope, decrease, flux and variation take their densities so too
+    ([ADR 0816](adr/0816-slope-decrease-flux-variation-densities.md)).
   - An optional `span = (low, high)` clips every bin's interval to `[low, high]`; a clipped bin
     keeps its whole power, spread over the clipped width. `low ≤ f_0` and `high ≥` the last bin
     center are required. A one-sided PSD needs its `span` `(0, fs/2)`: its DC bin (and Nyquist bin,

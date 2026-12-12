@@ -90,6 +90,13 @@ case("uneven_narrow", {"frequencies": [math.ldexp(v, -600) for v in F4], "previo
                        "current": ONES}, F(25, 28),
      "the uneven case on bins 2^-600 Hz wide: the product of the squared norms underflows to 0, "
      "the correlation does not change (ADR 0805)")
+W = 2.0**-60
+TA, TB = math.ldexp(1 + 2.0**-30, -1000), math.ldexp(2 + 2.0**-20, -1000)
+case("tiny_bins_tiny_psd", {"frequencies": [0.0, W], "previous": [TA, TB], "current": [TB, TA]},
+     (2 * F(TA) * F(TB) / (F(TA) ** 2 + F(TB) ** 2)) ** 2, "by hand in exact fractions: "
+     "two bins 2^-60 Hz wide on a PSD a = (1 + 2^-30) 2^-1000, b = (2 + 2^-20) 2^-1000, whose bin powers are subnormal: the densities are not formed from them (ADR 0816); the frame reversed: cross 2ab w, norms^2 (a^2 + b^2) w, so the "
+     "correlation is 2ab/(a^2 + b^2)")
+
 err("no_power", {"frequencies": F4, "previous": ONES, "current": [0.0] * 4},
     "each frame needs power in the band")
 err("length_mismatch", {"frequencies": F4, "previous": [1.0, 1.0, 1.0], "current": ONES},

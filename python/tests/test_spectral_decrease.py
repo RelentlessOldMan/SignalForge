@@ -35,3 +35,20 @@ def test_powers_of_two_change_nothing(k: int, j: int) -> None:
     # doubles: the unit-scale decrease to the bit (ADR 0808)
     want = sf.spectral_decrease(F, P)
     assert sf.spectral_decrease(np.ldexp(F, k), np.ldexp(P, j)) == want
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0816: the bin powers psd * delta are subnormal or 0, but the densities are not
+    a = sf.spectral_decrease(F, P, band=band)
+    assert (
+        sf.spectral_decrease(
+            np.ldexp(F, j), np.ldexp(P, k), band=None if band is None else np.ldexp(band, j)
+        )
+        == a
+    )

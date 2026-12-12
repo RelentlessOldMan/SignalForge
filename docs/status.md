@@ -6,11 +6,9 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - Bin powers `psd·δ` underflow in `_bins`/`Bins` for the callers not yet moved to
-     `_scaled_bins`/`ScaledBins` (ADRs 0813 to 0815). Probed on a random PSD times `1e-303` at
-     `1e-20` Hz spacing: spectral flux gives `6·10⁸` for `0.058`, decrease, variation and the
-     slope's level are off by 1 to 100 %; channel power, ACPR, NPR and `acpr_rrc` to be probed
-     the same way.
+   - Bin powers `psd·δ` may underflow in `_bins`/`Bins` for channel power, ACPR, NPR and
+     `acpr_rrc`, the callers not yet moved to `_scaled_bins`/`ScaledBins` (ADRs 0813 to 0816):
+     to be probed on a PSD near `2^−1000` at `2^−60` Hz spacing, as for the others.
    - `tone_metrics` on a tone of amplitude `1e-150` forms subnormal bin powers: THD off by
      `4·10⁻¹²` relative. (Its dB helper `_db`/`Db` was probed: window leakage keeps the noise
      within about 92 dB of the tone, so the quotient does not leave the doubles before the
@@ -6904,6 +6902,16 @@ Updated with every chunk of work. Dates are absolute.
   fail on the old code; mutants 18 of 18.
   Python 18558 passed, 2 skipped; .NET 14969 passed; conformance 10326/10326 in both. Version
   2026.12.11.18.
+- **Slope, decrease, flux and variation on tiny bins (ADR 0816)**, from the review of ADRs 0119
+  to 0140: they formed their densities from bin powers `psd·Δ`, so on two bins `2^−60` Hz wide on
+  a PSD near `2^−1000` the decrease gave 0.5 for 0.5000002380, the variation 0.2 for
+  0.2000002284, the normalized flux `357913941.33` for `357914168.44`, and the slope and level
+  were off in the sixth digit, in both languages. They now take the densities of ADR 0814, bit
+  for bit wherever no bin power was subnormal. 5 vectors by hand in exact fractions; tests in
+  both over powers of 2 on the axis and the PSD. 32 Python and 16 C# tests and 5 vectors in each
+  fail on the old code; mutants 10 of 10.
+  Python 18603 passed, 2 skipped; .NET 14994 passed; conformance 10331/10331 in both. Version
+  2026.12.11.19.
 
 ## Not built
 

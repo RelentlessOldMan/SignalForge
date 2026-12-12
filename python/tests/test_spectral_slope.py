@@ -72,3 +72,21 @@ def test_a_band_inside_one_tiny_bin_has_power() -> None:
     got = sf.spectral_slope(f, np.full(4, math.ldexp(1.0, -1000)), band=band)
     assert got.level == math.ldexp(1.0, -1000)
     assert got.slope == 0.0
+
+
+@pytest.mark.parametrize(
+    ("j", "k"), [(-60, -1000), (-20, -1015), (-200, -900), (-1068, 0), (-10, 1021)]
+)
+@pytest.mark.parametrize("band", [None, (0.25, 8.75)])
+def test_tiny_bins_on_a_tiny_psd_scale_exactly(
+    j: int, k: int, band: tuple[float, float] | None
+) -> None:
+    # ADR 0816: the bin powers psd * delta are subnormal or 0, but the densities are not
+    a = sf.spectral_slope(F, P, band=band)
+    b = sf.spectral_slope(
+        np.ldexp(F, j), np.ldexp(P, k), band=None if band is None else np.ldexp(band, j)
+    )
+    with np.errstate(over="ignore"):  # a slope past the doubles is inf
+        slope = float(np.ldexp(a.slope, k - j))
+    want = (math.ldexp(a.center, j), math.ldexp(a.level, k), slope)
+    assert (b.center, b.level, b.slope) == want

@@ -79,4 +79,28 @@ public class SpectralFluxTests
             normalize: normalize, rectify: false);
         Assert.Equal(Math.ScaleB(want, normalize ? 530 : -530), got);
     }
+
+    private static double[] Scaled(double[] v, int e) => [.. v.Select(x => Math.ScaleB(x, e))];
+
+    [Theory]
+    [InlineData(-60, -1000)]
+    [InlineData(-20, -1015)]
+    [InlineData(-200, -900)]
+    [InlineData(-1068, 0)]
+    [InlineData(-10, 1021)]
+    public void TinyBinsOnATinyPsdScaleExactly(int j, int k)
+    {
+        // ADR 0816: the bin powers psd·Δ are subnormal or 0, but the densities are not; j is even,
+        // so the flux scales by a power of 2
+        foreach (bool banded in new[] { false, true })
+        {
+            (double, double)? band = banded ? (0.25, 8.75) : null, scaled = banded ? (Math.ScaleB(0.25, j), Math.ScaleB(8.75, j)) : null;
+            foreach (bool normalize in new[] { true, false })
+            {
+                double a = Spectral.SpectralFlux(Ten, A, B, band, normalize: normalize);
+                double b = Spectral.SpectralFlux(Scaled(Ten, j), Scaled(A, k), Scaled(B, k), scaled, normalize: normalize);
+                Assert.Equal(Math.ScaleB(a, normalize ? -j / 2 : k + j / 2), b);
+            }
+        }
+    }
 }
