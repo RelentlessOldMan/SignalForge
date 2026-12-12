@@ -51,3 +51,18 @@ def test_the_walk_stops_at_the_first_dip() -> None:
     r = sf.db_bandwidth(f, p, 3.0)
     assert 2 < r.lower < 3
     assert 5 < r.upper < 6
+
+
+def test_threshold_at_a_tied_peak() -> None:
+    # ADR 0819: a drop so small that 10^(-drop/10) rounds to 1 puts the threshold on the peak; the
+    # bin tying it is the first at or below the threshold, so it is the edge, not 0/0
+    r = sf.db_bandwidth([0.0, 1.0, 2.0, 3.0, 4.0], [0.0, 1.0, 1.0, 0.5, 0.0], 1e-17)
+    assert (r.peak_frequency, r.lower, r.upper, r.bandwidth) == (1.0, 1.0, 2.0, 1.0)
+    r = sf.db_bandwidth([0.0, 1.0, 2.0, 3.0, 4.0], [0.0, 0.5, 1.0, 1.0, 0.0], 1e-300)
+    assert (r.peak_frequency, r.lower, r.upper, r.bandwidth) == (2.0, 2.0, 3.0, 1.0)
+
+
+def test_edge_on_a_bin_stops_the_walk() -> None:
+    # ADR 0819: a bin exactly on the threshold is the edge though the PSD rises above it again
+    r = sf.db_bandwidth([0.0, 1.0, 2.0, 3.0, 4.0, 5.0], [0.0, 2.0, 20.0, 2.0, 5.0, 0.0], 10.0)
+    assert (r.lower, r.upper) == (1.0, 3.0)

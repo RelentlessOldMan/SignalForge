@@ -3957,7 +3957,9 @@ def db_bandwidth(
     def edge(step: int) -> float:
         i = k + step
         while first <= i <= last:
-            if p[i] <= t:
+            if p[i] == t:  # on the threshold: the edge, even beside a tied peak (ADR 0819)
+                return float(f[i])
+            if p[i] < t:
                 j = i - step  # the neighbour towards the peak, above t
                 frac = (t - p[i]) / (p[j] - p[i])
                 return float(f[i] - step * frac * delta)

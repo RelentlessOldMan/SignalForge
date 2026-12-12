@@ -6,7 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `db_bandwidth` gives NaN when `10^(−drop/10)` rounds to 1 and a neighbour ties the peak.
    - `kay_frequency` multiplies by the sample rate before dividing by 2π: inf at `fs = 1e308`.
    - Errors naming different arguments: `inharmonicity` (C# checks the fundamental first, and
      element by element), `interpolate_peak` (Python checks the index first), `spectral_flux`
@@ -6927,6 +6926,13 @@ Updated with every chunk of work. Dates are absolute.
   each fail on the old code; mutants 12 of 12.
   Python 18650 passed, 2 skipped; .NET 15036 passed; conformance 10343/10343 in both. Version
   2026.12.11.21.
+- **dB bandwidth edge on the threshold (ADR 0819)**, from the review of ADRs 0119 to 0140: a drop
+  so small that `10^(−drop/10)` rounds to 1 put the threshold on the peak, and a bin tying it gave
+  `0/0`, so the edge and the bandwidth were NaN, in both languages. A bin exactly on the threshold
+  is now the edge, as the formula gave wherever it was defined. 1 vector by hand. 1 Python and 1
+  C# test and 1 vector in each fail on the old code; mutants 4 of 4.
+  Python 18653 passed, 2 skipped; .NET 15039 passed; conformance 10344/10344 in both. Version
+  2026.12.11.22.
 
 ## Not built
 

@@ -2931,7 +2931,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   whose centers lie in `band = (low, high)` (default: all), the peak is the largest PSD, first on
   ties, and must be positive; `t = peak·10^{−drop_db/10}`. Walking down from the peak to the first
   bin `i` with `psd[i] ≤ t`, the lower edge is `f_i + (t − psd[i])/(psd[i+1] − psd[i])·Δ`, linear
-  in power; the upper edge likewise walking up. No crossing on a side is `invalid_argument`.
+  in power; the upper edge likewise walking up. A bin with `psd[i] = t` is itself the edge, also
+  beside a peak that `t` equals ([ADR 0819](adr/0819-db-bandwidth-edge-on-the-threshold.md)). No
+  crossing on a side is `invalid_argument`.
   Result `DbBandwidth(peak_frequency, peak_psd, lower, upper, bandwidth)`. `drop_db` finite and
   positive; band edges finite, `low < high`, at least one bin in the band. **(implemented)**
 - **ACPR through an RRC filter** (`acpr_rrc(frequencies, psd, center, symbol_rate, alpha, offsets,

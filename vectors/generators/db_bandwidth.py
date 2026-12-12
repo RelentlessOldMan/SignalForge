@@ -54,6 +54,10 @@ case("tie_at_peak", {"frequencies": F7[:4], "psd": [0.0, 8.0, 8.0, 0.0], "drop_d
 case("edge_on_a_bin", {"frequencies": F7[:5], "psd": [0.5, 2.0, 20.0, 2.0, 0.5],
                        "drop_db": 10.0}, 2, F(1), F(3),
      "peak 20, 10 dB down is 2, exactly the bins at 1 and 3 Hz, which are the edges")
+case("threshold_on_a_tied_peak", {"frequencies": F7[:5], "psd": [0.0, 1.0, 1.0, 0.5, 0.0],
+                                   "drop_db": 1e-17}, 1, F(1), F(2),
+     "10^(-1e-18) rounds to 1, so the threshold is the peak 1 at 1 Hz; the walk up stops at the "
+     "tying bin at 2 Hz, which is the edge, and the walk down crosses at the peak (ADR 0819)")
 case("band_hides_a_peak", {"frequencies": F7 + [7.0],
                            "psd": [0.0, 100.0, 0.0, 2.0, 6.0, 8.0, 6.0, 2.0],
                            "drop_db": HALF, "band": [2.5, 7.0]},

@@ -2088,7 +2088,9 @@ public static partial class Spectral
         {
             for (int i = k + step; i >= first && i <= last; i += step)
             {
-                if (p[i] <= t)
+                if (p[i] == t) // on the threshold: the edge, even beside a tied peak (ADR 0819)
+                    return f[i];
+                if (p[i] < t)
                 {
                     int j = i - step; // the neighbour towards the peak, above t
                     return f[i] - step * ((t - p[i]) / (p[j] - p[i])) * delta;

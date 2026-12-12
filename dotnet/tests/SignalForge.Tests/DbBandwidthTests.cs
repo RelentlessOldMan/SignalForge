@@ -59,4 +59,23 @@ public class DbBandwidthTests
         Assert.InRange(r.Lower, 2, 3);
         Assert.InRange(r.Upper, 5, 6);
     }
+
+    [Fact]
+    public void ThresholdAtATiedPeak()
+    {
+        // ADR 0819: a drop so small that 10^(-drop/10) rounds to 1 puts the threshold on the peak; the
+        // bin tying it is the first at or below the threshold, so it is the edge, not 0/0
+        var r = Spectral.DbBandwidth(Axis(5), [0.0, 1.0, 1.0, 0.5, 0.0], 1e-17);
+        Assert.Equal((1.0, 1.0, 2.0, 1.0), (r.PeakFrequency, r.Lower, r.Upper, r.Bandwidth));
+        r = Spectral.DbBandwidth(Axis(5), [0.0, 0.5, 1.0, 1.0, 0.0], 1e-300);
+        Assert.Equal((2.0, 2.0, 3.0, 1.0), (r.PeakFrequency, r.Lower, r.Upper, r.Bandwidth));
+    }
+
+    [Fact]
+    public void EdgeOnABinStopsTheWalk()
+    {
+        // ADR 0819: a bin exactly on the threshold is the edge though the PSD rises above it again
+        var r = Spectral.DbBandwidth(Axis(6), [0.0, 2.0, 20.0, 2.0, 5.0, 0.0], 10.0);
+        Assert.Equal((1.0, 3.0), (r.Lower, r.Upper));
+    }
 }
