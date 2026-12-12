@@ -2505,17 +2505,27 @@ def _vertex(
 ) -> PeakEstimate | None:
     """The parabola's vertex through bins ``k - 1, k, k + 1``, or None where it is undefined."""
     a, b, c = float(x[k - 1]), float(x[k]), float(x[k + 1])
+    peak = b
     if scale == "db":
         if not min(a, b, c) > 0:
             return None
         a, b, c = 10 * math.log10(a), 10 * math.log10(b), 10 * math.log10(c)
+    else:
+        # the three over 2^e of the peak, exactly, so a - 2b + c stays a double (ADR 0811)
+        e = math.frexp(b)[1]
+        a, b, c = math.ldexp(a, -e), math.ldexp(b, -e), math.ldexp(c, -e)
     curve = a - 2 * b + c
     if not curve < 0:
         return None
     offset = (a - c) / (2 * curve)
-    vertex = b - (a - c) * offset / 4
+    rise = -(a - c) * offset / 4
     delta = float(f[-1] - f[0]) / (f.size - 1)
-    height = 10 ** (vertex / 10) if scale == "db" else vertex
+    # the height from the peak bin's own value, so it is inf only past the doubles (ADR 0811)
+    if scale == "db":
+        height = peak * 10 ** (rise / 10)
+    else:
+        with np.errstate(over="ignore"):
+            height = float(np.ldexp(b + rise, e))
     return PeakEstimate(float(f[k]) + offset * delta, height, offset)
 
 

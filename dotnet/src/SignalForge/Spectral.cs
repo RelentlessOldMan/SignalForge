@@ -2365,7 +2365,8 @@ public static partial class Spectral
     /// <summary>The parabola's vertex through bins <c>k − 1, k, k + 1</c>, or null where it is undefined.</summary>
     private static PeakEstimate? Vertex(ReadOnlySpan<double> f, ReadOnlySpan<double> psd, int k, PeakScale scale)
     {
-        double a = psd[k - 1], b = psd[k], c = psd[k + 1];
+        double a = psd[k - 1], b = psd[k], c = psd[k + 1], peak = b;
+        int e = 0;
         if (scale == PeakScale.Decibel)
         {
             if (!(Math.Min(a, Math.Min(b, c)) > 0))
@@ -2374,13 +2375,22 @@ public static partial class Spectral
             b = 10 * Math.Log10(b);
             c = 10 * Math.Log10(c);
         }
+        else if (b > 0)
+        {
+            // the three over 2^e of the peak, exactly, so a - 2b + c stays a double (ADR 0811)
+            e = Math.ILogB(b) + 1;
+            a = Math.ScaleB(a, -e);
+            b = Math.ScaleB(b, -e);
+            c = Math.ScaleB(c, -e);
+        }
         double curve = a - 2 * b + c;
         if (!(curve < 0))
             return null;
         double offset = (a - c) / (2 * curve);
-        double vertex = b - (a - c) * offset / 4;
+        double rise = -(a - c) * offset / 4;
         double delta = (f[^1] - f[0]) / (f.Length - 1);
-        double height = scale == PeakScale.Decibel ? Math.Pow(10, vertex / 10) : vertex;
+        // the height from the peak bin's own value, so it is inf only past the doubles (ADR 0811)
+        double height = scale == PeakScale.Decibel ? peak * Math.Pow(10, rise / 10) : Math.ScaleB(b + rise, e);
         return new PeakEstimate(f[k] + offset * delta, height, offset);
     }
 

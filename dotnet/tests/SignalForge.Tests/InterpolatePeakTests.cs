@@ -48,4 +48,44 @@ public class InterpolatePeakTests
         var got = Spectral.InterpolatePeak(f, psd, peak);
         Assert.InRange(got.Frequency, f0 - 0.05, f0 + 0.05);
     }
+
+    private static readonly double[] Narrow = [0, Math.ScaleB(1, -10), Math.ScaleB(1, -9)];
+
+    [Theory]
+    [InlineData(-1060)]
+    [InlineData(-1000)]
+    [InlineData(1000)]
+    [InlineData(1022)]
+    public void LinearPowersOfTwoScaleTheHeightExactly(int j)
+    {
+        // the three over the peak's power of 2 first, so 2b stays a double: offset unchanged and
+        // height times 2^j, to the bit (ADR 0811)
+        double[] x = [1.5, 2, 1];
+        var want = Spectral.InterpolatePeak(Narrow, x, 1, PeakScale.Linear);
+        var got = Spectral.InterpolatePeak(Narrow, [.. x.Select(v => Math.ScaleB(v, j))], 1, PeakScale.Linear);
+        Assert.Equal(want.Frequency, got.Frequency);
+        Assert.Equal(want.Offset, got.Offset);
+        Assert.Equal(Math.ScaleB(want.Height, j), got.Height);
+    }
+
+    [Theory]
+    [InlineData(-1000)]
+    [InlineData(1000)]
+    [InlineData(1022)]
+    public void DbPowersOfTwoScaleTheHeight(int j)
+    {
+        // the dB height from the peak bin's own value: inf only past the doubles (ADR 0811)
+        double[] x = [1.5, 2, 1];
+        var want = Spectral.InterpolatePeak(Narrow, x, 1);
+        var got = Spectral.InterpolatePeak(Narrow, [.. x.Select(v => Math.ScaleB(v, j))], 1);
+        Assert.Equal(want.Offset, got.Offset, 1e-12 * Math.Abs(want.Offset));
+        double h = Math.ScaleB(want.Height, j);
+        Assert.Equal(h, got.Height, 1e-12 * h);
+    }
+
+    [Fact]
+    public void DbHeightOfEqualNeighboursIsThePeak()
+    {
+        Assert.Equal(double.MaxValue, Spectral.InterpolatePeak(Narrow, [double.MaxValue / 2, double.MaxValue, double.MaxValue / 2], 1).Height);
+    }
 }

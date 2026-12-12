@@ -10,8 +10,9 @@ given, and `entropy_bandwidth = e^entropy`, `normalized = e^entropy / (high − 
 
 - On `2^−1060` Hz bins the unit-power densities, about `2^1058`, are past the doubles: entropy
   −inf, bandwidth and normalized 0.
-- A band wider than the largest double (edges at `±2^1023`) made `high − low` infinite: Python
-  raised `OverflowError` from `exp`, C# gave the largest double as the bandwidth and normalized 0.
+- A band wider than the largest double (edges at `±2^1023`) made `high − low` infinite:
+  normalized 0 and a bandwidth rounded to the largest double, or in Python an `OverflowError`
+  from `exp` once the entropy passed ln of the largest double.
 - On 0.1 Hz bins a flat PSD gave `normalized = 1 + 2^−52`, outside the documented (0, 1].
 
 ## Decision

@@ -40,3 +40,32 @@ def test_hann_tone_between_bins() -> None:
 def test_index_must_be_an_integer() -> None:
     with pytest.raises(ValueError):
         sf.interpolate_peak(K[:4], [1.0, 2.0, 3.0, 2.0], 2.0)  # type: ignore[arg-type]
+
+
+NARROW = np.array([0.0, 2.0**-10, 2.0**-9])
+
+
+@pytest.mark.parametrize("j", [-1060, -1000, 1000, 1022])
+def test_linear_powers_of_two_scale_the_height_exactly(j: int) -> None:
+    # the three over the peak's power of 2 first, so 2b stays a double: offset unchanged and
+    # height times 2^j, to the bit (ADR 0811)
+    x = np.array([1.5, 2.0, 1.0])
+    want = sf.interpolate_peak(NARROW, x, 1, scale="linear")
+    got = sf.interpolate_peak(NARROW, np.ldexp(x, j), 1, scale="linear")
+    assert (got.frequency, got.offset) == (want.frequency, want.offset)
+    assert got.height == np.ldexp(want.height, j)
+
+
+@pytest.mark.parametrize("j", [-1000, 1000, 1022])
+def test_db_powers_of_two_scale_the_height(j: int) -> None:
+    # the dB height from the peak bin's own value: inf only past the doubles (ADR 0811)
+    x = np.array([1.5, 2.0, 1.0])
+    want = sf.interpolate_peak(NARROW, x, 1)
+    got = sf.interpolate_peak(NARROW, np.ldexp(x, j), 1)
+    assert got.offset == pytest.approx(want.offset, rel=1e-12, abs=0)
+    assert got.height == pytest.approx(np.ldexp(want.height, j), rel=1e-12, abs=0)
+
+
+def test_db_height_of_equal_neighbours_is_the_peak() -> None:
+    top = np.finfo(float).max
+    assert sf.interpolate_peak(NARROW, [top / 2, top, top / 2], 1).height == top

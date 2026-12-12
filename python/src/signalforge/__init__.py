@@ -928,7 +928,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.11.13"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.11.14"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",

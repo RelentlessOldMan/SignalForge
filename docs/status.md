@@ -9,9 +9,6 @@ Updated with every chunk of work. Dates are absolute.
    - The measurements' dB helper (`_db` in Python, `Db` in C#, used by `sinad`, `snr_db`,
      `thd_db` and others) takes `10 log10(num/den)` from the quotient, as the spectral ratios did
      before ADR 0809: probe a ratio past the doubles.
-   - `interpolate_peak` on the linear scale forms `a − 2b + c`, infinite past `b ≈ 9e307`
-     (offset −0 for −0.25); on the dB scale `10^(v/10)` at the largest double raises
-     `OverflowError` in Python and gives inf in C#.
    - `inharmonicity` overflows in `h·|d|`, `Σ h` and `m·f0` (inf or NaN for answers 1, 0.02,
      0.6).
    - Bin powers `psd·δ` underflow before `d = power/width` in `_bins`/`Bins`: rolloff off by a
@@ -6833,7 +6830,7 @@ Updated with every chunk of work. Dates are absolute.
   2026.12.11.12.
 - **Spectral entropy on a scaled axis and PSD (ADR 0810)**, from the review of ADRs 0119 to
   0140: `spectral_entropy` formed the unit-power densities and `e^h` as given, so a band past
-  the largest double gave Python `OverflowError` (C# a wrong finite bandwidth and normalized 0),
+  the largest double gave a finite bandwidth and normalized 0 (or Python `OverflowError`),
   `2^-1060` Hz bins gave entropy −inf, and a flat PSD on 0.1 Hz bins gave `normalized` 1 + 2⁻⁵²,
   in both languages. The axis is now divided by the power of 2 of the farther band edge and the
   densities by that of their largest, both exactly; the entropy adds `s ln 2` back, the bandwidth
@@ -6844,6 +6841,18 @@ Updated with every chunk of work. Dates are absolute.
   each fail on the old code; mutants 12 of 12.
   Python 18427 passed, 2 skipped; .NET 14869 passed; conformance 10309/10309 in both. Version
   2026.12.11.13.
+- **Peak interpolation near the largest double (ADR 0811)**, from the review of ADRs 0119 to
+  0140: `interpolate_peak` on the linear scale formed `a − 2b + c` as given, so a peak past about
+  `9e307` gave offset −0 and the largest double for an offset of −1/6 and a finite height; on the
+  dB scale `10^(v/10)` of the vertex rounded past the doubles at the largest double, raising
+  `OverflowError` in Python (which stopped its conformance run) and giving inf in C#. The linear
+  values are now divided by the power of 2 of the peak first and the height scaled back, bit for
+  bit the old fit elsewhere; the dB height is the peak bin's value times `10^(rise/10)`, which
+  agrees with the old one to rounding. 3 vectors by hand; tests in both over powers of 2. 2
+  Python and 2 C# tests and 2 vectors fail on the old code; mutants 6 of 6. The ADR 0810 notes
+  on the old behaviour past the doubles are corrected.
+  Python 18438 passed, 2 skipped; .NET 14880 passed; conformance 10312/10312 in both. Version
+  2026.12.11.14.
 
 ## Not built
 

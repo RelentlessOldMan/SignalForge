@@ -2794,7 +2794,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   2β + γ))` bins; `frequency = f_index + offset·δ`; `height = β − (α − γ)·offset/4`, back in PSD
   units for `"db"`. Needs `1 ≤ index ≤ n − 2`, `β ≥ α, γ`, `α − 2β + γ < 0`, and positive
   values for `"db"`; then `|offset| ≤ 1/2`. Gives `PeakEstimate(frequency, height, offset)`.
-  **(implemented)**
+  On the linear scale the three are first divided by the power of 2 of `β`, exactly, and the
+  height scaled back; on the dB scale the height is the peak bin's value times `10^(r/10)`, `r =
+  −(α − γ)·offset/4`; either is ∞ only past the doubles
+  ([ADR 0811](adr/0811-peak-interpolation-scaled.md)). **(implemented)**
 - **Find tones** (`find_tones(frequencies, psd, count, min_prominence=0.0, scale="db")`,
   [ADR 0137](adr/0137-find-tones.md)): the `spectral_peaks` sorted by prominence, highest first,
   ties to the lower frequency, the first `count` kept, in that order, as `Tone(index, frequency,

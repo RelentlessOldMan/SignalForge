@@ -62,6 +62,19 @@ case("two_top_linear", K5[:4], [1.0, 2.0, 2.0, 1.0], 1, (1.5, 2.125, 0.5),
      "linear 1, 2, 2: curvature -1, offset 1/2, height 2 + 1/8", scale="linear")
 case("zero_neighbour", [0.0, 1.0, 2.0], [0.0, 1.0, 0.5], 1, (1.0 + 1 / 6, 1 + 1 / 48, 1 / 6),
      "linear 0, 1, 1/2 lie on -3k^2/4 + 7k/4: vertex 7/6, height 49/48", scale="linear")
+NARROW = [0.0, 2.0**-10, 2.0**-9]
+case("linear_near_largest", NARROW, [3 * 2.0**1021, 2.0**1023, 2.0**1022], 1,
+     (5 / 6 * 2.0**-10, math.ldexp(97 / 96, 1023), -1 / 6),
+     "linear 3/2, 2, 1 (times 2^1022): curvature -3, offset -1/6, height 2 + 1/48; 2b is past "
+     "the doubles unscaled (ADR 0811)", scale="linear")
+LARGEST = sys.float_info.max
+case("db_largest", NARROW, [LARGEST / 2, LARGEST, LARGEST / 2], 1, (2.0**-10, LARGEST, 0.0),
+     "equal neighbours at the largest double: offset 0, height the peak itself; 10^(v/10) of "
+     "its dB value rounds past the doubles (ADR 0811)", scale="db")
+case("db_near_largest", NARROW, [2.0**1021, 2.0**1023, 2.0**1022], 1,
+     (7 / 6 * 2.0**-10, math.ldexp(2 ** (1 / 24), 1023), 1 / 6),
+     "dB values -2D, 0, -D about the peak (D = 10 log10 2): offset 1/6, vertex D/24 above the "
+     "peak, so height 2^(1023 + 1/24) (ADR 0811)", scale="db")
 
 T = {"frequencies": [0.0, 1.0, 2.0, 3.0], "psd": [1.0, 2.0, 3.0, 2.0]}
 err("first_bin", {**T, "index": 0}, "the first bin has one neighbour")
