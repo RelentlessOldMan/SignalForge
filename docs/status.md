@@ -9,8 +9,6 @@ Updated with every chunk of work. Dates are absolute.
    - The measurements' dB helper (`_db` in Python, `Db` in C#, used by `sinad`, `snr_db`,
      `thd_db` and others) takes `10 log10(num/den)` from the quotient, as the spectral ratios did
      before ADR 0809: probe a ratio past the doubles.
-   - `inharmonicity` overflows in `h·|d|`, `Σ h` and `m·f0` (inf or NaN for answers 1, 0.02,
-     0.6).
    - Bin powers `psd·δ` underflow before `d = power/width` in `_bins`/`Bins`: rolloff off by a
      quarter bin and crest off by `10⁻⁵` relative on `1e-303` PSDs at `1e-20` Hz spacing, and
      "the band has no power" at `1e-310`.
@@ -6853,6 +6851,17 @@ Updated with every chunk of work. Dates are absolute.
   on the old behaviour past the doubles are corrected.
   Python 18438 passed, 2 skipped; .NET 14880 passed; conformance 10312/10312 in both. Version
   2026.12.11.14.
+- **Inharmonicity on scaled heights and frequencies (ADR 0812)**, from the review of ADRs 0119 to
+  0140: `inharmonicity` formed `Σ h`, `h·|t − m f0|` and `m·f0` as given, so heights at the
+  largest double gave NaN or 0, an order times the fundamental past the doubles gave inf for 4,
+  and a height times a spread past the doubles gave inf for about `2^1001`, in both languages.
+  The heights are now divided by the power of 2 of the largest and taken as shares of their sum,
+  and the tones and fundamental by the power of 2 of the fundamental, both exactly; the result
+  agrees with the old one to rounding, not to the bit, since the shares round. 3 vectors by
+  hand; tests in both over powers of 2. 5 Python and 5 C# tests and 3 vectors in each fail on
+  the old code; mutants 10 of 10.
+  Python 18449 passed, 2 skipped; .NET 14891 passed; conformance 10315/10315 in both. Version
+  2026.12.11.15.
 
 ## Not built
 

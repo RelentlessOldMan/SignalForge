@@ -2476,7 +2476,7 @@ public static partial class Spectral
             throw new ArgumentException("frequencies, heights and orders must have the same length", nameof(orders));
         if (!(double.IsFinite(fundamental) && fundamental > 0))
             throw new ArgumentOutOfRangeException(nameof(fundamental), "fundamental must be finite and > 0");
-        double total = 0, spread = 0;
+        double top = 0;
         for (int i = 0; i < frequencies.Length; i++)
         {
             if (!(double.IsFinite(frequencies[i]) && frequencies[i] > 0))
@@ -2486,14 +2486,26 @@ public static partial class Spectral
             if (orders[i] < 0)
                 throw new ArgumentException("orders must be >= 0", nameof(orders));
             if (orders[i] >= 1)
-            {
-                total += heights[i];
-                spread += heights[i] * Math.Abs(frequencies[i] - orders[i] * fundamental);
-            }
+                top = Math.Max(top, heights[i]);
         }
-        if (!(total > 0))
+        if (!(top > 0))
             throw new ArgumentException("the matched tones' heights must sum to more than 0", nameof(heights));
-        return 2 / fundamental * spread / total;
+        // the heights over 2^e of the largest, as shares of their sum, and the frequencies over
+        // 2^k of the fundamental, all exactly but the shares: no step leaves the doubles unless
+        // the answer does (ADR 0812)
+        int e = Math.ILogB(top), k = Math.ILogB(fundamental) + 1;
+        double f = Math.ScaleB(fundamental, -k), total = 0, mean = 0;
+        for (int i = 0; i < frequencies.Length; i++)
+        {
+            if (orders[i] >= 1)
+                total += Math.ScaleB(heights[i], -e);
+        }
+        for (int i = 0; i < frequencies.Length; i++)
+        {
+            if (orders[i] >= 1)
+                mean += Math.ScaleB(heights[i], -e) / total * Math.Abs(Math.ScaleB(frequencies[i], -k) - orders[i] * f);
+        }
+        return 2 / f * mean;
     }
 
     /// <summary>

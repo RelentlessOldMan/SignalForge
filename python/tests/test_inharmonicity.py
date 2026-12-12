@@ -26,6 +26,26 @@ def test_scaling_heights_leaves_it_unchanged() -> None:
     assert b == pytest.approx(a, rel=1e-12, abs=0)
 
 
+@pytest.mark.parametrize("j", [-1070, -1000, 1000, 1020])
+def test_powers_of_two_on_the_heights_change_nothing(j: int) -> None:
+    # ADR 0812: the heights' sum past the doubles or subnormal
+    a = sf.inharmonicity(TONES, HEIGHTS, 100.0, ORDERS)
+    assert sf.inharmonicity(TONES, np.ldexp(HEIGHTS, j), 100.0, ORDERS) == a
+
+
+@pytest.mark.parametrize("j", [-1000, 1000, 1014])
+def test_powers_of_two_on_the_frequencies_change_nothing(j: int) -> None:
+    # ADR 0812: an order times the fundamental, and a height times a spread, past the doubles
+    heights = np.ldexp(HEIGHTS, 1000)
+    a = sf.inharmonicity(TONES, heights, 100.0, ORDERS)
+    b = sf.inharmonicity(np.ldexp(TONES, j), heights, np.ldexp(100.0, j), ORDERS)
+    assert b == a
+
+
+def test_an_order_past_the_doubles_counts() -> None:
+    assert sf.inharmonicity([2.0**1023], [1.0], 2.0**1022, [4]) == 4.0
+
+
 def test_stiff_string_grows_with_stiffness() -> None:
     m = np.arange(1, 9)
     values = [

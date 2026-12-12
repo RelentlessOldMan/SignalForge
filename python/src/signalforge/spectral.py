@@ -2632,11 +2632,18 @@ def inharmonicity(
     if not f0 > 0:
         raise ValueError("fundamental must be > 0")
     use = m >= 1
-    total = float(np.sum(h[use]))
-    if not total > 0:
+    h, t, m = h[use], t[use], m[use]
+    if not (h.size and float(np.max(h)) > 0):
         raise ValueError("the matched tones' heights must sum to more than 0")
-    spread = float(np.sum(h[use] * np.abs(t[use] - m[use] * f0)))
-    return 2 / f0 * spread / total
+    # the heights over 2^e of the largest, as shares of their sum, and the frequencies over 2^k
+    # of the fundamental, all exactly but the shares: no step leaves the doubles unless the
+    # answer does (ADR 0812)
+    w = np.ldexp(h, -_largest_exponent(h))
+    w = w / float(np.sum(w))
+    k = math.frexp(f0)[1]
+    f = math.ldexp(f0, -k)
+    with np.errstate(over="ignore"):
+        return float(2 / f * np.sum(w * np.abs(np.ldexp(t, -k) - m * f)))
 
 
 def odd_even_ratio(heights: ArrayLike, orders: ArrayLike) -> float:

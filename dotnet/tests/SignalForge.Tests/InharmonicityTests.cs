@@ -26,6 +26,35 @@ public class InharmonicityTests
         Assert.Equal(a, b, 1e-12 * a);
     }
 
+    [Theory]
+    [InlineData(-1070)]
+    [InlineData(-1000)]
+    [InlineData(1000)]
+    [InlineData(1020)]
+    public void PowersOfTwoOnTheHeightsChangeNothing(int j)
+    {
+        // ADR 0812: the heights' sum past the doubles or subnormal
+        double a = Spectral.Inharmonicity(Tones, Heights, 100, Orders);
+        Assert.Equal(a, Spectral.Inharmonicity(Tones, [.. Heights.Select(h => Math.ScaleB(h, j))], 100, Orders));
+    }
+
+    [Theory]
+    [InlineData(-1000)]
+    [InlineData(1000)]
+    [InlineData(1014)]
+    public void PowersOfTwoOnTheFrequenciesChangeNothing(int j)
+    {
+        // ADR 0812: an order times the fundamental, and a height times a spread, past the doubles
+        double[] heights = [.. Heights.Select(h => Math.ScaleB(h, 1000))];
+        double a = Spectral.Inharmonicity(Tones, heights, 100, Orders);
+        double b = Spectral.Inharmonicity([.. Tones.Select(v => Math.ScaleB(v, j))], heights, Math.ScaleB(100, j), Orders);
+        Assert.Equal(a, b);
+    }
+
+    [Fact]
+    public void AnOrderPastTheDoublesCounts() =>
+        Assert.Equal(4.0, Spectral.Inharmonicity([Math.ScaleB(1, 1023)], [1.0], Math.ScaleB(1, 1022), [4]));
+
     [Fact]
     public void StiffStringGrowsWithStiffness()
     {
