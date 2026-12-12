@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -9892,10 +9893,10 @@ def tone_metrics(
     sinad = _db(g.signal, noise + harmonic)
     return ToneMetrics(
         fundamental_frequency=g.f1,
-        signal_power=g.signal,
-        harmonic_power=harmonic,
-        noise_power=noise,
-        dc_power=g.power(g.dc),
+        signal_power=g.out(g.signal),
+        harmonic_power=g.out(harmonic),
+        noise_power=g.out(noise),
+        dc_power=g.out(g.power(g.dc)),
         snr_db=_db(g.signal, noise),
         sinad_db=sinad,
         thd_db=-_db(g.signal, harmonic),
@@ -9956,10 +9957,10 @@ def sfdr(
     dbc = np.array([10 * math.log10(v / g.signal) for v in powers], dtype=np.float64)
     return Sfdr(
         carrier_frequency=g.f1,
-        carrier_power=g.signal,
+        carrier_power=g.out(g.signal),
         sfdr_db=-float(dbc[0]) if powers else math.inf,
         spur_frequencies=np.array(freqs, dtype=np.float64),
-        spur_powers=np.array(powers, dtype=np.float64),
+        spur_powers=np.array([g.out(v) for v in powers], dtype=np.float64),
         spur_dbc=dbc,
     )
 
@@ -10168,12 +10169,12 @@ def _two_tones(
     dbc = [10 * math.log10(p / pt) if p > 0 else -math.inf for p in imd_p]
     return (
         np.array([g.f1, g.centroid(idx, p2)], dtype=np.float64),
-        np.array([g.signal, p2], dtype=np.float64),
+        np.array([g.out(g.signal), g.out(p2)], dtype=np.float64),
         np.array(imd_f, dtype=np.float64),
-        np.array(imd_p, dtype=np.float64),
+        np.array([g.out(v) for v in imd_p], dtype=np.float64),
         np.array(dbc, dtype=np.float64),
         max(dbc),
-        10 * math.log10(pt),
+        g.db(pt),
     )
 
 
@@ -10448,6 +10449,24 @@ def phase_noise_spurs(
 _FLOOR = 1e-20  # bins at or below this fraction of the total power are rounding error: zero
 
 
+def _scaled_samples(samples: ArrayLike) -> tuple[ArrayLike, int]:
+    """The samples over the power of 2 of their largest real or imaginary part, exactly, and that
+    power; numbers that are not all finite, or all 0, come back as given (ADR 0818)."""
+    v = np.asarray(samples)
+    if v.dtype.kind not in "iufc" or v.size == 0:
+        return samples, 0
+    re, im = np.abs(v.real).astype(float), np.abs(v.imag).astype(float)
+    top = float(max(np.max(re), np.max(im)))
+    if not 0 < top < math.inf:
+        return samples, 0
+    e = math.frexp(top)[1] - 1
+    if v.dtype.kind == "c":
+        out = np.empty(v.shape, dtype=np.complex128)
+        out.real, out.imag = np.ldexp(v.real.astype(float), -e), np.ldexp(v.imag.astype(float), -e)
+        return out, e
+    return np.ldexp(v.astype(float), -e), e
+
+
 class _Groups:
     """One windowed spectrum's bins, claimed group by group: DC, then the fundamental
     (conventions: Tone metrics). Later groups are claimed by the caller."""
@@ -10465,8 +10484,12 @@ class _Groups:
             raise ValueError("tone metrics need at least two samples")
         w_given = None if width is None else count(width, "width")
         given = None if fundamental is None else real(fundamental, "fundamental")
+        # the samples over the power of 2 of their largest part, exactly, so no bin power leaves
+        # the doubles; powers are scaled back by 2^(2e) only as outputs (ADR 0818)
+        x, e = _scaled_samples(samples)
+        self.e2 = 2 * e
         with np.errstate(over="ignore"):  # an overflowing spectrum is rejected below
-            d = spectral.welch_psd(samples, sample_rate, window=window, beta=beta)
+            d = spectral.welch_psd(x, sample_rate, window=window, beta=beta)
         fs = d.sample_rate
         if given is not None and not (abs(given) <= fs / 2 and (given >= 0 or not d.one_sided)):
             raise ValueError(
@@ -10478,7 +10501,7 @@ class _Groups:
         self.w = _half_width(window, beta) if w_given is None else w_given
         p = d.psd * d.bin_width
         total = float(np.sum(p))
-        if not math.isfinite(total):
+        if not math.isfinite(total) or not math.isfinite(self.out(total)):
             raise ValueError("samples must be finite and small enough for a finite spectrum")
         self.p: NDArray[np.float64] = np.where(p <= _FLOOR * total, 0.0, p)
         self.f = d.frequencies
@@ -10521,6 +10544,18 @@ class _Groups:
 
     def power(self, idx: NDArray[np.intp]) -> float:
         return float(np.sum(self.p[idx]))
+
+    def out(self, power: float) -> float:
+        """A power of the scaled samples in the samples' units: times ``2**e2``, once."""
+        with np.errstate(over="ignore", under="ignore"):
+            return float(np.ldexp(power, self.e2))
+
+    def db(self, power: float) -> float:
+        """``10 log10`` of :meth:`out`, from the scaled power where that is not a normal double."""
+        v = self.out(power)
+        if sys.float_info.min <= v < math.inf:
+            return 10 * math.log10(v)
+        return 10 * (math.log10(power) + self.e2 * math.log10(2))
 
     def centroid(self, idx: NDArray[np.intp], power: float) -> float:
         return float(np.sum(self.p[idx] * self.f[idx])) / power

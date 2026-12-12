@@ -67,3 +67,24 @@ def test_complex_products_wrap() -> None:
 def test_bad_arguments(f1: float, f2: float) -> None:
     with pytest.raises(ValueError):
         sf.two_tone_imd(two_tones(1.0, 400, 433), N, f1, f2)
+
+
+@pytest.mark.parametrize("e", [-500, -520, -540, -560, 300])
+def test_tiny_and_large_samples_scale_exactly(e: int) -> None:
+    # ADR 0818: tones near 2^-540 gave subnormal or zero bin powers; every power scales by
+    # 2^(2e) exactly, each dBc value to rounding and the intercept by 20 e log10(2) dB
+    k = np.arange(1024.0)
+    y = (
+        np.sin(2 * np.pi * 100.3 * k / 1024)
+        + np.sin(2 * np.pi * 130.1 * k / 1024)
+        + 1e-3 * np.sin(2 * np.pi * 159.9 * k / 1024)
+        + 1e-5 * np.sin(0.7 * k * k)
+    )
+    want = sf.two_tone_imd(y, 1.0, 100.3 / 1024, 130.1 / 1024)
+    got = sf.two_tone_imd(np.ldexp(y, e), 1.0, 100.3 / 1024, 130.1 / 1024)
+    assert list(got.tone_powers) == [math.ldexp(v, 2 * e) for v in want.tone_powers]
+    assert list(got.imd_powers) == [math.ldexp(v, 2 * e) for v in want.imd_powers]
+    assert got.imd_dbc == pytest.approx(want.imd_dbc, rel=0, abs=1e-12)
+    assert got.worst_imd_dbc == pytest.approx(want.worst_imd_dbc, rel=0, abs=1e-12)
+    shift = 20 * e * math.log10(2)
+    assert got.ip3_db == pytest.approx(want.ip3_db + shift, rel=0, abs=1e-9)

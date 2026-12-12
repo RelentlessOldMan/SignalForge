@@ -68,4 +68,27 @@ public class TwoToneImdTests
     [InlineData(400.0, 402.0)]
     public void BadArguments(double f1, double f2) =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneImd(TwoTones(1, 400, 433), N, f1, f2));
+
+    [Theory]
+    [InlineData(-500)]
+    [InlineData(-520)]
+    [InlineData(-540)]
+    [InlineData(-560)]
+    [InlineData(300)]
+    public void TinyAndLargeSamplesScaleExactly(int e)
+    {
+        // ADR 0818: tones near 2^-540 gave subnormal or zero bin powers; every power scales by
+        // 2^(2e) exactly, each dBc value to rounding and the intercept by 20 e log10(2) dB
+        double[] y = [.. Enumerable.Range(0, 1024).Select(k => Math.Sin(2 * Math.PI * 100.3 * k / 1024)
+            + Math.Sin(2 * Math.PI * 130.1 * k / 1024) + 1e-3 * Math.Sin(2 * Math.PI * 159.9 * k / 1024)
+            + 1e-5 * Math.Sin(0.7 * k * k))];
+        var want = Measurements.TwoToneImd(y, 1.0, 100.3 / 1024, 130.1 / 1024);
+        var got = Measurements.TwoToneImd([.. y.Select(v => Math.ScaleB(v, e))], 1.0, 100.3 / 1024, 130.1 / 1024);
+        Assert.Equal([.. want.TonePowers.Select(v => Math.ScaleB(v, 2 * e))], got.TonePowers);
+        Assert.Equal([.. want.ImdPowers.Select(v => Math.ScaleB(v, 2 * e))], got.ImdPowers);
+        for (int i = 0; i < 2; i++)
+            Assert.Equal(want.ImdDbc[i], got.ImdDbc[i], 1e-12);
+        Assert.Equal(want.WorstImdDbc, got.WorstImdDbc, 1e-12);
+        Assert.Equal(want.Ip3Db + 20 * e * Math.Log10(2), got.Ip3Db, 1e-9);
+    }
 }

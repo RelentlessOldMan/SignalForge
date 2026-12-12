@@ -6,10 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `tone_metrics` on a tone of amplitude `1e-150` forms subnormal bin powers: THD off by
-     `4·10⁻¹²` relative. (Its dB helper `_db`/`Db` was probed: window leakage keeps the noise
-     within about 92 dB of the tone, so the quotient does not leave the doubles before the
-     powers do.)
    - `db_bandwidth` gives NaN when `10^(−drop/10)` rounds to 1 and a neighbour ties the peak.
    - `kay_frequency` multiplies by the sample rate before dividing by 2π: inf at `fs = 1e308`.
    - Errors naming different arguments: `inharmonicity` (C# checks the fundamental first, and
@@ -6920,6 +6916,17 @@ Updated with every chunk of work. Dates are absolute.
   10 of 10.
   Python 18630 passed, 2 skipped; .NET 15021 passed; conformance 10339/10339 in both. Version
   2026.12.11.20.
+- **Tone metrics, SFDR and two-tone IMD on scaled samples (ADR 0818)**, from the review of ADRs
+  0119 to 0140: they took the spectrum of the samples as given, so near `2^−520` the bin powers
+  were subnormal (SNR 78.0 dB for 76.9, THD, SFDR and IMD off in the sixth digit), near `2^−540`
+  they raised "no signal power", a subnormal or overflowing density lost digits or raised, and
+  two-tone tones near `2^511` gave `inf` frequencies, in both languages. The samples are now
+  divided by the power of 2 of their largest part, exactly, and each power scaled back once by
+  `2^(2e)`; the intercept takes the scaled power's log where the power is not a normal double.
+  4 vectors by hand from the existing closed forms. 13 Python and 9 C# tests and 4 vectors in
+  each fail on the old code; mutants 12 of 12.
+  Python 18650 passed, 2 skipped; .NET 15036 passed; conformance 10343/10343 in both. Version
+  2026.12.11.21.
 
 ## Not built
 

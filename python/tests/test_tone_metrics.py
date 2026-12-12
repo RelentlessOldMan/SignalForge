@@ -105,3 +105,59 @@ def test_huge_samples_and_huge_widths_are_handled() -> None:
         measurements.tone_metrics(1e160 * x, 64.0)
     with pytest.raises(ValueError):
         measurements.tone_metrics(x, 64.0, width=2**62)
+
+
+def _scaled_tone(complex_: bool) -> np.ndarray:
+    k = np.arange(1024.0)
+    if complex_:
+        return (
+            np.exp(2j * np.pi * 100.3 * k / 1024)
+            + 0.01 * np.exp(2j * np.pi * 200.6 * k / 1024)
+            + 1e-4 * np.exp(0.7j * k * k)
+            + 0.001
+        )
+    return (
+        np.sin(2 * np.pi * 100.3 * k / 1024)
+        + 0.01 * np.sin(2 * np.pi * 200.6 * k / 1024)
+        + 1e-4 * np.sin(0.7 * k * k)
+        + 0.001
+    )
+
+
+def _ldexp(x: np.ndarray, e: int) -> np.ndarray:
+    if np.iscomplexobj(x):
+        return np.asarray(np.ldexp(x.real, e) + 1j * np.ldexp(x.imag, e))
+    return np.asarray(np.ldexp(x, e))
+
+
+@pytest.mark.parametrize("complex_", [False, True])
+@pytest.mark.parametrize("e", [-500, -520, -540, -560, 300])
+def test_tiny_and_large_samples_scale_exactly(e: int, complex_: bool) -> None:
+    # ADR 0818: samples near 2^-520 gave subnormal bin powers (the SNR 78.0 dB for 76.9), near
+    # 2^-540 no power at all; every power scales by 2^(2e) exactly, and each dB value to rounding
+    x = _scaled_tone(complex_)
+    want = measurements.tone_metrics(x, 1.0)
+    got = measurements.tone_metrics(_ldexp(x, e), 1.0)
+    assert got.fundamental_frequency == want.fundamental_frequency
+    for name in ("signal_power", "harmonic_power", "noise_power", "dc_power"):
+        assert getattr(got, name) == math.ldexp(getattr(want, name), 2 * e)
+    for name in ("snr_db", "sinad_db", "thd_db", "enob"):
+        assert getattr(got, name) == pytest.approx(getattr(want, name), rel=0, abs=1e-12)
+    want_s = measurements.sfdr(x, 1.0, num_spurs=2)
+    got_s = measurements.sfdr(_ldexp(x, e), 1.0, num_spurs=2)
+    assert got_s.carrier_power == math.ldexp(want_s.carrier_power, 2 * e)
+    assert list(got_s.spur_powers) == [math.ldexp(v, 2 * e) for v in want_s.spur_powers]
+    assert list(got_s.spur_frequencies) == list(want_s.spur_frequencies)
+    assert got_s.sfdr_db == pytest.approx(want_s.sfdr_db, rel=0, abs=1e-12)
+    assert got_s.spur_dbc == pytest.approx(want_s.spur_dbc, rel=0, abs=1e-12)
+
+
+def test_tiny_imaginary_samples_scale_exactly() -> None:
+    # ADR 0818: the samples are scaled by their largest real or imaginary part, so a purely
+    # imaginary signal near 2^-540 keeps its powers too
+    z = 1j * _scaled_tone(False)
+    want = measurements.tone_metrics(z, 1.0)
+    got = measurements.tone_metrics(_ldexp(z, -540), 1.0)
+    assert got.signal_power == math.ldexp(want.signal_power, -1080)
+    assert got.noise_power == math.ldexp(want.noise_power, -1080)
+    assert got.snr_db == pytest.approx(want.snr_db, rel=0, abs=1e-12)

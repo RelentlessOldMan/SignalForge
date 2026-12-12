@@ -716,7 +716,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfNegative(numHarmonics);
         Check(samples.Length, width, fundamental);
-        return Tone(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, fundamental), numHarmonics);
+        return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numHarmonics);
     }
 
     /// <summary>
@@ -729,7 +729,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfNegative(numHarmonics);
         Check(samples.Length, width, fundamental);
-        return Tone(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, fundamental), numHarmonics);
+        return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numHarmonics);
     }
 
     /// <summary>
@@ -744,7 +744,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numSpurs, 1);
         Check(samples.Length, width, fundamental);
-        return Spurs(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, fundamental), numSpurs);
+        return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numSpurs);
     }
 
     /// <summary>
@@ -758,7 +758,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numSpurs, 1);
         Check(samples.Length, width, fundamental);
-        return Spurs(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, fundamental), numSpurs);
+        return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numSpurs);
     }
 
     /// <summary>Noise figure from the output powers with a noise source hot and cold:
@@ -1096,7 +1096,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Imd(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Imd(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1113,7 +1113,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Imd(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Imd(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     /// <summary>L(f) in dBc/Hz of real samples at each offset from the strongest bin (or the one
@@ -1487,7 +1487,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip2(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Ip2(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1504,7 +1504,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip2(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Ip2(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     /// <summary>The tones at <paramref name="f1"/> &lt; <paramref name="f2"/> of real samples and
@@ -1523,7 +1523,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip5(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Ip5(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1540,7 +1540,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip5(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Ip5(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     private static TwoToneIp5 Ip5(ToneGroups g, double f1, double f2)
@@ -1565,7 +1565,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip7(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Ip7(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1582,7 +1582,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip7(new ToneGroups(Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), window, beta, width, f1), f1, f2);
+        return Ip7(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
     }
 
     private static TwoToneIp7 Ip7(ToneGroups g, double f1, double f2)
@@ -1627,7 +1627,8 @@ public static partial class Measurements
         }
         double pt = (g.Signal + p2) / 2;
         double[] dbc = [.. imdP.Select(p => p > 0 ? 10 * Math.Log10(p / pt) : double.NegativeInfinity)];
-        return ([g.F1, g.Centroid(idx, p2)], [g.Signal, p2], imdF, imdP, dbc, Math.Max(dbc[0], dbc[1]), 10 * Math.Log10(pt));
+        return ([g.F1, g.Centroid(idx, p2)], [g.Out(g.Signal), g.Out(p2)], imdF, [g.Out(imdP[0]), g.Out(imdP[1])], dbc,
+            Math.Max(dbc[0], dbc[1]), g.Db(pt));
     }
 
     private static void Check(int samples, int? width, double? fundamental)
@@ -1638,6 +1639,39 @@ public static partial class Measurements
             throw new ArgumentOutOfRangeException(nameof(width), "width must be non-negative");
         if (fundamental is { } f && !double.IsFinite(f))
             throw new ArgumentException("fundamental must be finite", nameof(fundamental));
+    }
+
+    /// <summary>
+    /// The spectrum of the samples over the power of 2 of their largest real or imaginary part,
+    /// exactly, and that power, so no bin power leaves the doubles; samples that are not all finite,
+    /// or all 0, are taken as given (ADR 0818).
+    /// </summary>
+    private static (SpectralDensity Psd, int E) ScaledWelch(ReadOnlySpan<double> samples, double sampleRate, WindowType window, double? beta)
+    {
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v)); // NaN propagates
+        if (!(top > 0 && double.IsFinite(top)))
+            return (Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), 0);
+        int e = Math.ILogB(top);
+        var x = new double[samples.Length];
+        for (int k = 0; k < x.Length; k++)
+            x[k] = Math.ScaleB(samples[k], -e);
+        return (Spectral.WelchPsd(x, sampleRate, window: window, beta: beta), e);
+    }
+
+    private static (SpectralDensity Psd, int E) ScaledWelch(ReadOnlySpan<Complex> samples, double sampleRate, WindowType window, double? beta)
+    {
+        double top = 0;
+        foreach (var v in samples)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        if (!(top > 0 && double.IsFinite(top)))
+            return (Spectral.WelchPsd(samples, sampleRate, window: window, beta: beta), 0);
+        int e = Math.ILogB(top);
+        var x = new Complex[samples.Length];
+        for (int k = 0; k < x.Length; k++)
+            x[k] = new Complex(Math.ScaleB(samples[k].Real, -e), Math.ScaleB(samples[k].Imaginary, -e));
+        return (Spectral.WelchPsd(x, sampleRate, window: window, beta: beta), e);
     }
 
     private static ToneMetrics Tone(ToneGroups g, int numHarmonics)
@@ -1664,7 +1698,7 @@ public static partial class Measurements
             if (!g.Claimed[k])
                 noise += g.P[k];
         double sinad = Db(g.Signal, noise + harmonic);
-        return new ToneMetrics(g.F1, g.Signal, harmonic, noise, g.Power(g.Dc), Db(g.Signal, noise), sinad,
+        return new ToneMetrics(g.F1, g.Out(g.Signal), g.Out(harmonic), g.Out(noise), g.Out(g.Power(g.Dc)), Db(g.Signal, noise), sinad,
             -Db(g.Signal, harmonic), (sinad - 10 * Math.Log10(1.5)) / (20 * Math.Log10(2)));
     }
 
@@ -1683,8 +1717,8 @@ public static partial class Measurements
             powers.Add(power);
         }
         double[] dbc = [.. powers.Select(v => 10 * Math.Log10(v / g.Signal))];
-        return new Sfdr(g.F1, g.Signal, dbc.Length > 0 ? -dbc[0] : double.PositiveInfinity,
-            [.. freqs], [.. powers], dbc);
+        return new Sfdr(g.F1, g.Out(g.Signal), dbc.Length > 0 ? -dbc[0] : double.PositiveInfinity,
+            [.. freqs], [.. powers.Select(g.Out)], dbc);
     }
 
     /// <summary>
@@ -1698,23 +1732,24 @@ public static partial class Measurements
 
         private readonly int _w;
 
-        public ToneGroups(SpectralDensity d, WindowType window, double? beta, int? width, double? fundamental)
+        public ToneGroups((SpectralDensity Psd, int E) d, WindowType window, double? beta, int? width, double? fundamental)
         {
-            double fs = d.SampleRate;
-            if (fundamental is { } given && !(Math.Abs(given) <= fs / 2 && (given >= 0 || !d.OneSided)))
+            double fs = d.Psd.SampleRate;
+            if (fundamental is { } given && !(Math.Abs(given) <= fs / 2 && (given >= 0 || !d.Psd.OneSided)))
                 throw new ArgumentException("fundamental must satisfy |f| <= sample_rate/2 (and f >= 0 for real input)", nameof(fundamental));
-            if (fundamental is { } f && !d.OneSided)
+            if (fundamental is { } f && !d.Psd.OneSided)
                 fundamental = FlooredMod(f + fs / 2, fs) - fs / 2; // +fs/2 is the bin at −fs/2
-            D = d;
-            P = new double[d.Psd.Length];
+            D = d.Psd;
+            E2 = 2 * d.E;
+            P = new double[D.Psd.Length];
             _w = Math.Min(width ?? HalfWidth(window, beta), P.Length); // wider changes nothing
             double total = 0;
             for (int k = 0; k < P.Length; k++)
             {
-                P[k] = d.Psd[k] * d.BinWidth;
+                P[k] = D.Psd[k] * D.BinWidth;
                 total += P[k];
             }
-            if (!double.IsFinite(total))
+            if (!double.IsFinite(total) || !double.IsFinite(Out(total)))
                 throw new ArgumentException("samples must be finite and small enough for a finite spectrum", nameof(d));
             for (int k = 0; k < P.Length; k++)
                 if (P[k] <= Floor * total)
@@ -1742,6 +1777,19 @@ public static partial class Measurements
         }
 
         public SpectralDensity D { get; }
+
+        /// <summary>Twice the power of 2 the samples were divided by (ADR 0818).</summary>
+        public int E2 { get; }
+
+        /// <summary>A power of the scaled samples in the samples' units: times 2^E2, once.</summary>
+        public double Out(double power) => Math.ScaleB(power, E2);
+
+        /// <summary>10 log10 of <see cref="Out"/>, from the scaled power where that is not a normal double.</summary>
+        public double Db(double power)
+        {
+            double v = Out(power);
+            return double.IsNormal(v) ? 10 * Math.Log10(v) : 10 * (Math.Log10(power) + E2 * Math.Log10(2));
+        }
 
         /// <summary>Bin powers, PSD · bin width.</summary>
         public double[] P { get; }

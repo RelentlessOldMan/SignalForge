@@ -116,7 +116,39 @@ bh = real_tones(256, 0.2, [(40, 1.0, 0.4), (80, 0.01, 1.0), (120, 0.001, -0.5), 
 # Complex, rectangular, N = fs = 64: a tone at -32 Hz (the -fs/2 bin) named as +32 Hz.
 edge = complex_tones(64, 0.0, [(-32, 0.5, 0.3), (10, 0.1, 0.0)])
 
+# ADR 0818: the real_rectangular input scaled by 2^-500 at 2^50 Hz bins, so its spectrum density
+# (power over bin width) is subnormal though every power is a normal double, and by 2^500 at 2^-40
+# Hz bins, so the density passes the doubles. Every power is the closed form times 2^(2e).
+EXACT = {"abs": 0.0, "rel": 1e-9}
+
+
+def scaled_case(case_id, e, bin_width, op, src):
+    x, fs = [math.ldexp(v, e) for v in rect], 64.0 * bin_width
+    if op == "sfdr":
+        found = [(10.0, 0.1**2 / 2), (15.0, 0.05**2 / 2)]
+        c = spurs(case_id, x, fs, (5.0 * bin_width, 0.5),
+                  [(f * bin_width, p) for f, p in found], src, window="rectangular", num_spurs=2)
+        ex = c["expected"]
+        ex["carrier_power"] = math.ldexp(0.5, 2 * e)
+        ex["spur_powers"] = [math.ldexp(p, 2 * e) for _, p in found]
+    else:
+        c = case(case_id, x, fs, figures(5.0 * bin_width, 0.5, 0.1**2 / 2 + 0.05**2 / 2,
+                                         rect_noise, 0.25**2), src, window="rectangular")
+        for k in ("signal_power", "harmonic_power", "noise_power", "dc_power"):
+            c["expected"][k] = math.ldexp(c["expected"][k], 2 * e)
+    return {**c, "tol": EXACT}
+
+
 cases = [
+    scaled_case("tone_metrics.tiny_samples", -500, 2.0**50, "tone_metrics",
+                "closed form: the real_rectangular input times 2^-500 at 2^50 Hz bins; each power "
+                "times 2^-1000, a normal double, though the density is subnormal (ADR 0818)"),
+    scaled_case("tone_metrics.large_samples", 500, 2.0**-40, "tone_metrics",
+                "closed form: the real_rectangular input times 2^500 at 2^-40 Hz bins; each power "
+                "times 2^1000, though the density passes the doubles (ADR 0818)"),
+    scaled_case("sfdr.tiny_samples", -500, 2.0**50, "sfdr",
+                "closed form: the tone_metrics tiny_samples input; carrier and the spurs at 10 and "
+                "15 bins times 2^-1000 (ADR 0818)"),
     case("tone_metrics.default_window", bh, 256.0,
          figures(40.0, 0.5, (0.01**2 + 0.001**2) / 2, (0.003**2 + 0.002**2) / 2, 0.2**2),
          "closed form: on-bin tones under the default Blackman-Harris window each fill 7 bins, "

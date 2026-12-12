@@ -32,17 +32,19 @@ def result(tf, tp, imf, imp):
             "worst_imd_dbc": worst, "ip3_db": 10 * math.log10(pt) - worst / 2}
 
 
-def real_case(cid, a1, a2, a3, k1, k2, why):
+def real_case(cid, a1, a2, a3, k1, k2, why, e=0):
     w1, w2 = 2 * math.pi * k1 / N, 2 * math.pi * k2 / N
     x = [float(a1) * math.cos(w1 * n) + float(a2) * math.cos(w2 * n) for n in range(N)]
-    y = [v + float(a3) * v**3 for v in x]
+    y = [math.ldexp(v + float(a3) * v**3, e) for v in x]
     t1 = a1 + a3 * (F(3, 4) * a1**3 + F(3, 2) * a1 * a2**2)
     t2 = a2 + a3 * (F(3, 4) * a2**3 + F(3, 2) * a2 * a1**2)
     i1 = F(3, 4) * a3 * a1**2 * a2
     i2 = F(3, 4) * a3 * a2**2 * a1
     lo, hi = 2 * k1 - k2, 2 * k2 - k1
-    exp = result([float(k1), float(k2)], [t1**2 / 2, t2**2 / 2],
-                 [float(abs(lo)), float(hi if hi <= N / 2 else N - hi)], [i1**2 / 2, i2**2 / 2])
+    s = F(2) ** (2 * e)
+    exp = result([float(k1), float(k2)], [s * t1**2 / 2, s * t2**2 / 2],
+                 [float(abs(lo)), float(hi if hi <= N / 2 else N - hi)],
+                 [s * i1**2 / 2, s * i2**2 / 2])
     cases.append({"id": f"{OP}.{cid}", "op": OP,
                   "args": {"samples": y, "sample_rate": float(N), "f1": float(k1),
                            "f2": float(k2)},
@@ -53,6 +55,9 @@ real_case("equal_tones_cubic", F(1), F(1), F(1, 10), 100, 130,
           "by hand: y = x + 0.1x^3, tones 1.225 (power 0.7503125), products 0.075 (0.0028125)")
 real_case("unequal_tones_compressive", F(1), F(1, 2), F(-1, 20), 200, 260,
           "by hand: y = x - 0.05x^3 on cos + 0.5 cos: products (3/4)a3 A1^2 A2 and A1 A2^2")
+real_case("large_samples", F(1), F(1), F(1, 10), 100, 130,
+          "by hand: equal_tones_cubic times 2^511, whose spectrum passes the doubles; every power "
+          "times 2^1022 (ADR 0818)", e=511)
 
 # complex: A(e^{jw1 n} + e^{jw2 n}) with A = 1/2, a3 = 1/5, f1 = -100, f2 = 130 bins
 A, a3, k1, k2 = F(1, 2), F(1, 5), -100, 130

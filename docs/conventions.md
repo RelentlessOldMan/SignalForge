@@ -2958,7 +2958,12 @@ C#: `Measurements.ToneMetrics`.
   be finite (`invalid_argument`: a non-finite sample, or samples so large the spectrum overflows),
   and a bin with `P_k ≤ 10⁻²⁰·Σ P_k` is set to exactly 0: that is FFT rounding error (about
   −320 dB for a clean tone), which would otherwise pick fundamentals and spurs from noise that
-  differs between implementations. **(implemented)**
+  differs between implementations. The spectrum is taken of the samples divided by the power of
+  2 `2^e` of their largest real or imaginary part, exactly, and each reported power is multiplied
+  back by `2^(2e)` once, so tiny or huge samples keep every digit; an absolute dB level comes from
+  the scaled power plus `2e·log10 2` where the scaled-back power is not a normal double. Samples
+  that are not all finite, or all 0, are taken as given
+  ([ADR 0818](adr/0818-tone-metrics-on-scaled-samples.md)). **(implemented)**
 - **Half-width `w`:** `width` if given, else `K` for a `K`-term cosine-sum window (rectangular 1,
   hann and hamming 2, blackman 3, blackman_harris 4, flattop 5) and `⌈√(1 + (β/π)²)⌉` for kaiser.
   **(implemented)**

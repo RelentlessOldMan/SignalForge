@@ -106,4 +106,70 @@ public class ToneMetricsTests
         Assert.Throws<ArgumentException>(() => Measurements.ToneMetrics(x, 64, width: int.MaxValue));
         Assert.Throws<ArgumentException>(() => Measurements.Sfdr(x, 64, width: int.MaxValue - 1));
     }
+
+    private static double ScaledTone(int k) =>
+        Math.Sin(2 * Math.PI * 100.3 * k / 1024) + 0.01 * Math.Sin(2 * Math.PI * 200.6 * k / 1024)
+        + 1e-4 * Math.Sin(0.7 * k * k) + 0.001;
+
+    private static Complex ScaledToneComplex(int k) =>
+        Complex.Exp(new Complex(0, 2 * Math.PI * 100.3 * k / 1024)) + 0.01 * Complex.Exp(new Complex(0, 2 * Math.PI * 200.6 * k / 1024))
+        + 1e-4 * Complex.Exp(new Complex(0, 0.7 * k * k)) + 0.001;
+
+    [Theory]
+    [InlineData(-500)]
+    [InlineData(-520)]
+    [InlineData(-540)]
+    [InlineData(-560)]
+    [InlineData(300)]
+    public void TinyAndLargeSamplesScaleExactly(int e)
+    {
+        // ADR 0818: samples near 2^-520 gave subnormal bin powers (the SNR 78.0 dB for 76.9), near
+        // 2^-540 no power at all; every power scales by 2^(2e) exactly, and each dB value to rounding
+        double[] x = [.. Enumerable.Range(0, 1024).Select(ScaledTone)];
+        double[] xs = [.. x.Select(v => Math.ScaleB(v, e))];
+        Complex[] z = [.. Enumerable.Range(0, 1024).Select(ScaledToneComplex)];
+        Complex[] zs = [.. z.Select(v => new Complex(Math.ScaleB(v.Real, e), Math.ScaleB(v.Imaginary, e)))];
+        foreach (var (want, got) in new[]
+        {
+            (Measurements.ToneMetrics(x, 1.0), Measurements.ToneMetrics(xs, 1.0)),
+            (Measurements.ToneMetrics(z, 1.0), Measurements.ToneMetrics(zs, 1.0)),
+        })
+        {
+            Assert.Equal(want.FundamentalFrequency, got.FundamentalFrequency);
+            Assert.Equal(Math.ScaleB(want.SignalPower, 2 * e), got.SignalPower);
+            Assert.Equal(Math.ScaleB(want.HarmonicPower, 2 * e), got.HarmonicPower);
+            Assert.Equal(Math.ScaleB(want.NoisePower, 2 * e), got.NoisePower);
+            Assert.Equal(Math.ScaleB(want.DcPower, 2 * e), got.DcPower);
+            Assert.Equal(want.SnrDb, got.SnrDb, 1e-12);
+            Assert.Equal(want.SinadDb, got.SinadDb, 1e-12);
+            Assert.Equal(want.ThdDb, got.ThdDb, 1e-12);
+            Assert.Equal(want.Enob, got.Enob, 1e-12);
+        }
+        foreach (var (want, got) in new[]
+        {
+            (Measurements.Sfdr(x, 1.0, numSpurs: 2), Measurements.Sfdr(xs, 1.0, numSpurs: 2)),
+            (Measurements.Sfdr(z, 1.0, numSpurs: 2), Measurements.Sfdr(zs, 1.0, numSpurs: 2)),
+        })
+        {
+            Assert.Equal(Math.ScaleB(want.CarrierPower, 2 * e), got.CarrierPower);
+            Assert.Equal([.. want.SpurPowers.Select(v => Math.ScaleB(v, 2 * e))], got.SpurPowers);
+            Assert.Equal(want.SpurFrequencies, got.SpurFrequencies);
+            Assert.Equal(want.SfdrDb, got.SfdrDb, 1e-12);
+            for (int i = 0; i < want.SpurDbc.Length; i++)
+                Assert.Equal(want.SpurDbc[i], got.SpurDbc[i], 1e-12);
+        }
+    }
+
+    [Fact]
+    public void TinyImaginarySamplesScaleExactly()
+    {
+        // ADR 0818: the samples are scaled by their largest real or imaginary part, so a purely
+        // imaginary signal near 2^-540 keeps its powers too
+        Complex[] z = [.. Enumerable.Range(0, 1024).Select(k => new Complex(0, ScaledTone(k)))];
+        var want = Measurements.ToneMetrics(z, 1.0);
+        var got = Measurements.ToneMetrics([.. z.Select(v => new Complex(0, Math.ScaleB(v.Imaginary, -540)))], 1.0);
+        Assert.Equal(Math.ScaleB(want.SignalPower, -1080), got.SignalPower);
+        Assert.Equal(Math.ScaleB(want.NoisePower, -1080), got.NoisePower);
+        Assert.Equal(want.SnrDb, got.SnrDb, 1e-12);
+    }
 }
