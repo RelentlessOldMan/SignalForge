@@ -53,7 +53,10 @@ repo docs disagree, the repo docs win.
 - Python: NumPy is the only runtime dependency. Type hints on public functions. `ruff check` and
   `ruff format` clean (line length 100). `mypy` clean (strict, `src` and `tests`).
 - C#: no package dependencies in the library. Warnings are errors, analyzers at latest-recommended,
-  XML docs on every public member, `dotnet format` clean.
+  XML docs on every public member, `dotnet format` clean. No comment lines inside an expression
+  (a conditional, a switch expression, or after an expression-bodied `=>`): put them above the
+  statement or member. On Windows, `dotnet format` wants CRLF line breaks around such a comment,
+  so an LF checkout fails `--verify-no-changes` there while Linux CI passes.
 - Bad arguments raise `ValueError` (Python) or `ArgumentException` and subclasses (C#); vectors call
   this `invalid_argument`.
 - Random streams differ between languages. Cross-language checks on noisy signals compare

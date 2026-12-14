@@ -2010,9 +2010,10 @@ public static partial class Spectral
             throw new ArgumentException("the loaded band has no power", nameof(psd));
         var inside = Density([Channel(notch.Low, notch.High)], notch.High - notch.Low);
         double lo = Math.ScaleB(loaded.A, loaded.E), ni = Math.ScaleB(inside.A, inside.E);
+        // past the normal doubles, from the scaled densities, so a density that underflows keeps its
+        // digits
         double npr = inside.A == 0 ? double.PositiveInfinity
             : double.IsNormal(lo) && double.IsNormal(ni) ? 10 * (Math.Log10(lo) - Math.Log10(ni))
-            // from the scaled densities, so a density that underflows keeps its digits
             : 10 * (Math.Log10(loaded.A) - Math.Log10(inside.A) + (loaded.E - inside.E) * Math.Log10(2));
         return new NoisePowerRatio(lo, ni, npr);
 

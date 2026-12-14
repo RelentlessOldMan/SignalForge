@@ -6,11 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - On Windows, a fresh LF checkout of `dotnet/src/SignalForge/Spectral.cs` fails `dotnet format
-     --verify-no-changes`: the comment inside the noise-power ratio's conditional expression
-     (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
-     working copy with CRLF on those lines passes. A `.editorconfig` with `end_of_line = lf` was
-     tried and dropped: it fails every file checked out with CRLF.
    - `ar_spectral_flatness` and `lpc_to_autocorrelation` take `np.prod` of `1 − |k|²`; C# runs a
      product in order. NumPy may pair a long product differently, so the last bit may differ.
      Unconfirmed.
@@ -7091,6 +7086,14 @@ Updated with every chunk of work. Dates are absolute.
   fail on the old code; C# was already right and its 2 new tests pin it. Mutants 7 of 7.
   Python 18749 passed, 2 skipped; .NET 15137 passed; conformance 10388/10388 in both. Version
   2026.12.14.15.
+- **dotnet format on a Windows LF checkout**, from the review of ADRs 0141 to 0160: a fresh
+  clone with LF line endings failed `dotnet format --verify-no-changes` on Windows at 9 lines in
+  `Spectral.cs`, `LinkDfeTests.cs` and `ModifiedRappTests.cs`, each a comment line inside an
+  expression, where the formatter wants CRLF. Linux CI passed. The comments now sit above their
+  statement or method, with the same text; no code changed. The LF clone fails before and passes
+  after. CLAUDE.md now has the rule.
+  Python 18749 passed, 2 skipped; .NET 15137 passed; conformance 10388/10388 in both. Version
+  2026.12.14.16.
 
 ## Not built
 

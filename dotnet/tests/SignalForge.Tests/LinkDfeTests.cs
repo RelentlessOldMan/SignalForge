@@ -42,8 +42,8 @@ public sealed class LinkDfeTests
     [InlineData("qam16")]
     [InlineData("psk8")]
     [InlineData("qam64")]
+    // its inverse decays as 0.9^k, longer than 11 taps at half a symbol reach
     public void TheLinearEqualizerCannotSpanTheEcho(string mod) =>
-        // its inverse decays as 0.9^k, longer than 11 taps at half a symbol reach
         Assert.True(Link.QpskLink(Dfe(mod) with { EqualizerFeedback = 0 }).BitErrors.Errors > 0);
 
     [Fact]
@@ -69,8 +69,8 @@ public sealed class LinkDfeTests
     }
 
     [Fact]
+    // P = 40 and B = 32 leave one full block: steps 2-6 give the frequency, from the data-aided f1
     public void FewerThanTwoFullBlocksKeepTheChainFrequency() =>
-        // P = 40 and B = 32 leave one full block: steps 2-6 give the frequency, from the data-aided f1
         Assert.Equal(5, Link.QpskLink(Flat(Dfe()) with { PreambleSymbols = 40 }).FrequencyOffsetHz!.Value, 1e-5); // a test allowance
 
     [Fact]

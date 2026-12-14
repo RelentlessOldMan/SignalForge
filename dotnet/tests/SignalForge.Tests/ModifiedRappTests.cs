@@ -52,9 +52,9 @@ public class ModifiedRappTests
     [InlineData(1e250, 1e200, 2)]
     [InlineData(1e200, 1e300, 2)]
     [InlineData(1e250, 1e300, 40)]
+    // b^q and r^q are past the doubles, even their quarter powers with q = 40, but a = 0 makes
+    // no phase at all
     public void NoPhaseIsRappEvenWhereThePowersOverflow(double x, double b, double q) =>
-        // b^q and r^q are past the doubles, even their quarter powers with q = 40, but a = 0 makes
-        // no phase at all
         Assert.Equal(Channel.RappAmplifier([x], G, Sat, P), Channel.ModifiedRappAmplifier([x], G, Sat, P, 0, b, q));
 
     [Theory]
