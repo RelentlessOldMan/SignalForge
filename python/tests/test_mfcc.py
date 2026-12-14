@@ -23,3 +23,13 @@ def test_matches_dct_of_log_bands() -> None:
     p = np.ones(33)
     bands = np.maximum(w @ p, 1e-10)
     assert sf.mfcc(p, w, 10) == pytest.approx(sf.dct(np.log(bands)), abs=1e-12)
+
+
+def test_bands_past_the_largest_double_have_finite_logs() -> None:
+    # ADR 0830: band 2^1024 passed the doubles, so its log was inf and the DCT raised
+    b, ln2 = 2.0**1023, math.log(2)
+    want = [2047 * ln2 / math.sqrt(2), ln2 / math.sqrt(2)]
+    got = sf.mfcc([b, b], [[1.0, 1.0], [1.0, 0.0]], 2)
+    assert list(got) == pytest.approx(want, rel=1e-14, abs=1e-12)
+    got = sf.mfcc([1.0, 1.0], [[b, b], [b, 0.0]], 2)
+    assert list(got) == pytest.approx(want, rel=1e-14, abs=1e-12)

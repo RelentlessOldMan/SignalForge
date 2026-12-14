@@ -2917,7 +2917,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   floor))` (natural log), result the first `n_coefficients` of the orthonormal `dct(L)`, `c_0`
   kept, no liftering. Power 1-D, finite, `≥ 0`, at least one bin; filterbank 2-D, at least one
   row, each of `K` finite non-negative weights; `1 ≤ n_coefficients ≤ n_filters`; floor finite
-  and positive. **(implemented)**
+  and positive. The bands run on the weights over `2^sw` and the power over `2^sp`, each its
+  largest value's exponent when that passes 250, exactly; `L_i = max(ln E'_i + (sw + sp) ln 2,
+  ln floor)` ([ADR 0830](adr/0830-mfcc-on-scaled-bands.md)). **(implemented)**
 - **Delta coefficients** (`delta(frames, width=2)`, C# `Spectral.Delta`,
   [ADR 0158](adr/0158-delta-coefficients.md)): per column `d_t = Σ_{n=1}^{W} n (c_{t+n} −
   c_{t−n}) / (2 Σ n²)`, indices outside `0 … T−1` clamped to the nearest frame (HTK); output `T`

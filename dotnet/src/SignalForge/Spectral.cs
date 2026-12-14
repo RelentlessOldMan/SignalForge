@@ -3029,22 +3029,41 @@ public static partial class Spectral
             throw new ArgumentOutOfRangeException(nameof(nCoefficients), "must be between 1 and the number of filters");
         if (!(double.IsFinite(floor) && floor > 0))
             throw new ArgumentOutOfRangeException(nameof(floor), "floor must be finite and positive");
+        double topWeight = 0, topPower = 0;
+        foreach (double[] row in filterbank)
+        {
+            if (row is null || row.Length != powerSpectrum.Length)
+                throw new ArgumentException("every row needs one weight per bin", nameof(filterbank));
+            foreach (double v in row)
+            {
+                if (!(double.IsFinite(v) && v >= 0))
+                    throw new ArgumentException("weights must be finite and non-negative", nameof(filterbank));
+                topWeight = Math.Max(topWeight, v);
+            }
+        }
+        foreach (double v in powerSpectrum)
+            topPower = Math.Max(topPower, v);
+        // the weights over 2^sw and the power over 2^sp, each its largest value's exponent past
+        // 250, exactly, so no product or band sum passes the doubles; ln(max(E, floor)) is then
+        // max(ln E' + (sw + sp) ln 2, ln floor), the same to the bit inside the band (ADR 0830)
+        int sw = MfccScale(topWeight), sp = MfccScale(topPower);
         var logs = new double[filterbank.Length];
         for (int i = 0; i < filterbank.Length; i++)
         {
             double[] row = filterbank[i];
-            if (row is null || row.Length != powerSpectrum.Length)
-                throw new ArgumentException("every row needs one weight per bin", nameof(filterbank));
             double energy = 0;
             for (int k = 0; k < row.Length; k++)
-            {
-                if (!(double.IsFinite(row[k]) && row[k] >= 0))
-                    throw new ArgumentException("weights must be finite and non-negative", nameof(filterbank));
-                energy += row[k] * powerSpectrum[k];
-            }
-            logs[i] = Math.Log(Math.Max(energy, floor));
+                energy += Math.ScaleB(row[k], -sw) * Math.ScaleB(powerSpectrum[k], -sp);
+            logs[i] = Math.Max(Math.Log(energy) + (sw + sp) * Math.Log(2), Math.Log(floor));
         }
         return Dct(logs)[..nCoefficients];
+    }
+
+    // The largest value's exponent when it passes 250, else 0 (ADR 0830).
+    private static int MfccScale(double big)
+    {
+        int e = big > 0 ? Math.ILogB(big) : 0;
+        return e > 250 ? e : 0;
     }
 
     /// <summary>

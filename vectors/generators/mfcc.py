@@ -73,6 +73,13 @@ TRI = [[0.5, 1.0, 0.5, 0.0, 0.0, 0.0], [0.0, 0.5, 1.0, 0.5, 0.0, 0.0],
        [0.0, 0.0, 0.5, 1.0, 0.5, 0.0], [0.0, 0.0, 0.0, 0.5, 1.0, 0.5]]
 case("triangles", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], TRI, 2,
      "overlapping triangles: bands 4, 6, 8, 10, logs and N = 4 DCT in decimal")
+B = 2.0**1023
+case("huge_power", [B, B], [[1.0, 1.0], [1.0, 0.0]], 2,
+     "bands 2^1024, past the doubles, and 2^1023: logs 1024 ln 2 and 1023 ln 2, so c_0 = "
+     "2047 ln 2 / sqrt(2) and c_1 = ln 2 / sqrt(2) (ADR 0830)",
+     hand=[2047 * L2 / R2, L2 / R2])
+case("huge_weights", [1.0, 1.0], [[B, B], [B, 0.0]], 2,
+     "the same bands from weights 2^1023 on power 1 (ADR 0830)", hand=[2047 * L2 / R2, L2 / R2])
 
 
 def err(cid, change, why):

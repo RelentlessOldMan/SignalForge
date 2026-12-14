@@ -3028,7 +3028,20 @@ def mfcc(
     lo = real(floor, "floor")
     if not (math.isfinite(lo) and lo > 0):
         raise ValueError("floor must be finite and positive")
-    return dct(np.log(np.maximum(w @ p, lo)))[:k]
+    # the weights over 2^sw and the power over 2^sp, each its largest value's exponent past 250,
+    # exactly, so no product or band sum passes the doubles; ln(max(E, floor)) is then
+    # max(ln E' + (sw + sp) ln 2, ln floor), the same to the bit inside the band (ADR 0830)
+    sw, sp = _mfcc_scale(w), _mfcc_scale(p)
+    with np.errstate(divide="ignore"):  # a band of 0 has log -inf, then the floor
+        logs = np.log(np.ldexp(w, -sw) @ np.ldexp(p, -sp)) + (sw + sp) * math.log(2)
+    return dct(np.maximum(logs, math.log(lo)))[:k]
+
+
+def _mfcc_scale(x: NDArray[np.float64]) -> int:
+    """The largest value's exponent when it passes 250, else 0 (ADR 0830)."""
+    big = float(np.max(x))
+    e = math.frexp(big)[1] - 1 if big > 0 else 0
+    return e if e > 250 else 0
 
 
 def delta(frames: ArrayLike, width: int = 2) -> NDArray[np.float64]:

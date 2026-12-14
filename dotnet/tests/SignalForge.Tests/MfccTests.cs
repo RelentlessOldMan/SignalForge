@@ -24,4 +24,19 @@ public class MfccTests
         double[][] w = [[1, 0], [1]];
         Assert.Throws<ArgumentException>(() => Spectral.Mfcc([1.0, 2.0], w, 1));
     }
+
+    [Fact]
+    public void BandsPastTheLargestDoubleHaveFiniteLogs()
+    {
+        // ADR 0830: band 2^1024 passed the doubles, so its log was inf and the DCT threw
+        double b = Math.ScaleB(1, 1023), ln2 = Math.Log(2);
+        double[] want = [2047 * ln2 / Math.Sqrt(2), ln2 / Math.Sqrt(2)];
+        double[] got = Spectral.Mfcc([b, b], [[1, 1], [1, 0]], 2);
+        double[] swapped = Spectral.Mfcc([1.0, 1], [[b, b], [b, 0]], 2);
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Equal(want[i], got[i], 1e-12);
+            Assert.Equal(want[i], swapped[i], 1e-12);
+        }
+    }
 }

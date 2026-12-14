@@ -8,8 +8,6 @@ Updated with every chunk of work. Dates are absolute.
    Python, worst first; confirm each again before fixing:
    - `cross_correlation` sums products as given, as `autocorrelation` did before ADR 0827: expect
      `inf` near `2^512` and lost digits below the doubles (not yet probed).
-   - `mfcc` band sums overflow and blame "samples": `mfcc([2^1023, 2^1023], [[1, 1], [1, 0]], 2)`
-     raises, though `ln(2^1024)` is finite.
    - On Windows, a fresh LF checkout of `dotnet/src/SignalForge/Spectral.cs` fails `dotnet format
      --verify-no-changes`: the comment inside the noise-power ratio's conditional expression
      (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
@@ -7047,6 +7045,14 @@ Updated with every chunk of work. Dates are absolute.
   mutants 4 of 4.
   Python 18706 passed, 2 skipped; .NET 15092 passed; conformance 10366/10366 in both. Version
   2026.12.14.9.
+- **MFCC on scaled bands (ADR 0830)**, from the review of ADRs 0141 to 0160: a band sum or
+  product past the doubles gave a log of `inf`, and the DCT raised "samples must be finite",
+  in both languages. The weights and the power are now each divided by the power of 2 of their
+  largest value when that exponent passes 250, exactly, and the logs take `(sw + sp) ln 2` back.
+  2 vectors in decimal. 1 Python and 1 C# test and 2 vectors in each fail on the old code;
+  mutants 6 of 6.
+  Python 18709 passed, 2 skipped; .NET 15095 passed; conformance 10368/10368 in both. Version
+  2026.12.14.10.
 
 ## Not built
 
