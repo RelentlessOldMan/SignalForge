@@ -41,4 +41,12 @@ public class HarmonicDeviationTests
         // ADR 0826: an array of every order up to the largest ran out of memory
         Assert.Equal(5.0 / 6, Spectral.HarmonicDeviation([16.0, 4], [1, int.MaxValue]), 1e-15);
     }
+
+    [Fact]
+    public void BadHeightsAreNamedBeforeBadOrders()
+    {
+        // ADR 0834: Python checks every height before any order; C# checked them pair by pair
+        var e = Assert.ThrowsAny<ArgumentException>(() => Spectral.HarmonicDeviation([1, double.NaN], [-1, 2]));
+        Assert.Equal("heights", e.ParamName);
+    }
 }

@@ -51,4 +51,12 @@ public class OddEvenRatioTests
         Assert.Equal(1.5, Spectral.OddEvenRatio(h, m));
         Assert.Equal(1.5, Spectral.OddEvenRatio([.. h.Select(v => Math.ScaleB(v, j))], m));
     }
+
+    [Fact]
+    public void BadHeightsAreNamedBeforeBadOrders()
+    {
+        // ADR 0834: Python checks every height before any order; C# checked them pair by pair
+        var e = Assert.ThrowsAny<ArgumentException>(() => Spectral.OddEvenRatio([1, double.NaN], [-1, 2]));
+        Assert.Equal("heights", e.ParamName);
+    }
 }

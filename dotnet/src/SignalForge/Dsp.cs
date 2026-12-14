@@ -61,7 +61,6 @@ public static partial class Dsp
     {
         if (samples.IsEmpty)
             throw new ArgumentException("needs at least one sample", nameof(samples));
-        int top = CorrelationLags(samples.Length, maxLag, scaling);
         double big = 0;
         foreach (double v in samples)
         {
@@ -69,6 +68,8 @@ public static partial class Dsp
                 throw new ArgumentException("samples must be finite", nameof(samples));
             big = Math.Max(big, Math.Abs(v));
         }
+        // maxLag after the samples, as Python checks them (ADR 0834)
+        int top = CorrelationLags(samples.Length, maxLag, scaling);
         // the samples over 2^s, exactly, so no product or sum passes the doubles or loses digits
         // below them; each lag is scaled back by 2^(2s) once (ADR 0827)
         int s = CorrelationScale(big);
@@ -97,7 +98,6 @@ public static partial class Dsp
     {
         if (samples.IsEmpty)
             throw new ArgumentException("needs at least one sample", nameof(samples));
-        int top = CorrelationLags(samples.Length, maxLag, scaling);
         double big = 0;
         foreach (Complex v in samples)
         {
@@ -105,6 +105,8 @@ public static partial class Dsp
                 throw new ArgumentException("samples must be finite", nameof(samples));
             big = Math.Max(big, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
         }
+        // maxLag after the samples, as Python checks them (ADR 0834)
+        int top = CorrelationLags(samples.Length, maxLag, scaling);
         // the samples over 2^s, exactly, so no product or sum passes the doubles or loses digits
         // below them; each lag is scaled back by 2^(2s) once (ADR 0827)
         int s = CorrelationScale(big);

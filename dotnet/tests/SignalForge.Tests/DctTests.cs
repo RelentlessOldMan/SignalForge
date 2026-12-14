@@ -53,4 +53,12 @@ public class DctTests
         Assert.Equal(Spectral.Dct(x).Select(v => Math.ScaleB(v, 1023)), Spectral.Dct([.. x.Select(v => Math.ScaleB(v, 1023))]));
         Assert.Equal(Spectral.Idct(c).Select(v => Math.ScaleB(v, 1023)), Spectral.Idct([.. c.Select(v => Math.ScaleB(v, 1023))]));
     }
+
+    [Fact]
+    public void IdctNamesItsCoefficients()
+    {
+        // ADR 0834: the shared check named samples
+        Assert.Equal("coefficients", Assert.ThrowsAny<ArgumentException>(() => Spectral.Idct([])).ParamName);
+        Assert.Equal("coefficients", Assert.ThrowsAny<ArgumentException>(() => Spectral.Idct([double.NaN])).ParamName);
+    }
 }

@@ -35,7 +35,9 @@ rule for code not written yet.
   (`Signal`, `iq_imbalance`; ADR 0622) take the same, plus complex dtypes and complex objects.
   **(implemented)**
 - A bad argument raises `ValueError` (Python) or `ArgumentException` or a subclass (C#).
-  **(implemented)**
+  Both languages check the arguments in the same order, so with several bad arguments the
+  first one Python reports is the one the C# `ParamName` names
+  ([ADR 0834](adr/0834-csharp-checks-in-pythons-order.md)). **(implemented)**
 
 ## Complex baseband
 

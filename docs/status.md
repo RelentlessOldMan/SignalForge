@@ -11,10 +11,6 @@ Updated with every chunk of work. Dates are absolute.
      (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
      working copy with CRLF on those lines passes. A `.editorconfig` with `end_of_line = lf` was
      tried and dropped: it fails every file checked out with CRLF.
-   - Argument check order: C# `OddEvenRatio`, `Tristimulus`, `HarmonicDeviation` check element by
-     element; C# `Autocorrelation` checks `maxLag` before the samples; C# `Mfcc` checks
-     `nCoefficients` and `floor` before the filterbank; C# `Idct` and `CepstralLifter` name
-     `samples` for `coefficients`.
    - Suspected: complex `levinson` error `abs(k)²` against `re² + im²` may differ in the last bit.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
@@ -7073,6 +7069,18 @@ Updated with every chunk of work. Dates are absolute.
   tests and 2 vectors fail (C# already rejected the infinite lag). Mutants 3 of 3.
   Python 18737 passed, 2 skipped; .NET 15123 passed; conformance 10383/10383 in both. Version
   2026.12.14.13.
+- **C# checks arguments in Python's order (ADR 0834)**, from the review of ADRs 0141 to 0160.
+  Several C# methods checked their arguments in a different order from Python, so with several
+  bad arguments the C# `ParamName` named a different one:
+  - `OddEvenRatio`, `Tristimulus` and `HarmonicDeviation` checked heights and orders pair by pair.
+  - `Autocorrelation` checked `maxLag` before the samples.
+  - `Mfcc` checked `nCoefficients` and `floor` before the weights.
+  - `Idct` and `CepstralLifter` named `samples` for `coefficients`.
+
+  C# now follows Python's order; Python is unchanged. 7 C# tests fail on the old code; mutants 7
+  of 7.
+  Python 18737 passed, 2 skipped; .NET 15130 passed; conformance 10383/10383 in both. Version
+  2026.12.14.14.
 
 ## Not built
 

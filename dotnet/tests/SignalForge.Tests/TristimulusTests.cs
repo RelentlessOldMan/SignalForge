@@ -35,4 +35,12 @@ public class TristimulusTests
         Assert.Equal((1 / 2.0 + 1 / 3.0 + 1 / 4.0) / total, got.Second, 1e-12);
         Assert.Equal(m.Where(k => k >= 5).Sum(k => 1.0 / k) / total, got.Third, 1e-12);
     }
+
+    [Fact]
+    public void BadHeightsAreNamedBeforeBadOrders()
+    {
+        // ADR 0834: Python checks every height before any order; C# checked them pair by pair
+        var e = Assert.ThrowsAny<ArgumentException>(() => Spectral.Tristimulus([1, double.NaN], [-1, 2]));
+        Assert.Equal("heights", e.ParamName);
+    }
 }

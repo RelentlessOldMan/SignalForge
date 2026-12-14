@@ -67,4 +67,14 @@ public class AutocorrelationTests
         double[] got = Dsp.Autocorrelation([.. Enumerable.Repeat(v, 64)], 0, CorrelationScaling.None);
         Assert.Equal(Math.ScaleB(1 + Math.ScaleB(1, -19) + Math.ScaleB(1, -40), -1034), got[0]);
     }
+
+    [Fact]
+    public void BadSamplesAreNamedBeforeABadMaxLag()
+    {
+        // ADR 0834: Python checks the samples before maxLag
+        var e = Assert.ThrowsAny<ArgumentException>(() => Dsp.Autocorrelation([1, double.NaN], 5));
+        Assert.Equal("samples", e.ParamName);
+        e = Assert.ThrowsAny<ArgumentException>(() => Dsp.Autocorrelation([System.Numerics.Complex.One, new System.Numerics.Complex(double.NaN, 0)], 5));
+        Assert.Equal("samples", e.ParamName);
+    }
 }

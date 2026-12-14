@@ -39,4 +39,14 @@ public class MfccTests
             Assert.Equal(want[i], swapped[i], 1e-12);
         }
     }
+
+    [Fact]
+    public void BadWeightsAreNamedBeforeBadCountsOrFloors()
+    {
+        // ADR 0834: Python checks the filterbank before nCoefficients and floor
+        var e = Assert.ThrowsAny<ArgumentException>(() => Spectral.Mfcc([1.0], [[double.NaN]], 0));
+        Assert.Equal("filterbank", e.ParamName);
+        e = Assert.ThrowsAny<ArgumentException>(() => Spectral.Mfcc([1.0], [[double.NaN]], 1, 0));
+        Assert.Equal("filterbank", e.ParamName);
+    }
 }

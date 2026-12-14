@@ -2609,15 +2609,10 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">The arrays differ in length or hold bad values, or the harmonics' heights do not sum to more than 0.</exception>
     public static double OddEvenRatio(ReadOnlySpan<double> heights, ReadOnlySpan<int> orders)
     {
-        if (orders.Length != heights.Length)
-            throw new ArgumentException("heights and orders must have the same length", nameof(orders));
+        CheckHarmonics(heights, orders);
         double topOdd = 0, topEven = 0;
         for (int i = 0; i < heights.Length; i++)
         {
-            if (!(double.IsFinite(heights[i]) && heights[i] >= 0))
-                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
-            if (orders[i] < 0)
-                throw new ArgumentException("orders must be >= 0", nameof(orders));
             if (orders[i] % 2 == 1)
                 topOdd = Math.Max(topOdd, heights[i]);
             else if (orders[i] >= 2)
@@ -2653,15 +2648,10 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">The arrays differ in length or hold bad values, or the harmonics' heights do not sum to more than 0.</exception>
     public static Tristimulus Tristimulus(ReadOnlySpan<double> heights, ReadOnlySpan<int> orders)
     {
-        if (orders.Length != heights.Length)
-            throw new ArgumentException("heights and orders must have the same length", nameof(orders));
+        CheckHarmonics(heights, orders);
         double first = 0, second = 0, third = 0;
         for (int i = 0; i < heights.Length; i++)
         {
-            if (!(double.IsFinite(heights[i]) && heights[i] >= 0))
-                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
-            if (orders[i] < 0)
-                throw new ArgumentException("orders must be >= 0", nameof(orders));
             double a = Math.Sqrt(heights[i]);
             if (orders[i] == 1)
                 first += a;
@@ -2688,16 +2678,11 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">The arrays differ in length or hold bad values, no tone has an order of at least 1, or the harmonics' heights do not sum to more than 0.</exception>
     public static double HarmonicDeviation(ReadOnlySpan<double> heights, ReadOnlySpan<int> orders)
     {
-        if (orders.Length != heights.Length)
-            throw new ArgumentException("heights and orders must have the same length", nameof(orders));
+        CheckHarmonics(heights, orders);
         int top = 0;
         double highest = 0;
         for (int i = 0; i < heights.Length; i++)
         {
-            if (!(double.IsFinite(heights[i]) && heights[i] >= 0))
-                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
-            if (orders[i] < 0)
-                throw new ArgumentException("orders must be >= 0", nameof(orders));
             top = Math.Max(top, orders[i]);
             highest = Math.Max(highest, heights[i]);
         }
@@ -2959,7 +2944,7 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] Dct(ReadOnlySpan<double> samples, bool orthonormal = true)
     {
-        CheckDctInput(samples);
+        CheckDctInput(samples, nameof(samples));
         int n = samples.Length, s = DctScale(samples);
         double[] table = DctTable(n);
         var x = new double[n];
@@ -2986,7 +2971,7 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] Idct(ReadOnlySpan<double> coefficients, bool orthonormal = true)
     {
-        CheckDctInput(coefficients);
+        CheckDctInput(coefficients, nameof(coefficients));
         int n = coefficients.Length, s = DctScale(coefficients);
         double[] table = DctTable(n);
         var c = new double[n];
@@ -3029,10 +3014,6 @@ public static partial class Spectral
         }
         if (filterbank.Length == 0)
             throw new ArgumentException("needs at least one filter", nameof(filterbank));
-        if (nCoefficients < 1 || nCoefficients > filterbank.Length)
-            throw new ArgumentOutOfRangeException(nameof(nCoefficients), "must be between 1 and the number of filters");
-        if (!(double.IsFinite(floor) && floor > 0))
-            throw new ArgumentOutOfRangeException(nameof(floor), "floor must be finite and positive");
         double topWeight = 0, topPower = 0;
         foreach (double[] row in filterbank)
         {
@@ -3045,6 +3026,11 @@ public static partial class Spectral
                 topWeight = Math.Max(topWeight, v);
             }
         }
+        // the counts and floor after the filterbank, as Python checks them (ADR 0834)
+        if (nCoefficients < 1 || nCoefficients > filterbank.Length)
+            throw new ArgumentOutOfRangeException(nameof(nCoefficients), "must be between 1 and the number of filters");
+        if (!(double.IsFinite(floor) && floor > 0))
+            throw new ArgumentOutOfRangeException(nameof(floor), "floor must be finite and positive");
         foreach (double v in powerSpectrum)
             topPower = Math.Max(topPower, v);
         // the weights over 2^sw and the power over 2^sp, each its largest value's exponent past
@@ -3135,7 +3121,7 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] CepstralLifter(ReadOnlySpan<double> coefficients, int length = 22)
     {
-        CheckDctInput(coefficients);
+        CheckDctInput(coefficients, nameof(coefficients));
         if (length < 1)
             throw new ArgumentOutOfRangeException(nameof(length), "length must be at least 1");
         var result = new double[coefficients.Length];
@@ -3144,14 +3130,31 @@ public static partial class Spectral
         return result;
     }
 
-    private static void CheckDctInput(ReadOnlySpan<double> samples)
+    private static void CheckDctInput(ReadOnlySpan<double> values, string name)
     {
-        if (samples.IsEmpty)
-            throw new ArgumentException("needs at least one value", nameof(samples));
-        foreach (double v in samples)
+        if (values.IsEmpty)
+            throw new ArgumentException("needs at least one value", name);
+        foreach (double v in values)
         {
             if (!double.IsFinite(v))
-                throw new ArgumentException("values must be finite", nameof(samples));
+                throw new ArgumentException("values must be finite", name);
+        }
+    }
+
+    // The lengths, then every height, then every order, as Python checks them (ADR 0834).
+    private static void CheckHarmonics(ReadOnlySpan<double> heights, ReadOnlySpan<int> orders)
+    {
+        if (orders.Length != heights.Length)
+            throw new ArgumentException("heights and orders must have the same length", nameof(orders));
+        foreach (double h in heights)
+        {
+            if (!(double.IsFinite(h) && h >= 0))
+                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
+        }
+        foreach (int m in orders)
+        {
+            if (m < 0)
+                throw new ArgumentException("orders must be >= 0", nameof(orders));
         }
     }
 
