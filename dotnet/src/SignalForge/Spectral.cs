@@ -2738,6 +2738,22 @@ public static partial class Spectral
         foreach (int m in orders)
             if (m < 0)
                 throw new ArgumentException("orders must be >= 0", nameof(orders));
+        double top = 0, highest = 0;
+        for (int i = 0; i < frequencies.Length; i++)
+        {
+            if (orders[i] >= 1)
+            {
+                top = Math.Max(top, heights[i]);
+                highest = Math.Max(highest, frequencies[i]);
+            }
+        }
+        if (!(top > 0))
+            throw new ArgumentException("the matched tones' heights must sum to more than 0", nameof(heights));
+        // the frequencies over 2^q, exactly, so the largest is in [1, 2): with weights √h in
+        // [2^-537, 2^512] no sum passes the doubles, and a term below them is far under the
+        // largest; the centroid and spread are scaled back once, bit for bit wherever the old
+        // sums were normal (ADR 0823)
+        int q = Math.ILogB(highest);
         double total = 0, moment = 0;
         for (int i = 0; i < frequencies.Length; i++)
         {
@@ -2745,18 +2761,19 @@ public static partial class Spectral
             {
                 double a = Math.Sqrt(heights[i]);
                 total += a;
-                moment += a * frequencies[i];
+                moment += a * Math.ScaleB(frequencies[i], -q);
             }
         }
-        if (!(total > 0))
-            throw new ArgumentException("the matched tones' heights must sum to more than 0", nameof(heights));
         double centroid = moment / total, square = 0;
         for (int i = 0; i < frequencies.Length; i++)
         {
             if (orders[i] >= 1)
-                square += Math.Sqrt(heights[i]) * (frequencies[i] - centroid) * (frequencies[i] - centroid);
+            {
+                double d = Math.ScaleB(frequencies[i], -q) - centroid;
+                square += Math.Sqrt(heights[i]) * d * d;
+            }
         }
-        return new HarmonicCentroid(centroid, Math.Sqrt(square / total));
+        return new HarmonicCentroid(Math.ScaleB(centroid, q), Math.ScaleB(Math.Sqrt(square / total), q));
     }
 
     /// <summary>

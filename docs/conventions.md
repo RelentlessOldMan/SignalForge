@@ -2870,7 +2870,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   order `≥ 1`, each at its measured frequency; `centroid = Σ a t / Σ a` and
   `spread = sqrt(Σ a (t − centroid)² / Σ a)`, both in Hz. Gives `HarmonicCentroid(centroid,
   spread)`. Arrays 1-D of one length; tones finite and positive; heights finite and `≥ 0`;
-  orders whole and `≥ 0`; the matched amplitudes must sum to more than 0. **(implemented)**
+  orders whole and `≥ 0`; the matched amplitudes must sum to more than 0. The sums run on the
+  frequencies over `2^q`, `q` the exponent of the largest matched one, exactly, and both results
+  are multiplied by `2^q` ([ADR 0823](adr/0823-harmonic-centroid-on-scaled-frequencies.md)).
+  **(implemented)**
 - **Real cepstrum** (`real_cepstrum(samples, nfft=None)`, C# `Spectral.RealCepstrum`,
   [ADR 0151](adr/0151-real-cepstrum.md)): `c = Re IFFT(ln|FFT(x, M)|)`, natural log, `M = nfft`
   (zero padded; default `N`, at least `N`), all `M` values returned. A bin of magnitude exactly

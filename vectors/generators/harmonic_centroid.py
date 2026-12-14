@@ -23,25 +23,28 @@ def definition(tones, heights, orders):
     a, t = [], []
     for f, h, m in zip(tones, heights, orders, strict=True):
         if m >= 1:
-            r = math.isqrt(h)
+            h = F(h)
+            r = F(math.isqrt(h.numerator), math.isqrt(h.denominator))
             assert r * r == h, h
-            a.append(F(r))
+            a.append(r)
             t.append(F(f))
     c = sum(x * y for x, y in zip(a, t, strict=True)) / sum(a)
     var = sum(x * (y - c) ** 2 for x, y in zip(a, t, strict=True)) / sum(a)
     return c, var
 
 
-def case(cid, tones, heights, orders, centroid, variance, why):
+def case(cid, tones, heights, orders, centroid, variance, why, tol=TOL):
     assert definition(tones, heights, orders) == (centroid, variance), (
         cid, definition(tones, heights, orders))
     num, den = variance.numerator, variance.denominator
-    spread = math.sqrt(num) / math.sqrt(den)
+    rn, rd = math.isqrt(num), math.isqrt(den)
+    # a square variance gives the spread exactly, past the doubles' range of num and den too
+    spread = float(F(rn, rd)) if rn * rn == num and rd * rd == den else math.sqrt(num) / math.sqrt(den)
     cases.append({"id": f"harmonic_centroid.{cid}", "op": "harmonic_centroid",
                   "args": {"frequencies": [float(f) for f in tones],
                            "heights": [float(h) for h in heights], "orders": orders},
                   "expected": {"centroid": float(centroid), "spread": spread},
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def err(cid, args, why):
@@ -61,6 +64,18 @@ case("unmatched", [100, 150, 300], [1, 81, 1], [1, 0, 3], F(200), F(10000),
      "the 150 Hz tone is left out: mean of 100 and 300 is 200, variance 100² = 10000")
 case("zero_height", [100, 200, 900], [16, 16, 0], [1, 2, 9], F(150), F(2500),
      "the 900 Hz tone has no weight: mean 150, variance 50² = 2500")
+# ADR 0823: relative tolerance only, since every value is far from 1
+REL = {"abs": 0.0, "rel": 1e-12}
+T = F(2) ** 1023
+case("huge", [T, T * F(3, 2)], [4, 4], [1, 2], T * F(5, 4), (T / 4) ** 2,
+     "2^1023 and 1.5 2^1023, equal weights: mean 1.25 2^1023, deviations 2^1021 (ADR 0823)", REL)
+T = F(2) ** -1000
+case("tiny", [T, 3 * T], [1, 1], [1, 2], 2 * T, T**2,
+     "2^-1000 and 3 2^-1000, equal weights: mean 2^-999, variance 2^-2000 (ADR 0823)", REL)
+T, H = F(2) ** -1060, F(2) ** -1074
+case("subnormal", [T, 3 * T], [H, H], [1, 2], 2 * T, T**2,
+     "2^-1060 and 3 2^-1060, equal subnormal heights 2^-1074: mean 2^-1059, deviations "
+     "2^-1060 (ADR 0823)", REL)
 
 err("none_matched", {"orders": [0, 0]}, "no tone has order >= 1")
 err("matched_silent", {"heights": [0.0, 1.0], "orders": [1, 0]},

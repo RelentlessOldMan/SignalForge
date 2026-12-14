@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `harmonic_centroid` sums `√h·f` and `√h·(f − c)²` as given: `inf` near `1e308`, spread 0
-     near `2^−1000`, centroid 0 for subnormal heights.
    - `harmonic_to_noise` forms `m·f0` and `f/f0`: bins misclassified when either overflows.
    - `odd_even_ratio` power sum and `harmonic_deviation` with duplicate orders overflow near
      `1e308`; `harmonic_deviation` with a huge order runs out of memory instead of raising.
@@ -6985,6 +6983,16 @@ Updated with every chunk of work. Dates are absolute.
   code; mutants 6 of 6.
   Python 18675 passed, 2 skipped; .NET 15062 passed; conformance 10351/10351 in both. Version
   2026.12.14.2.
+- **Harmonic centroid on scaled frequencies (ADR 0823)**, from the review of ADRs 0141 to 0160:
+  the sums ran on the frequencies as given, so near `2^1023` the centroid and spread were `inf`,
+  near `2^−1000` the spread was 0, and subnormal heights on tiny frequencies gave centroid 0, in
+  both languages. The frequencies are now divided by the power of 2 of the largest, exactly, and
+  both results scaled back once; bit for bit wherever the old sums were normal. Scaling the
+  heights too was tried and dropped: its mutant survived, since the weights `√h` cannot pass the
+  doubles. 3 vectors by hand. 3 Python and 3 C# tests and 3 vectors in each fail on the old code;
+  mutants 4 of 4.
+  Python 18683 passed, 2 skipped; .NET 15070 passed; conformance 10354/10354 in both. Version
+  2026.12.14.3.
 
 ## Not built
 

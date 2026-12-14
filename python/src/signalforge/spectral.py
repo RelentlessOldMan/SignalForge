@@ -2807,13 +2807,19 @@ def harmonic_centroid(
     if not (np.all(np.isfinite(m)) and np.all(m >= 0) and np.all(m == np.floor(m))):
         raise ValueError("orders must be whole numbers >= 0")
     use = m >= 1
-    a, f = np.sqrt(h[use]), t[use]
-    total = float(np.sum(a))
-    if not total > 0:
+    top = float(np.max(h[use])) if np.any(use) else 0.0
+    if not top > 0:
         raise ValueError("the matched tones' heights must sum to more than 0")
+    # the frequencies over 2^q, exactly, so the largest is in [1, 2): with weights sqrt(h) in
+    # [2^-537, 2^512] no sum passes the doubles, and a term below them is far under the largest;
+    # the centroid and spread are scaled back once, bit for bit wherever the old sums were normal
+    # (ADR 0823)
+    q = math.frexp(float(np.max(t[use])))[1] - 1
+    a, f = np.sqrt(h[use]), np.ldexp(t[use], -q)
+    total = float(np.sum(a))
     centroid = float(np.sum(a * f)) / total
     spread = math.sqrt(float(np.sum(a * (f - centroid) ** 2)) / total)
-    return HarmonicCentroid(centroid, spread)
+    return HarmonicCentroid(math.ldexp(centroid, q), math.ldexp(spread, q))
 
 
 def real_cepstrum(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.float64]:
