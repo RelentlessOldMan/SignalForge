@@ -9774,7 +9774,10 @@ def _lag_range(
         raise ValueError("sample_rate must be finite and positive")
     if not (math.isfinite(fmin) and math.isfinite(fmax) and 0 < fmin <= fmax):
         raise ValueError("need 0 < min_frequency <= max_frequency, both finite")
-    lo, hi = math.ceil(fs / fmax), math.floor(fs / fmin)
+    # every lag is at least 1, and a lag past 2^62 fits no samples: capped there, so fs/fmin past
+    # the doubles is too long for the callers rather than an OverflowError (ADR 0833)
+    cap = 2.0**62
+    lo, hi = max(1, math.ceil(min(fs / fmax, cap))), math.floor(min(fs / fmin, cap))
     if lo > hi:
         raise ValueError("no whole lag has fs/lag between min_frequency and max_frequency")
     return fs, lo, hi

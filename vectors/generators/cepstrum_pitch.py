@@ -87,6 +87,12 @@ err("zero_bin", {"samples": [1.0, 1.0, 0.0, 0.0], "min_frequency": 16.0, "max_fr
 err("nfft_short", {"samples": [1.0, 0.5, 0.25], "nfft": 2, "min_frequency": 16.0,
                    "max_frequency": 16.0}, "nfft must be at least N = 3")
 err("nan", {"samples": [1.0, "nan"]}, "samples must be finite")
+err("lag_past_the_doubles", {"min_frequency": 1e-320},
+    "fs/min_frequency passes the doubles, so no lag fits the samples; floor(inf) raised "
+    "OverflowError (ADR 0833)")
+err("lag_below_1", {"sample_rate": 1e-300, "max_frequency": 1e300},
+    "fs/max_frequency is 0, below every whole lag of at least 1, and fs/min_frequency below 1; "
+    "lag 0 divided by 0 (ADR 0833)")
 
 doc = {
     "schema": 1,

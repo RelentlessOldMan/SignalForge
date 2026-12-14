@@ -11,9 +11,6 @@ Updated with every chunk of work. Dates are absolute.
      (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
      working copy with CRLF on those lines passes. A `.editorconfig` with `end_of_line = lf` was
      tried and dropped: it fails every file checked out with CRLF.
-   - `_lag_range` (Python `autocorrelation_pitch`, `cepstrum_pitch`) raises `OverflowError` for
-     `fs/f` past the doubles, and `ZeroDivisionError` (C# `IndexOutOfRangeException`) when no
-     whole lag exists; both should be `invalid_argument`.
    - Argument check order: C# `OddEvenRatio`, `Tristimulus`, `HarmonicDeviation` check element by
      element; C# `Autocorrelation` checks `maxLag` before the samples; C# `Mfcc` checks
      `nCoefficients` and `floor` before the filterbank; C# `Idct` and `CepstralLifter` name
@@ -7068,6 +7065,14 @@ Updated with every chunk of work. Dates are absolute.
   10.
   Python 18727 passed, 2 skipped; .NET 15113 passed; conformance 10379/10379 in both. Version
   2026.12.14.12.
+- **Pitch lags at least 1, and past the doubles (ADR 0833)**, from the review of ADRs 0141 to
+  0160: `autocorrelation_pitch` and `cepstrum_pitch` searched lag 0 when `fs/max` was 0, which
+  divided by 0 in Python and read lag −1 in C#. `fs/min` past the doubles raised `OverflowError`
+  in Python. Every lag is now at least 1, and Python caps the lag bounds at `2^62`, so both cases
+  are `invalid_argument`. 4 vectors. 6 Python tests and 4 vectors fail on the old code; in C#, 4
+  tests and 2 vectors fail (C# already rejected the infinite lag). Mutants 3 of 3.
+  Python 18737 passed, 2 skipped; .NET 15123 passed; conformance 10383/10383 in both. Version
+  2026.12.14.13.
 
 ## Not built
 

@@ -83,6 +83,12 @@ err("lag_too_long", {"min_frequency": 1.0}, "fs/min = 12 > N - 2 = 10")
 err("zero_min", {"min_frequency": 0.0}, "min_frequency must be positive")
 err("zero_rate", {"sample_rate": 0.0}, "sample_rate must be positive")
 err("nan", {"samples": [1.0, "nan"] + [0.0] * 10}, "samples must be finite")
+err("lag_past_the_doubles", {"min_frequency": 1e-320},
+    "fs/min_frequency passes the doubles, so no lag fits the samples; floor(inf) raised "
+    "OverflowError (ADR 0833)")
+err("lag_below_1", {"sample_rate": 1e-300, "max_frequency": 1e300},
+    "fs/max_frequency is 0, below every whole lag of at least 1, and fs/min_frequency below 1; "
+    "lag 0 divided by 0 (ADR 0833)")
 
 def scaled(cid, base, k, why):
     """Case ``base`` with the signal arguments times 2**k: the measure is unchanged

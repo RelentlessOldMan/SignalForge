@@ -27,4 +27,15 @@ public class AutocorrelationPitchTests
         Assert.Equal(a.Frequency, b.Frequency, 1e-9 * a.Frequency);
         Assert.Equal(a.Voicing, b.Voicing, 1e-12);
     }
+
+    [Theory]
+    [InlineData(1.0, 1e-320, 1.0)]
+    [InlineData(1e-300, 1.0, 1e300)]
+    [InlineData(1e-300, 1e300, 1e300)]
+    public void LagsPastTheDoublesOrBelow1AreRejected(double fs, double fmin, double fmax)
+    {
+        // ADR 0833: fs/fmax of 0 gave lag 0, whose neighbour was out of range
+        double[] x = [.. Enumerable.Range(0, 64).Select(n => Math.Sin(n * 0.3))];
+        Assert.ThrowsAny<ArgumentException>(() => Measurements.AutocorrelationPitch(x, fs, fmin, fmax));
+    }
 }

@@ -1988,7 +1988,8 @@ rule for code not written yet.
 - **Autocorrelation pitch** ([ADR 0150](adr/0150-autocorrelation-pitch.md);
   `autocorrelation_pitch(samples, sample_rate, min_frequency, max_frequency)`, C#
   `Measurements.AutocorrelationPitch`): biased `r` (Autocorrelation); lags `lo = ceil(fs/max)`
-  to `hi = floor(fs/min)`, `lo ≤ hi ≤ N − 2`; `L` the largest `r[L]` there (ties: smallest
+  to `hi = floor(fs/min)`, `lo ≤ hi ≤ N − 2`, and every lag is at least 1
+  ([ADR 0833](adr/0833-pitch-lags-at-least-1-and-past-the-doubles.md)); `L` the largest `r[L]` there (ties: smallest
   lag); if `r[L] ≥` both neighbours and `c = r[L−1] − 2r[L] + r[L+1] < 0`, `δ = (r[L−1] −
   r[L+1]) / (2c)`, else 0. `lag = L + δ`, `frequency = fs / lag`, `voicing = r[L]/r[0]`. Gives
   `AutocorrelationPitch(frequency, lag, voicing)`. Real, finite, `N ≥ 3`, energy above 0;
@@ -1996,7 +1997,8 @@ rule for code not written yet.
 - **Cepstrum pitch** ([ADR 0152](adr/0152-cepstrum-pitch.md);
   `cepstrum_pitch(samples, sample_rate, min_frequency, max_frequency, nfft=None)`, C#
   `Measurements.CepstrumPitch`): `c = real_cepstrum(samples, nfft)`, `M = nfft` (default `N`);
-  quefrencies `lo = ceil(fs/max)` to `hi = floor(fs/min)`, `lo ≤ hi`, `2·hi < M`; peak, ties
+  quefrencies `lo = ceil(fs/max)` to `hi = floor(fs/min)`, `lo ≤ hi`, `2·hi < M`, each at least
+  1 (ADR 0833); peak, ties
   and parabola exactly as Autocorrelation pitch. `quefrency = L + δ`, `frequency = fs /
   quefrency`, `strength = c[L]`. Gives `CepstrumPitch(frequency, quefrency, strength)`. The
   rules of the real cepstrum, plus `sample_rate` finite and positive and `0 < min ≤ max`,

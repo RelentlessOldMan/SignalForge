@@ -44,3 +44,14 @@ def test_samples_near_the_largest_double_give_the_same_pitch() -> None:
 def test_complex_is_rejected() -> None:
     with pytest.raises(ValueError, match="real"):
         sf.cepstrum_pitch(pulse_train() + 0j, FS, 80.0, 400.0)
+
+
+@pytest.mark.parametrize(
+    ("fs", "fmin", "fmax"), [(1.0, 1e-320, 1.0), (1e-300, 1.0, 1e300), (1e-300, 1e300, 1e300)]
+)
+def test_lags_past_the_doubles_or_below_1_are_rejected(fs: float, fmin: float, fmax: float) -> None:
+    # ADR 0833: fs/fmin past the doubles raised OverflowError, and fs/fmax of 0 gave lag 0, which
+    # divided by 0
+    x = np.sin(np.arange(64) * 0.3)
+    with pytest.raises(ValueError):
+        sf.cepstrum_pitch(x, fs, fmin, fmax)

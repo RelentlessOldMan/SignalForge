@@ -324,7 +324,8 @@ public static partial class Measurements
             throw new ArgumentException("sampleRate must be finite and positive", nameof(sampleRate));
         if (!(double.IsFinite(minFrequency) && double.IsFinite(maxFrequency) && minFrequency > 0 && minFrequency <= maxFrequency))
             throw new ArgumentException("need 0 < minFrequency <= maxFrequency, both finite", nameof(minFrequency));
-        double lo = Math.Ceiling(sampleRate / maxFrequency), hi = Math.Floor(sampleRate / minFrequency);
+        // every lag is at least 1; fs/fmin past the doubles is too long for the callers (ADR 0833)
+        double lo = Math.Max(1, Math.Ceiling(sampleRate / maxFrequency)), hi = Math.Floor(sampleRate / minFrequency);
         if (lo > hi)
             throw new ArgumentException("no whole lag has fs/lag between minFrequency and maxFrequency", nameof(maxFrequency));
         return (lo, hi);
