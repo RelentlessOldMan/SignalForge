@@ -25,4 +25,20 @@ public class HarmonicDeviationTests
         double got = Spectral.HarmonicDeviation([.. m.Select(k => Math.Pow(13 - k, 2))], m);
         Assert.Equal(1.0 / 78, got, 1e-14);
     }
+
+    [Fact]
+    public void HeightsNearTheLargestDoubleKeepTheDeviation()
+    {
+        // ADR 0826: order 1's power passed the doubles, giving nan
+        double[] h = [1.5, 1.5, 1.5, 0.5, 0.25];
+        int[] m = [1, 1, 1, 2, 3];
+        Assert.Equal(Spectral.HarmonicDeviation(h, m), Spectral.HarmonicDeviation([.. h.Select(v => Math.ScaleB(v, 1022))], m));
+    }
+
+    [Fact]
+    public void AHugeOrderCostsNothing()
+    {
+        // ADR 0826: an array of every order up to the largest ran out of memory
+        Assert.Equal(5.0 / 6, Spectral.HarmonicDeviation([16.0, 4], [1, int.MaxValue]), 1e-15);
+    }
 }

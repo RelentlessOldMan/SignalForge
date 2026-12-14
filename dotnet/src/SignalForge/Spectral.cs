@@ -2691,6 +2691,7 @@ public static partial class Spectral
         if (orders.Length != heights.Length)
             throw new ArgumentException("heights and orders must have the same length", nameof(orders));
         int top = 0;
+        double highest = 0;
         for (int i = 0; i < heights.Length; i++)
         {
             if (!(double.IsFinite(heights[i]) && heights[i] >= 0))
@@ -2698,31 +2699,48 @@ public static partial class Spectral
             if (orders[i] < 0)
                 throw new ArgumentException("orders must be >= 0", nameof(orders));
             top = Math.Max(top, orders[i]);
+            highest = Math.Max(highest, heights[i]);
         }
         if (top < 1)
             throw new ArgumentException("no tone has an order >= 1", nameof(orders));
-        var a = new double[top];
+        // the heights over 2^(2k), k half the largest one's exponent past 500, exactly, so no
+        // order's power passes the doubles; the amplitudes, over 2^k, only enter as a ratio
+        // (ADR 0826)
+        int e = highest > 0 ? Math.ILogB(highest) : 0, k = e > 500 ? e / 2 : 0;
+        var a = new SortedDictionary<long, double>();
         for (int i = 0; i < heights.Length; i++)
         {
             if (orders[i] >= 1)
-                a[orders[i] - 1] += heights[i];
+                a[orders[i]] = a.GetValueOrDefault(orders[i]) + Math.ScaleB(heights[i], -2 * k);
         }
         double total = 0;
-        for (int k = 0; k < top; k++)
+        foreach (long j in a.Keys.ToArray())
         {
-            a[k] = Math.Sqrt(a[k]);
-            total += a[k];
+            a[j] = Math.Sqrt(a[j]);
+            total += a[j];
         }
         if (!(total > 0))
             throw new ArgumentException("the harmonics' heights must sum to more than 0", nameof(heights));
-        double spread = 0;
-        for (int k = 0; k < top; k++)
+        // an order with no amplitude and none beside it matches its envelope, 0, so the sum runs
+        // over the orders present and their neighbours only, in order, and a huge order costs
+        // nothing (ADR 0826)
+        var near = new SortedSet<long>();
+        foreach (long j in a.Keys)
         {
-            int lo = Math.Max(k - 1, 0), hi = Math.Min(k + 1, top - 1);
+            for (long d = -1; d <= 1; d++)
+            {
+                if (j + d >= 1 && j + d <= top)
+                    near.Add(j + d);
+            }
+        }
+        double spread = 0;
+        foreach (long j in near)
+        {
+            long lo = Math.Max(j - 1, 1), hi = Math.Min(j + 1, top);
             double sum = 0;
-            for (int j = lo; j <= hi; j++)
-                sum += a[j];
-            spread += Math.Abs(a[k] - sum / (hi - lo + 1));
+            for (long i = lo; i <= hi; i++)
+                sum += a.GetValueOrDefault(i);
+            spread += Math.Abs(a.GetValueOrDefault(j) - sum / (hi - lo + 1));
         }
         return spread / total;
     }

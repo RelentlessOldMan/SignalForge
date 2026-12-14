@@ -2788,18 +2788,31 @@ def harmonic_deviation(heights: ArrayLike, orders: ArrayLike) -> float:
     top = int(np.max(m)) if m.size else 0
     if top < 1:
         raise ValueError("no tone has an order >= 1")
-    power = np.zeros(top + 1)
-    np.add.at(power, m.astype(np.int64), h)
-    a = np.sqrt(power[1:])
-    total = float(np.sum(a))
+    # the heights over 2^(2k), k half the largest one's exponent past 500, exactly, so no order's
+    # power passes the doubles; the amplitudes, over 2^k, only enter as a ratio (ADR 0826)
+    e = math.frexp(float(np.max(h)))[1] - 1
+    k = e // 2 if e > 500 else 0
+    power: dict[int, float] = {}
+    for order, height in zip(m.tolist(), np.ldexp(h, -2 * k).tolist(), strict=True):
+        if order >= 1:
+            power[int(order)] = power.get(int(order), 0.0) + height
+    a = {j: math.sqrt(p) for j, p in sorted(power.items())}
+    total = 0.0
+    for v in a.values():
+        total += v
     if not total > 0:
         raise ValueError("the harmonics' heights must sum to more than 0")
-    padded = np.concatenate(([0.0], a, [0.0]))
-    counts = np.full(top, 3.0)
-    counts[0] -= 1
-    counts[-1] -= 1  # with one order, both ends are the same: 1
-    envelope = (padded[:-2] + padded[1:-1] + padded[2:]) / counts
-    return float(np.sum(np.abs(a - envelope))) / total
+    # an order with no amplitude and none beside it matches its envelope, 0, so the sum runs over
+    # the orders present and their neighbours only, in order, and a huge order costs nothing
+    # (ADR 0826)
+    spread = 0.0
+    for j in sorted({i + d for i in a for d in (-1, 0, 1) if 1 <= i + d <= top}):
+        lo, hi = max(j - 1, 1), min(j + 1, top)  # with one order, both ends are the same: 1
+        near = 0.0
+        for i in range(lo, hi + 1):
+            near += a.get(i, 0.0)
+        spread += abs(a.get(j, 0.0) - near / (hi - lo + 1))
+    return spread / total
 
 
 def harmonic_centroid(

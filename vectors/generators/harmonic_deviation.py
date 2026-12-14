@@ -20,19 +20,21 @@ cases = []
 
 def definition(heights, orders):
     top = max(orders)
-    power = [0] * (top + 1)
+    power = {}
     for h, m in zip(heights, orders, strict=True):
-        power[m] += h
-    a = []
-    for p in power[1:]:
+        if m >= 1:
+            power[m] = power.get(m, 0) + h
+    a = {}
+    for m, p in power.items():
         r = math.isqrt(p)
         assert r * r == p, p
-        a.append(F(r))
+        a[m] = F(r)
+    # orders 1..top; one with no amplitude and none beside it adds |0 - 0|
     spread = F(0)
-    for k in range(top):
-        near = a[max(k - 1, 0) : min(k + 1, top - 1) + 1]
-        spread += abs(a[k] - sum(near) / len(near))
-    return spread / sum(a)
+    for k in {m + d for m in a for d in (-1, 0, 1) if 1 <= m + d <= top}:
+        near = [a.get(j, F(0)) for j in range(max(k - 1, 1), min(k + 1, top) + 1)]
+        spread += abs(a.get(k, F(0)) - sum(near) / len(near))
+    return spread / sum(a.values())
 
 
 def case(cid, heights, orders, want, why):
@@ -59,6 +61,13 @@ case("unmatched", [4, 100, 1], [1, 0, 2], F(1, 3),
      "order 0 left out: amplitudes 2, 1; envelope 3/2, 3/2; 1 over 3")
 case("permuted", [36, 9, 9, 36], [4, 2, 3, 1], F(5, 18), "the bowl, tones in another order")
 case("single", [4], [1], F(0), "one harmonic is its own envelope")
+case("huge_duplicates", [2**1023, 2**1023, 2**1022], [1, 1, 2], F(1, 3),
+     "order 1 holds 2^1024, past the doubles: amplitudes 2^512 and 2^511 against the envelope "
+     "1.5 2^511 each: 2^511 / (3 2^511) = 1/3 (ADR 0826)")
+case("huge_order", [16, 4], [1, 2**31 - 1], F(5, 6),
+     "amplitudes 4 at order 1 and 2 at order H = 2^31 - 1, 0 between: envelopes 2, 4/3, then 0, "
+     "2/3 and 1 at H - 1 and H: (2 + 4/3 + 2/3 + 1) / 6 = 5/6; an array of H orders ran out of "
+     "memory (ADR 0826)")
 
 err("nothing", [1.0, 4.0], [0, 0], "no tone has order >= 1")
 err("all_silent", [0.0, 0.0], [1, 2], "the harmonics have no power")

@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `harmonic_deviation` with duplicate orders overflows near `1e308`, and with a huge order runs
-     out of memory instead of raising.
    - `autocorrelation` sums products as given: `inf` for `[1.3e154]·2`, 0 for `2^−540`.
    - `mfcc` band sums overflow and blame "samples"; `dct` sums before the `√(1/N)` factor
      (`dct([1e308, 1e308])[0]` `inf`); `delta` differences overflow.
@@ -7008,6 +7006,16 @@ Updated with every chunk of work. Dates are absolute.
   old code; mutants 5 of 5.
   Python 18691 passed, 2 skipped; .NET 15078 passed; conformance 10358/10358 in both. Version
   2026.12.14.5.
+- **Harmonic deviation over the orders present (ADR 0826)**, from the review of ADRs 0141 to
+  0160: duplicate heights of one order near `2^1023` passed the doubles (`nan`), and the array of
+  every order up to the highest ran out of memory for a huge order, in both languages. The
+  heights are now divided by an even power of 2 when the largest exponent passes 500, exactly,
+  and the sums run over the orders present and their neighbours only, in order: bit for bit in
+  C#; Python now sums in C#'s order instead of pairwise. 2 vectors by hand. 3 Python and 2 C#
+  tests and 2 C# vectors fail on the old code; the old Python was not run on the vectors, since
+  the huge order would have allocated 16 GB (its `nan` was probed by hand); mutants 4 of 4.
+  Python 18696 passed, 2 skipped; .NET 15082 passed; conformance 10360/10360 in both. Version
+  2026.12.14.6.
 
 ## Not built
 
