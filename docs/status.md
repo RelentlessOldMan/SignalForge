@@ -6,7 +6,8 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `autocorrelation` sums products as given: `inf` for `[1.3e154]·2`, 0 for `2^−540`.
+   - `cross_correlation` sums products as given, as `autocorrelation` did before ADR 0827: expect
+     `inf` near `2^512` and lost digits below the doubles (not yet probed).
    - `mfcc` band sums overflow and blame "samples"; `dct` sums before the `√(1/N)` factor
      (`dct([1e308, 1e308])[0]` `inf`); `delta` differences overflow.
    - ERB: `erb_bandwidth`, `hz_to_erb_rate`, `erb_rate_to_hz` overflow near `1e308`; HTK mel and
@@ -7016,6 +7017,14 @@ Updated with every chunk of work. Dates are absolute.
   the huge order would have allocated 16 GB (its `nan` was probed by hand); mutants 4 of 4.
   Python 18696 passed, 2 skipped; .NET 15082 passed; conformance 10360/10360 in both. Version
   2026.12.14.6.
+- **Autocorrelation on scaled samples (ADR 0827)**, from the review of ADRs 0141 to 0160: the
+  products were summed as given, so `[1.5·2^511]·2` gave `inf`, and products below the doubles
+  lost digits their normal sum keeps, in both languages. The samples are now divided by the
+  power of 2 of the largest part when its exponent passes ±250, exactly, and each lag is scaled
+  back once. The review's `0` for `2^−540` is the true result. 3 vectors in Fractions. 2 Python
+  and 2 C# tests and 3 vectors in each fail on the old code; mutants 6 of 6.
+  Python 18701 passed, 2 skipped; .NET 15087 passed; conformance 10363/10363 in both. Version
+  2026.12.14.7.
 
 ## Not built
 

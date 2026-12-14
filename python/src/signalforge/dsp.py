@@ -65,13 +65,34 @@ def autocorrelation(
         raise ValueError("max_lag must be at most len(samples) - 1")
     if scaling not in ("biased", "unbiased", "none"):
         raise ValueError('scaling must be "biased", "unbiased" or "none"')
+    # the samples over 2^s, s the largest part's exponent past 250, exactly, so no product or sum
+    # passes the doubles or loses digits below them; each lag is scaled back by 2^(2s) once, bit
+    # for bit wherever the exponent did not pass 250 (ADR 0827)
+    big = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag))))
+    e = math.frexp(big)[1] - 1 if big > 0 else 0
+    s = e if abs(e) > 250 else 0
+    x = _ldexp_parts(x, -s)
     r = np.array([np.sum(x[k:] * np.conj(x[: n - k])) for k in range(top + 1)], dtype=x.dtype)
     r[0] = np.sum(x.real * x.real + x.imag * x.imag)  # exactly real, whatever the FMA does
     if scaling == "biased":
         r = r / n
     elif scaling == "unbiased":
         r = r / (n - np.arange(top + 1))
+    with np.errstate(over="ignore"):  # a lag past the doubles is inf
+        r = _ldexp_parts(r, 2 * s)
     return cast("NDArray[np.complex128] | NDArray[np.float64]", r)
+
+
+def _ldexp_parts(x: NDArray[Any], s: int) -> NDArray[Any]:
+    """``x`` times ``2^s``, each part on its own, so a complex value is scaled exactly too."""
+    if s == 0:
+        return x
+    if np.iscomplexobj(x):
+        y = np.empty_like(x)
+        y.real = np.ldexp(x.real, s)
+        y.imag = np.ldexp(x.imag, s)
+        return y
+    return np.asarray(np.ldexp(x, s), dtype=x.dtype)
 
 
 @dataclass(frozen=True, eq=False)

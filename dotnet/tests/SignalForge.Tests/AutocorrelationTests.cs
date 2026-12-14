@@ -49,4 +49,22 @@ public class AutocorrelationTests
         }
         Assert.Equal(7, best);
     }
+
+    [Fact]
+    public void SamplesNearTheLargestDoubleGiveFiniteLags()
+    {
+        // ADR 0827: the products' sum passed the doubles before the 1/N
+        double b = Math.ScaleB(1, 511);
+        Assert.Equal([1.125 * Math.ScaleB(1, 1023), 1.125 * Math.ScaleB(1, 1022)], Dsp.Autocorrelation([1.5 * b, 1.5 * b]));
+        Assert.Equal([new Complex(Math.ScaleB(1, 1023), 0), new Complex(0, -Math.ScaleB(1, 1022))], Dsp.Autocorrelation([new Complex(b, b), new Complex(b, -b)]));
+    }
+
+    [Fact]
+    public void ProductsBelowTheDoublesKeepTheirDigits()
+    {
+        // ADR 0827: each product lost the digits below 2^-1074, though their sum is larger
+        double v = Math.ScaleB(1 + Math.ScaleB(1, -20), -520);
+        double[] got = Dsp.Autocorrelation([.. Enumerable.Repeat(v, 64)], 0, CorrelationScaling.None);
+        Assert.Equal(Math.ScaleB(1 + Math.ScaleB(1, -19) + Math.ScaleB(1, -40), -1034), got[0]);
+    }
 }

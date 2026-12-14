@@ -62,18 +62,26 @@ public static partial class Dsp
         if (samples.IsEmpty)
             throw new ArgumentException("needs at least one sample", nameof(samples));
         int top = CorrelationLags(samples.Length, maxLag, scaling);
+        double big = 0;
         foreach (double v in samples)
         {
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
+            big = Math.Max(big, Math.Abs(v));
         }
+        // the samples over 2^s, exactly, so no product or sum passes the doubles or loses digits
+        // below them; each lag is scaled back by 2^(2s) once (ADR 0827)
+        int s = CorrelationScale(big);
+        double[] x = [.. samples];
+        for (int i = 0; i < x.Length; i++)
+            x[i] = Math.ScaleB(x[i], -s);
         var r = new double[top + 1];
         for (int k = 0; k <= top; k++)
         {
             double sum = 0;
-            for (int n = 0; n + k < samples.Length; n++)
-                sum += samples[n + k] * samples[n];
-            r[k] = sum / CorrelationDivisor(samples.Length, k, scaling);
+            for (int n = 0; n + k < x.Length; n++)
+                sum += x[n + k] * x[n];
+            r[k] = Math.ScaleB(sum / CorrelationDivisor(x.Length, k, scaling), 2 * s);
         }
         return r;
     }
@@ -90,25 +98,42 @@ public static partial class Dsp
         if (samples.IsEmpty)
             throw new ArgumentException("needs at least one sample", nameof(samples));
         int top = CorrelationLags(samples.Length, maxLag, scaling);
+        double big = 0;
         foreach (Complex v in samples)
         {
             if (!(double.IsFinite(v.Real) && double.IsFinite(v.Imaginary)))
                 throw new ArgumentException("samples must be finite", nameof(samples));
+            big = Math.Max(big, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
         }
+        // the samples over 2^s, exactly, so no product or sum passes the doubles or loses digits
+        // below them; each lag is scaled back by 2^(2s) once (ADR 0827)
+        int s = CorrelationScale(big);
+        var x = new Complex[samples.Length];
+        for (int i = 0; i < x.Length; i++)
+            x[i] = new Complex(Math.ScaleB(samples[i].Real, -s), Math.ScaleB(samples[i].Imaginary, -s));
         var r = new Complex[top + 1];
         for (int k = 0; k <= top; k++)
         {
             double re = 0, im = 0;
-            for (int n = 0; n + k < samples.Length; n++)
+            for (int n = 0; n + k < x.Length; n++)
             {
-                Complex a = samples[n + k], b = samples[n];
+                Complex a = x[n + k], b = x[n];
                 re += a.Real * b.Real + a.Imaginary * b.Imaginary;
                 im += a.Imaginary * b.Real - a.Real * b.Imaginary;
             }
-            double d = CorrelationDivisor(samples.Length, k, scaling);
-            r[k] = new Complex(re / d, im / d);
+            double d = CorrelationDivisor(x.Length, k, scaling);
+            r[k] = new Complex(Math.ScaleB(re / d, 2 * s), Math.ScaleB(im / d, 2 * s));
         }
         return r;
+    }
+
+    // The power of 2 the samples are divided by: the largest part's exponent when it passes 250,
+    // else 0, so the lags are bit for bit the unscaled ones wherever they could not overflow or
+    // lose digits (ADR 0827).
+    private static int CorrelationScale(double big)
+    {
+        int e = big > 0 ? Math.ILogB(big) : 0;
+        return Math.Abs(e) > 250 ? e : 0;
     }
 
     /// <summary>Levinson-Durbin: the order-<paramref name="order"/> prediction-error filter

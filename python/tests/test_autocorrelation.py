@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -30,3 +32,18 @@ def test_periodic_signal_peaks_at_its_period() -> None:
     x = np.tile(RNG.standard_normal(7), 20)
     r = sf.autocorrelation(x, 10, scaling="unbiased")
     assert int(np.argmax(r[1:])) + 1 == 7
+
+
+def test_samples_near_the_largest_double_give_finite_lags() -> None:
+    # ADR 0827: the products' sum passed the doubles before the 1/N
+    b = 2.0**511
+    assert list(sf.autocorrelation([1.5 * b, 1.5 * b])) == [1.125 * 2.0**1023, 1.125 * 2.0**1022]
+    got = sf.autocorrelation([b * (1 + 1j), b * (1 - 1j)])
+    assert list(got) == [2.0**1023, -(2.0**1022) * 1j]
+
+
+def test_products_below_the_doubles_keep_their_digits() -> None:
+    # ADR 0827: each product lost the digits below 2^-1074, though their sum is larger
+    v = math.ldexp(1 + 2.0**-20, -520)
+    got = sf.autocorrelation([v] * 64, 0, scaling="none")
+    assert got[0] == math.ldexp(1 + 2.0**-19 + 2.0**-40, -1034)

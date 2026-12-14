@@ -3488,7 +3488,9 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   x[n+k]·conj x[n]` for `k = 0 … max_lag` (so `r[−k] = conj r[k]`; NumPy's `correlate(x, x)`);
   `"biased"` divides by `N`, `"unbiased"` by `N − k`, `"none"` not at all. The mean is kept.
   Real in, real out. At least one finite sample; `max_lag` an integer in `0 … N − 1`, default
-  `N − 1`. **(implemented)**
+  `N − 1`. The sums run on the samples over `2^s`, `s` the largest part's exponent when its
+  size passes 250, exactly, and each lag is scaled back by `2^(2s)` once
+  ([ADR 0827](adr/0827-autocorrelation-on-scaled-samples.md)). **(implemented)**
 - **Cross-correlation** (`cross_correlation(x, y)`, C# `Dsp.CrossCorrelation`,
   [ADR 0190](adr/0190-cross-correlation.md)): `r[k] = Σ_n x[n+k]·conj y[n]` for `k = −(M−1) …
   N−1` (`N = len x`, `M = len y`), lag `k` at index `k + M − 1`; `x[n] = y[n − d]` peaks at lag
