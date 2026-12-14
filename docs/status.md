@@ -6,7 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `harmonic_to_noise` forms `m·f0` and `f/f0`: bins misclassified when either overflows.
    - `odd_even_ratio` power sum and `harmonic_deviation` with duplicate orders overflow near
      `1e308`; `harmonic_deviation` with a huge order runs out of memory instead of raising.
    - `autocorrelation` sums products as given: `inf` for `[1.3e154]·2`, 0 for `2^−540`.
@@ -22,8 +21,7 @@ Updated with every chunk of work. Dates are absolute.
      element; C# `Autocorrelation` checks `maxLag` before the samples; C# `Mfcc` checks
      `nCoefficients` and `floor` before the filterbank; C# `Idct` and `CepstralLifter` name
      `samples` for `coefficients`.
-   - Suspected: `harmonic_to_noise` with a subnormal fundamental rejects `half_width = 0`; complex
-     `levinson` error `abs(k)²` against `re² + im²` may differ in the last bit.
+   - Suspected: complex `levinson` error `abs(k)²` against `re² + im²` may differ in the last bit.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -6993,6 +6991,15 @@ Updated with every chunk of work. Dates are absolute.
   mutants 4 of 4.
   Python 18683 passed, 2 skipped; .NET 15070 passed; conformance 10354/10354 in both. Version
   2026.12.14.3.
+- **Harmonic-to-noise by exact remainder (ADR 0824)**, from the review of ADRs 0141 to 0160:
+  the nearest multiple `m = ⌊f/f0 + 1/2⌋` and the distance `|f − m·f0|` could pass the doubles,
+  so with `f0 = 2^1023` a bin `2^1021` from `2^1024` was noise, with `f0 = 2^−1060` every bin
+  was, and `f0 = 2^−1074` refused `half_width = 0` (`f0/2` rounds to 0), in both languages. The
+  distance is now `min(r, f0 − r)` with `r = fmod(f, f0)`, exact; `m ≥ 1` is `2f ≥ f0`; the
+  check is `2·half_width < f0`. 2 vectors by hand. 2 Python and 2 C# tests and 2 vectors in each
+  fail on the old code; mutants 6 of 6.
+  Python 18687 passed, 2 skipped; .NET 15074 passed; conformance 10356/10356 in both. Version
+  2026.12.14.4.
 
 ## Not built
 

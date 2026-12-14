@@ -2799,7 +2799,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   for zero noise, 0 and −∞ for zero harmonic power, both zero `invalid_argument`. Result
   `HarmonicToNoise(harmonic, noise, ratio, ratio_db)`. Bin rules as for the band energy ratio;
   `f0` finite and positive; `0 ≤ half_width < f0/2`. `ratio` and `ratio_db` as for the band
-  energy ratio's. **(implemented)**
+  energy ratio's. The distance `|f_k − m·f0|` is computed as `min(r, f0 − r)`, `r = fmod(f_k,
+  f0)`, exactly, and `m ≥ 1` as `2f_k ≥ f0`, so neither `f/f0` nor `m·f0` is formed; the width is
+  checked as `2·half_width < f0`
+  ([ADR 0824](adr/0824-harmonic-to-noise-by-exact-remainder.md)). **(implemented)**
 - **Spectral peaks** (`spectral_peaks(frequencies, psd, min_prominence=0.0)`,
   [ADR 0135](adr/0135-spectral-peaks.md)): a peak is a maximal run `i..j` of equal PSD values
   with both neighbours strictly lower; the first and last bins never are. `index = ⌊(i +

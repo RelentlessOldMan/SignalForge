@@ -3290,14 +3290,18 @@ public static partial class Spectral
     {
         if (!(double.IsFinite(fundamental) && fundamental > 0))
             throw new ArgumentOutOfRangeException(nameof(fundamental), "fundamental must be finite and > 0");
-        if (!(halfWidth >= 0 && halfWidth < fundamental / 2))
+        // f0/2 rounds to 0 for f0 = 2^-1074 (ADR 0824)
+        if (!(halfWidth >= 0 && 2 * halfWidth < fundamental))
             throw new ArgumentOutOfRangeException(nameof(halfWidth), "halfWidth must be >= 0 and below half the fundamental");
         var (power, _, _, s) = ScaledBins(frequencies, psd, null); // over 2^s (ADR 0815)
         double harmonic = 0, noise = 0;
         for (int k = 0; k < power.Length; k++)
         {
-            double m = Math.Floor(frequencies[k] / fundamental + 0.5);
-            if (m >= 1 && Math.Abs(frequencies[k] - m * fundamental) <= halfWidth)
+            // the distance to the nearest multiple of f0, exactly, without f/f0 or m·f0, which
+            // pass the doubles: % is exact, and so is f0 − r for r ≥ f0/2; m ≥ 1 is 2f ≥ f0
+            // (ADR 0824)
+            double r = frequencies[k] % fundamental;
+            if (2 * frequencies[k] >= fundamental && Math.Min(r, fundamental - r) <= halfWidth)
                 harmonic += power[k];
             else
                 noise += power[k];

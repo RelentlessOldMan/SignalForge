@@ -58,3 +58,18 @@ def test_tiny_bins_on_a_tiny_psd_scale_exactly(j: int, k: int) -> None:
     )
     harmonic, noise = math.ldexp(a.harmonic, j + k), math.ldexp(a.noise, j + k)
     assert b == sf.HarmonicToNoise(harmonic, noise, a.ratio, a.ratio_db)
+
+
+def test_the_smallest_fundamental_takes_half_width_zero() -> None:
+    # ADR 0824: f0/2 rounded to 0, and f/f0 passed the doubles; 2^-1074 divides every bin
+    got = sf.harmonic_to_noise([0.0, 1.0, 2.0, 3.0], [1.0, 1.0, 1.0, 1.0], 2.0**-1074, 0.0)
+    assert (got.harmonic, got.noise) == (3.0, 1.0)
+
+
+def test_a_harmonic_past_the_largest_double_is_found() -> None:
+    # ADR 0824: 2 f0 = 2^1024 passed the doubles, so the bin 2^1021 below it was noise
+    b = 2.0**1021
+    got = sf.harmonic_to_noise(
+        [0.0, b, 2 * b, 3 * b, 4 * b, 5 * b, 6 * b, 7 * b], [2.0**-30] * 8, 2.0**1023, 1.5 * b
+    )
+    assert (got.harmonic, got.noise) == (b / 2**28, b / 2**28)

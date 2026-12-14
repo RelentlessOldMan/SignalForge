@@ -71,4 +71,21 @@ public class HarmonicToNoiseTests
         var b = Spectral.HarmonicToNoise(Scaled(Freqs, j), Scaled(Psd, k), Math.ScaleB(40.0, j), Math.ScaleB(5.0, j));
         Assert.Equal(a with { Harmonic = Math.ScaleB(a.Harmonic, j + k), Noise = Math.ScaleB(a.Noise, j + k) }, b);
     }
+
+    [Fact]
+    public void TheSmallestFundamentalTakesHalfWidthZero()
+    {
+        // ADR 0824: f0/2 rounded to 0, and f/f0 passed the doubles; 2^-1074 divides every bin
+        var got = Spectral.HarmonicToNoise([0.0, 1, 2, 3], [1.0, 1, 1, 1], double.Epsilon, 0);
+        Assert.Equal((3.0, 1.0), (got.Harmonic, got.Noise));
+    }
+
+    [Fact]
+    public void AHarmonicPastTheLargestDoubleIsFound()
+    {
+        // ADR 0824: 2 f0 = 2^1024 passed the doubles, so the bin 2^1021 below it was noise
+        double b = Math.ScaleB(1, 1021);
+        var got = Spectral.HarmonicToNoise([0.0, b, 2 * b, 3 * b, 4 * b, 5 * b, 6 * b, 7 * b], [.. Enumerable.Repeat(Math.ScaleB(1, -30), 8)], 4 * b, 1.5 * b);
+        Assert.Equal((Math.ScaleB(b, -28), Math.ScaleB(b, -28)), (got.Harmonic, got.Noise));
+    }
 }

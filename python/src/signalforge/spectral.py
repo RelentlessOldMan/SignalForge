@@ -3608,12 +3608,15 @@ def harmonic_to_noise(
     if not f0 > 0:
         raise ValueError("fundamental must be > 0")
     w = real(half_width, "half_width")
-    if not 0 <= w < f0 / 2:
+    if not (0 <= w and 2 * w < f0):  # f0/2 rounds to 0 for f0 = 2^-1074 (ADR 0824)
         raise ValueError("half_width must be >= 0 and below half the fundamental")
     power, _, _, s = _scaled_bins(frequencies, psd, None)  # over 2^s (ADR 0815)
     f = reals(frequencies, "frequencies")
-    m = np.floor(f / f0 + 0.5)
-    near = (m >= 1) & (np.abs(f - m * f0) <= w)
+    # the distance to the nearest multiple of f0, exactly, without f/f0 or m*f0, which pass the
+    # doubles: fmod is exact, and so is f0 - r for r >= f0/2; m >= 1 is 2f >= f0 (ADR 0824)
+    r = np.fmod(f, f0)
+    with np.errstate(over="ignore"):  # 2f past the doubles is past f0
+        near = (2 * f >= f0) & (np.minimum(r, f0 - r) <= w)
     harmonic = float(np.sum(power[near]))
     noise = float(np.sum(power[~near]))
     if not harmonic + noise > 0:

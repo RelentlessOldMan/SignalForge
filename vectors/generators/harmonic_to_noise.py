@@ -86,6 +86,15 @@ TINY_TOL = {"abs": 1e-323, "rel": 1e-12}
 case("tiny_bins_tiny_psd", TINY["psd"], 2.0**-60, 0.0, [1],
      "by hand in exact fractions: two bins 2^-60 Hz wide on a PSD near 2^-1000, whose bin powers are subnormal: the densities and the ratios are not formed from them (ADR 0815); bin 1 is the fundamental and bin 0 noise, "
      "so the ratio is b/a", freqs=TINY["frequencies"], tol=TINY_TOL)
+case("fundamental_subnormal", [1.0] * 10, 2.0**-1074, 0.0, list(range(1, 10)),
+     "f0 = 2^-1074 divides every bin 10k exactly, so bins 1 to 9 are harmonics and DC noise: "
+     "ratio 9; f/f0 passed the doubles, and f0/2 rounded to 0 so half_width 0 was refused "
+     "(ADR 0824)")
+B = 2.0**1021
+case("multiple_past_the_doubles", [2.0**-30] * 8, 2.0**1023, 1.5 * B, [3, 4, 5, 7],
+     "bins k 2^1021 to 1.75 2^1023, f0 = 2^1023, half_width 1.5 2^1021: bins 3, 4, 5 lie 2^1021 "
+     "or less from f0, bin 7 2^1021 from 2 f0 = 2^1024, past the doubles; bins 2 and 6 are 2^1022 "
+     "from theirs; psd 2^-30, so the total is 2^994: ratio 1 (ADR 0824)", freqs=[k * B for k in range(8)])
 
 err("silent", {"psd": [0.0] * 10}, "the spectrum has no power")
 err("half_width_half_f0", {"half_width": 15.0}, "half_width must be below f0/2")
