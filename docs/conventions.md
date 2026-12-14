@@ -3509,7 +3509,9 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   [ADR 0190](adr/0190-cross-correlation.md)): `r[k] = Σ_n x[n+k]·conj y[n]` for `k = −(M−1) …
   N−1` (`N = len x`, `M = len y`), lag `k` at index `k + M − 1`; `x[n] = y[n − d]` peaks at lag
   `d`. NumPy's `correlate(x, y, "full")`; unscaled. Real and real give real, otherwise
-  complex. Both 1-D, finite, not empty. **(implemented)**
+  complex. Both 1-D, finite, not empty. The products run on `x/2^sx` and `y/2^sy`, each its
+  largest part's exponent when that passes ±250, exactly, and each lag is scaled back by
+  `2^(sx + sy)` ([ADR 0832](adr/0832-cross-correlation-on-scaled-samples.md)). **(implemented)**
 - **Linear prediction** (`levinson(r, order)`, C# `Dsp.Levinson`,
   [ADR 0149](adr/0149-levinson-durbin.md)): Levinson-Durbin on an autocorrelation `r` (lags
   `0 … order` used). The prediction-error filter `a`, `a[0] = 1`, `order + 1` taps,

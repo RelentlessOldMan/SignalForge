@@ -44,7 +44,13 @@ def cross_correlation(x: ArrayLike, y: ArrayLike) -> NDArray[np.complex128] | ND
     b = _vector(y, "y")
     if not (np.all(np.isfinite(a)) and np.all(np.isfinite(b))):
         raise ValueError("x and y must be finite")
-    r = np.convolve(a, np.conj(b[::-1]))
+    # x over 2^sx and y over 2^sy, each its largest part's exponent past 250, exactly, so no
+    # product or sum passes the doubles or loses digits below them; each lag is scaled back by
+    # 2^(sx + sy) once, bit for bit wherever neither exponent passed 250 (ADR 0832)
+    sa, sb = _correlation_scale(a), _correlation_scale(b)
+    r = np.convolve(_ldexp_parts(a, -sa), np.conj(_ldexp_parts(b, -sb)[::-1]))
+    with np.errstate(over="ignore"):  # a lag past the doubles is inf
+        r = _ldexp_parts(r, sa + sb)
     if np.iscomplexobj(r):
         return np.asarray(r, dtype=np.complex128)
     return np.asarray(r, dtype=np.float64)
@@ -68,9 +74,7 @@ def autocorrelation(
     # the samples over 2^s, s the largest part's exponent past 250, exactly, so no product or sum
     # passes the doubles or loses digits below them; each lag is scaled back by 2^(2s) once, bit
     # for bit wherever the exponent did not pass 250 (ADR 0827)
-    big = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag))))
-    e = math.frexp(big)[1] - 1 if big > 0 else 0
-    s = e if abs(e) > 250 else 0
+    s = _correlation_scale(x)
     x = _ldexp_parts(x, -s)
     r = np.array([np.sum(x[k:] * np.conj(x[: n - k])) for k in range(top + 1)], dtype=x.dtype)
     r[0] = np.sum(x.real * x.real + x.imag * x.imag)  # exactly real, whatever the FMA does
@@ -81,6 +85,13 @@ def autocorrelation(
     with np.errstate(over="ignore"):  # a lag past the doubles is inf
         r = _ldexp_parts(r, 2 * s)
     return cast("NDArray[np.complex128] | NDArray[np.float64]", r)
+
+
+def _correlation_scale(x: NDArray[Any]) -> int:
+    """The exponent of ``x``'s largest part when it passes +-250, else 0 (ADRs 0827, 0832)."""
+    big = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag))))
+    e = math.frexp(big)[1] - 1 if big > 0 else 0
+    return e if abs(e) > 250 else 0
 
 
 def _ldexp_parts(x: NDArray[Any], s: int) -> NDArray[Any]:

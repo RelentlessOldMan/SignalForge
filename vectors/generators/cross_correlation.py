@@ -11,6 +11,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 import json
 import pathlib
 import sys
+from fractions import Fraction as F
 
 TOL = {"abs": 1e-12, "rel": 1e-12}
 cases = []
@@ -58,6 +59,29 @@ add("complex", [1j, 2.0], [1.0, 1j], [1.0, -1j, 2.0],
 add("mixed", [1.0, 2.0], [1j, 1.0], [1.0, 2 - 1j, -2j],
     "real x, complex y: k=-1: x0 conj y1 = 1; k=0: x0 conj y0 + x1 conj y1 = -j + 2; k=1: x1 conj "
     "y0 = 2(-j) = -2j")
+
+
+def exact(cid, x, y, hand, why, tol):
+    """A real case worked in Fractions, for samples whose products the float check would round."""
+    xs, ys = [F(v) for v in x], [F(v) for v in y]
+    got = [sum(xs[n + k] * ys[n] for n in range(len(ys)) if 0 <= n + k < len(xs))
+           for k in range(-(len(ys) - 1), len(xs))]
+    assert got == [F(h) for h in hand], (cid, got)
+    cases.append({"id": f"cross_correlation.{cid}", "op": "cross_correlation",
+                  "args": {"x": [float(v) for v in x], "y": [float(v) for v in y]},
+                  "expected": [float(h) for h in hand], "tol": tol, "source": why})
+
+
+A = F(5, 4) * F(2) ** 511
+exact("huge_cancelling", [A, 2 * A, A], [A, -2 * A, A], [A * A, 0, -2 * A * A, 0, A * A],
+      "x = a [1, 2, 1], y = a [1, -2, 1], a = 1.25 2^511: (1 + z)^2 (1 - z)^2 = (1 - z^2)^2, so the "
+      "lags are a^2 [1, 0, -2, 0, 1], a^2 = 1.5625 2^1022; the products 4 a^2 passed the doubles "
+      "(ADR 0832)", TOL)
+V = (1 + F(2) ** -20) * F(2) ** -520
+exact("tiny_products", [V] * 64, [V] * 64, [k * V * V for k in range(1, 65)] +
+      [k * V * V for k in range(63, 0, -1)],
+      "x = y = (1 + 2^-20) 2^-520, 64 times: lag k is (64 - |k|) (1 + 2^-19 + 2^-40) 2^-1040; each "
+      "product lost its 2^-40 below the doubles (ADR 0832)", {"abs": 0.0, "rel": 1e-13})
 
 
 def err(cid, x, y, why):

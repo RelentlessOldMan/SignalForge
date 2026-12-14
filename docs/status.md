@@ -6,11 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `cross_correlation` sums products as given, as `autocorrelation` did before ADR 0827.
-     Confirmed in Python:
-     - `x = a·[1, 2, 1]`, `y = a·[1, −2, 1]` with `a = 1.25·2^511` gives lag 0 `−inf` for
-       `−1.40·10³⁰⁸`.
-     - 64 products of `(1 + 2^−20)·2^−520` lose a unit of the subnormal result.
    - On Windows, a fresh LF checkout of `dotnet/src/SignalForge/Spectral.cs` fails `dotnet format
      --verify-no-changes`: the comment inside the noise-power ratio's conditional expression
      (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
@@ -7064,6 +7059,15 @@ Updated with every chunk of work. Dates are absolute.
     old code. Mutants 14 of 14.
   Python 18723 passed, 2 skipped; .NET 15109 passed; conformance 10377/10377 in both. Version
   2026.12.14.11.
+- **Cross-correlation on scaled samples (ADR 0832)**, from the review of ADRs 0141 to 0160: the
+  products were summed as given. So `x = a·[1, 2, 1]`, `y = a·[1, −2, 1]` with
+  `a = 1.25·2^511` gave a lag of `−inf` for `−1.40·10³⁰⁸`, and products below the doubles lost
+  digits, in both languages. `x` and `y` are now each divided by the power of 2 of their largest
+  part when its exponent passes ±250, exactly, and each lag scaled back once. 2 vectors in
+  Fractions. 2 Python and 2 C# tests and 2 vectors in each fail on the old code; mutants 10 of
+  10.
+  Python 18727 passed, 2 skipped; .NET 15113 passed; conformance 10379/10379 in both. Version
+  2026.12.14.12.
 
 ## Not built
 

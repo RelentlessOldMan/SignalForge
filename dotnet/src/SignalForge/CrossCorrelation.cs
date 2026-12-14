@@ -13,25 +13,36 @@ public static partial class Dsp
     public static double[] CrossCorrelation(ReadOnlySpan<double> x, ReadOnlySpan<double> y)
     {
         CheckCorrelationInputs(x.Length, y.Length);
+        double bigX = 0, bigY = 0;
         foreach (double v in x)
         {
             if (!double.IsFinite(v))
                 throw new ArgumentException("x must be finite", nameof(x));
+            bigX = Math.Max(bigX, Math.Abs(v));
         }
         foreach (double v in y)
         {
             if (!double.IsFinite(v))
                 throw new ArgumentException("y must be finite", nameof(y));
+            bigY = Math.Max(bigY, Math.Abs(v));
         }
-        int m = y.Length;
-        var r = new double[x.Length + m - 1];
+        // x over 2^sx and y over 2^sy, exactly, so no product or sum passes the doubles or loses
+        // digits below them; each lag is scaled back by 2^(sx + sy) once (ADR 0832)
+        int sx = CorrelationScale(bigX), sy = CorrelationScale(bigY);
+        double[] a = [.. x], b = [.. y];
+        for (int i = 0; i < a.Length; i++)
+            a[i] = Math.ScaleB(a[i], -sx);
+        for (int i = 0; i < b.Length; i++)
+            b[i] = Math.ScaleB(b[i], -sy);
+        int m = b.Length;
+        var r = new double[a.Length + m - 1];
         for (int i = 0; i < r.Length; i++)
         {
             int k = i - (m - 1);
             double s = 0;
-            for (int n = Math.Max(0, -k); n < m && n + k < x.Length; n++)
-                s += x[n + k] * y[n];
-            r[i] = s;
+            for (int n = Math.Max(0, -k); n < m && n + k < a.Length; n++)
+                s += a[n + k] * b[n];
+            r[i] = Math.ScaleB(s, sx + sy);
         }
         return r;
     }
@@ -45,25 +56,37 @@ public static partial class Dsp
     public static Complex[] CrossCorrelation(ReadOnlySpan<Complex> x, ReadOnlySpan<Complex> y)
     {
         CheckCorrelationInputs(x.Length, y.Length);
+        double bigX = 0, bigY = 0;
         foreach (Complex v in x)
         {
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
                 throw new ArgumentException("x must be finite", nameof(x));
+            bigX = Math.Max(bigX, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
         }
         foreach (Complex v in y)
         {
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
                 throw new ArgumentException("y must be finite", nameof(y));
+            bigY = Math.Max(bigY, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
         }
-        int m = y.Length;
-        var r = new Complex[x.Length + m - 1];
+        // x over 2^sx and y over 2^sy, exactly, so no product or sum passes the doubles or loses
+        // digits below them; each lag is scaled back by 2^(sx + sy) once (ADR 0832)
+        int sx = CorrelationScale(bigX), sy = CorrelationScale(bigY);
+        var a = new Complex[x.Length];
+        for (int i = 0; i < a.Length; i++)
+            a[i] = new Complex(Math.ScaleB(x[i].Real, -sx), Math.ScaleB(x[i].Imaginary, -sx));
+        var b = new Complex[y.Length];
+        for (int i = 0; i < b.Length; i++)
+            b[i] = new Complex(Math.ScaleB(y[i].Real, -sy), Math.ScaleB(y[i].Imaginary, -sy));
+        int m = b.Length;
+        var r = new Complex[a.Length + m - 1];
         for (int i = 0; i < r.Length; i++)
         {
             int k = i - (m - 1);
             Complex s = Complex.Zero;
-            for (int n = Math.Max(0, -k); n < m && n + k < x.Length; n++)
-                s += x[n + k] * Complex.Conjugate(y[n]);
-            r[i] = s;
+            for (int n = Math.Max(0, -k); n < m && n + k < a.Length; n++)
+                s += a[n + k] * Complex.Conjugate(b[n]);
+            r[i] = new Complex(Math.ScaleB(s.Real, sx + sy), Math.ScaleB(s.Imaginary, sx + sy));
         }
         return r;
     }
