@@ -31,3 +31,16 @@ def test_area_normalized_rows_have_unit_area() -> None:
     nfft = 1 << 16
     w = sf.mel_filterbank(10, nfft, FS, 300.0, 6000.0, area_normalized=True)
     assert w.sum(axis=1) * FS / nfft == pytest.approx(1.0, rel=1e-3, abs=0)
+
+
+def test_a_tiny_rate_keeps_its_edges() -> None:
+    # ADR 0831: log10(1 + f/700) was 0, so every edge was 0
+    w = sf.mel_filterbank(1, 4, 4e-300)
+    assert list(w[0]) == pytest.approx([0.0, 1.0, 0.0], abs=1e-12)
+
+
+def test_a_huge_rate_keeps_its_bins() -> None:
+    # ADR 0831: k fs passed the doubles for k >= 2; the middle edge is about 1e156, so each bin
+    # is on the falling side, 1 - k/4
+    w = sf.mel_filterbank(1, 8, 1.5 * 2.0**1023)
+    assert list(w[0]) == pytest.approx([0.0, 0.75, 0.5, 0.25, 0.0], abs=1e-12)

@@ -105,8 +105,8 @@ def hz_to_mel(hz: ArrayLike, *, scale: str = "htk") -> NDArray[np.float64] | flo
     logarithmic above (conventions: Mel scale; ADR 0154)."""
     kind = _mel_scale(scale)
     f = _finite_non_negative(hz, "hz")
-    if kind == "htk":
-        return _out(2595.0 * np.log10(1.0 + f / 700.0))
+    if kind == "htk":  # log1p, so a tiny f keeps its digits (ADR 0831)
+        return _out(2595.0 * np.log1p(f / 700.0) / math.log(10))
     linear = f / _SLANEY_HZ_PER_MEL
     with np.errstate(divide="ignore"):
         logarithmic = 15.0 + np.log(f / 1000.0) / _SLANEY_LOG_STEP
@@ -117,8 +117,9 @@ def mel_to_hz(mel: ArrayLike, *, scale: str = "htk") -> NDArray[np.float64] | fl
     """Mel to frequency in Hz, the inverse of ``hz_to_mel`` (conventions: Mel scale; ADR 0154)."""
     kind = _mel_scale(scale)
     m = _finite_non_negative(mel, "mel")
-    if kind == "htk":
-        return _out(700.0 * (np.power(10.0, m / 2595.0) - 1.0))
+    if kind == "htk":  # expm1, so a tiny m keeps its digits (ADR 0831)
+        with np.errstate(over="ignore"):  # a frequency past the doubles is inf
+            return _out(700.0 * np.expm1(m * math.log(10) / 2595.0))
     linear = m * _SLANEY_HZ_PER_MEL
     logarithmic = 1000.0 * np.exp((m - 15.0) * _SLANEY_LOG_STEP)
     return _out(np.where(m >= 15.0, logarithmic, linear))
@@ -128,21 +129,33 @@ def hz_to_erb_rate(hz: ArrayLike) -> NDArray[np.float64] | float:
     """Frequency in Hz to ERB number, ``21.4*log10(4.37 f/1000 + 1)`` (conventions: ERB scale;
     ADR 0160)."""
     f = _finite_non_negative(hz, "hz")
-    return _out(21.4 * np.log10(4.37 * f / 1000.0 + 1.0))
+    return _out(21.4 * np.log1p(_erb_x(f)) / math.log(10))
 
 
 def erb_rate_to_hz(erb: ArrayLike) -> NDArray[np.float64] | float:
     """ERB number to frequency in Hz, the inverse of ``hz_to_erb_rate`` (conventions: ERB scale;
     ADR 0160)."""
     e = _finite_non_negative(erb, "erb")
-    return _out((np.power(10.0, e / 21.4) - 1.0) * 1000.0 / 4.37)
+    # expm1, so a tiny e keeps its digits; a value past 2^1000 over 2^4 before the 1000, exactly,
+    # so the product cannot pass the doubles before the 1/4.37 (ADR 0831)
+    with np.errstate(over="ignore"):  # a frequency past the doubles is inf
+        p = np.expm1(e * math.log(10) / 21.4)
+        s = np.where(p > 2.0**1000, 4, 0)
+        return _out(np.ldexp(np.ldexp(p, -s) * 1000.0 / 4.37, s))
 
 
 def erb_bandwidth(hz: ArrayLike) -> NDArray[np.float64] | float:
     """The auditory filter's equivalent rectangular bandwidth in Hz, ``24.7 (4.37 f/1000 + 1)``
     (conventions: ERB scale; ADR 0160)."""
     f = _finite_non_negative(hz, "hz")
-    return _out(24.7 * (4.37 * f / 1000.0 + 1.0))
+    return _out(24.7 * (_erb_x(f) + 1.0))
+
+
+def _erb_x(f: NDArray[np.float64]) -> NDArray[np.float64]:
+    """``4.37 f / 1000``, with ``f`` past ``2^1000`` over ``2^4`` first and the result scaled back,
+    exactly, so ``4.37 f`` cannot pass the doubles; bit for bit the same below (ADR 0831)."""
+    s = np.where(f > 2.0**1000, 4, 0)
+    return np.asarray(np.ldexp(4.37 * np.ldexp(f, -s) / 1000.0, s), dtype=np.float64)
 
 
 def erb_space(

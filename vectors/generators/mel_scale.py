@@ -55,6 +55,14 @@ both("slaney_1000", "slaney", 1000, 15, "where the branches meet: 1000 / (200/3)
 both("slaney_6400", "slaney", 6400, 42, "log branch: ln(6.4) / (ln 6.4 / 27) = 27, plus 15")
 both("slaney_2000", "slaney", 2000, slaney(2000), "log branch: 15 + 27 ln 2 / ln 6.4, in decimal")
 
+# ADR 0831: one way each, tight, where log10(1 + x) and 10^x - 1 lost the digits of a tiny x
+for op, arg, x, fn in (("hz_to_mel", "hz", 1e-10, htk),
+                       ("mel_to_hz", "mel", 1e-10, lambda m: 700 * (D(10) ** (D(m) / 2595) - 1))):
+    cases.append({"id": f"{op}.htk_tiny", "op": op, "args": {arg: x},
+                  "expected": float(fn(x)), "tol": {"abs": 0.0, "rel": 1e-13},
+                  "source": "HTK at 1e-10 in 50-digit decimal; 1 + x kept only 3 of x's digits "
+                  "(ADR 0831)"})
+
 for op, arg in (("hz_to_mel", "hz"), ("mel_to_hz", "mel")):
     err(op, "negative", {arg: -1.0}, "values must be non-negative")
     err(op, "nan", {arg: "nan"}, "values must be finite")

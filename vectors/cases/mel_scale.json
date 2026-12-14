@@ -21,6 +21,8 @@
     {"id": "mel_to_hz.slaney_6400", "op": "mel_to_hz", "args": {"mel": 42.0, "scale": "slaney"}, "expected": 6400.0, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "log branch: ln(6.4) / (ln 6.4 / 27) = 27, plus 15"},
     {"id": "hz_to_mel.slaney_2000", "op": "hz_to_mel", "args": {"hz": 2000.0, "scale": "slaney"}, "expected": 25.081880157308323, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "log branch: 15 + 27 ln 2 / ln 6.4, in decimal"},
     {"id": "mel_to_hz.slaney_2000", "op": "mel_to_hz", "args": {"mel": 25.081880157308323, "scale": "slaney"}, "expected": 2000.0, "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "log branch: 15 + 27 ln 2 / ln 6.4, in decimal"},
+    {"id": "hz_to_mel.htk_tiny", "op": "hz_to_mel", "args": {"hz": 1e-10}, "expected": 1.609991686484083e-10, "tol": {"abs": 0.0, "rel": 1e-13}, "source": "HTK at 1e-10 in 50-digit decimal; 1 + x kept only 3 of x's digits (ADR 0831)"},
+    {"id": "mel_to_hz.htk_tiny", "op": "mel_to_hz", "args": {"mel": 1e-10}, "expected": 6.211212196901362e-11, "tol": {"abs": 0.0, "rel": 1e-13}, "source": "HTK at 1e-10 in 50-digit decimal; 1 + x kept only 3 of x's digits (ADR 0831)"},
     {"id": "hz_to_mel.negative", "op": "hz_to_mel", "args": {"hz": -1.0}, "error": "invalid_argument", "source": "values must be non-negative"},
     {"id": "hz_to_mel.nan", "op": "hz_to_mel", "args": {"hz": "nan"}, "error": "invalid_argument", "source": "values must be finite"},
     {"id": "hz_to_mel.inf", "op": "hz_to_mel", "args": {"hz": "inf"}, "error": "invalid_argument", "source": "values must be finite"},

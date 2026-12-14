@@ -2932,7 +2932,11 @@ def mel_filterbank(
     m_hi = float(units.hz_to_mel(hi, scale=scale))
     mels = np.array([m_lo + (m_hi - m_lo) * i / (n + 1) for i in range(n + 2)])
     f = np.asarray(units.mel_to_hz(mels, scale=scale), dtype=np.float64)
-    bins = np.arange(nfft // 2 + 1) * fs / nfft
+    # the bins k fs / nfft with fs over 2^s, s its exponent past 500, exactly, so k fs cannot pass
+    # the doubles; bit for bit the same inside the band (ADR 0831)
+    e = math.frexp(fs)[1] - 1
+    s = e if e > 500 else 0
+    bins = np.ldexp(np.arange(nfft // 2 + 1) * math.ldexp(fs, -s) / nfft, s)
     weights = np.empty((n, bins.size))
     for i in range(n):
         rising = (bins - f[i]) / (f[i + 1] - f[i])

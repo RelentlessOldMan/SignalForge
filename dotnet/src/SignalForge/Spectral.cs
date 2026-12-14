@@ -2927,6 +2927,10 @@ public static partial class Spectral
         for (int i = 0; i < f.Length; i++)
             f[i] = Units.MelToHz(mLo + (mHi - mLo) * i / (nFilters + 1), scale);
         int bins = nfft / 2 + 1;
+        // the bins k fs / nfft with fs over 2^s, s its exponent past 500, exactly, so k fs cannot
+        // pass the doubles (ADR 0831)
+        int e = Math.ILogB(sampleRate), s = e > 500 ? e : 0;
+        double fs = Math.ScaleB(sampleRate, -s);
         var weights = new double[nFilters][];
         for (int i = 0; i < nFilters; i++)
         {
@@ -2934,7 +2938,7 @@ public static partial class Spectral
             double gain = areaNormalized ? 2.0 / (f[i + 2] - f[i]) : 1.0;
             for (int k = 0; k < bins; k++)
             {
-                double b = k * sampleRate / nfft;
+                double b = Math.ScaleB(k * fs / nfft, s);
                 double rising = (b - f[i]) / (f[i + 1] - f[i]);
                 double falling = (f[i + 2] - b) / (f[i + 2] - f[i + 1]);
                 double w = Math.Max(0.0, Math.Min(rising, falling));

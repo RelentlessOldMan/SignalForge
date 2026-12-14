@@ -50,6 +50,20 @@ for x, name in ((0.0, "zero"), (21.4, "one_decade"), (10.0, "ten"), (35.0, "thir
     case("erb_rate_to_hz", "erb", x, inverse,
          (name, f"(10^({x:g}/21.4) - 1) 1000/4.37 in decimal"))
 
+# ADR 0831: tight, where 4.37 f/1000 + 1 lost a tiny f's digits or 4.37 f passed the doubles
+for op, key, x, fn, name, why in (
+    ("hz_to_erb_rate", "hz", 1e-10, rate, "tiny", "4.37 f/1000 + 1 kept 3 of its digits"),
+    ("erb_rate_to_hz", "erb", 1e-10, inverse, "tiny", "10^(e/21.4) - 1 kept 3 of its digits"),
+    ("hz_to_erb_rate", "hz", 1e308, rate, "huge", "4.37 f passed the doubles"),
+    ("erb_bandwidth", "hz", 1e308, band, "huge", "4.37 f passed the doubles"),
+    ("erb_rate_to_hz", "erb", 6540.0, inverse, "huge", "the value times 1000 passed the doubles; "
+     "exp at about 704 multiplies its argument's rounding by 704, so rel 1e-12"),
+):
+    rel = 1e-12 if op == "erb_rate_to_hz" and name == "huge" else 1e-13
+    cases.append({"id": f"{op}.{name}", "op": op, "args": {key: x}, "expected": float(fn(D(x))),
+                  "tol": {"abs": 0.0, "rel": rel},
+                  "source": f"in 50-digit decimal from the float argument; {why} (ADR 0831)"})
+
 
 def err(op, cid, args, why):
     cases.append({"id": f"{op}.{cid}", "op": op, "args": args, "error": "invalid_argument",

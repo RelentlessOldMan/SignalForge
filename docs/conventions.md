@@ -2031,12 +2031,18 @@ rule for code not written yet.
   `Units.MelToHz`, [ADR 0154](adr/0154-mel-scale.md)): HTK `m = 2595·log10(1 + f/700)`, inverse
   `700·(10^(m/2595) − 1)`; Slaney `m = f/(200/3)` below 1000 Hz, `15 + ln(f/1000)/(ln 6.4/27)`
   from 1000 Hz, inverse `(200/3)·m` below 15 mel, `1000·exp((m − 15)·ln 6.4/27)` from 15. Values
-  finite and `≥ 0`; `scale` is `"htk"` or `"slaney"`. **(implemented)**
+  finite and `≥ 0`; `scale` is `"htk"` or `"slaney"`. HTK is computed as `2595·log1p(f/700)/ln 10`
+  and `700·expm1(m·ln 10/2595)`, so tiny values keep their digits
+  ([ADR 0831](adr/0831-mel-and-erb-scales-near-0-and-the-largest-double.md)). **(implemented)**
 - **ERB scale** (`hz_to_erb_rate(hz)`, `erb_rate_to_hz(erb)`, `erb_bandwidth(hz)`, C#
   `Units.HzToErbRate`, `Units.ErbRateToHz`, `Units.ErbBandwidth`,
   [ADR 0160](adr/0160-erb-scale.md)): Glasberg & Moore (1990) with the published constants:
   `ERB(f) = 24.7·(4.37 f/1000 + 1)` Hz, `E = 21.4·log10(4.37 f/1000 + 1)`, inverse
-  `(10^(E/21.4) − 1)·1000/4.37`. Values finite and `≥ 0`. **(implemented)**
+  `(10^(E/21.4) − 1)·1000/4.37`. Values finite and `≥ 0`. Computed through `log1p` and `expm1`;
+  `4.37 f` is formed from `f/2^4` when `f > 2^1000`, and the inverse's `·1000` from its value
+  over `2^4` when that passes `2^1000`, exactly, so neither passes the doubles before the result
+  does ([ADR 0831](adr/0831-mel-and-erb-scales-near-0-and-the-largest-double.md)).
+  **(implemented)**
 - **ERB-spaced frequencies** (`erb_space(min_frequency, max_frequency, n_frequencies)`, C#
   `Units.ErbSpace`, [ADR 0162](adr/0162-erb-space.md)): `f_i = erb_rate_to_hz(E_lo + (E_hi −
   E_lo)·i/(n − 1))`, ascending, first exactly `min` and last exactly `max`; `n = 1` gives
@@ -2903,7 +2909,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `b_k = k·fs/nfft`, `k = 0 … nfft//2`. `W[i][k] = max(0, min((b_k − f_i)/(f_{i+1} − f_i),
   (f_{i+2} − b_k)/(f_{i+2} − f_{i+1})))`; `area_normalized` scales row `i` by `2/(f_{i+2} − f_i)`.
   An all-zero row is allowed. `n ≥ 1`, `nfft ≥ 2`, `fs` finite and positive, `0 ≤ min < max ≤
-  fs/2`. **(implemented)**
+  fs/2`. The bins are formed as `2^s·(k·(fs/2^s)/nfft)`, where `s` is the exponent of `fs` when
+  it passes 500, else 0, exactly
+  ([ADR 0831](adr/0831-mel-and-erb-scales-near-0-and-the-largest-double.md)). **(implemented)**
 - **DCT-II** (`dct(samples, *, orthonormal=True)`, `idct(coefficients, *, orthonormal=True)`, C#
   `Spectral.Dct`, `Spectral.Idct`, [ADR 0156](adr/0156-dct-ii.md)): `X[k] = s_k Σ x[n] cos(π k
   (2n+1)/(2N))`, orthonormal `s_0 = √(1/N)`, `s_k = √(2/N)`, unnormalized `s_k = 2`. `idct` is

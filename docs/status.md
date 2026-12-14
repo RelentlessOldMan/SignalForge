@@ -6,16 +6,16 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `cross_correlation` sums products as given, as `autocorrelation` did before ADR 0827: expect
-     `inf` near `2^512` and lost digits below the doubles (not yet probed).
+   - `cross_correlation` sums products as given, as `autocorrelation` did before ADR 0827.
+     Confirmed in Python:
+     - `x = a·[1, 2, 1]`, `y = a·[1, −2, 1]` with `a = 1.25·2^511` gives lag 0 `−inf` for
+       `−1.40·10³⁰⁸`.
+     - 64 products of `(1 + 2^−20)·2^−520` lose a unit of the subnormal result.
    - On Windows, a fresh LF checkout of `dotnet/src/SignalForge/Spectral.cs` fails `dotnet format
      --verify-no-changes`: the comment inside the noise-power ratio's conditional expression
      (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
      working copy with CRLF on those lines passes. A `.editorconfig` with `end_of_line = lf` was
      tried and dropped: it fails every file checked out with CRLF.
-   - ERB: `erb_bandwidth`, `hz_to_erb_rate`, `erb_rate_to_hz` overflow near `1e308`; HTK mel and
-     ERB rate lose digits near 0 (`log10(1 + x)` not `log1p`), and so `mel_filterbank` at tiny
-     `fs`; `mel_filterbank` bin frequencies `k·fs` overflow.
    - `_lag_range` (Python `autocorrelation_pitch`, `cepstrum_pitch`) raises `OverflowError` for
      `fs/f` past the doubles, and `ZeroDivisionError` (C# `IndexOutOfRangeException`) when no
      whole lag exists; both should be `invalid_argument`.
@@ -7053,6 +7053,17 @@ Updated with every chunk of work. Dates are absolute.
   mutants 6 of 6.
   Python 18709 passed, 2 skipped; .NET 15095 passed; conformance 10368/10368 in both. Version
   2026.12.14.10.
+- **Mel and ERB scales near 0 and near the largest double (ADR 0831)**, from the review of ADRs
+  0141 to 0160, in both languages:
+  - HTK mel and the ERB rate now go through `log1p` and `expm1`. `mel_to_hz(1e−10)` was
+    `6.2·10⁻¹¹`, and `mel_filterbank` at `fs = 4e−300` was `nan`.
+  - `4.37 f` and the ERB inverse's `·1000` are formed over `2^4` past `2^1000`, exactly.
+    `hz_to_erb_rate(1e308)` was `inf`.
+  - The filterbank's bins use `fs` over `2^s` past exponent 500, exactly. Its `k·fs` was `inf`.
+  - 9 vectors, in decimal or by hand. 5 Python and 5 C# tests and 9 vectors in each fail on the
+    old code. Mutants 14 of 14.
+  Python 18723 passed, 2 skipped; .NET 15109 passed; conformance 10377/10377 in both. Version
+  2026.12.14.11.
 
 ## Not built
 

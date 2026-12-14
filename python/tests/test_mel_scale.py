@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -30,3 +32,13 @@ def test_arrays_map_elementwise_and_scalars_give_floats() -> None:
 def test_one_bad_element_rejects_the_array() -> None:
     with pytest.raises(ValueError, match="non-negative"):
         sf.hz_to_mel([100.0, -1.0])
+
+
+def test_values_near_0_keep_their_digits() -> None:
+    # ADR 0831: log10(1 + x) and 10^x - 1 kept 3 of a tiny x's digits; the series' next term is
+    # x/2 of the first, 7e-14 here
+    f, m = 1e-10, 1e-10
+    want = 2595 * f / (700 * math.log(10))
+    assert float(sf.hz_to_mel(f)) == pytest.approx(want, rel=1e-12, abs=0)
+    want = 700 * m * math.log(10) / 2595
+    assert float(sf.mel_to_hz(m)) == pytest.approx(want, rel=1e-12, abs=0)

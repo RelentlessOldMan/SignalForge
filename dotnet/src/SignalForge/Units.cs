@@ -48,9 +48,10 @@ public static class Units
     public static double HzToMel(double hz, MelScale scale = MelScale.Htk)
     {
         FiniteNonNegative(hz, nameof(hz));
+        // HTK through log1p, so a tiny hz keeps its digits (ADR 0831)
         return scale switch
         {
-            MelScale.Htk => 2595.0 * Math.Log10(1.0 + hz / 700.0),
+            MelScale.Htk => 2595.0 * Spectral.LogP1(hz / 700.0) / Math.Log(10),
             MelScale.Slaney => hz >= 1000.0 ? 15.0 + Math.Log(hz / 1000.0) / SlaneyLogStep : hz / SlaneyHzPerMel,
             _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, "unknown mel scale"),
         };
@@ -65,9 +66,10 @@ public static class Units
     public static double MelToHz(double mel, MelScale scale = MelScale.Htk)
     {
         FiniteNonNegative(mel, nameof(mel));
+        // HTK through expm1, so a tiny mel keeps its digits (ADR 0831)
         return scale switch
         {
-            MelScale.Htk => 700.0 * (Math.Pow(10.0, mel / 2595.0) - 1.0),
+            MelScale.Htk => 700.0 * Spectral.ExpM1(mel * Math.Log(10) / 2595.0),
             MelScale.Slaney => mel >= 15.0 ? 1000.0 * Math.Exp((mel - 15.0) * SlaneyLogStep) : mel * SlaneyHzPerMel,
             _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, "unknown mel scale"),
         };
@@ -81,7 +83,7 @@ public static class Units
     public static double HzToErbRate(double hz)
     {
         FiniteNonNegative(hz, nameof(hz));
-        return 21.4 * Math.Log10(4.37 * hz / 1000.0 + 1.0);
+        return 21.4 * Spectral.LogP1(ErbX(hz)) / Math.Log(10);
     }
 
     /// <summary>ERB number to frequency in Hz, the inverse of <see cref="HzToErbRate"/>
@@ -92,7 +94,11 @@ public static class Units
     public static double ErbRateToHz(double erb)
     {
         FiniteNonNegative(erb, nameof(erb));
-        return (Math.Pow(10.0, erb / 21.4) - 1.0) * 1000.0 / 4.37;
+        // expm1, so a tiny erb keeps its digits; a value past 2^1000 over 2^4 before the 1000,
+        // exactly, so the product cannot pass the doubles before the 1/4.37 (ADR 0831)
+        double p = Spectral.ExpM1(erb * Math.Log(10) / 21.4);
+        int s = p > Math.ScaleB(1, 1000) ? 4 : 0;
+        return Math.ScaleB(Math.ScaleB(p, -s) * 1000.0 / 4.37, s);
     }
 
     /// <summary>The auditory filter's equivalent rectangular bandwidth in Hz,
@@ -103,7 +109,15 @@ public static class Units
     public static double ErbBandwidth(double hz)
     {
         FiniteNonNegative(hz, nameof(hz));
-        return 24.7 * (4.37 * hz / 1000.0 + 1.0);
+        return 24.7 * (ErbX(hz) + 1.0);
+    }
+
+    // 4.37 hz / 1000, with hz past 2^1000 over 2^4 first and the result scaled back, exactly, so
+    // 4.37 hz cannot pass the doubles; bit for bit the same below (ADR 0831).
+    private static double ErbX(double hz)
+    {
+        int s = hz > Math.ScaleB(1, 1000) ? 4 : 0;
+        return Math.ScaleB(4.37 * Math.ScaleB(hz, -s) / 1000.0, s);
     }
 
     /// <summary>Frequencies equally spaced in ERB rate from <paramref name="minFrequency"/> to

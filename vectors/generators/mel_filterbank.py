@@ -95,6 +95,17 @@ case("default_max", 3, 8, 8000, 0, None, "htk", False,
 case("empty_filters", 4, 4, 4000, 0, 1000, "slaney", False,
      "edges every 200 Hz but bins every 1000 Hz: each bin sits on an edge or outside, so every "
      "weight is 0", {i: ["0"] * 3 for i in range(4)})
+HUGE = D(3) * D(2) ** 1022
+case("huge_rate", 1, 8, HUGE, 0, None, "htk", False,
+     "fs = 1.5 2^1023, HTK: edges 0, about 1.3e156 and fs/2, so each bin k fs/8 is on the falling "
+     "side, 1 - k/4, to 1e-150; k fs passed the doubles for k >= 2 (ADR 0831)",
+     {0: ["0", "0.75", "0.5", "0.25", "0"]})
+cases.append({"id": "mel_filterbank.tiny_rate", "op": "mel_filterbank",
+              "args": {"n_filters": 1, "nfft": 4, "sample_rate": 4e-300, "min_frequency": 0.0},
+              "expected": [[0.0, 1.0, 0.0]], "tol": TOL,
+              "source": "fs = 4e-300, HTK: mel is linear in f to 1e-303, so the edges are 0, fs/4 "
+              "and fs/2 and the bins 0, fs/4, fs/2 give 0, 1, 0, by hand; log10(1 + f/700) was 0, "
+              "so every edge was 0 (ADR 0831)"})
 
 err("no_filters", {"n_filters": 0}, "n_filters must be at least 1")
 err("nfft_one", {"nfft": 1}, "nfft must be at least 2")
