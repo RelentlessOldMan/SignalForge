@@ -4,11 +4,27 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
-   Python, worst first; confirm each again before fixing:
-   - `ar_spectral_flatness` and `lpc_to_autocorrelation` take `np.prod` of `1 − |k|²`; C# runs a
-     product in order. NumPy may pair a long product differently, so the last bit may differ.
-     Unconfirmed.
+1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
+   (C# from reading), worst first; confirm each again before fixing:
+   - `time_weighting([3, 4], 1e-200, 1e-200)`: `τ·fs` underflows to 0 and Python raises
+     `ZeroDivisionError`; C# gives `[9, 16]`, the expected value (α = 0).
+   - C# names a parameter `p` that does not exist: the all-zero errors of `EarlyLate` (Clarity,
+     Definition), `EnergyCentre` (CentreTime) and `Modulation` (ModulationTransfer) use
+     `nameof(p)`; `StageSupport`'s "energy in the direct sound" has no ParamName. All should be
+     `impulseResponse`.
+   - `bass_ratio` and `treble_ratio` of six times `1e308` give nan; expected 1 (`T125 + T250`
+     overflows).
+   - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
+     and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
+     and (by reading) `octave_band_levels`.
+   - `sound_exposure([1e154, 1e154], 1e10)` and `block_leq([1e154, 1e154], 1, 2)` give inf: the
+     sum of squares overflows before the division.
+   - `hz_to_bark(1e308)` is inf in both; expected 27.6396 (`26.81 f` overflows).
+   - `reverberation_time` at `fs = 1e308` gives 0 where `6e-308` is right: `slope·fs` overflows.
+   - One response with a dynamic range past about `2^540`: `clarity([1, 1e-170], 1, time=1)`
+     is `+inf` for 3400 dB; the "squared at a power-of-2 scale" convention claims no square
+     underflows.
+   - `gammatone` at `fc` near `3e307` or `1e119` raises "response is zero" where taps exist.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -7090,10 +7106,19 @@ Updated with every chunk of work. Dates are absolute.
   clone with LF line endings failed `dotnet format --verify-no-changes` on Windows at 9 lines in
   `Spectral.cs`, `LinkDfeTests.cs` and `ModifiedRappTests.cs`, each a comment line inside an
   expression, where the formatter wants CRLF. Linux CI passed. The comments now sit above their
-  statement or method, with the same text; no code changed. The LF clone fails before and passes
+  statement or method; no code changed. The LF clone fails before and passes
   after. CLAUDE.md now has the rule.
   Python 18749 passed, 2 skipped; .NET 15137 passed; conformance 10388/10388 in both. Version
   2026.12.14.16.
+- **Sample bounds past the doubles (ADR 0836)**, from the review of ADRs 0161 to 0180: Python
+  floored `t·fs` and raised `OverflowError` when it passed the doubles in `clarity`,
+  `definition`, `iacc`, `lateral_fraction`, `block_leq` and `gcc_phat`, where C# clips the bound
+  to the length. Python now caps it at `2^62` first. The `np.prod` lead from the earlier review
+  did not reproduce: 800 random products of length 2 to 3000 matched a product in order bit for
+  bit. 6 vectors; 5 Python tests and 6 vectors fail on the old code; 1 C# test pins it. Mutants
+  6 of 6.
+  Python 18760 passed, 2 skipped; .NET 15144 passed; conformance 10394/10394 in both. Version
+  2026.12.14.17.
 
 ## Not built
 

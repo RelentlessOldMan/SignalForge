@@ -15,4 +15,11 @@ public class ClarityTests
         double d = Measurements.Definition(ir, 8000);
         Assert.Equal(10 * Math.Log10(d / (1 - d)), Measurements.Clarity(ir, 8000, 0.05), 1e-10);
     }
+
+    [Fact]
+    public void BoundsPastTheDoubles()
+    {
+        // ADR 0836: time * fs past the doubles is clipped to the length
+        Assert.Equal(double.PositiveInfinity, Measurements.Clarity([1.0, 1.0], 1e300, 1e300));
+    }
 }

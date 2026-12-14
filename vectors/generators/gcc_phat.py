@@ -46,6 +46,9 @@ add("same_signal", [1.0, 2.0], [1.0, 2.0], 1.0, 0.0, 0, 1.0,
 add("zero_bin_tie", [1.0, 1.0], [1.0], 1.0, 0.0, 0, 0.5,
     "x = [1, 1], y = [1], L = 2: G = [2, 0], W = [1, 0], r = [1/2, 1/2] at lags 0 and 1: the "
     "tie goes to lag 0; lag -1 is not searched (M - 1 = 0), so no parabola")
+add("window_past_the_doubles", [1.0, 0.0], [1.0], 1e300, 0.0, 0, 1.0,
+    "x = [1, 0], y = [1], L = 2: G = [1, 1], r = [1, 0]: lag 0, peak 1, lag -1 not searched; "
+    "time * fs passes the doubles; the bound is clipped to the length (ADR 0836)", max_delay=1e300)
 
 
 def err(cid, x, y, fs, why, max_delay=None):

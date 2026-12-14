@@ -54,6 +54,8 @@ add("no_late", "clarity", [1.0, 0.5], 100.0, 0.08, "inf", "N = 8 past the end: a
 add("no_late_definition", "definition", [1.0, 0.5], 100.0, 0.08, 1.0, "all early: definition 1")
 add("no_early", "clarity", [0.0, 0.0, 1.0], 1.0, 2.0, "-inf", "N = 2: early 0, late 1, -inf")
 add("no_early_definition", "definition", [0.0, 0.0, 1.0], 1.0, 2.0, 0.0, "early 0: definition 0")
+add("past_the_doubles", "definition", [1.0, 1.0], 1e300, 1e300, 1.0,
+    "every sample is early: definition 1; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)")
 
 
 def err(cid, op, change, why):

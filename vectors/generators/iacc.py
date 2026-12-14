@@ -67,6 +67,8 @@ add("mixed", [3.0, 1.0, -2.0, 0.5], [1.0, 2.0, 0.0, -1.0], 1000.0,
     expected=D(8) / D("85.5").sqrt())
 add("long_lag_clipped", [1.0, 2.0], [2.0, 1.0], 100000.0,
     "L = 100 clipped to 1: R(1) = 1, R(0) = 4, R(-1) = 4; 4/5")
+add("past_the_doubles", [1.0, 0.0], [0.0, 1.0], 1.7e308,
+    "L clipped to 1: R(1) = 1, E = 1: 1; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)", max_lag=10.0)
 
 
 def err(cid, change, why):

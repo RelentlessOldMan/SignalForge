@@ -20,3 +20,10 @@ def test_clarity_and_definition_agree() -> None:
 def test_a_faster_decay_is_clearer() -> None:
     n = np.arange(8000)
     assert sf.clarity(0.999**n, 8000.0) > sf.clarity(0.9999**n, 8000.0)
+
+
+def test_bounds_past_the_doubles() -> None:
+    # ADR 0836: time * fs past the doubles is clipped to the length, as in C#; floor(inf) raised
+    # OverflowError
+    assert sf.clarity([1.0, 1.0], 1e300, time=1e300) == math.inf
+    assert sf.definition([1.0, 1.0], 1e300, time=1e300) == 1.0

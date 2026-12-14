@@ -1949,7 +1949,8 @@ rule for code not written yet.
   sample_rate, *, time=0.08)`, `definition(impulse_response, sample_rate, *, time=0.05)`, C#
   `Measurements.Clarity`, `Measurements.Definition`): the response starts at index 0; `N =
   ⌊time·fs + 1/2⌋ ≥ 1`; `E_early = Σ_{n<N}|h|²`, `E_late = Σ_{n≥N}|h|²` (`N` past the end: all
-  early). Clarity `10 log10(E_early/E_late)` (`+inf` for no late energy, `−inf` for no early);
+  early; this and every other `⌊t·fs⌋` sample bound is clipped to the length even when `t·fs`
+  passes the doubles, [ADR 0836](adr/0836-sample-bounds-past-the-doubles.md)). Clarity `10 log10(E_early/E_late)` (`+inf` for no late energy, `−inf` for no early);
   definition `E_early/(E_early + E_late)`. Real or complex, finite, not empty, not all zero;
   `fs` and `time` finite and positive. **(implemented)**
 - **Reverberation time** ([ADR 0171](adr/0171-reverberation-time.md); `schroeder_decay(impulse_response)`,

@@ -12,6 +12,7 @@
     {"id": "block_leq.exposure", "op": "sound_exposure", "args": {"samples": [1.0, -2.0, 3.0, 0.5], "sample_rate": 4.0}, "expected": 3.5625, "tol": {"abs": 1e-15, "rel": 1e-14}, "source": "(1 + 4 + 9 + 0.25)/4 = 3.5625"},
     {"id": "block_leq.exposure_complex", "op": "sound_exposure", "args": {"samples": {"re": [3.0, 0.0], "im": [4.0, 2.0]}, "sample_rate": 10.0}, "expected": 2.9, "tol": {"abs": 1e-15, "rel": 1e-14}, "source": "(25 + 4)/10 = 2.9"},
     {"id": "block_leq.exposure_empty", "op": "sound_exposure", "args": {"samples": [], "sample_rate": 48000.0}, "expected": 0.0, "tol": {"abs": 1e-15, "rel": 1e-14}, "source": "an empty input has zero exposure"},
+    {"id": "block_leq.past_the_doubles", "op": "block_leq", "args": {"samples": [1.0, 2.0], "sample_rate": 1e+300, "duration": 1e+300}, "expected": [], "tol": {"abs": 1e-15, "rel": 1e-14}, "source": "a block longer than the samples: no blocks; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)"},
     {"id": "block_leq.nan_sample", "op": "block_leq", "args": {"samples": [1.0, "nan"], "sample_rate": 8.0, "duration": 0.25}, "error": "invalid_argument", "source": "samples must be finite"},
     {"id": "block_leq.zero_duration", "op": "block_leq", "args": {"samples": [1.0, 2.0], "sample_rate": 8.0, "duration": 0.0}, "error": "invalid_argument", "source": "duration must be positive"},
     {"id": "block_leq.inf_duration", "op": "block_leq", "args": {"samples": [1.0, 2.0], "sample_rate": 8.0, "duration": "inf"}, "error": "invalid_argument", "source": "duration must be finite"},

@@ -14,6 +14,7 @@
     {"id": "clarity.no_late_definition", "op": "definition", "args": {"impulse_response": [1.0, 0.5], "sample_rate": 100.0, "time": 0.08}, "expected": 1.0, "tol": {"abs": 1e-13, "rel": 1e-12}, "source": "all early: definition 1"},
     {"id": "clarity.no_early", "op": "clarity", "args": {"impulse_response": [0.0, 0.0, 1.0], "sample_rate": 1.0, "time": 2.0}, "expected": "-inf", "tol": {"abs": 1e-13, "rel": 1e-12}, "source": "N = 2: early 0, late 1, -inf"},
     {"id": "clarity.no_early_definition", "op": "definition", "args": {"impulse_response": [0.0, 0.0, 1.0], "sample_rate": 1.0, "time": 2.0}, "expected": 0.0, "tol": {"abs": 1e-13, "rel": 1e-12}, "source": "early 0: definition 0"},
+    {"id": "clarity.past_the_doubles", "op": "definition", "args": {"impulse_response": [1.0, 1.0], "sample_rate": 1e+300, "time": 1e+300}, "expected": 1.0, "tol": {"abs": 1e-13, "rel": 1e-12}, "source": "every sample is early: definition 1; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)"},
     {"id": "clarity.empty", "op": "clarity", "args": {"impulse_response": [], "sample_rate": 10.0}, "error": "invalid_argument", "source": "impulse_response must not be empty"},
     {"id": "clarity.all_zero", "op": "clarity", "args": {"impulse_response": [0.0, 0.0], "sample_rate": 10.0}, "error": "invalid_argument", "source": "impulse_response must not be all zero"},
     {"id": "clarity.nan", "op": "definition", "args": {"impulse_response": [1.0, "nan"], "sample_rate": 10.0}, "error": "invalid_argument", "source": "impulse_response must be finite"},

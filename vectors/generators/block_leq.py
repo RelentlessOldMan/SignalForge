@@ -54,6 +54,8 @@ blocks("single_samples", [0.5, -2.0, 1.5], 1000.0, 0.001, 1, "N = 1: each sample
 exposure("exposure", [1.0, -2.0, 3.0, 0.5], 4.0, "(1 + 4 + 9 + 0.25)/4 = 3.5625", 3.5625)
 exposure("exposure_complex", {"re": [3.0, 0.0], "im": [4.0, 2.0]}, 10.0, "(25 + 4)/10 = 2.9", 2.9)
 exposure("exposure_empty", [], 48000.0, "an empty input has zero exposure", 0.0)
+blocks("past_the_doubles", [1.0, 2.0], 1e300, 1e300, 3,
+       "a block longer than the samples: no blocks; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)", [])
 
 
 def err(cid, op, change, why):

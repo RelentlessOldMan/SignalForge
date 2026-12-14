@@ -24,3 +24,10 @@ def test_max_delay_limits_the_search() -> None:
 def test_complex_input_is_rejected() -> None:
     with pytest.raises(ValueError):
         sf.gcc_phat(np.array([1.0 + 1.0j]), np.array([1.0]), 1.0)
+
+
+def test_bounds_past_the_doubles() -> None:
+    # ADR 0836: time * fs past the doubles is clipped to the length, as in C#; floor(inf) raised
+    # OverflowError
+    r = sf.gcc_phat([1.0, 0.0], [1.0], 1e300, max_delay=1e300)
+    assert (r.lag, r.delay, r.peak) == (0, 0.0, 1.0)

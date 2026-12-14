@@ -49,6 +49,10 @@ add("rounding", [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], 100.0, float(F(1, 3)
     start=0.016, stop=0.026)
 add("empty_window", [1.0, 1.0], [5.0, 5.0], 100.0, 0.0,
     "start 0.005, stop 0.006 at 100 Hz: Na = Nb = 1, numerator empty", start=0.005, stop=0.006)
+add("past_the_doubles", [1.0, 1.0], [1.0, 1.0], 1e300, 1.0,
+    "the window is every sample: 2/2 = 1; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)", start=0.0, stop=1e300)
+add("start_past_the_doubles", [1.0, 1.0], [1.0, 1.0], 1e300, 0.0,
+    "the window starts past the end: 0/2 = 0; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)", start=1e300, stop=1.5e300)
 
 
 def err(cid, change, why):

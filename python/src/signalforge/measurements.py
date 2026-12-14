@@ -11078,7 +11078,7 @@ def block_leq(samples: ArrayLike, sample_rate: float, duration: float) -> NDArra
     d = real(duration, "duration")
     if not (math.isfinite(d) and d > 0):
         raise ValueError("duration must be finite and positive")
-    n = math.floor(d * fs + 0.5)
+    n = math.floor(min(d * fs + 0.5, 2.0**62))
     if n < 1:
         raise ValueError("duration * sample_rate must round to at least 1 sample")
     blocks = p.shape[0] // n
@@ -11185,7 +11185,7 @@ def gcc_phat(
         md = real(max_delay, "max_delay")
         if md < 0:
             raise ValueError("max_delay must be at least 0")
-        k = math.floor(md * fs)
+        k = math.floor(min(md * fs, 2.0**62))
         lo, hi = max(lo, -k), min(hi, k)
     size = n + m - 1
     g = np.fft.fft(signals[0], size) * np.conj(np.fft.fft(signals[1], size))
@@ -11363,7 +11363,7 @@ def _early_late(
     t = real(time, "time")
     if not (math.isfinite(t) and t > 0):
         raise ValueError("time must be finite and positive")
-    n = math.floor(t * fs + 0.5)
+    n = math.floor(min(t * fs + 0.5, 2.0**62))
     if n < 1:
         raise ValueError("time * sample_rate must round to at least 1 sample")
     p = _powers(h)
@@ -11436,7 +11436,7 @@ def iacc(left: ArrayLike, right: ArrayLike, sample_rate: float, *, max_lag: floa
     if not (el > 0 and er > 0):
         raise ValueError("left and right must not be all zero")
     n = lv.shape[0]
-    reach = min(math.floor(lag * fs + 0.5), n - 1)
+    reach = min(math.floor(min(lag * fs + 0.5, 2.0**62)), n - 1)
     best = 0.0
     for t in range(-reach, reach + 1):
         r = float(np.dot(lv[: n - t], rv[t:])) if t >= 0 else float(np.dot(lv[-t:], rv[: n + t]))
@@ -11473,8 +11473,8 @@ def lateral_fraction(
     b = real(stop, "stop")
     if not (math.isfinite(a) and math.isfinite(b) and 0 <= a < b):
         raise ValueError("start and stop must be finite with 0 <= start < stop")
-    na = math.floor(a * fs + 0.5)
-    nb = math.floor(b * fs + 0.5)
+    na = math.floor(min(a * fs + 0.5, 2.0**62))
+    nb = math.floor(min(b * fs + 0.5, 2.0**62))
     if nb < 1:
         raise ValueError("stop * sample_rate must round to at least 1 sample")
     k = -_shared_exponent(ov, ev)

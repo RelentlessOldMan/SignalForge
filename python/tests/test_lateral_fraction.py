@@ -21,3 +21,10 @@ def test_a_cosine_weighted_eight_gives_cos_squared() -> None:
 def test_complex_input_is_rejected() -> None:
     with pytest.raises(ValueError):
         sf.lateral_fraction(np.ones(4, complex), np.ones(4), 100.0)
+
+
+def test_bounds_past_the_doubles() -> None:
+    # ADR 0836: time * fs past the doubles is clipped to the length, as in C#; floor(inf) raised
+    # OverflowError
+    assert sf.lateral_fraction([1.0, 1.0], [1.0, 1.0], 1e300, start=0.0, stop=1e300) == 1.0
+    assert sf.lateral_fraction([1.0, 1.0], [1.0, 1.0], 1e300, start=1e300, stop=1.5e300) == 0.0

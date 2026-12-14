@@ -18,3 +18,9 @@ def test_a_delayed_scaled_copy_within_one_ms_gives_one() -> None:
 def test_independent_noise_is_nearly_uncorrelated() -> None:
     rng = np.random.default_rng(12)
     assert sf.iacc(rng.standard_normal(20000), rng.standard_normal(20000), 48000.0) < 0.05
+
+
+def test_bounds_past_the_doubles() -> None:
+    # ADR 0836: time * fs past the doubles is clipped to the length, as in C#; floor(inf) raised
+    # OverflowError
+    assert sf.iacc([1.0, 0.0], [0.0, 1.0], 1.7e308, max_lag=10.0) == 1.0
