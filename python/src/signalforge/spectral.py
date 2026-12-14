@@ -2558,8 +2558,8 @@ def interpolate_peak(
     the PSD in dB (``"db"``) or as it is (``"linear"``)."""
     if scale not in ("db", "linear"):
         raise ValueError('scale must be "db" or "linear"')
+    _bins(frequencies, psd, None)  # the bins before the index, as C# checks them
     k = count(index, "index")
-    _bins(frequencies, psd, None)
     f = np.asarray(frequencies, dtype=float)
     x = np.asarray(psd, dtype=float)
     n = f.size
@@ -3717,8 +3717,9 @@ def spectral_flux(
     # their squares do; the flux is scaled back at the end (ADR 0807).
     frames = []
     v = 0
-    for x in (previous, current):
-        d, left, right = _densities(frequencies, x, span)  # ADR 0816
+    # both frames before the band, as C# checks them
+    dens = [_densities(frequencies, x, span) for x in (previous, current)]  # ADR 0816
+    for d, left, right in dens:
         lo, hi = _band_edges(band, left, right)
         a, b = np.maximum(left, lo), np.minimum(right, hi)
         keep = b > a

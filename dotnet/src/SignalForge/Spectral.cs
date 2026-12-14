@@ -2562,20 +2562,22 @@ public static partial class Spectral
     {
         if (heights.Length != frequencies.Length || orders.Length != frequencies.Length)
             throw new ArgumentException("frequencies, heights and orders must have the same length", nameof(orders));
+        // each array whole, then the fundamental, as Python checks them
+        foreach (double t in frequencies)
+            if (!(double.IsFinite(t) && t > 0))
+                throw new ArgumentException("frequencies must be finite and positive", nameof(frequencies));
+        foreach (double h in heights)
+            if (!(double.IsFinite(h) && h >= 0))
+                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
+        foreach (int m in orders)
+            if (m < 0)
+                throw new ArgumentException("orders must be >= 0", nameof(orders));
         if (!(double.IsFinite(fundamental) && fundamental > 0))
             throw new ArgumentOutOfRangeException(nameof(fundamental), "fundamental must be finite and > 0");
         double top = 0;
         for (int i = 0; i < frequencies.Length; i++)
-        {
-            if (!(double.IsFinite(frequencies[i]) && frequencies[i] > 0))
-                throw new ArgumentException("frequencies must be finite and positive", nameof(frequencies));
-            if (!(double.IsFinite(heights[i]) && heights[i] >= 0))
-                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
-            if (orders[i] < 0)
-                throw new ArgumentException("orders must be >= 0", nameof(orders));
             if (orders[i] >= 1)
                 top = Math.Max(top, heights[i]);
-        }
         if (!(top > 0))
             throw new ArgumentException("the matched tones' heights must sum to more than 0", nameof(heights));
         // the heights over 2^e of the largest, as shares of their sum, and the frequencies over
@@ -2726,15 +2728,19 @@ public static partial class Spectral
     {
         if (heights.Length != frequencies.Length || orders.Length != frequencies.Length)
             throw new ArgumentException("frequencies, heights and orders must have the same length", nameof(orders));
+        // each array whole, as Python checks them
+        foreach (double t in frequencies)
+            if (!(double.IsFinite(t) && t > 0))
+                throw new ArgumentException("frequencies must be finite and positive", nameof(frequencies));
+        foreach (double h in heights)
+            if (!(double.IsFinite(h) && h >= 0))
+                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
+        foreach (int m in orders)
+            if (m < 0)
+                throw new ArgumentException("orders must be >= 0", nameof(orders));
         double total = 0, moment = 0;
         for (int i = 0; i < frequencies.Length; i++)
         {
-            if (!(double.IsFinite(frequencies[i]) && frequencies[i] > 0))
-                throw new ArgumentException("frequencies must be finite and positive", nameof(frequencies));
-            if (!(double.IsFinite(heights[i]) && heights[i] >= 0))
-                throw new ArgumentException("heights must be finite and non-negative", nameof(heights));
-            if (orders[i] < 0)
-                throw new ArgumentException("orders must be >= 0", nameof(orders));
             if (orders[i] >= 1)
             {
                 double a = Math.Sqrt(heights[i]);

@@ -54,3 +54,11 @@ def test_stiff_string_grows_with_stiffness() -> None:
     ]
     assert values[0] == 0.0
     assert all(x < y for x, y in itertools.pairwise(values))
+
+
+def test_arrays_are_checked_whole_and_before_the_fundamental() -> None:
+    # every frequency before any height, and the arrays before the fundamental, as in C#
+    with pytest.raises(ValueError, match="frequencies must be"):
+        sf.inharmonicity([100.0, -1.0], [-1.0, 1.0], 100.0, [1, 1])
+    with pytest.raises(ValueError, match="heights must be"):
+        sf.inharmonicity([100.0, 200.0], [-1.0, 1.0], 0.0, [1, 2])

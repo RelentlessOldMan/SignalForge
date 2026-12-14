@@ -88,3 +88,11 @@ def test_tiny_bins_on_a_tiny_psd_scale_exactly(
             normalize=normalize,
         )
         assert b == math.ldexp(a, -j // 2 if normalize else k + j // 2)
+
+
+def test_a_bad_frame_is_named_before_a_bad_band() -> None:
+    # both frames are checked before the band, as in C#
+    bad = B.copy()
+    bad[3] = -1.0
+    with pytest.raises(ValueError, match="psd must be"):
+        sf.spectral_flux(F, A, bad, band=(5.0, 1.0))

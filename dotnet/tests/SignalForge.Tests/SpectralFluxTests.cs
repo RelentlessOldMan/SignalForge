@@ -103,4 +103,13 @@ public class SpectralFluxTests
             }
         }
     }
+
+    [Fact]
+    public void ABadFrameIsNamedBeforeABadBand()
+    {
+        // both frames are checked before the band, as in Python
+        double[] bad = [.. B];
+        bad[3] = -1;
+        Assert.Equal("psd", Assert.ThrowsAny<ArgumentException>(() => Spectral.SpectralFlux(Ten, A, bad, (5.0, 1.0))).ParamName);
+    }
 }

@@ -65,4 +65,22 @@ public class InharmonicityTests
         for (int i = 1; i < values.Length; i++)
             Assert.True(values[i] > values[i - 1]);
     }
+
+    [Fact]
+    public void ArraysAreCheckedWholeAndBeforeTheFundamental()
+    {
+        // every frequency before any height, and the arrays before the fundamental, as in Python
+        Assert.Equal("frequencies", Assert.ThrowsAny<ArgumentException>(
+            () => Spectral.Inharmonicity([100.0, -1.0], [-1.0, 1.0], 100.0, [1, 1])).ParamName);
+        Assert.Equal("heights", Assert.ThrowsAny<ArgumentException>(
+            () => Spectral.Inharmonicity([100.0, 200.0], [-1.0, 1.0], 0.0, [1, 2])).ParamName);
+    }
+
+    [Fact]
+    public void HarmonicCentroidChecksEachArrayWhole()
+    {
+        // every frequency before any height, as in Python
+        Assert.Equal("frequencies", Assert.ThrowsAny<ArgumentException>(
+            () => Spectral.HarmonicCentroid([100.0, -1.0], [-1.0, 1.0], [1, 1])).ParamName);
+    }
 }

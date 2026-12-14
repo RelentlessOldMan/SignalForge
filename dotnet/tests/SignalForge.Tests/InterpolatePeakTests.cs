@@ -88,4 +88,12 @@ public class InterpolatePeakTests
     {
         Assert.Equal(double.MaxValue, Spectral.InterpolatePeak(Narrow, [double.MaxValue / 2, double.MaxValue, double.MaxValue / 2], 1).Height);
     }
+
+    [Fact]
+    public void BinsAreCheckedBeforeTheIndex()
+    {
+        // as in Python
+        Assert.Equal("psd", Assert.ThrowsAny<ArgumentException>(
+            () => Spectral.InterpolatePeak([0.0, 1.0, 2.0], [1.0, -1.0, 1.0], -1)).ParamName);
+    }
 }

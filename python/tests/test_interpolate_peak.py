@@ -69,3 +69,9 @@ def test_db_powers_of_two_scale_the_height(j: int) -> None:
 def test_db_height_of_equal_neighbours_is_the_peak() -> None:
     top = np.finfo(float).max
     assert sf.interpolate_peak(NARROW, [top / 2, top, top / 2], 1).height == top
+
+
+def test_bins_are_checked_before_the_index() -> None:
+    # as in C#
+    with pytest.raises(ValueError, match="psd must be"):
+        sf.interpolate_peak([0.0, 1.0, 2.0], [1.0, -1.0, 1.0], -1)

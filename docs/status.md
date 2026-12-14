@@ -4,11 +4,10 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the review of ADRs 0119 to 0140** (2026-12-11), each probed by the reviewers in
-   Python, worst first; confirm each again before fixing:
-   - Errors naming different arguments: `inharmonicity` (C# checks the fundamental first, and
-     element by element), `interpolate_peak` (Python checks the index first), `spectral_flux`
-     (suspected).
+1. **Review ADRs 0141 to 0160** (harmonic features, zero-crossing rate, temporal centroid,
+   autocorrelation, Levinson–Durbin, pitch, cepstra, minimum phase, mel, DCT-II, MFCC, deltas,
+   lifter, ERB scale) from many angles, as for ADRs 0119 to 0140: correctness, tiny and huge
+   inputs, argument checks in the same order in both languages, docs. Probe each lead first.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -6939,6 +6938,16 @@ Updated with every chunk of work. Dates are absolute.
   by hand. 3 Python and 3 C# tests and 1 vector in each fail on the old code; mutants 2 of 2.
   Python 18658 passed, 2 skipped; .NET 15044 passed; conformance 10345/10345 in both. Version
   2026.12.11.23.
+- **Argument checks in the same order in both languages**, the last lead of the review of ADRs
+  0119 to 0140: a call with two bad arguments named different ones. C# `Inharmonicity` checked
+  the fundamental before the arrays and the arrays element by element, so bad heights at one tone
+  and bad frequencies at a later one named the heights (C# `HarmonicCentroid` too); Python
+  `interpolate_peak` checked the index before the bins; Python `spectral_flux` checked the band
+  between the two frames. Each now checks in the other language's order. A test in each names the
+  first bad argument (2 Python and 2 C# fail on the old code); mutants 4 of 4. No change to any
+  result.
+  Python 18661 passed, 2 skipped; .NET 15048 passed; conformance 10345/10345 in both. Version
+  2026.12.14.0.
 
 ## Not built
 
