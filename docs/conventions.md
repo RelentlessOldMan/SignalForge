@@ -3485,7 +3485,10 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   `e[n] = Σ a[j] x[n−j]`, solves `Σ_j a[j] r[i−j] = 0` for `i = 1 … p` with `r[−k] = conj r[k]`.
   Recursion: `k_m = −(r[m] + Σ_{j<m} a[j] r[m−j]) / E`, `a[j] += k_m conj a[m−j]`, `a[m] = k_m`,
   `E *= 1 − |k_m|²`, from `E = r[0]`. Gives `Levinson(coefficients, reflection, error)`. `r`
-  finite with `r[0]` real and positive; `order ≥ 1`; every `|k_m| < 1`. **(implemented)**
+  finite with `r[0]` real and positive; `order ≥ 1`; every `|k_m| < 1`. The recursion runs on
+  the lags over `2^s`, `s` the exponent of their largest real or imaginary part, exactly, and the
+  error is multiplied by `2^s` at the end
+  ([ADR 0821](adr/0821-levinson-on-scaled-lags.md)). **(implemented)**
 - **Burg AR fit** (`burg(samples, order)`, C# `Dsp.Burg`,
   [ADR 0205](adr/0205-burg-fit.md)): the recursion of the Burg AR PSD (ADR 0204), giving
   `Levinson(coefficients, reflection, error)`; real samples give real arrays. Samples finite,

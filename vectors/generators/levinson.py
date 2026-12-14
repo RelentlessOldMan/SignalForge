@@ -118,6 +118,18 @@ case("complex_second_order", [4, C(0, 2), 1], 2, [1, C(0, F(-5, 6)), F(-2, 3)],
      [C(0, -h), F(-2, 3)], F(5, 3),
      "r = 4, 2i, 1: k1 = -i/2, E1 = 3; acc = 1 + (-i/2)(2i) = 2, k2 = -2/3; "
      "a1 = -i/2 + (-2/3)conj(-i/2) = -5i/6; E = 3(1 - 4/9) = 5/3")
+# ADR 0821: lags near the largest double, where a1 r2 passed it, and subnormal lags, whose
+# products lost digits; the hand values are those of the unscaled lags, checked by elimination
+R = 3 * F(2) ** 1022
+case("huge_lags", [R * v / 2**20 for v in (1048576, 983040, 802560, 536175)], 3,
+     [1, F(-465, 256), F(15, 16), 0], [F(-15, 16), F(15, 16), 0], R * F(31, 256) ** 2,
+     "r = R (1, 15/16, 3135/4096, 536175/2^20), R = 1.5 2^1023: k1 = -15/16, E1 = 31R/256; "
+     "acc = -465R/4096, k2 = 15/16, a1 = -465/256; acc = r3 + a1 r2 + a2 r1 = 0, k3 = 0; "
+     "E = R (31/256)^2; a1 r2 is about 2.08 2^1023 (ADR 0821)")
+T = F(2) ** -1072
+case("subnormal_lags", [5 * T, 3 * T, T], 2, [1, F(-3, 4), F(1, 4)], [F(-3, 5), F(1, 4)], 3 * T,
+     "r = (5, 3, 1) 2^-1072, subnormal: k1 = -3/5, E1 = 16/5 2^-1072; acc = 1 - 9/5 = -4/5 "
+     "(times 2^-1072), k2 = 1/4, a1 = -3/5 - 3/20 = -3/4; E = 3 2^-1072 (ADR 0821)")
 
 err("order_zero", {"order": 0}, "order must be at least 1")
 err("too_few_lags", {"order": 3}, "r needs order + 1 = 4 lags")

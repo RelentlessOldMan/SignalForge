@@ -147,18 +147,28 @@ public static partial class Dsp
             throw new ArgumentException("r must have at least order + 1 lags", nameof(r));
         if (r[0].Imaginary != 0)
             throw new ArgumentException("r[0] must be real", nameof(r));
-        double error = r[0].Real;
-        if (!(error > 0))
+        if (!(r[0].Real > 0))
             throw new ArgumentException("r[0] must be positive", nameof(r));
+        // the lags over 2^s of their largest part, exactly: the filter and reflections do not
+        // change with scale, so no product a[j]·r[m−j] leaves the doubles, and the error is scaled
+        // back once (ADR 0821)
+        double top = 0;
+        foreach (Complex v in r)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int s = Math.ILogB(top);
+        var lags = new Complex[r.Length];
+        for (int i = 0; i < lags.Length; i++)
+            lags[i] = new Complex(Math.ScaleB(r[i].Real, -s), Math.ScaleB(r[i].Imaginary, -s));
+        double error = lags[0].Real;
         var a = new Complex[order + 1];
         var k = new Complex[order];
         a[0] = 1;
         var previous = new Complex[order + 1];
         for (int m = 1; m <= order; m++)
         {
-            Complex acc = r[m];
+            Complex acc = lags[m];
             for (int j = 1; j < m; j++)
-                acc += a[j] * r[m - j];
+                acc += a[j] * lags[m - j];
             Complex km = -acc / error;
             if (!(Complex.Abs(km) < 1))
                 throw new ArgumentException("r is not positive definite: a reflection coefficient has |k| >= 1", nameof(r));
@@ -169,7 +179,7 @@ public static partial class Dsp
             k[m - 1] = km;
             error *= 1 - (km.Real * km.Real + km.Imaginary * km.Imaginary);
         }
-        return new ComplexLevinson(a, k, error);
+        return new ComplexLevinson(a, k, Math.ScaleB(error, s));
     }
 
     /// <summary>Burg's method: the order-<paramref name="order"/> prediction-error filter fitted to

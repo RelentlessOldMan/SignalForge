@@ -1,3 +1,4 @@
+using System.Numerics;
 using Xunit;
 
 namespace SignalForge.Tests;
@@ -35,5 +36,25 @@ public class LevinsonTests
         double[] residual = Dsp.Convolve(x, lev.Coefficients);
         double meanSquare = residual.Sum(v => v * v) / x.Length;
         Assert.Equal(meanSquare, lev.Error, 1e-10 * meanSquare);
+    }
+
+    [Theory]
+    [InlineData(1003, new[] { 1048576.0, 983040.0, 802560.0, 536175.0 })]
+    [InlineData(-1054, new[] { 1048576.0, 983040.0, 802560.0, 536175.0 })]
+    [InlineData(-1072, new[] { 5.0, 3.0, 1.0 })]
+    public void ScaledLagsGiveTheSameFilter(int j, double[] r)
+    {
+        // ADR 0821: the filter and reflections do not change with scale, and the error scales
+        // exactly; a1·r2 passed the doubles at 2^1003, and subnormal products lost digits
+        var want = Dsp.Levinson(r, r.Length - 1);
+        var got = Dsp.Levinson([.. r.Select(v => Math.ScaleB(v, j))], r.Length - 1);
+        Assert.Equal(want.Coefficients, got.Coefficients);
+        Assert.Equal(want.Reflection, got.Reflection);
+        Assert.Equal(Math.ScaleB(want.Error, j), got.Error);
+        var wantC = Dsp.Levinson([.. r.Select(v => new Complex(v, 0))], r.Length - 1);
+        var gotC = Dsp.Levinson([.. r.Select(v => new Complex(Math.ScaleB(v, j), 0))], r.Length - 1);
+        Assert.Equal(wantC.Coefficients, gotC.Coefficients);
+        Assert.Equal(wantC.Reflection, gotC.Reflection);
+        Assert.Equal(Math.ScaleB(wantC.Error, j), gotC.Error);
     }
 }

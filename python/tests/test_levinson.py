@@ -3,6 +3,8 @@ ADR 0149)."""
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -45,3 +47,19 @@ def test_error_is_the_residual_mean_square() -> None:
     lev = sf.levinson(sf.autocorrelation(x, 4), 4)
     residual = np.convolve(x, lev.coefficients)
     assert lev.error == pytest.approx(float(np.sum(residual**2)) / x.size, rel=1e-10, abs=0)
+
+
+HUGE = [1048576.0, 983040.0, 802560.0, 536175.0]
+
+
+@pytest.mark.parametrize(("r", "j"), [(HUGE, 1003), (HUGE, -1054), ([5.0, 3.0, 1.0], -1072)])
+def test_scaled_lags_give_the_same_filter(r: list[float], j: int) -> None:
+    # ADR 0821: the filter and reflections do not change with scale, and the error scales exactly;
+    # a1 r2 passed the doubles at 2^1003, and subnormal products lost digits
+    for lags in (np.array(r), np.array(r) * (1 + 0j)):
+        want = sf.levinson(lags, len(r) - 1)
+        scaled = np.ldexp(lags.real, j)
+        got = sf.levinson(scaled + 0j if np.iscomplexobj(lags) else scaled, len(r) - 1)
+        assert list(got.coefficients) == list(want.coefficients)
+        assert list(got.reflection) == list(want.reflection)
+        assert got.error == math.ldexp(want.error, j)

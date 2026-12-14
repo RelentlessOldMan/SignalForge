@@ -98,9 +98,17 @@ def levinson(r: ArrayLike, order: int) -> Levinson:
         raise ValueError("r must have at least order + 1 lags")
     if np.iscomplexobj(lags) and lags[0].imag != 0:
         raise ValueError("r[0] must be real")
-    error = float(lags[0].real)
-    if not error > 0:
+    if not float(lags[0].real) > 0:
         raise ValueError("r[0] must be positive")
+    # the lags over 2^s of their largest part, exactly: the filter and reflections do not change
+    # with scale, so no product a[j] r[m-j] leaves the doubles, and the error is scaled back once
+    # (ADR 0821)
+    s = math.frexp(float(np.max(np.maximum(np.abs(lags.real), np.abs(lags.imag)))))[1] - 1
+    if np.iscomplexobj(lags):
+        lags = np.ldexp(lags.real, -s) + 1j * np.ldexp(lags.imag, -s)
+    else:
+        lags = np.ldexp(lags, -s)
+    error = float(lags[0].real)
     a = np.zeros(p + 1, dtype=lags.dtype)
     a[0] = 1
     k = np.zeros(p, dtype=lags.dtype)
@@ -116,7 +124,7 @@ def levinson(r: ArrayLike, order: int) -> Levinson:
     return Levinson(
         cast("NDArray[np.complex128] | NDArray[np.float64]", a),
         cast("NDArray[np.complex128] | NDArray[np.float64]", k),
-        error,
+        math.ldexp(error, s),
     )
 
 

@@ -4,10 +4,31 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Review ADRs 0141 to 0160** (harmonic features, zero-crossing rate, temporal centroid,
-   autocorrelation, Levinson–Durbin, pitch, cepstra, minimum phase, mel, DCT-II, MFCC, deltas,
-   lifter, ERB scale) from many angles, as for ADRs 0119 to 0140: correctness, tiny and huge
-   inputs, argument checks in the same order in both languages, docs. Probe each lead first.
+1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
+   Python, worst first; confirm each again before fixing:
+   - `real_cepstrum`, `minimum_phase` and so `cepstrum_pitch` overflow on samples near `1e308`
+     (`real_cepstrum([1e308, 1e308, 0])` all `inf`; `cepstrum_pitch` strength NaN) and lose
+     digits on subnormal samples (`[3, 1, 0.5]·2^−1072`: `c[1]` 0.231 for 0.225).
+   - `harmonic_centroid` sums `√h·f` and `√h·(f − c)²` as given: `inf` near `1e308`, spread 0
+     near `2^−1000`, centroid 0 for subnormal heights.
+   - `harmonic_to_noise` forms `m·f0` and `f/f0`: bins misclassified when either overflows.
+   - `odd_even_ratio` power sum and `harmonic_deviation` with duplicate orders overflow near
+     `1e308`; `harmonic_deviation` with a huge order runs out of memory instead of raising.
+   - `autocorrelation` sums products as given: `inf` for `[1.3e154]·2`, 0 for `2^−540`.
+   - `mfcc` band sums overflow and blame "samples"; `dct` sums before the `√(1/N)` factor
+     (`dct([1e308, 1e308])[0]` `inf`); `delta` differences overflow.
+   - ERB: `erb_bandwidth`, `hz_to_erb_rate`, `erb_rate_to_hz` overflow near `1e308`; HTK mel and
+     ERB rate lose digits near 0 (`log10(1 + x)` not `log1p`), and so `mel_filterbank` at tiny
+     `fs`; `mel_filterbank` bin frequencies `k·fs` overflow.
+   - `_lag_range` (Python `autocorrelation_pitch`, `cepstrum_pitch`) raises `OverflowError` for
+     `fs/f` past the doubles, and `ZeroDivisionError` (C# `IndexOutOfRangeException`) when no
+     whole lag exists; both should be `invalid_argument`.
+   - Argument check order: C# `OddEvenRatio`, `Tristimulus`, `HarmonicDeviation` check element by
+     element; C# `Autocorrelation` checks `maxLag` before the samples; C# `Mfcc` checks
+     `nCoefficients` and `floor` before the filterbank; C# `Idct` and `CepstralLifter` name
+     `samples` for `coefficients`.
+   - Suspected: `harmonic_to_noise` with a subnormal fundamental rejects `half_width = 0`; complex
+     `levinson` error `abs(k)²` against `re² + im²` may differ in the last bit.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -6948,6 +6969,15 @@ Updated with every chunk of work. Dates are absolute.
   result.
   Python 18661 passed, 2 skipped; .NET 15048 passed; conformance 10345/10345 in both. Version
   2026.12.14.0.
+- **Levinson-Durbin on scaled lags (ADR 0821)**, from the review of ADRs 0141 to 0160: the
+  recursion ran on the lags as given, so near the largest double a tap times a lag passed it and
+  positive definite lags raised "not positive definite", and subnormal lags gave `k_2 = 3/13` for
+  `1/4`, in both languages. The lags are now divided by the power of 2 of their largest part,
+  exactly, and the error scaled back once; bit for bit wherever no product left the normal
+  doubles. 2 vectors by hand, checked by exact elimination. 2 Python and 3 C# tests and 2 vectors
+  in each fail on the old code; mutants 4 of 4.
+  Python 18666 passed, 2 skipped; .NET 15053 passed; conformance 10347/10347 in both. Version
+  2026.12.14.1.
 
 ## Not built
 
