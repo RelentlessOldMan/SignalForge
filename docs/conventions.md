@@ -2921,7 +2921,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
 - **Delta coefficients** (`delta(frames, width=2)`, C# `Spectral.Delta`,
   [ADR 0158](adr/0158-delta-coefficients.md)): per column `d_t = Σ_{n=1}^{W} n (c_{t+n} −
   c_{t−n}) / (2 Σ n²)`, indices outside `0 … T−1` clamped to the nearest frame (HTK); output `T`
-  rows. Frames 2-D, at least one row and one column, finite; `width ≥ 1`. **(implemented)**
+  rows. Frames 2-D, at least one row and one column, finite; `width ≥ 1`. The sums run on the
+  frames over `2^s`, `s` the largest value's exponent when it passes 500, exactly, and each delta
+  is scaled back once ([ADR 0829](adr/0829-delta-on-scaled-frames.md)). **(implemented)**
 - **Cepstral liftering** (`cepstral_lifter(coefficients, length=22)`, C#
   `Spectral.CepstralLifter`, [ADR 0159](adr/0159-cepstral-lifter.md)): `c'_n = (1 + (L/2)
   sin(π n / L)) c_n`, `n = 0 …`; one frame, 1-D, real, finite, at least one value; `L ≥ 1`; no

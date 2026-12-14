@@ -48,4 +48,14 @@ public class DeltaTests
         double[][] frames = [[1, 2], [3]];
         Assert.Throws<ArgumentException>(() => Spectral.Delta(frames));
     }
+
+    [Fact]
+    public void FramesNearTheLargestDoubleScaleThrough()
+    {
+        // ADR 0829: a difference passed the doubles, though every delta is finite
+        double[][] c = [[1.5, -1], [-1.5, 1], [1, 0.5], [0.25, -1.75]];
+        double[][] want = Spectral.Delta(c), got = Spectral.Delta([.. c.Select(r => r.Select(v => Math.ScaleB(v, 1023)).ToArray())]);
+        for (int t = 0; t < c.Length; t++)
+            Assert.Equal(want[t].Select(v => Math.ScaleB(v, 1023)), got[t]);
+    }
 }

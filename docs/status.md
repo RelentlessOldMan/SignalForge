@@ -8,8 +8,8 @@ Updated with every chunk of work. Dates are absolute.
    Python, worst first; confirm each again before fixing:
    - `cross_correlation` sums products as given, as `autocorrelation` did before ADR 0827: expect
      `inf` near `2^512` and lost digits below the doubles (not yet probed).
-   - `mfcc` band sums overflow and blame "samples"; `delta` differences overflow
-     (`delta([[2^1023], [−2^1023], [2^1023]], 1)` gives `∓inf` for `∓2^1023`).
+   - `mfcc` band sums overflow and blame "samples": `mfcc([2^1023, 2^1023], [[1, 1], [1, 0]], 2)`
+     raises, though `ln(2^1024)` is finite.
    - On Windows, a fresh LF checkout of `dotnet/src/SignalForge/Spectral.cs` fails `dotnet format
      --verify-no-changes`: the comment inside the noise-power ratio's conditional expression
      (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
@@ -7039,6 +7039,14 @@ Updated with every chunk of work. Dates are absolute.
   another order. Mutants 4 of 4.
   Python 18704 passed, 2 skipped; .NET 15090 passed; conformance 10365/10365 in both. Version
   2026.12.14.8.
+- **Delta coefficients on scaled frames (ADR 0829)**, from the review of ADRs 0141 to 0160:
+  the differences passed the doubles near `2^1023`, so `delta([[2^1023], [−2^1023], [2^1023]], 1)`
+  gave `∓inf` for `∓2^1023`, in both languages. The frames are now divided by the power of 2 of
+  their largest value when that exponent passes 500, exactly, and each delta is scaled back once.
+  1 vector in Fractions. 1 Python and 1 C# test and the vector in each fail on the old code;
+  mutants 4 of 4.
+  Python 18706 passed, 2 skipped; .NET 15092 passed; conformance 10366/10366 in both. Version
+  2026.12.14.9.
 
 ## Not built
 

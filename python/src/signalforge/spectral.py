@@ -3043,12 +3043,21 @@ def delta(frames: ArrayLike, width: int = 2) -> NDArray[np.float64]:
     w = count(width, "width")
     if w < 1:
         raise ValueError("width must be at least 1")
+    # the frames over 2^s, s the largest value's exponent past 500, exactly, so no difference or
+    # sum passes the doubles; the result is scaled back once, bit for bit inside the band
+    # (ADR 0829)
+    big = float(np.max(np.abs(c)))
+    e = math.frexp(big)[1] - 1 if big > 0 else 0
+    s = e if e > 500 else 0
+    c = np.ldexp(c, -s) if s else c
     t = np.arange(c.shape[0])
     last = c.shape[0] - 1
     out = np.zeros_like(c)
     for n in range(1, w + 1):
         out += n * (c[np.minimum(t + n, last)] - c[np.maximum(t - n, 0)])
-    return np.asarray(out / (2 * sum(n * n for n in range(1, w + 1))), dtype=np.float64)
+    out = out / (2 * sum(n * n for n in range(1, w + 1)))
+    with np.errstate(over="ignore"):  # a delta past the doubles is inf
+        return np.asarray(np.ldexp(out, s), dtype=np.float64)
 
 
 def cepstral_lifter(coefficients: ArrayLike, length: int = 22) -> NDArray[np.float64]:

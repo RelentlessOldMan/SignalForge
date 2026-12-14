@@ -33,3 +33,9 @@ def test_two_frames_give_three_over_two_times_two_width_plus_one(width: int) -> 
     # 2 sum n^2 = W(W + 1)(2W + 1)/3, so 3/(2(2W + 1)), every sum a whole number below 2^53
     expected = 3 / (2 * (2 * width + 1))
     assert sf.delta([[0.0], [1.0]], width).ravel().tolist() == [expected, expected]
+
+
+def test_frames_near_the_largest_double_scale_through() -> None:
+    # ADR 0829: a difference passed the doubles, though every delta is finite
+    c = np.array([[1.5, -1.0], [-1.5, 1.0], [1.0, 0.5], [0.25, -1.75]])
+    assert np.array_equal(sf.delta(np.ldexp(c, 1023)), np.ldexp(sf.delta(c), 1023))

@@ -52,6 +52,11 @@ case("wide", [[0.0], [1.0], [4.0]], 5,
 case("alternating", [[1.0], [-1.0], [1.0], [-1.0], [1.0]], 1,
      "an alternating sequence with W = 1: c[t+1] = c[t-1] inside, so 0; the ends are -1 and 1",
      [[-1], [0], [0], [0], [1]])
+B = 2.0**1023
+case("huge", [[B], [-B], [B]], 1,
+     "c = 2^1023, -2^1023, 2^1023, W = 1: (c[t+1] - c[t-1])/2 = -2^1023, 0, 2^1023; the "
+     "differences 2^1024 passed the doubles before the 1/2 (ADR 0829)",
+     [[-(2**1023)], [0], [2**1023]])
 
 
 def err(cid, args, why):

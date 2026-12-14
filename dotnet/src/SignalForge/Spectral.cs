@@ -3061,6 +3061,7 @@ public static partial class Spectral
         if (frames.Length == 0 || frames[0] is null || frames[0].Length == 0)
             throw new ArgumentException("needs at least one frame of at least one value", nameof(frames));
         int d = frames[0].Length;
+        double big = 0;
         foreach (double[] row in frames)
         {
             if (row is null || row.Length != d)
@@ -3069,6 +3070,7 @@ public static partial class Spectral
             {
                 if (!double.IsFinite(v))
                     throw new ArgumentException("values must be finite", nameof(frames));
+                big = Math.Max(big, Math.Abs(v));
             }
         }
         if (width < 1)
@@ -3080,6 +3082,9 @@ public static partial class Spectral
         for (long n = 1; n <= width; n++)
             norm += (double)n * n;
         norm *= 2;
+        // the frames over 2^s, s the largest value's exponent past 500, exactly, so no difference
+        // or sum passes the doubles; the result is scaled back once (ADR 0829)
+        int e = big > 0 ? Math.ILogB(big) : 0, s = e > 500 ? e : 0;
         var result = new double[frames.Length][];
         for (int t = 0; t <= last; t++)
         {
@@ -3088,10 +3093,10 @@ public static partial class Spectral
             {
                 double[] ahead = frames[(int)Math.Min(t + n, last)], behind = frames[(int)Math.Max(t - n, 0)];
                 for (int j = 0; j < d; j++)
-                    row[j] += n * (ahead[j] - behind[j]);
+                    row[j] += n * (Math.ScaleB(ahead[j], -s) - Math.ScaleB(behind[j], -s));
             }
             for (int j = 0; j < d; j++)
-                row[j] /= norm;
+                row[j] = Math.ScaleB(row[j] / norm, s);
             result[t] = row;
         }
         return result;
