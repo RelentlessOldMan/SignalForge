@@ -63,3 +63,8 @@ def test_scaled_lags_give_the_same_filter(r: list[float], j: int) -> None:
         assert list(got.coefficients) == list(want.coefficients)
         assert list(got.reflection) == list(want.reflection)
         assert got.error == math.ldexp(want.error, j)
+
+
+def test_complex_error_squares_the_parts() -> None:
+    # ADR 0835: |k|^2 is re^2 + im^2, as in C#; abs(k)^2 rounded the hypot first
+    assert sf.levinson([2.0, 1 + 1j], 1).error == 1.0

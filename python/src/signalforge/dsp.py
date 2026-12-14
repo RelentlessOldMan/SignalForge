@@ -87,6 +87,12 @@ def autocorrelation(
     return cast("NDArray[np.complex128] | NDArray[np.float64]", r)
 
 
+def _abs2(z: complex | float) -> float:
+    """``|z|^2`` as ``re^2 + im^2``, as C# computes it; ``abs(z)^2`` rounds the hypot first and
+    can differ in the last bit (ADR 0835)."""
+    return float(z.real * z.real + z.imag * z.imag)
+
+
 def _correlation_scale(x: NDArray[Any]) -> int:
     """The exponent of ``x``'s largest part when it passes +-250, else 0 (ADRs 0827, 0832)."""
     big = float(np.max(np.maximum(np.abs(x.real), np.abs(x.imag))))
@@ -152,7 +158,7 @@ def levinson(r: ArrayLike, order: int) -> Levinson:
         a[1:m] = a[1:m] + km * np.conj(a[m - 1 : 0 : -1])
         a[m] = km
         k[m - 1] = km
-        error *= 1 - abs(km) ** 2
+        error *= 1 - _abs2(km)
     return Levinson(
         cast("NDArray[np.complex128] | NDArray[np.float64]", a),
         cast("NDArray[np.complex128] | NDArray[np.float64]", k),
@@ -242,7 +248,7 @@ def burg(samples: ArrayLike, order: int) -> Levinson:
         a = np.append(a, 0.0)
         a = a + km * np.conj(a[::-1])
         k[m] = km
-        error *= 1.0 - abs(km) ** 2
+        error *= 1.0 - _abs2(km)
     with np.errstate(over="ignore"):  # an error past the doubles is +inf, or 0 (ADR 0686)
         error = float(np.ldexp(error, 2 * e))
     if np.iscomplexobj(x):
@@ -383,7 +389,7 @@ def lpc_to_reflection(coefficients: ArrayLike) -> NDArray[np.complex128] | NDArr
                 "a reflection coefficient has |k| >= 1: the filter is not minimum phase"
             )
         k[m - 1] = km
-        cur = (cur[:m] - km * np.conj(cur[m:0:-1])) / (1.0 - abs(km) ** 2)
+        cur = (cur[:m] - km * np.conj(cur[m:0:-1])) / (1.0 - _abs2(km))
     return cast("NDArray[np.complex128] | NDArray[np.float64]", k)
 
 
@@ -446,7 +452,7 @@ def ar_spectral_flatness(reflection: ArrayLike) -> float:
         raise ValueError("reflection must be finite")
     if not np.all(np.abs(k) < 1):
         raise ValueError("every reflection coefficient must have |k| < 1")
-    return float(np.prod(1.0 - np.abs(k) ** 2))
+    return float(np.prod(1.0 - (k.real**2 + k.imag**2)))
 
 
 def reflection_to_autocorrelation(
@@ -476,7 +482,7 @@ def reflection_to_autocorrelation(
             r[m] = -km * error - s
             a = np.append(a, 0.0)
             a = a + km * np.conj(a[::-1])
-            error *= 1 - abs(km) ** 2
+            error *= 1 - _abs2(km)
         else:
             r[m] = -s
     return cast("NDArray[np.complex128] | NDArray[np.float64]", r)
@@ -556,7 +562,7 @@ def lpc_to_autocorrelation(
         r[0] = e
         return cast("NDArray[np.complex128] | NDArray[np.float64]", r)
     k = lpc_to_reflection(a)
-    return reflection_to_autocorrelation(k, e / float(np.prod(1.0 - np.abs(k) ** 2)), n)
+    return reflection_to_autocorrelation(k, e / float(np.prod(1.0 - (k.real**2 + k.imag**2))), n)
 
 
 def itakura_saito(
@@ -649,7 +655,7 @@ def schur(r: ArrayLike, order: int) -> Schur:
         v[1:] = v[:-1] + np.conj(km) * u[1:]
         u[1:] = u_next
         k[m - 1] = km
-        error *= 1 - abs(km) ** 2
+        error *= 1 - _abs2(km)
     return Schur(cast("NDArray[np.complex128] | NDArray[np.float64]", k), error)
 
 

@@ -57,4 +57,11 @@ public class LevinsonTests
         Assert.Equal(wantC.Reflection, gotC.Reflection);
         Assert.Equal(Math.ScaleB(wantC.Error, j), gotC.Error);
     }
+
+    [Fact]
+    public void ComplexErrorSquaresTheParts()
+    {
+        // ADR 0835: |k|^2 is re^2 + im^2 in both languages, so E = 2 (1 - 1/2) = 1 exactly
+        Assert.Equal(1.0, Dsp.Levinson([new System.Numerics.Complex(2, 0), new System.Numerics.Complex(1, 1)], 1).Error);
+    }
 }

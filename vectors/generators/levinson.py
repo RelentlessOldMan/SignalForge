@@ -118,6 +118,10 @@ case("complex_second_order", [4, C(0, 2), 1], 2, [1, C(0, F(-5, 6)), F(-2, 3)],
      [C(0, -h), F(-2, 3)], F(5, 3),
      "r = 4, 2i, 1: k1 = -i/2, E1 = 3; acc = 1 + (-i/2)(2i) = 2, k2 = -2/3; "
      "a1 = -i/2 + (-2/3)conj(-i/2) = -5i/6; E = 3(1 - 4/9) = 5/3")
+cases.append({"id": "levinson.complex_exact_error", "op": "levinson",
+              "args": {"r": {"re": [2.0, 1.0], "im": [0.0, 1.0]}, "order": 1},
+              "expected": {"coefficients": {"re": [1.0, -0.5], "im": [0.0, -0.5]}, "reflection": {"re": [-0.5], "im": [-0.5]}, "error": 1.0}, "tol": {"abs": 0.0, "rel": 1e-16},
+              "source": "r = 2, 1+i: k = -(1+i)/2, E = 2 (1 - 1/2) = 1; " + '|k|^2 = 1/4 + 1/4 = 1/2 exactly as re^2 + im^2; abs(k)^2 rounded the hypot and gave 1/2 - 2^-54 (ADR 0835)'})
 # ADR 0821: lags near the largest double, where a1 r2 passed it, and subnormal lags, whose
 # products lost digits; the hand values are those of the unscaled lags, checked by elimination
 R = 3 * F(2) ** 1022

@@ -70,6 +70,10 @@ assert k == [Fr(1, 2), 0, 0, 0] and e == Fr(3, 2)
 add("extra_lags", [Fr(3), Fr(1), Fr(-1, 2), Fr(1, 4), Fr(1, 8)], 2, "lags past the order ignored")
 add("order_four", [Fr(5), Fr(2), Fr(-1), Fr(1, 2), Fr(1, 3)], 4, "order 4 in fractions")
 add("complex", [2 + 0j, 0.5 + 0.5j, 0.25j, -0.1 + 0.2j], 3, "complex: conj in the recursion")
+cases.append({"id": "schur.complex_exact_error", "op": "schur",
+              "args": {"r": {"re": [2.0, 1.0], "im": [0.0, 1.0]}, "order": 1},
+              "expected": {"reflection": {"re": [-0.5], "im": [-0.5]}, "error": 1.0}, "tol": {"abs": 0.0, "rel": 1e-16},
+              "source": "r = 2, 1+i: k = -(1+i)/2, E = 2 (1 - 1/2) = 1; " + '|k|^2 = 1/4 + 1/4 = 1/2 exactly as re^2 + im^2; abs(k)^2 rounded the hypot and gave 1/2 - 2^-54 (ADR 0835)'})
 
 
 def err(cid, why, **args):

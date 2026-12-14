@@ -98,6 +98,10 @@ add("white", [1], Fr(5), 3, "order 0: [5, 0, 0, 0]")
 add("burg_three_samples", [1, Fr(-144, 85), Fr(77, 85)], Fr(14, 3) * Fr(17, 81) * Fr(1296, 7225), 3,
     "ADR 0205's x = [1, 2, 3] model with r0 = 14/3")
 add("complex", [1, -0.2 + 0.1j, 0.25j], 1.5, 4, "complex: the normal equations with conj")
+cases.append({"id": "lpc_to_autocorrelation.complex_exact", "op": "lpc_to_autocorrelation",
+              "args": {"coefficients": {"re": [1.0, 0.5], "im": [0.0, 0.5]}, "error": 0.5, "lags": 1},
+              "expected": {"re": [1.0, -0.5], "im": [0.0, -0.5]}, "tol": {"abs": 0.0, "rel": 1e-16},
+              "source": "a = [1, (1+i)/2]: k = (1+i)/2, r0 = (1/2)/(1 - 1/2) = 1, r1 = -k; " + '|k|^2 = 1/4 + 1/4 = 1/2 exactly as re^2 + im^2; abs(k)^2 rounded the hypot and gave 1/2 - 2^-54 (ADR 0835)'})
 
 
 def err(cid, why, **args):

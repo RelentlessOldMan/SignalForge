@@ -20,3 +20,9 @@ def test_matches_the_inverse_fft_of_the_model_spectrum() -> None:
     s = 1.3 / np.abs(np.fft.fft(a, 4096)) ** 2
     r = np.fft.ifft(s).real[:6]
     assert np.allclose(sf.lpc_to_autocorrelation(a, 1.3, 5), r, atol=1e-12)
+
+
+def test_complex_reflection_squares_the_parts() -> None:
+    # ADR 0835: |k|^2 is re^2 + im^2, as in C#; abs(k)^2 rounded the hypot first
+    k = 0.5 + 0.5j
+    assert list(sf.lpc_to_autocorrelation([1.0, k], 0.5, 1)) == [1, -k]

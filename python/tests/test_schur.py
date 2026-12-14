@@ -19,3 +19,8 @@ def test_matches_levinson() -> None:
 
 def test_real_stays_real() -> None:
     assert sf.schur([1.0, 0.5], 1).reflection.dtype == np.float64
+
+
+def test_complex_error_squares_the_parts() -> None:
+    # ADR 0835: |k|^2 is re^2 + im^2, as in C#; abs(k)^2 rounded the hypot first
+    assert sf.schur([2.0, 1 + 1j], 1).error == 1.0

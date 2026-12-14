@@ -3521,7 +3521,9 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   `0 … order` used). The prediction-error filter `a`, `a[0] = 1`, `order + 1` taps,
   `e[n] = Σ a[j] x[n−j]`, solves `Σ_j a[j] r[i−j] = 0` for `i = 1 … p` with `r[−k] = conj r[k]`.
   Recursion: `k_m = −(r[m] + Σ_{j<m} a[j] r[m−j]) / E`, `a[j] += k_m conj a[m−j]`, `a[m] = k_m`,
-  `E *= 1 − |k_m|²`, from `E = r[0]`. Gives `Levinson(coefficients, reflection, error)`. `r`
+  `E *= 1 − |k_m|²`, from `E = r[0]`; here and in every lattice recursion `|k|²` is computed as
+  `re² + im²`, not by squaring `|k|` ([ADR 0835](adr/0835-squared-reflections-as-re2-plus-im2.md)).
+  Gives `Levinson(coefficients, reflection, error)`. `r`
   finite with `r[0]` real and positive; `order ≥ 1`; every `|k_m| < 1`. The recursion runs on
   the lags over `2^s`, `s` the exponent of their largest real or imaginary part, exactly, and the
   error is multiplied by `2^s` at the end

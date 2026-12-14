@@ -11,7 +11,9 @@ Updated with every chunk of work. Dates are absolute.
      (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
      working copy with CRLF on those lines passes. A `.editorconfig` with `end_of_line = lf` was
      tried and dropped: it fails every file checked out with CRLF.
-   - Suspected: complex `levinson` error `abs(k)²` against `re² + im²` may differ in the last bit.
+   - `ar_spectral_flatness` and `lpc_to_autocorrelation` take `np.prod` of `1 − |k|²`; C# runs a
+     product in order. NumPy may pair a long product differently, so the last bit may differ.
+     Unconfirmed.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -7081,6 +7083,14 @@ Updated with every chunk of work. Dates are absolute.
   of 7.
   Python 18737 passed, 2 skipped; .NET 15130 passed; conformance 10383/10383 in both. Version
   2026.12.14.14.
+- **Squared reflections as re² + im² (ADR 0835)**, from the review of ADRs 0141 to 0160: Python
+  computed `1 − |k|²` from `abs(k)²`, which rounds the hypot first, where C# used `re² + im²`. So
+  `levinson([2, 1 + i], 1)` gave `1 − 2^−53` for 1. Python's levinson, burg, schur,
+  lpc_to_reflection, ar_spectral_flatness, reflection_to_autocorrelation and
+  lpc_to_autocorrelation now use `re² + im²`. 5 vectors at `1e-16`. 7 Python tests and 4 vectors
+  fail on the old code; C# was already right and its 2 new tests pin it. Mutants 7 of 7.
+  Python 18749 passed, 2 skipped; .NET 15137 passed; conformance 10388/10388 in both. Version
+  2026.12.14.15.
 
 ## Not built
 

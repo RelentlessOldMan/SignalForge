@@ -57,3 +57,13 @@ def test_a_record_past_the_squares_fits_as_at_unit_scale(shift: int, is_complex:
     np.testing.assert_array_equal(fit.coefficients, base.coefficients)
     np.testing.assert_array_equal(fit.reflection, base.reflection)
     assert fit.error == (math.inf if shift > 0 else 0.0)
+
+
+def test_complex_error_squares_the_parts() -> None:
+    # ADR 0835: E1 = E0 (1 - (re^2 + im^2)), as in C#; abs(k)^2 rounded the hypot first, which
+    # differs at this c
+    c = 0.546875 + 0.140625j
+    lev = sf.burg([1.0, c], 1)
+    k = complex(lev.reflection[0])
+    e0 = (1 + (c.real**2 + c.imag**2)) / 2
+    assert lev.error == e0 * (1 - (k.real * k.real + k.imag * k.imag))

@@ -74,6 +74,10 @@ add("near_unit", [Fr(99, 100)], "1 - 9801/10000 = 199/10000, a sharp peak")
 add("complex", [0.3 + 0.4j, -0.2 + 0.1j], "|k|^2 = 1/4 and 1/20: (3/4)(19/20)")
 assert exact([Fr(-8, 9), Fr(77, 85)]) == Fr(22032, 585225)
 assert exact([Fr(1, 2), Fr(-1, 3), Fr(1, 4)]) == Fr(5, 8)
+cases.append({"id": "ar_spectral_flatness.complex_exact", "op": "ar_spectral_flatness",
+              "args": {"reflection": {"re": [0.5], "im": [0.5]}},
+              "expected": 0.5, "tol": {"abs": 0.0, "rel": 1e-16},
+              "source": "k = (1+i)/2: 1 - 1/2; " + '|k|^2 = 1/4 + 1/4 = 1/2 exactly as re^2 + im^2; abs(k)^2 rounded the hypot and gave 1/2 - 2^-54 (ADR 0835)'})
 
 
 def err(cid, why, **args):

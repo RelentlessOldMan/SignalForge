@@ -92,6 +92,10 @@ add("order_three", [Fr(1, 2), Fr(-1, 3), Fr(1, 4)], Fr(3), 5, "order 3 in exact 
 add("order_more_than_lags", [Fr(1, 2), Fr(-1, 3), Fr(1, 4)], Fr(1), 1,
     "lags < p: only k1 is used, r1 = -1/2")
 add("complex", [0.3 + 0.4j, -0.2 + 0.1j], 2.0, 4, "complex k: the step-up uses conj")
+cases.append({"id": "reflection_to_autocorrelation.complex_exact", "op": "reflection_to_autocorrelation",
+              "args": {"reflection": {"re": [0.5, 0.5], "im": [0.5, 0.0]}, "power": 1.0, "lags": 2},
+              "expected": {"re": [1.0, -0.5, -0.25], "im": [0.0, -0.5, 0.5]}, "tol": {"abs": 0.0, "rel": 1e-16},
+              "source": "k = [(1+i)/2, 1/2], P = 1: r1 = -k1; E1 = 1/2; r2 = -k2 E1 - k1 r1 = -1/4 + (1+i)^2/4 = -1/4 + i/2; " + '|k|^2 = 1/4 + 1/4 = 1/2 exactly as re^2 + im^2; abs(k)^2 rounded the hypot and gave 1/2 - 2^-54 (ADR 0835)'})
 
 
 def err(cid, why, **args):

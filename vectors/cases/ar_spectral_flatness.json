@@ -10,6 +10,7 @@
     {"id": "ar_spectral_flatness.order_three", "op": "ar_spectral_flatness", "args": {"reflection": [0.5, -0.3333333333333333, 0.25]}, "expected": 0.625, "tol": {"abs": 1e-14, "rel": 1e-12}, "source": "(3/4)(8/9)(15/16) = 5/8"},
     {"id": "ar_spectral_flatness.near_unit", "op": "ar_spectral_flatness", "args": {"reflection": [0.99]}, "expected": 0.0199, "tol": {"abs": 1e-14, "rel": 1e-12}, "source": "1 - 9801/10000 = 199/10000, a sharp peak"},
     {"id": "ar_spectral_flatness.complex", "op": "ar_spectral_flatness", "args": {"reflection": {"re": [0.3, -0.2], "im": [0.4, 0.1]}}, "expected": 0.7124999999999999, "tol": {"abs": 1e-14, "rel": 1e-12}, "source": "|k|^2 = 1/4 and 1/20: (3/4)(19/20)"},
+    {"id": "ar_spectral_flatness.complex_exact", "op": "ar_spectral_flatness", "args": {"reflection": {"re": [0.5], "im": [0.5]}}, "expected": 0.5, "tol": {"abs": 0.0, "rel": 1e-16}, "source": "k = (1+i)/2: 1 - 1/2; |k|^2 = 1/4 + 1/4 = 1/2 exactly as re^2 + im^2; abs(k)^2 rounded the hypot and gave 1/2 - 2^-54 (ADR 0835)"},
     {"id": "ar_spectral_flatness.unit_k", "op": "ar_spectral_flatness", "args": {"reflection": [0.5, -1.0]}, "error": "invalid_argument", "source": "every |k| < 1"},
     {"id": "ar_spectral_flatness.empty", "op": "ar_spectral_flatness", "args": {"reflection": []}, "error": "invalid_argument", "source": "reflection must not be empty"},
     {"id": "ar_spectral_flatness.nan", "op": "ar_spectral_flatness", "args": {"reflection": [0.5, "nan"]}, "error": "invalid_argument", "source": "reflection must be finite"}

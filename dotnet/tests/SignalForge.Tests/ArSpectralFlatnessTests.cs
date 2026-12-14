@@ -21,4 +21,11 @@ public class ArSpectralFlatnessTests
         Assert.Equal(product, Dsp.ArSpectralFlatness(fit.Reflection), 1e-14);
         Assert.Equal(fit.Error / r0, Dsp.ArSpectralFlatness(fit.Reflection), 1e-12);
     }
+
+    [Fact]
+    public void ComplexReflectionSquaresTheParts()
+    {
+        // ADR 0835: |k|^2 is re^2 + im^2 in both languages, so 1 - 1/2 exactly
+        Assert.Equal(0.5, Dsp.ArSpectralFlatness([new System.Numerics.Complex(0.5, 0.5)]));
+    }
 }

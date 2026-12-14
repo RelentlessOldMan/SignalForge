@@ -18,3 +18,9 @@ def test_round_trip_burg_fits() -> None:
 def test_real_in_real_out() -> None:
     assert sf.reflection_to_lpc([0.5, -0.2]).dtype == np.float64
     assert sf.lpc_to_reflection([1.0, 0.3, -0.2]).dtype == np.float64
+
+
+def test_complex_step_down_squares_the_parts() -> None:
+    # ADR 0835: the step-down divides by 1 - |k|^2 = 1/2 exactly; abs(k)^2 rounded the hypot
+    k = 0.5 + 0.5j
+    assert list(sf.lpc_to_reflection([1.0, 0.5, k])) == [0.5 - 0.5j, k]

@@ -22,3 +22,9 @@ def test_extension_obeys_the_model() -> None:
     r = sf.reflection_to_autocorrelation(k, 1.0, 12)
     for m in range(4, 13):
         assert abs(sum(a[j] * r[m - j] for j in range(4))) < 1e-14
+
+
+def test_complex_reflection_squares_the_parts() -> None:
+    # ADR 0835: |k|^2 is re^2 + im^2, as in C#; abs(k)^2 rounded the hypot first
+    k = 0.5 + 0.5j
+    assert list(sf.reflection_to_autocorrelation([k, 0.5], 1.0, 2)) == [1, -k, -0.25 + 0.5j]

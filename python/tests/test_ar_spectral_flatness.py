@@ -17,3 +17,8 @@ def test_matches_the_sampled_model_spectrum() -> None:
 
 def test_white_noise_is_flat() -> None:
     assert sf.ar_spectral_flatness([0.0, 0.0]) == 1.0
+
+
+def test_complex_reflection_squares_the_parts() -> None:
+    # ADR 0835: |k|^2 is re^2 + im^2, as in C#; abs(k)^2 rounded the hypot first
+    assert sf.ar_spectral_flatness([0.5 + 0.5j]) == 0.5
