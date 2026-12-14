@@ -10990,7 +10990,9 @@ def time_weighting(
     if not (math.isfinite(tau) and tau > 0):
         raise ValueError("time_constant must be finite and positive")
     p = x.real * x.real + x.imag * x.imag if np.iscomplexobj(x) else x * x
-    gain = -math.expm1(-1.0 / (tau * fs))
+    # tau fs below or past the doubles: 1/tau/fs keeps a = 0 or a gain below the doubles (ADR 0837)
+    q = tau * fs
+    gain = -math.expm1(-1.0 / q if 0.0 < q < math.inf else -1.0 / tau / fs)
     alpha = 1.0 - gain
     out = np.empty(p.shape[0], dtype=np.float64)
     y = 0.0

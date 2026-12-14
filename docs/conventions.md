@@ -1984,7 +1984,8 @@ rule for code not written yet.
 - **Time weighting** ([ADR 0166](adr/0166-time-weighting.md);
   `time_weighting(samples, sample_rate, time_constant)`, C# `Measurements.TimeWeighting`):
   `y[n] = α y[n−1] + (1 − α)|x[n]|²`, `y[−1] = 0`, `α = exp(−1/(τ fs))`, `1 − α =
-  −expm1(−1/(τ fs))`; one power value per sample (Fast `τ = 0.125` s, Slow `1` s; dB is the
+  −expm1(−1/(τ fs))`, with `−1/τ/fs` when `τ fs` underflows or overflows
+  ([ADR 0837](adr/0837-time-weighting-gain-past-the-doubles.md)); one power value per sample (Fast `τ = 0.125` s, Slow `1` s; dB is the
   caller's `lin_to_db`). Real or complex, finite; empty gives empty; `sample_rate` and
   `time_constant` finite and positive. `L_eq` is `power_stats(...).mean_power`.
   **(implemented)**

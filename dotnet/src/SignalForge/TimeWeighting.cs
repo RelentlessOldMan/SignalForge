@@ -48,7 +48,9 @@ public static partial class Measurements
             throw new ArgumentOutOfRangeException(nameof(sampleRate), sampleRate, "must be finite and positive");
         if (!(double.IsFinite(timeConstant) && timeConstant > 0))
             throw new ArgumentOutOfRangeException(nameof(timeConstant), timeConstant, "must be finite and positive");
-        double gain = -Spectral.ExpM1(-1.0 / (timeConstant * sampleRate));
+        // tau fs below or past the doubles: 1/tau/fs keeps a = 0 or a gain below the doubles (ADR 0837)
+        double q = timeConstant * sampleRate;
+        double gain = -Spectral.ExpM1(double.IsNormal(q) ? -1.0 / q : -1.0 / timeConstant / sampleRate);
         double alpha = 1.0 - gain, y = 0;
         var output = new double[p.Length];
         for (int n = 0; n < p.Length; n++)

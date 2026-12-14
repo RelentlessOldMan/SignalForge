@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
    (C# from reading), worst first; confirm each again before fixing:
-   - `time_weighting([3, 4], 1e-200, 1e-200)`: `τ·fs` underflows to 0 and Python raises
-     `ZeroDivisionError`; C# gives `[9, 16]`, the expected value (α = 0).
    - C# names a parameter `p` that does not exist: the all-zero errors of `EarlyLate` (Clarity,
      Definition), `EnergyCentre` (CentreTime) and `Modulation` (ModulationTransfer) use
      `nameof(p)`; `StageSupport`'s "energy in the direct sound" has no ParamName. All should be
@@ -7119,6 +7117,14 @@ Updated with every chunk of work. Dates are absolute.
   6 of 6.
   Python 18760 passed, 2 skipped; .NET 15144 passed; conformance 10394/10394 in both. Version
   2026.12.14.17.
+- **Time-weighting gain past the doubles (ADR 0837)**, from the review of ADRs 0161 to 0180:
+  `time_weighting` with `τ fs` underflowing to 0 raised `ZeroDivisionError` in Python (C# gave
+  the right gain of 1), and with `τ fs` overflowing gave a gain of 0 in both, where `1e-310` is
+  right. Both now take `−1/τ/fs` when `τ fs` is not a normal double; other inputs are unchanged.
+  2 vectors; a Python and a C# test fail on the old code. Mutants 5 of 5 (one equivalent mutant
+  removed by simplifying the Python test to `0 < q < inf`).
+  Python 18763 passed, 2 skipped; .NET 15147 passed; conformance 10396/10396 in both. Version
+  2026.12.14.18.
 
 ## Not built
 

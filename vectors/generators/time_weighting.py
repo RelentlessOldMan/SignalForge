@@ -19,9 +19,12 @@ cases = []
 
 
 def weighted(powers, fs, tau):
-    a = (-1 / (D(tau) * D(fs))).exp()
+    x = 1 / (D(tau) * D(fs))
+    a = (-x).exp()
+    # 1 - a by its series when x is tiny: at 50 digits 1 - a would round to 0
+    g = x - x * x / 2 + x**3 / 6 if x < D("1e-20") else 1 - a
     return [
-        float((1 - a) * sum(a ** (n - k) * powers[k] for k in range(n + 1)))
+        float(g * sum((a ** (n - k) if k < n else 1) * powers[k] for k in range(n + 1)))
         for n in range(len(powers))
     ]
 
@@ -88,6 +91,22 @@ case(
     1e7,
     "tau fs = 4.8e11: 1 - a = 2.1e-12, which exp(x) - 1 in doubles gets wrong by 8e-8 rel",
 )
+case(
+    "tau_fs_underflows",
+    [3.0, 4.0],
+    1e-200,
+    1e-200,
+    "tau fs = 1e-400 underflows: a = exp(-1e400) = 0, so y = |x|^2; 1/tau/fs keeps it (ADR 0837)",
+)
+cases[-1]["tol"] = {"abs": 0.0, "rel": 1e-15}
+case(
+    "tau_fs_overflows",
+    [3.0, 4.0],
+    1e10,
+    1e300,
+    "tau fs = 1e310 overflows: 1 - a = 1e-310, subnormal, not 0; 1/tau/fs keeps it (ADR 0837)",
+)
+cases[-1]["tol"] = {"abs": 0.0, "rel": 1e-12}
 cases.append(
     {
         "id": "time_weighting.empty",
