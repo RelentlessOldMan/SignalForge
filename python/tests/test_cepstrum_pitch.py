@@ -33,6 +33,14 @@ def test_scaling_leaves_it_unchanged() -> None:
     )
 
 
+def test_samples_near_the_largest_double_give_the_same_pitch() -> None:
+    # ADR 0822: the spectrum passed the doubles; times 2^1023 the scaled samples are the
+    # originals, so the result is the same to the bit
+    a = sf.cepstrum_pitch(pulse_train(), FS, 80.0, 400.0)
+    b = sf.cepstrum_pitch(np.ldexp(pulse_train(), 1023), FS, 80.0, 400.0)
+    assert (b.frequency, b.quefrency, b.strength) == (a.frequency, a.quefrency, a.strength)
+
+
 def test_complex_is_rejected() -> None:
     with pytest.raises(ValueError, match="real"):
         sf.cepstrum_pitch(pulse_train() + 0j, FS, 80.0, 400.0)

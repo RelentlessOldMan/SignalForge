@@ -61,6 +61,12 @@ case("gain", [-2, -1], 0.5, -2, 6, S + "6 bins; g = -2 adds ln 2 at quefrency 0"
 case("default_nfft", [1, 0.5, 0, 0, 0, 0, 0], 0.5, 1, None,
      S + "7 bins (nfft defaults to N = 7); a = 1/2")
 case("impulse", [3], 0, 3, 4, "x = 3 delta: |X| = 3 at every bin, so c = ln 3, 0, 0, 0")
+G = F(7, 4) * F(2) ** 1023
+case("huge", [G, G * F(3, 4)], F(3, 4), G, 8,
+     S + "8 bins; g = 1.75 2^1023, a = 3/4: X[0] = 1.75 g passes the doubles (ADR 0822)")
+G = 3 * F(2) ** -1073
+case("subnormal", [G, G / 3], F(1, 3), G, 8,
+     S + "8 bins; g = 3 2^-1073, subnormal, a = 1/3 (ADR 0822)")
 
 err("empty", {"samples": []}, "needs at least one sample")
 err("nfft_short", {"samples": [1.0, 0.5, 0.25], "nfft": 2}, "nfft must be at least N = 3")

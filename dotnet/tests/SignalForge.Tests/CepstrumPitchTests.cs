@@ -29,4 +29,14 @@ public class CepstrumPitchTests
         Assert.Equal(a.Quefrency, b.Quefrency, 1e-12);
         Assert.Equal(a.Strength, b.Strength, 1e-12);
     }
+
+    [Fact]
+    public void SamplesNearTheLargestDoubleGiveTheSamePitch()
+    {
+        // ADR 0822: the spectrum passed the doubles; times 2^1023 the scaled samples are the
+        // originals, so the result is the same to the bit
+        var a = Measurements.CepstrumPitch(PulseTrain(), Fs, 80, 400);
+        var b = Measurements.CepstrumPitch([.. PulseTrain().Select(v => Math.ScaleB(v, 1023))], Fs, 80, 400);
+        Assert.Equal(a, b);
+    }
 }

@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `real_cepstrum`, `minimum_phase` and so `cepstrum_pitch` overflow on samples near `1e308`
-     (`real_cepstrum([1e308, 1e308, 0])` all `inf`; `cepstrum_pitch` strength NaN) and lose
-     digits on subnormal samples (`[3, 1, 0.5]·2^−1072`: `c[1]` 0.231 for 0.225).
    - `harmonic_centroid` sums `√h·f` and `√h·(f − c)²` as given: `inf` near `1e308`, spread 0
      near `2^−1000`, centroid 0 for subnormal heights.
    - `harmonic_to_noise` forms `m·f0` and `f/f0`: bins misclassified when either overflows.
@@ -6978,6 +6975,16 @@ Updated with every chunk of work. Dates are absolute.
   in each fail on the old code; mutants 4 of 4.
   Python 18666 passed, 2 skipped; .NET 15053 passed; conformance 10347/10347 in both. Version
   2026.12.14.1.
+- **Real cepstrum and minimum phase on scaled samples (ADR 0822)**, from the review of ADRs 0141
+  to 0160: the FFT ran on the samples as given, so near the largest double a bin passed it
+  (`real_cepstrum` all `inf`, `minimum_phase` NaN, `cepstrum_pitch` lost), and subnormal samples
+  lost digits (`c[0]` −742.670 for −742.648), in both languages. When the largest sample's
+  exponent is more than 500 from 0 the samples are divided by its power of 2, exactly, `c[0]`
+  gets `e·ln 2` and the minimum phase `2^e`; bit for bit elsewhere. 3 vectors by hand (a fourth
+  passed on the old code too). 4 Python and 4 C# tests and 3 vectors in each fail on the old
+  code; mutants 6 of 6.
+  Python 18675 passed, 2 skipped; .NET 15062 passed; conformance 10351/10351 in both. Version
+  2026.12.14.2.
 
 ## Not built
 

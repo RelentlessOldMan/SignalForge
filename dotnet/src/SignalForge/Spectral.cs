@@ -2769,6 +2769,16 @@ public static partial class Spectral
     /// <exception cref="ArgumentException">An argument is out of range, or a spectrum bin is exactly 0.</exception>
     public static double[] RealCepstrum(ReadOnlySpan<double> samples, int? nfft = null)
     {
+        double[] c = ScaledCepstrum(samples, nfft, out int s);
+        c[0] += s * Math.Log(2); // ln|X| of the samples is ln|X| of the scaled ones plus s ln 2
+        return c;
+    }
+
+    // The real cepstrum of the samples over 2^s, and s: 0 when the largest sample's exponent is
+    // within 500 of 0, else that exponent, so no bin passes the doubles or loses digits as a
+    // subnormal, and the samples are as given wherever they could not (ADR 0822).
+    private static double[] ScaledCepstrum(ReadOnlySpan<double> samples, int? nfft, out int s)
+    {
         if (samples.IsEmpty)
             throw new ArgumentException("needs at least one sample", nameof(samples));
         foreach (double v in samples)
@@ -2779,9 +2789,14 @@ public static partial class Spectral
         int m = nfft ?? samples.Length;
         if (m < samples.Length)
             throw new ArgumentOutOfRangeException(nameof(nfft), "nfft must be at least the sample count");
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, Math.Abs(v));
+        int e = top > 0 ? Math.ILogB(top) : 0;
+        s = Math.Abs(e) > 500 ? e : 0;
         var padded = new Complex[m];
         for (int i = 0; i < samples.Length; i++)
-            padded[i] = samples[i];
+            padded[i] = Math.ScaleB(samples[i], -s);
         Complex[] spectrum = Fft(padded);
         var logs = new Complex[m];
         for (int k = 0; k < m; k++)
@@ -2813,7 +2828,10 @@ public static partial class Spectral
         if (nfft is null && samples.Length > 1 << 27)
             throw new ArgumentException("samples past 2^27 have no default nfft: pass nfft", nameof(samples));
         int length = nfft ?? (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(64, 8 * samples.Length));
-        double[] c = RealCepstrum(samples, length);
+        // the scaled samples' sequence times 2^s: c[0] adds to every bin of FFT(folded), so its
+        // s ln 2 is the factor 2^s on the result, which is past the doubles only if the result
+        // is (ADR 0822)
+        double[] c = ScaledCepstrum(samples, length, out int s);
         int m = c.Length, half = (m + 1) / 2;
         var folded = new Complex[m];
         folded[0] = c[0];
@@ -2827,7 +2845,7 @@ public static partial class Spectral
         Complex[] y = Ifft(spectrum);
         var result = new double[m];
         for (int i = 0; i < m; i++)
-            result[i] = y[i].Real;
+            result[i] = Math.ScaleB(y[i].Real, s);
         return result;
     }
 

@@ -28,7 +28,7 @@ def multiply(g, zeros):
     return p
 
 
-def case(cid, samples, g, zeros, nfft, why):
+def case(cid, samples, g, zeros, nfft, why, tol=TOL):
     assert multiply(g, zeros) == [F(v) for v in samples], cid
     scale, reflected = abs(F(g)), []
     for z in map(F, zeros):
@@ -44,7 +44,7 @@ def case(cid, samples, g, zeros, nfft, why):
     if nfft is not None:
         args["nfft"] = nfft
     cases.append({"id": f"minimum_phase.{cid}", "op": "minimum_phase", "args": args,
-                  "expected": [float(v) for v in y] + [0.0] * (m - len(y)), "tol": TOL,
+                  "expected": [float(v) for v in y] + [0.0] * (m - len(y)), "tol": tol,
                   "source": why})
 
 
@@ -69,6 +69,13 @@ case("default_nfft", [0.25, 1], F(1, 4), [-4], None,
 case("odd_nfft", [1, 0.25], 1, [F(-1, 4)], 65,
      "as already_minimum with nfft = 65, which folds c[1..32] and has no middle bin")
 case("impulse", [3], 3, [], 4, "3 delta has a flat magnitude 3; its minimum phase is itself")
+G = F(7, 4) * F(2) ** 1023
+case("huge", [G, G / 4], G, [F(-1, 4)], 64,
+     "as already_minimum times g = 1.75 2^1023: X[0] = 1.25 g passes the doubles; the tolerance "
+     "is 1e-12 g (ADR 0822)", {"abs": 1e-12 * float(G), "rel": 1e-12})
+G = 3 * F(2) ** -1073
+case("subnormal", [G, G / 3], G, [F(-1, 3)], 128,
+     "3 2^-1073 (1 + z^-1/3), subnormal, has its zero inside, so it maps to itself (ADR 0822)")
 
 err("empty", {"samples": []}, "needs at least one sample")
 err("nfft_short", {"samples": [1.0, 0.5, 0.25], "nfft": 2}, "nfft must be at least N = 3")

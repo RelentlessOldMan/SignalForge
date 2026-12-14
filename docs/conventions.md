@@ -2874,13 +2874,17 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
 - **Real cepstrum** (`real_cepstrum(samples, nfft=None)`, C# `Spectral.RealCepstrum`,
   [ADR 0151](adr/0151-real-cepstrum.md)): `c = Re IFFT(ln|FFT(x, M)|)`, natural log, `M = nfft`
   (zero padded; default `N`, at least `N`), all `M` values returned. A bin of magnitude exactly
-  0 is `invalid_argument` (no floor). Real, finite, at least one sample. **(implemented)**
+  0 is `invalid_argument` (no floor). Real, finite, at least one sample. When the largest sample's
+  exponent `e` is more than 500 from 0, the FFT runs on the samples over `2^e`, exactly, and
+  `e·ln 2` is added to `c[0]` ([ADR 0822](adr/0822-cepstrum-on-scaled-samples.md)).
+  **(implemented)**
 - **Minimum phase** (`minimum_phase(samples, nfft=None)`, C# `Spectral.MinimumPhase`,
   [ADR 0153](adr/0153-minimum-phase.md)): `c = real_cepstrum(x, M)`; fold `ĉ[0] = c[0]`,
   `ĉ[m] = 2c[m]` for `1 ≤ m ≤ ⌈M/2⌉ − 1`, `ĉ[M/2] = c[M/2]` for even `M`, else 0;
   `y = Re IFFT(exp(FFT(ĉ)))`, all `M` values. `M = nfft ≥ N`; default the smallest power of two
   `≥ max(64, 8N)`, refused past `N = 2^27` (it would pass `2^30`): pass `nfft`. The rules of
-  the real cepstrum. **(implemented)**
+  the real cepstrum. It folds the cepstrum of the scaled samples and multiplies `y` by `2^e` at
+  the end ([ADR 0822](adr/0822-cepstrum-on-scaled-samples.md)). **(implemented)**
 - **Mel filterbank** (`mel_filterbank(n_filters, nfft, sample_rate, min_frequency=0.0,
   max_frequency=None, *, scale="htk", area_normalized=False)`, C# `Spectral.MelFilterbank`,
   [ADR 0155](adr/0155-mel-filterbank.md)): edges `m_i = M_lo + (M_hi − M_lo)·i/(n + 1)`,

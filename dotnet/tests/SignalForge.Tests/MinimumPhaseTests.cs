@@ -45,4 +45,20 @@ public class MinimumPhaseTests
         var e = Assert.ThrowsAny<ArgumentException>(() => Spectral.MinimumPhase(x));
         Assert.Equal("samples", e.ParamName);
     }
+
+    [Theory]
+    [InlineData(1022)]
+    [InlineData(-1040)]
+    public void ScaledSamplesScaleTheResult(int j)
+    {
+        // ADR 0822: near the largest double a bin passed it, and subnormal bins lost digits
+        // dyadic, so exact at every scale used
+        double[] x = [0.25, -1.25, 0.75, 2.125, -0.375, 0.0625, 1.75, -0.875, 0.625];
+        double[] y = Spectral.MinimumPhase(x, 256);
+        double[] got = Spectral.MinimumPhase([.. x.Select(v => Math.ScaleB(v, j))], 256);
+        // a result below 2^-1022 rounds to a multiple of 2^-1074
+        double tol = Math.Max(1e-12 * 2.125, Math.ScaleB(1, -1074 - j));
+        for (int i = 0; i < y.Length; i++)
+            Assert.Equal(y[i], Math.ScaleB(got[i], -j), tol);
+    }
 }

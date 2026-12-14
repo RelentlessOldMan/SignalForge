@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -37,3 +39,16 @@ def test_rejects_a_record_whose_default_nfft_passes_two_to_the_thirty() -> None:
     # FFT length C# cannot hold; both refuse it and ask for nfft (a view: nothing is held)
     with pytest.raises(ValueError, match="pass nfft"):
         sf.minimum_phase(np.broadcast_to(1.0, (2**27 + 1,)))
+
+
+@pytest.mark.parametrize("j", [1022, -1040])
+def test_scaled_samples_scale_the_result(j: int) -> None:
+    # ADR 0822: near the largest double a bin passed it, and subnormal bins lost digits
+    x = np.array(
+        [0.25, -1.25, 0.75, 2.125, -0.375, 0.0625, 1.75, -0.875, 0.625]
+    )  # dyadic, so exact at every scale used
+    y = sf.minimum_phase(x, 256)
+    got = sf.minimum_phase(np.ldexp(x, j), 256)
+    # a result below 2^-1022 rounds to a multiple of 2^-1074
+    tol = max(1e-12 * float(np.max(np.abs(y))), math.ldexp(1, -1074 - j))
+    assert np.ldexp(got, -j) == pytest.approx(y, abs=tol)

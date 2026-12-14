@@ -2819,6 +2819,15 @@ def harmonic_centroid(
 def real_cepstrum(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.float64]:
     """``Re IFFT(ln|FFT(x, nfft)|)``: the real cepstrum, ``nfft`` values (conventions: Spectra,
     Real cepstrum; ADR 0151)."""
+    c, s = _scaled_cepstrum(samples, nfft)
+    c[0] += s * math.log(2)  # ln|X| of the samples is ln|X| of the scaled ones plus s ln 2
+    return c
+
+
+def _scaled_cepstrum(samples: ArrayLike, nfft: int | None) -> tuple[NDArray[np.float64], int]:
+    """The real cepstrum of the samples over ``2^s``, and ``s``: 0 when the largest sample's
+    exponent is within 500 of 0, else that exponent, so no bin passes the doubles or loses
+    digits as a subnormal, and the samples are as given wherever they could not (ADR 0822)."""
     x = np.asarray(samples)
     if np.iscomplexobj(x):
         raise ValueError("samples must be real")
@@ -2830,10 +2839,13 @@ def real_cepstrum(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.flo
     m = x.shape[0] if nfft is None else count(nfft, "nfft")
     if m < x.shape[0]:
         raise ValueError("nfft must be at least len(samples)")
-    magnitude = np.abs(np.fft.fft(x, m))
+    top = float(np.max(np.abs(x)))
+    e = math.frexp(top)[1] - 1 if top > 0 else 0
+    s = e if abs(e) > 500 else 0
+    magnitude = np.abs(np.fft.fft(np.ldexp(x, -s), m))
     if np.any(magnitude == 0):
         raise ValueError("a spectrum bin is exactly 0, so its log is undefined")
-    return np.asarray(np.fft.ifft(np.log(magnitude)).real, dtype=np.float64)
+    return np.asarray(np.fft.ifft(np.log(magnitude)).real, dtype=np.float64), s
 
 
 def minimum_phase(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.float64]:
@@ -2845,7 +2857,10 @@ def minimum_phase(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.flo
         if n > 1 << 27:
             raise ValueError("samples past 2^27 have no default nfft: pass nfft")
         nfft = 1 << (max(64, 8 * n) - 1).bit_length()
-    c = real_cepstrum(samples, nfft)
+    # the scaled samples' sequence times 2^s: c[0] adds to every bin of FFT(folded), so its
+    # s ln 2 is the factor 2^s on the result, which is past the doubles only if the result is
+    # (ADR 0822)
+    c, s = _scaled_cepstrum(samples, nfft)
     m = c.shape[0]
     half = (m + 1) // 2
     folded = np.zeros(m)
@@ -2853,7 +2868,9 @@ def minimum_phase(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.flo
     folded[1:half] = 2 * c[1:half]
     if m % 2 == 0:
         folded[m // 2] = c[m // 2]
-    return np.asarray(np.fft.ifft(np.exp(np.fft.fft(folded))).real, dtype=np.float64)
+    y = np.fft.ifft(np.exp(np.fft.fft(folded))).real
+    with np.errstate(over="ignore"):
+        return np.asarray(np.ldexp(y, s), dtype=np.float64)
 
 
 def mel_filterbank(

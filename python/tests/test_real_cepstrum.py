@@ -8,6 +8,7 @@ import pytest
 import signalforge as sf
 
 RNG = np.random.default_rng(151)
+DYADIC = [0.25, -1.25, 0.75, 2.125, -0.375, 0.0625, 1.75, -0.875, 0.625]
 PERIOD = 40
 
 
@@ -32,3 +33,14 @@ def test_result_is_real_and_even() -> None:
 def test_complex_is_rejected() -> None:
     with pytest.raises(ValueError, match="real"):
         sf.real_cepstrum([1.0 + 1j, 0.5])
+
+
+@pytest.mark.parametrize("j", [1022, -1040])
+def test_scaled_samples_shift_only_quefrency_zero(j: int) -> None:
+    # ADR 0822: |X| times 2^j adds j ln 2 to every log, so only c[0] moves; near the largest
+    # double a bin passed it, and subnormal bins lost digits
+    x = np.array(DYADIC)  # exact at every scale used
+    c = sf.real_cepstrum(x, 16)
+    got = sf.real_cepstrum(np.ldexp(x, j), 16)
+    assert got[0] == pytest.approx(c[0] + j * np.log(2), rel=1e-14, abs=0)
+    assert got[1:] == pytest.approx(c[1:], abs=1e-13)
