@@ -580,7 +580,7 @@ public static partial class Measurements
             double re = Math.ScaleB(x.Real, -exponent), im = Math.ScaleB(x.Imaginary, -exponent);
             p[i] = re * re + im * im;
         }
-        return WithMean(p);
+        return WithMean(p, nameof(samples));
     }
 
     /// <summary>As for complex samples, with |x|² = x² (ADR 0632).</summary>
@@ -594,16 +594,16 @@ public static partial class Measurements
             double v = Math.ScaleB(samples[i], -exponent);
             p[i] = v * v;
         }
-        return WithMean(p);
+        return WithMean(p, nameof(samples));
     }
 
-    private static (double[] P, double Mean) WithMean(double[] p)
+    private static (double[] P, double Mean) WithMean(double[] p, string name)
     {
         if (p.Length == 0)
-            throw new ArgumentException("needs at least one sample", nameof(p));
+            throw new ArgumentException("needs at least one sample", name);
         double mean = p.Sum() / p.Length;
         if (!(mean > 0))
-            throw new ArgumentException("the mean power must be positive", nameof(p));
+            throw new ArgumentException("the mean power must be positive", name);
         return (p, mean);
     }
 

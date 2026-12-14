@@ -21,4 +21,11 @@ public class ModulationTransferTests
             Assert.True(Math.Abs(m[k] / expected - 1) < 1e-3, $"F = {f[k]}: {m[k]} vs {expected}");
         }
     }
+
+    [Fact]
+    public void ErrorsNameTheParameter()
+    {
+        // ADR 0838: the error named a parameter p that the public method does not have
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.ModulationTransfer([0.0, 0.0], 10, [1.0])).ParamName);
+    }
 }

@@ -6,10 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
    (C# from reading), worst first; confirm each again before fixing:
-   - C# names a parameter `p` that does not exist: the all-zero errors of `EarlyLate` (Clarity,
-     Definition), `EnergyCentre` (CentreTime) and `Modulation` (ModulationTransfer) use
-     `nameof(p)`; `StageSupport`'s "energy in the direct sound" has no ParamName. All should be
-     `impulseResponse`.
    - `bass_ratio` and `treble_ratio` of six times `1e308` give nan; expected 1 (`T125 + T250`
      overflows).
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
@@ -7125,6 +7121,13 @@ Updated with every chunk of work. Dates are absolute.
   removed by simplifying the Python test to `0 < q < inf`).
   Python 18763 passed, 2 skipped; .NET 15147 passed; conformance 10396/10396 in both. Version
   2026.12.14.18.
+- **Errors name the public parameter (ADR 0838)**, from the review of ADRs 0161 to 0180: C#
+  errors raised in private helpers named their `p`, which the public method does not have, in
+  Clarity, Definition, CentreTime, ModulationTransfer, NoiseCompensatedDecay, PowerCcdf and
+  PowerCcdfLevel, and StageSupport named nothing. The helpers now take the caller's name. 6 C#
+  tests fail on the old code. Mutants 7 of 7.
+  Python 18763 passed, 2 skipped; .NET 15153 passed; conformance 10396/10396 in both. Version
+  2026.12.14.19.
 
 ## Not built
 

@@ -12,7 +12,7 @@ public static partial class Measurements
     /// <returns>One modulation factor per frequency, in order.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] ModulationTransfer(ReadOnlySpan<Complex> impulseResponse, double sampleRate, ReadOnlySpan<double> frequencies) =>
-        Modulation(ResponsePowers(impulseResponse), sampleRate, frequencies);
+        Modulation(ResponsePowers(impulseResponse), sampleRate, frequencies, nameof(impulseResponse));
 
     /// <summary>Schroeder's modulation transfer <c>|Σ h[n]²·e^{−j2πF n/fs}| / Σ h[n]²</c> for each
     /// frequency (conventions: Modulation transfer function; ADR 0176).</summary>
@@ -22,9 +22,9 @@ public static partial class Measurements
     /// <returns>One modulation factor per frequency, in order.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] ModulationTransfer(ReadOnlySpan<double> impulseResponse, double sampleRate, ReadOnlySpan<double> frequencies) =>
-        Modulation(ResponsePowers(impulseResponse), sampleRate, frequencies);
+        Modulation(ResponsePowers(impulseResponse), sampleRate, frequencies, nameof(impulseResponse));
 
-    private static double[] Modulation(double[] p, double sampleRate, ReadOnlySpan<double> frequencies)
+    private static double[] Modulation(double[] p, double sampleRate, ReadOnlySpan<double> frequencies, string name)
     {
         if (!(double.IsFinite(sampleRate) && sampleRate > 0))
             throw new ArgumentOutOfRangeException(nameof(sampleRate), sampleRate, "must be finite and positive");
@@ -39,7 +39,7 @@ public static partial class Measurements
         foreach (double v in p)
             total += v;
         if (!(total > 0))
-            throw new ArgumentException("impulseResponse must not be all zero", nameof(p));
+            throw new ArgumentException("impulseResponse must not be all zero", name);
         var m = new double[frequencies.Length];
         for (int k = 0; k < m.Length; k++)
         {

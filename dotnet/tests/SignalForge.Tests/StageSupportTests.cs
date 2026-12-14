@@ -14,4 +14,11 @@ public class StageSupportTests
         Assert.Equal(-20, Measurements.StageSupport(ir, 48000), 1e-12);
         Assert.Equal(double.NegativeInfinity, Measurements.StageSupport(ir, 48000, late: true));
     }
+
+    [Fact]
+    public void ErrorsNameTheParameter()
+    {
+        // ADR 0838: the error named a parameter p that the public method does not have
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.StageSupport(new double[200], 1000)).ParamName);
+    }
 }

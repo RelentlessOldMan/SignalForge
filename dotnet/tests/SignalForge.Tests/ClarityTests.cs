@@ -22,4 +22,12 @@ public class ClarityTests
         // ADR 0836: time * fs past the doubles is clipped to the length
         Assert.Equal(double.PositiveInfinity, Measurements.Clarity([1.0, 1.0], 1e300, 1e300));
     }
+
+    [Fact]
+    public void ErrorsNameTheParameter()
+    {
+        // ADR 0838: the error named a parameter p that the public method does not have
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.Clarity([0.0, 0.0], 10)).ParamName);
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.Definition([0.0, 0.0], 10)).ParamName);
+    }
 }

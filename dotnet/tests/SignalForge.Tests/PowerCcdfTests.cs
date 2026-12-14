@@ -116,4 +116,13 @@ public class PowerCcdfTests
         Assert.Equal(baseline.Probabilities, r.Probabilities);
         Assert.Equal(Math.ScaleB(baseline.MeanPower, 2 * k), r.MeanPower);
     }
+
+    [Fact]
+    public void ErrorsNameTheParameter()
+    {
+        // ADR 0838: the error named a parameter p that the public method does not have
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Measurements.PowerCcdf(System.Array.Empty<double>(), [0.0])).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Measurements.PowerCcdf([0.0, 0.0], [0.0])).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Measurements.PowerCcdfLevel([0.0, 0.0], 0.5)).ParamName);
+    }
 }

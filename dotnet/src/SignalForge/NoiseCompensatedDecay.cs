@@ -13,7 +13,7 @@ public static partial class Measurements
     /// compensated energy is not positive.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] NoiseCompensatedDecay(ReadOnlySpan<Complex> impulseResponse, double tail = 0.1) =>
-        CompensatedDecay(ResponsePowers(impulseResponse), tail);
+        CompensatedDecay(ResponsePowers(impulseResponse), tail, nameof(impulseResponse));
 
     /// <summary>The Schroeder decay with the mean power of the last <paramref name="tail"/> of
     /// the response subtracted before integrating, up to that noise window (conventions:
@@ -24,9 +24,9 @@ public static partial class Measurements
     /// compensated energy is not positive.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] NoiseCompensatedDecay(ReadOnlySpan<double> impulseResponse, double tail = 0.1) =>
-        CompensatedDecay(ResponsePowers(impulseResponse), tail);
+        CompensatedDecay(ResponsePowers(impulseResponse), tail, nameof(impulseResponse));
 
-    private static double[] CompensatedDecay(double[] p, double tail)
+    private static double[] CompensatedDecay(double[] p, double tail, string name)
     {
         if (!(double.IsFinite(tail) && tail > 0 && tail < 1))
             throw new ArgumentOutOfRangeException(nameof(tail), tail, "must be finite and in (0, 1)");
@@ -44,7 +44,7 @@ public static partial class Measurements
         for (int k = n - m - 1; k >= 0; k--)
             energy[k] = sum += p[k] - noise;
         if (!(energy[0] > 0))
-            throw new ArgumentException("impulseResponse must have energy above the noise", nameof(p));
+            throw new ArgumentException("impulseResponse must have energy above the noise", name);
         var d = new double[n - m];
         for (int k = 0; k < d.Length; k++)
             d[k] = energy[k] > 0 ? 10 * Math.Log10(energy[k] / energy[0]) : double.NegativeInfinity;

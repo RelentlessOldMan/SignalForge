@@ -23,4 +23,11 @@ public class CentreTimeTests
     [Fact]
     public void TheEarlyDecayTimeIsTheZeroToMinusTenFit() =>
         Assert.Equal(60 / (-20 * Math.Log10(0.999) * 1000), Measurements.ReverberationTime(Decay(), 1000, 0, -10), 1e-8);
+
+    [Fact]
+    public void ErrorsNameTheParameter()
+    {
+        // ADR 0838: the error named a parameter p that the public method does not have
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.CentreTime([0.0, 0.0], 10)).ParamName);
+    }
 }

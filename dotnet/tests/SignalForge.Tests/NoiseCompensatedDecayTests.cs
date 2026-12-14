@@ -15,4 +15,11 @@ public class NoiseCompensatedDecayTests
         for (int k = 0; k < 3; k++)
             Assert.Equal(plain[k], fixedDecay[k], 1e-12);
     }
+
+    [Fact]
+    public void ErrorsNameTheParameter()
+    {
+        // ADR 0838: the error named a parameter p that the public method does not have
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.NoiseCompensatedDecay([0.0, 0.0, 0.0, 0.0], 0.5)).ParamName);
+    }
 }

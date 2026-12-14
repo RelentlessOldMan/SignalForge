@@ -13,7 +13,7 @@ public static partial class Measurements
     /// <returns>The clarity in dB; <c>+∞</c> with no late energy, <c>−∞</c> with no early.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double Clarity(ReadOnlySpan<Complex> impulseResponse, double sampleRate, double time = 0.08) =>
-        ClarityDb(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time));
+        ClarityDb(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time, nameof(impulseResponse)));
 
     /// <summary>The clarity <c>10·log10(E_early/E_late)</c> with the boundary at
     /// <paramref name="time"/> seconds (C80 by default; conventions: Clarity and definition;
@@ -24,7 +24,7 @@ public static partial class Measurements
     /// <returns>The clarity in dB; <c>+∞</c> with no late energy, <c>−∞</c> with no early.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double Clarity(ReadOnlySpan<double> impulseResponse, double sampleRate, double time = 0.08) =>
-        ClarityDb(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time));
+        ClarityDb(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time, nameof(impulseResponse)));
 
     /// <summary>The definition <c>E_early/E_total</c> with the boundary at
     /// <paramref name="time"/> seconds (D50 by default; conventions: Clarity and definition;
@@ -35,7 +35,7 @@ public static partial class Measurements
     /// <returns>The early fraction of the energy, in [0, 1].</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double Definition(ReadOnlySpan<Complex> impulseResponse, double sampleRate, double time = 0.05) =>
-        EarlyFraction(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time));
+        EarlyFraction(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time, nameof(impulseResponse)));
 
     /// <summary>The definition <c>E_early/E_total</c> with the boundary at
     /// <paramref name="time"/> seconds (D50 by default; conventions: Clarity and definition;
@@ -46,7 +46,7 @@ public static partial class Measurements
     /// <returns>The early fraction of the energy, in [0, 1].</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double Definition(ReadOnlySpan<double> impulseResponse, double sampleRate, double time = 0.05) =>
-        EarlyFraction(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time));
+        EarlyFraction(EarlyLate(ResponsePowers(impulseResponse), sampleRate, time, nameof(impulseResponse)));
 
     /// <summary>The centre time <c>Σ (n/fs)·|h[n]|² / Σ |h[n]|²</c> in seconds, from index 0
     /// (conventions: Centre time; ADR 0173).</summary>
@@ -55,7 +55,7 @@ public static partial class Measurements
     /// <returns>The centre time in seconds.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double CentreTime(ReadOnlySpan<Complex> impulseResponse, double sampleRate) =>
-        EnergyCentre(ResponsePowers(impulseResponse), sampleRate);
+        EnergyCentre(ResponsePowers(impulseResponse), sampleRate, nameof(impulseResponse));
 
     /// <summary>The centre time <c>Σ (n/fs)·h[n]² / Σ h[n]²</c> in seconds, from index 0
     /// (conventions: Centre time; ADR 0173).</summary>
@@ -64,9 +64,9 @@ public static partial class Measurements
     /// <returns>The centre time in seconds.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double CentreTime(ReadOnlySpan<double> impulseResponse, double sampleRate) =>
-        EnergyCentre(ResponsePowers(impulseResponse), sampleRate);
+        EnergyCentre(ResponsePowers(impulseResponse), sampleRate, nameof(impulseResponse));
 
-    private static double EnergyCentre(double[] p, double sampleRate)
+    private static double EnergyCentre(double[] p, double sampleRate, string name)
     {
         if (!(double.IsFinite(sampleRate) && sampleRate > 0))
             throw new ArgumentOutOfRangeException(nameof(sampleRate), sampleRate, "must be finite and positive");
@@ -77,7 +77,7 @@ public static partial class Measurements
             moment += n * p[n];
         }
         if (!(total > 0))
-            throw new ArgumentException("impulseResponse must not be all zero", nameof(p));
+            throw new ArgumentException("impulseResponse must not be all zero", name);
         return moment / total / sampleRate;
     }
 
@@ -118,7 +118,7 @@ public static partial class Measurements
         return p;
     }
 
-    private static (double Early, double Late) EarlyLate(double[] p, double sampleRate, double time)
+    private static (double Early, double Late) EarlyLate(double[] p, double sampleRate, double time, string name)
     {
         if (!(double.IsFinite(sampleRate) && sampleRate > 0))
             throw new ArgumentOutOfRangeException(nameof(sampleRate), sampleRate, "must be finite and positive");
@@ -137,7 +137,7 @@ public static partial class Measurements
                 late += p[n];
         }
         if (!(early + late > 0))
-            throw new ArgumentException("impulseResponse must not be all zero", nameof(p));
+            throw new ArgumentException("impulseResponse must not be all zero", name);
         return (early, late);
     }
 
