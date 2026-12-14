@@ -2611,7 +2611,7 @@ public static partial class Spectral
     {
         if (orders.Length != heights.Length)
             throw new ArgumentException("heights and orders must have the same length", nameof(orders));
-        double odd = 0, even = 0;
+        double topOdd = 0, topEven = 0;
         for (int i = 0; i < heights.Length; i++)
         {
             if (!(double.IsFinite(heights[i]) && heights[i] >= 0))
@@ -2619,12 +2619,25 @@ public static partial class Spectral
             if (orders[i] < 0)
                 throw new ArgumentException("orders must be >= 0", nameof(orders));
             if (orders[i] % 2 == 1)
-                odd += heights[i];
+                topOdd = Math.Max(topOdd, heights[i]);
             else if (orders[i] >= 2)
-                even += heights[i];
+                topEven = Math.Max(topEven, heights[i]);
+        }
+        // each sum over 2^s, s its largest height's exponent past 500, exactly, so neither passes
+        // the doubles; the quotient is scaled back once, bit for bit wherever no exponent passed
+        // 500 (ADR 0825)
+        int so = topOdd > 0 && Math.ILogB(topOdd) > 500 ? Math.ILogB(topOdd) : 0;
+        int se = topEven > 0 && Math.ILogB(topEven) > 500 ? Math.ILogB(topEven) : 0;
+        double odd = 0, even = 0;
+        for (int i = 0; i < heights.Length; i++)
+        {
+            if (orders[i] % 2 == 1)
+                odd += Math.ScaleB(heights[i], -so);
+            else if (orders[i] >= 2)
+                even += Math.ScaleB(heights[i], -se);
         }
         if (even > 0)
-            return odd / even;
+            return Math.ScaleB(odd / even, so - se);
         if (odd > 0)
             return double.PositiveInfinity;
         throw new ArgumentException("the harmonics' heights must sum to more than 0", nameof(heights));

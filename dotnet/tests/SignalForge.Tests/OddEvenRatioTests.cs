@@ -39,4 +39,16 @@ public class OddEvenRatioTests
         var series = Spectral.HarmonicSeries([.. tones.Select(t => t.Frequency)], 1);
         Assert.Equal(double.PositiveInfinity, Spectral.OddEvenRatio([.. tones.Select(t => t.Height)], series.Orders));
     }
+
+    [Theory]
+    [InlineData(1023)]
+    [InlineData(-1000)]
+    public void ScaledHeightsKeepTheRatio(int j)
+    {
+        // ADR 0825: near the largest double the sums passed it, giving inf or nan
+        double[] h = [1.5, 1.0, 1.5, 1.0];
+        int[] m = [1, 2, 3, 4];
+        Assert.Equal(1.5, Spectral.OddEvenRatio(h, m));
+        Assert.Equal(1.5, Spectral.OddEvenRatio([.. h.Select(v => Math.ScaleB(v, j))], m));
+    }
 }

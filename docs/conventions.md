@@ -2856,7 +2856,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   [ADR 0141](adr/0141-odd-even-ratio.md)): `Σ h` over odd orders (the fundamental counts as
   odd) over `Σ h` over even orders; order 0 is left out. A plain power ratio. No even power
   with some odd power gives `+inf`; both 0 is `invalid_argument`. Arrays 1-D of one length;
-  heights finite and `≥ 0`; orders whole and `≥ 0`. **(implemented)**
+  heights finite and `≥ 0`; orders whole and `≥ 0`. Each sum runs on its heights over `2^s`, `s`
+  the exponent of its largest height when that passes 500, else 0, exactly, and the quotient is
+  scaled back once ([ADR 0825](adr/0825-odd-even-ratio-on-scaled-sums.md)). **(implemented)**
 - **Tristimulus** (`tristimulus(heights, orders)`, [ADR 0142](adr/0142-tristimulus.md)):
   amplitudes `a = sqrt(h)` from power heights; with `A = Σ a` over orders `≥ 1`, `first` is
   order 1's share, `second` orders 2–4, `third` orders 5 and up; they sum to 1. Order 0 is left

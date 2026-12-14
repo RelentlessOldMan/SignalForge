@@ -32,3 +32,10 @@ def test_clipped_sine_is_odd_only() -> None:
     tones = sf.find_tones(np.fft.rfftfreq(n, 1 / fs), psd, 4)
     series = sf.harmonic_series([v.frequency for v in tones], 1.0)
     assert sf.odd_even_ratio([v.height for v in tones], series.orders) == math.inf
+
+
+@pytest.mark.parametrize("j", [1023, -1000])
+def test_scaled_heights_keep_the_ratio(j: int) -> None:
+    # ADR 0825: near the largest double the sums passed it, giving inf or nan
+    h, m = [1.5, 1.0, 1.5, 1.0], [1, 2, 3, 4]
+    assert sf.odd_even_ratio(np.ldexp(h, j), m) == sf.odd_even_ratio(h, m) == 1.5

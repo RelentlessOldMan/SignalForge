@@ -20,7 +20,7 @@ cases = []
 def case(cid, heights, orders, want, why):
     expected = "inf" if want == "inf" else float(want)
     cases.append({"id": f"odd_even_ratio.{cid}", "op": "odd_even_ratio",
-                  "args": {"heights": heights, "orders": orders},
+                  "args": {"heights": [float(h) for h in heights], "orders": orders},
                   "expected": expected, "tol": TOL, "source": why})
 
 
@@ -37,6 +37,11 @@ case("odd_only", [1.0, 0.25, 0.0625], [1, 3, 5], "inf",
      "a square wave's odd harmonics only: no even power gives inf")
 case("even_only", [1.0, 2.0], [2, 4], 0, "no odd power over even 3")
 case("silent_even", [2.0, 0.0], [1, 2], "inf", "the even tone has no power")
+H = F(3, 2) * F(2) ** 1023
+case("huge_sums", [H, H, F(2) ** 1022], [1, 3, 2], 6,
+     "odd 3 2^1023 passes the doubles, over even 2^1022: 6 (ADR 0825)")
+case("huge_both", [H, H, H, H], [1, 3, 2, 4], 1,
+     "odd and even 3 2^1023, both past the doubles: 1 (ADR 0825)")
 
 err("nothing", [1.0, 2.0], [0, 0], "no harmonic tones")
 err("all_silent", [0.0, 0.0], [1, 2], "the harmonics have no power")

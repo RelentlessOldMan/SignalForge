@@ -2732,13 +2732,25 @@ def odd_even_ratio(heights: ArrayLike, orders: ArrayLike) -> float:
         raise ValueError("heights must be finite and non-negative")
     if not (np.all(np.isfinite(m)) and np.all(m >= 0) and np.all(m == np.floor(m))):
         raise ValueError("orders must be whole numbers >= 0")
-    odd = float(np.sum(h[m % 2 == 1]))
-    even = float(np.sum(h[(m >= 2) & (m % 2 == 0)]))
+    # each sum over 2^s, s its largest height's exponent past 500, exactly, so neither passes the
+    # doubles; the quotient is scaled back once, bit for bit wherever no exponent passed 500
+    # (ADR 0825)
+    odd, so = _scaled_sum(h[m % 2 == 1])
+    even, se = _scaled_sum(h[(m >= 2) & (m % 2 == 0)])
     if even > 0:
-        return odd / even
+        with np.errstate(over="ignore"):  # a ratio past the doubles is inf
+            return float(np.ldexp(odd / even, so - se))
     if odd > 0:
         return math.inf
     raise ValueError("the harmonics' heights must sum to more than 0")
+
+
+def _scaled_sum(x: NDArray[np.float64]) -> tuple[float, int]:
+    """``Σ x`` over ``2^s``, and ``s``: the largest value's exponent when it passes 500, else 0, so
+    the sum stays within the doubles (ADR 0825)."""
+    e = math.frexp(float(np.max(x)))[1] - 1 if x.size else 0
+    s = e if e > 500 else 0
+    return float(np.sum(np.ldexp(x, -s))), s
 
 
 def tristimulus(heights: ArrayLike, orders: ArrayLike) -> Tristimulus:

@@ -6,8 +6,8 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0141 to 0160** (2026-12-14), each probed by the reviewers in
    Python, worst first; confirm each again before fixing:
-   - `odd_even_ratio` power sum and `harmonic_deviation` with duplicate orders overflow near
-     `1e308`; `harmonic_deviation` with a huge order runs out of memory instead of raising.
+   - `harmonic_deviation` with duplicate orders overflows near `1e308`, and with a huge order runs
+     out of memory instead of raising.
    - `autocorrelation` sums products as given: `inf` for `[1.3e154]·2`, 0 for `2^−540`.
    - `mfcc` band sums overflow and blame "samples"; `dct` sums before the `√(1/N)` factor
      (`dct([1e308, 1e308])[0]` `inf`); `delta` differences overflow.
@@ -7000,6 +7000,14 @@ Updated with every chunk of work. Dates are absolute.
   fail on the old code; mutants 6 of 6.
   Python 18687 passed, 2 skipped; .NET 15074 passed; conformance 10356/10356 in both. Version
   2026.12.14.4.
+- **Odd-to-even ratio on scaled sums (ADR 0825)**, from the review of ADRs 0141 to 0160: the
+  odd and even sums ran on the heights as given, so near `2^1023` they passed the doubles and
+  gave `inf` or `nan` for a finite ratio, in both languages. Each sum now runs on its heights
+  over the power of 2 of its largest, when that exponent passes 500, exactly, and the quotient is
+  scaled back once. 2 vectors by hand. 1 Python and 1 C# test and 2 vectors in each fail on the
+  old code; mutants 5 of 5.
+  Python 18691 passed, 2 skipped; .NET 15078 passed; conformance 10358/10358 in both. Version
+  2026.12.14.5.
 
 ## Not built
 
