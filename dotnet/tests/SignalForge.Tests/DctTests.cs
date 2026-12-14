@@ -44,4 +44,13 @@ public class DctTests
             }
         }
     }
+
+    [Fact]
+    public void ValuesNearTheLargestDoubleScaleThrough()
+    {
+        // ADR 0828: a partial sum passed the doubles, though every result is finite
+        double[] x = [1.5, 1.5, -0.5, 1], c = [1.75, 1.75, -1.5, 0.5];
+        Assert.Equal(Spectral.Dct(x).Select(v => Math.ScaleB(v, 1023)), Spectral.Dct([.. x.Select(v => Math.ScaleB(v, 1023))]));
+        Assert.Equal(Spectral.Idct(c).Select(v => Math.ScaleB(v, 1023)), Spectral.Idct([.. c.Select(v => Math.ScaleB(v, 1023))]));
+    }
 }

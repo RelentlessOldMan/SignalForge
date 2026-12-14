@@ -29,3 +29,10 @@ def test_rejects_complex_and_two_dimensional() -> None:
         sf.dct([1 + 1j, 0])
     with pytest.raises(ValueError):
         sf.idct(np.zeros((2, 2)))
+
+
+def test_values_near_the_largest_double_scale_through() -> None:
+    # ADR 0828: a partial sum passed the doubles, though every result is finite
+    x, c = [1.5, 1.5, -0.5, 1.0], [1.75, 1.75, -1.5, 0.5]
+    assert list(sf.dct(np.ldexp(x, 1023))) == list(np.ldexp(sf.dct(x), 1023))
+    assert list(sf.idct(np.ldexp(c, 1023))) == list(np.ldexp(sf.idct(c), 1023))

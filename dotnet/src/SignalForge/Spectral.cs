@@ -2956,15 +2956,18 @@ public static partial class Spectral
     public static double[] Dct(ReadOnlySpan<double> samples, bool orthonormal = true)
     {
         CheckDctInput(samples);
-        int n = samples.Length;
+        int n = samples.Length, s = DctScale(samples);
         double[] table = DctTable(n);
+        var x = new double[n];
+        for (int i = 0; i < n; i++)
+            x[i] = Math.ScaleB(samples[i], -s);
         var result = new double[n];
         for (int k = 0; k < n; k++)
         {
             double sum = 0;
             for (int i = 0; i < n; i++)
-                sum += table[(int)((long)k * (2 * i + 1) % (4L * n))] * samples[i];
-            result[k] = orthonormal ? sum * Math.Sqrt((k == 0 ? 1.0 : 2.0) / n) : 2 * sum;
+                sum += table[(int)((long)k * (2 * i + 1) % (4L * n))] * x[i];
+            result[k] = Math.ScaleB(orthonormal ? sum * Math.Sqrt((k == 0 ? 1.0 : 2.0) / n) : 2 * sum, s);
         }
         return result;
     }
@@ -2980,13 +2983,14 @@ public static partial class Spectral
     public static double[] Idct(ReadOnlySpan<double> coefficients, bool orthonormal = true)
     {
         CheckDctInput(coefficients);
-        int n = coefficients.Length;
+        int n = coefficients.Length, s = DctScale(coefficients);
         double[] table = DctTable(n);
         var c = new double[n];
         for (int k = 0; k < n; k++)
         {
-            c[k] = orthonormal ? coefficients[k] * Math.Sqrt((k == 0 ? 1.0 : 2.0) / n)
-                : (k == 0 ? coefficients[k] / 2 : coefficients[k]) / n;
+            double v = Math.ScaleB(coefficients[k], -s);
+            c[k] = orthonormal ? v * Math.Sqrt((k == 0 ? 1.0 : 2.0) / n)
+                : (k == 0 ? v / 2 : v) / n;
         }
         var result = new double[n];
         for (int i = 0; i < n; i++)
@@ -2994,7 +2998,7 @@ public static partial class Spectral
             double sum = 0;
             for (int k = 0; k < n; k++)
                 sum += table[(int)((long)k * (2 * i + 1) % (4L * n))] * c[k];
-            result[i] = sum;
+            result[i] = Math.ScaleB(sum, s);
         }
         return result;
     }
@@ -3121,6 +3125,17 @@ public static partial class Spectral
             if (!double.IsFinite(v))
                 throw new ArgumentException("values must be finite", nameof(samples));
         }
+    }
+
+    // The power of 2 a DCT's input is divided by: the largest value's exponent when it passes 500,
+    // else 0, so no partial sum passes the doubles before its scale factor (ADR 0828).
+    private static int DctScale(ReadOnlySpan<double> x)
+    {
+        double big = 0;
+        foreach (double v in x)
+            big = Math.Max(big, Math.Abs(v));
+        int e = big > 0 ? Math.ILogB(big) : 0;
+        return e > 500 ? e : 0;
     }
 
     /// <summary><c>cos(π j / (2N))</c> for <c>j = 0 … 4N − 1</c>.</summary>

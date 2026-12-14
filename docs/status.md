@@ -8,8 +8,13 @@ Updated with every chunk of work. Dates are absolute.
    Python, worst first; confirm each again before fixing:
    - `cross_correlation` sums products as given, as `autocorrelation` did before ADR 0827: expect
      `inf` near `2^512` and lost digits below the doubles (not yet probed).
-   - `mfcc` band sums overflow and blame "samples"; `dct` sums before the `√(1/N)` factor
-     (`dct([1e308, 1e308])[0]` `inf`); `delta` differences overflow.
+   - `mfcc` band sums overflow and blame "samples"; `delta` differences overflow
+     (`delta([[2^1023], [−2^1023], [2^1023]], 1)` gives `∓inf` for `∓2^1023`).
+   - On Windows, a fresh LF checkout of `dotnet/src/SignalForge/Spectral.cs` fails `dotnet format
+     --verify-no-changes`: the comment inside the noise-power ratio's conditional expression
+     (`NoisePowerRatio`) makes the formatter want CRLF line breaks there. CI on Linux passes; a
+     working copy with CRLF on those lines passes. A `.editorconfig` with `end_of_line = lf` was
+     tried and dropped: it fails every file checked out with CRLF.
    - ERB: `erb_bandwidth`, `hz_to_erb_rate`, `erb_rate_to_hz` overflow near `1e308`; HTK mel and
      ERB rate lose digits near 0 (`log10(1 + x)` not `log1p`), and so `mel_filterbank` at tiny
      `fs`; `mel_filterbank` bin frequencies `k·fs` overflow.
@@ -7025,6 +7030,15 @@ Updated with every chunk of work. Dates are absolute.
   and 2 C# tests and 3 vectors in each fail on the old code; mutants 6 of 6.
   Python 18701 passed, 2 skipped; .NET 15087 passed; conformance 10363/10363 in both. Version
   2026.12.14.7.
+- **DCT on scaled input (ADR 0828)**, from the review of ADRs 0141 to 0160: `dct` and `idct`
+  summed before their scale factor, so `dct([2^1023, 2^1023])[0]` was `inf` for `√2·2^1023`, and
+  a C# `idct` partial sum passed the doubles, in both languages. The input is now divided by the
+  power of 2 of its largest value when that exponent passes 500, exactly, and each result is
+  scaled back once. 2 vectors in exact decimal. 1 Python and 1 C# test fail on the old code;
+  `dct.huge` fails in both, and `idct.huge` only in C#, since NumPy's matrix product adds in
+  another order. Mutants 4 of 4.
+  Python 18704 passed, 2 skipped; .NET 15090 passed; conformance 10365/10365 in both. Version
+  2026.12.14.8.
 
 ## Not built
 

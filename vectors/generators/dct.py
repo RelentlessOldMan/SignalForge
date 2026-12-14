@@ -87,6 +87,26 @@ both("impulse", [0, 1, 0, 0], "N = 4, impulse at n = 1: X[k] = s_k cos(3 pi k / 
 both("basis", [C8, S8, -S8, -C8], "N = 4, x[n] = cos(pi (2n+1)/8), the k = 1 basis: X = "
      "sqrt(N/2) at k = 1 alone", {True: [0, R2, 0, 0]})
 
+B = D(2) ** 1023
+
+
+def huge(op, cid, x, why):
+    """One orthonormal case at 2^1023, exact in decimal; a partial sum passes the doubles. The
+    absolute tolerance is 1e-13 of 2^1023, for a 0 the float cosines leave at 1e292."""
+    x = [B * v for v in x]
+    out = (dct if op == "dct" else idct)(x, True)
+    key = "samples" if op == "dct" else "coefficients"
+    cases.append({"id": f"{op}.{cid}", "op": op, "args": {key: [float(v) for v in x]},
+                  "expected": [float(v) for v in out], "tol": {"abs": 1e295, "rel": 1e-13},
+                  "source": f"{why}, exact cosines in decimal (ADR 0828)"})
+
+
+huge("dct", "huge", [1, 1], "x = [2^1023, 2^1023]: X = [sqrt(2) 2^1023, 0]; the sum 2^1024 "
+     "passed the doubles before the factor sqrt(1/2)")
+huge("idct", "huge", [D("1.75"), D("1.75"), D("-1.5"), D("0.5")], "c = 2^1023 [1.75, 1.75, -1.5, "
+     "0.5]: x[0] = 2^1023 (0.875 + 1.75 cos(pi/8) / sqrt(2) - 0.75 + 0.5 cos(3 pi/8) / sqrt(2)) = "
+     "1.40 2^1023; its first two terms summed past the doubles")
+
 
 def err(op, cid, args, why):
     cases.append({"id": f"{op}.{cid}", "op": op, "args": args, "error": "invalid_argument",

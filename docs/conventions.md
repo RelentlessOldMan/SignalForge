@@ -2909,7 +2909,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   (2n+1)/(2N))`, orthonormal `s_0 = √(1/N)`, `s_k = √(2/N)`, unnormalized `s_k = 2`. `idct` is
   the exact inverse for the same scaling (orthonormal `x[n] = Σ s_k X[k] cos(…)`; unnormalized
   `x[n] = (X[0]/2 + Σ_{k≥1} X[k] cos(…))/N`). Direct `O(N²)` from one table `cos(πj/(2N))`,
-  `j = k(2n+1) mod 4N`. Real, finite, at least one value. **(implemented)**
+  `j = k(2n+1) mod 4N`. Real, finite, at least one value. The sums run on the input over `2^s`,
+  `s` the largest value's exponent when it passes 500, exactly, and each result is scaled back
+  once ([ADR 0828](adr/0828-dct-on-scaled-input.md)). **(implemented)**
 - **MFCC** (`mfcc(power_spectrum, filterbank, n_coefficients, *, floor=1e-10)`, C#
   `Spectral.Mfcc`, [ADR 0157](adr/0157-mfcc.md)): `E_i = Σ_k W[i][k] P[k]`, `L_i = ln(max(E_i,
   floor))` (natural log), result the first `n_coefficients` of the orthonormal `dct(L)`, `c_0`
