@@ -156,8 +156,8 @@ public static partial class Dsp
     public static double[] Rotary(ReadOnlySpan<double> samples, int order, double cutoff, double hornRate, double drumRate, double delay, double depth, double tremoloDepth, double sampleRate)
     {
         Bands b = CrossoverSplit(samples, order, cutoff, sampleRate);
-        double[] horn = Tremolo(Vibrato(b.High, delay, depth, hornRate, sampleRate), hornRate, tremoloDepth, sampleRate);
-        double[] drum = Tremolo(b.Low, drumRate, tremoloDepth, sampleRate);
+        double[] horn = Tremolo(Vibrato(b.High, delay, depth, hornRate, sampleRate, nameof(hornRate)), hornRate, tremoloDepth, sampleRate, nameof(hornRate), nameof(tremoloDepth));
+        double[] drum = Tremolo(b.Low, drumRate, tremoloDepth, sampleRate, nameof(drumRate), nameof(tremoloDepth));
         for (int n = 0; n < horn.Length; n++)
             horn[n] += drum[n];
         return horn;

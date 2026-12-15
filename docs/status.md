@@ -8,13 +8,12 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848). `LmsEqualizer` with a decision and taps
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849). `LmsEqualizer` with a decision and taps
      overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
-     run) found more, by callee: `Vibrato` and
-     `Tremolo` name `rate`/`depth` in `Rotary` (`hornRate`, `drumRate`, `tremoloDepth`);
+     run) found more, by callee:
      `Compress` names `thresholdDb`/`ratio` in `TwoBandCompress` (`lowRatio: 0.5`);
      `CombFilter`/`AllpassComb` name `delay`/`gain` in `SchroederReverb` (`combs: [0]`,
      `allpassGain: 1`); `AnalyticSignal` names `samples` in `EnergyTimeCurve([])`; `Tone` and
@@ -7200,6 +7199,12 @@ Updated with every chunk of work. Dates are absolute.
   internal overload now takes the caller's name. A C# test fails on the old code. Mutants 7 of 7.
   Python 18796 passed, 2 skipped; .NET 15211 passed; conformance 10423/10423 in both. Version
   2026.12.14.29.
+- **Rotary's errors name its own parameters (ADR 0849)**, from the ADR 0841 lead: C# `Rotary` named
+  `rate` for a bad `hornRate` or `drumRate`, and `depth` (its own vibrato swing) for a bad
+  `tremoloDepth`, from `Vibrato` and `Tremolo`; private overloads now take the caller's names. A C#
+  test fails on the old code. Mutants 7 of 9, the 2 survivors equivalent.
+  Python 18796 passed, 2 skipped; .NET 15212 passed; conformance 10423/10423 in both. Version
+  2026.12.14.30.
 
 ## Not built
 

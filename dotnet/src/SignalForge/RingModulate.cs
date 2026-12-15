@@ -83,11 +83,15 @@ public static partial class Dsp
     /// <param name="sampleRate">The sample rate in Hz, finite and positive.</param>
     /// <returns>One output per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static double[] Tremolo(ReadOnlySpan<double> samples, double rate, double depth, double sampleRate)
+    public static double[] Tremolo(ReadOnlySpan<double> samples, double rate, double depth, double sampleRate) =>
+        Tremolo(samples, rate, depth, sampleRate, nameof(rate), nameof(depth));
+
+    // rateName, depthName: the caller's parameters for the rate and depth (ADR 0849)
+    private static double[] Tremolo(ReadOnlySpan<double> samples, double rate, double depth, double sampleRate, string rateName, string depthName)
     {
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
-        double[] g = TremoloGain(samples.Length, rate, depth, sampleRate);
+        double[] g = TremoloGain(samples.Length, rate, depth, sampleRate, rateName, depthName);
         for (int n = 0; n < g.Length; n++)
         {
             if (!double.IsFinite(samples[n]))
@@ -109,7 +113,7 @@ public static partial class Dsp
     {
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
-        double[] g = TremoloGain(samples.Length, rate, depth, sampleRate);
+        double[] g = TremoloGain(samples.Length, rate, depth, sampleRate, nameof(rate), nameof(depth));
         var y = new Complex[g.Length];
         for (int n = 0; n < g.Length; n++)
         {
@@ -121,11 +125,11 @@ public static partial class Dsp
         return y;
     }
 
-    private static double[] TremoloGain(int length, double rate, double depth, double sampleRate)
+    private static double[] TremoloGain(int length, double rate, double depth, double sampleRate, string rateName, string depthName)
     {
         if (!double.IsFinite(depth) || !(depth >= 0 && depth <= 1))
-            throw new ArgumentOutOfRangeException(nameof(depth), "depth must be in [0, 1]");
-        double[] c = RingCarrier(length, rate, sampleRate, 0, nameof(rate));
+            throw new ArgumentOutOfRangeException(depthName, $"{depthName} must be in [0, 1]");
+        double[] c = RingCarrier(length, rate, sampleRate, 0, rateName);
         for (int n = 0; n < length; n++)
             c[n] = 1 - depth * (1 - c[n]) / 2;
         return c;
@@ -140,7 +144,11 @@ public static partial class Dsp
     /// <param name="sampleRate">The sample rate, Hz, finite and positive.</param>
     /// <returns>One output per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static double[] Vibrato(ReadOnlySpan<double> samples, double delay, double depth, double rate, double sampleRate)
+    public static double[] Vibrato(ReadOnlySpan<double> samples, double delay, double depth, double rate, double sampleRate) =>
+        Vibrato(samples, delay, depth, rate, sampleRate, nameof(rate));
+
+    // rateName: the caller's parameter for the rate (ADR 0849)
+    private static double[] Vibrato(ReadOnlySpan<double> samples, double delay, double depth, double rate, double sampleRate, string rateName)
     {
         CheckVibrato(delay, depth);
         if (samples.IsEmpty)
@@ -150,7 +158,7 @@ public static partial class Dsp
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
-        return VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 0, nameof(rate)));
+        return VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 0, rateName));
     }
 
     private static double[] VibratoRead(ReadOnlySpan<double> samples, double delay, double depth, double[] c)
