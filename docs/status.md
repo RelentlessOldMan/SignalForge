@@ -8,12 +8,12 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847). `LmsEqualizer` with a decision and taps overflowing to NaN names
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848). `LmsEqualizer` with a decision and taps
+     overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
-     run) found more, by callee: `Window` names `type` for an undefined `WindowType` in all 24
-     methods with a `window` (e.g. `WelchDof(256, 128, 4, (WindowType)99)`); `Vibrato` and
+     run) found more, by callee: `Vibrato` and
      `Tremolo` name `rate`/`depth` in `Rotary` (`hornRate`, `drumRate`, `tremoloDepth`);
      `Compress` names `thresholdDb`/`ratio` in `TwoBandCompress` (`lowRatio: 0.5`);
      `CombFilter`/`AllpassComb` name `delay`/`gain` in `SchroederReverb` (`combs: [0]`,
@@ -7195,6 +7195,11 @@ Updated with every chunk of work. Dates are absolute.
   overloads now take the caller's name. 4 C# tests fail on the old code. Mutants 11 of 11.
   Python 18796 passed, 2 skipped; .NET 15210 passed; conformance 10423/10423 in both. Version
   2026.12.14.28.
+- **An undefined window names the caller's window (ADR 0848)**, from the ADR 0841 lead: every C#
+  method with a `window` named `type` for an undefined `WindowType`, from `Spectral.Window`; an
+  internal overload now takes the caller's name. A C# test fails on the old code. Mutants 7 of 7.
+  Python 18796 passed, 2 skipped; .NET 15211 passed; conformance 10423/10423 in both. Version
+  2026.12.14.29.
 
 ## Not built
 

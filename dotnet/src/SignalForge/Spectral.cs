@@ -401,7 +401,11 @@ public static partial class Spectral
     /// A window of length <paramref name="n"/>, periodic unless <paramref name="symmetric"/>.
     /// <paramref name="beta"/> is required for <see cref="WindowType.Kaiser"/> and not allowed otherwise.
     /// </summary>
-    public static double[] Window(WindowType type, int n, bool symmetric = false, double? beta = null)
+    public static double[] Window(WindowType type, int n, bool symmetric = false, double? beta = null) =>
+        Window(type, n, symmetric, beta, nameof(type));
+
+    // typeName: the caller's parameter for the window type (ADR 0848)
+    internal static double[] Window(WindowType type, int n, bool symmetric, double? beta, string typeName)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(n);
         if (type == WindowType.Kaiser)
@@ -410,7 +414,7 @@ public static partial class Spectral
                 throw new ArgumentException($"kaiser needs 0 <= beta <= {KaiserMaxBeta}", nameof(beta));
         }
         else if (!CosineSums.ContainsKey(type))
-            throw new ArgumentException($"unknown window {type}", nameof(type));
+            throw new ArgumentException($"unknown window {type}", typeName);
         else if (beta is not null)
             throw new ArgumentException("beta applies to the kaiser window only", nameof(beta));
         if (n <= 1)
@@ -614,7 +618,7 @@ public static partial class Spectral
         }
         if (m < n)
             throw new ArgumentException("each row needs at least nperseg bins", nameof(values));
-        double[] w = Window(window, n, beta: beta);
+        double[] w = Window(window, n, false, beta, nameof(window));
         if (w.All(v => v == 0))
             throw new ArgumentException($"{window} window of length {n} is all zeros", nameof(window));
         int step = n - overlap, length = ((values.Length - 1) * step) + n;
@@ -1179,7 +1183,7 @@ public static partial class Spectral
         int m = nfft ?? n;
         if (m < n)
             throw new ArgumentException("nfft must be at least nperseg", nameof(nfft));
-        double[] w = Window(window, n, beta: beta);
+        double[] w = Window(window, n, false, beta, nameof(window));
         if (w.All(v => v == 0))
             throw new ArgumentException($"{window} window of length {n} is all zeros", nameof(window));
         return new Segments(n, step, (x.Length - n) / step + 1, w, sampleRate, 1.0 / (sampleRate * w.Sum(v => v * v)),

@@ -51,7 +51,7 @@ public static partial class Spectral
         int n = x.Length, lag = maxLag;
         if (lag < 0 || lag > n - 1)
             throw new ArgumentOutOfRangeException(nameof(maxLag), "max_lag must be 0 to len(samples) - 1");
-        double[] w = Window(window, (2 * lag) + 1, symmetric: true, beta);
+        double[] w = Window(window, (2 * lag) + 1, true, beta, nameof(window));
         int m = nfft ?? ((2 * lag) + 1);
         if (m < (2 * lag) + 1)
             throw new ArgumentException("nfft must be at least 2 max_lag + 1", nameof(nfft));

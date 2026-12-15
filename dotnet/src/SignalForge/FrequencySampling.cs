@@ -65,7 +65,7 @@ public static partial class Dsp
         long l = 2L * (k - 1);
         if (l < n)
             throw new ArgumentException("2*(numPoints - 1) must be at least numTaps", nameof(numPoints));
-        double[] w = Spectral.Window(window, n, symmetric: true, beta);
+        double[] w = Spectral.Window(window, n, true, beta, nameof(window));
 
         var spectrum = new Complex[l];
         int seg = 0;

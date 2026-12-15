@@ -2184,7 +2184,7 @@ public static partial class Dsp
     private static double[] FirDesign(int numTaps, (double Sign, double Nu)[] ideal, double reference, WindowType window, double? beta)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numTaps, 1);
-        double[] w = Spectral.Window(window, numTaps, symmetric: true, beta);
+        double[] w = Spectral.Window(window, numTaps, true, beta, nameof(window));
         var h = new double[numTaps];
         double gain = 0;
         for (int n = 0; n < numTaps; n++)

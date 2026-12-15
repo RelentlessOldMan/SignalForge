@@ -319,7 +319,7 @@ public static partial class Spectral
             throw new ArgumentOutOfRangeException(nameof(noverlap), "noverlap must satisfy 0 <= noverlap < nperseg");
         if (numSegments < 1)
             throw new ArgumentOutOfRangeException(nameof(numSegments), "numSegments must be at least 1");
-        double[] w = Window(window, nperseg, beta: beta);
+        double[] w = Window(window, nperseg, false, beta, nameof(window));
         if (w.All(v => v == 0))
             throw new ArgumentException($"{window} window of length {nperseg} is all zeros", nameof(window));
         int step = nperseg - noverlap;
