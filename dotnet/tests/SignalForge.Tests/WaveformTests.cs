@@ -162,6 +162,17 @@ public class WaveformTests
     }
 
     [Theory]
+    [InlineData(1.0, 1e308, 0.3)]
+    [InlineData(8000.0, -1e308, 0.5)]
+    [InlineData(1e308, 1e308, 0.5)]
+    public void HardSyncRatioOverflowRejected(double fs, double f, double sync)
+    {
+        // ADR 0869: frequency/sync_frequency past the doubles gave NaN samples
+        Assert.Equal("frequency", Assert.Throws<ArgumentException>(() => Waveforms.HardSyncSawtooth(fs, 4, f, sync)).ParamName);
+        Assert.All(Waveforms.HardSyncSawtooth(fs, 4, 1e300, sync), v => Assert.True(double.IsFinite(v)));
+    }
+
+    [Theory]
     [InlineData(-13)]
     [InlineData(-1)]
     [InlineData(0)]

@@ -11,6 +11,8 @@
     {"id": "hard_sync_sawtooth.still_slave", "op": "hard_sync_sawtooth", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 0.0, "sync_frequency": 1000.0}, "expected": [-1.0, -1.0, -1.0, -1.0], "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "a slave at 0 Hz holds -A"},
     {"id": "hard_sync_sawtooth.sync_zero", "op": "hard_sync_sawtooth", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 1500.0, "sync_frequency": 0.0}, "error": "invalid_argument", "source": "sync_frequency must be positive"},
     {"id": "hard_sync_sawtooth.sync_negative", "op": "hard_sync_sawtooth", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 1500.0, "sync_frequency": -1000.0}, "error": "invalid_argument", "source": "sync_frequency must be positive"},
-    {"id": "hard_sync_sawtooth.rate_zero", "op": "hard_sync_sawtooth", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1500.0, "sync_frequency": 1000.0}, "error": "invalid_argument", "source": "sample_rate must be positive"}
+    {"id": "hard_sync_sawtooth.rate_zero", "op": "hard_sync_sawtooth", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1500.0, "sync_frequency": 1000.0}, "error": "invalid_argument", "source": "sample_rate must be positive"},
+    {"id": "hard_sync_sawtooth.ratio_overflow", "op": "hard_sync_sawtooth", "args": {"sample_rate": 1.0, "num_samples": 4, "frequency": 1e+308, "sync_frequency": 0.3}, "error": "invalid_argument", "source": "frequency/sync_frequency = 3.3e308 is past the doubles"},
+    {"id": "hard_sync_sawtooth.ratio_overflow_negative", "op": "hard_sync_sawtooth", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": -1e+308, "sync_frequency": 0.5}, "error": "invalid_argument", "source": "frequency/sync_frequency = -2e308 is past the doubles"}
   ]
 }

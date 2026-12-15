@@ -330,7 +330,11 @@ def hard_sync_sawtooth(
     m, amp = _cycle(sample_rate, num_samples, sync_frequency, amplitude, 0.0)
     if not real(sync_frequency, "sync_frequency") > 0:
         raise ValueError("sync_frequency must be positive")
-    s = (real(frequency, "frequency") / sync_frequency) * m
+    ratio = real(frequency, "frequency") / sync_frequency
+    # past the doubles it gave NaN samples (ADR 0869)
+    if math.isinf(ratio):
+        raise ValueError("frequency/sync_frequency is past the doubles")
+    s = ratio * m
     y: NDArray[np.float64] = amp * (2 * (s - np.floor(s)) - 1)
     return y
 

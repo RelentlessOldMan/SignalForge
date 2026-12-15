@@ -124,7 +124,9 @@ rule for code not written yet.
   sync_frequency, amplitude=1)`, C# `Waveforms.HardSyncSawtooth`,
   [ADR 0315](adr/0315-hard-sync-sawtooth.md)): `m = frac(sync_frequency·(n/fs))`;
   `u = frac((frequency / sync_frequency)·m)`; `y = A·(2·u − 1)`. Positive finite
-  `sample_rate` and `sync_frequency`; finite `frequency`, `amplitude`. **(implemented)**
+  `sample_rate` and `sync_frequency`; finite `frequency`, `amplitude`; the ratio
+  `frequency / sync_frequency` finite, else `invalid_argument`
+  ([ADR 0869](adr/0869-hard-sync-ratio-overflow.md)). **(implemented)**
 - **PolyBLEP triangle** (`polyblep_triangle(sample_rate, num_samples, frequency,
   amplitude=1, phase=0)`, C# `Waveforms.PolyblepTriangle`,
   [ADR 0314](adr/0314-polyblep-triangle.md)): `u`, `dt` as for the PolyBLEP sawtooth;

@@ -160,6 +160,16 @@ def test_bandlimited_harmonic_limit_is_inclusive() -> None:
     assert waveforms.bandlimited_sawtooth(2097154.0, 1, 1.0).shape == (1,)
 
 
+@pytest.mark.parametrize(
+    "fs, f, sync", [(1.0, 1e308, 0.3), (8000.0, -1e308, 0.5), (1e308, 1e308, 0.5)]
+)
+def test_hard_sync_ratio_overflow_rejected(fs: float, f: float, sync: float) -> None:
+    # ADR 0869: frequency/sync_frequency past the doubles gave NaN samples
+    with pytest.raises(ValueError, match="past the doubles"):
+        waveforms.hard_sync_sawtooth(fs, 4, f, sync)
+    assert np.isfinite(waveforms.hard_sync_sawtooth(fs, 4, 1e300, sync)).all()
+
+
 @pytest.mark.parametrize("delay", [-13, -1, 0, 3, 1000])
 def test_pulse_train_matches_its_definition(delay: int) -> None:
     x = waveforms.pulse_train(100, 7, 3, 1.5, delay)

@@ -65,6 +65,11 @@ def err(cid, why, **args):
 err("sync_zero", "sync_frequency must be positive", sync_frequency=0.0)
 err("sync_negative", "sync_frequency must be positive", sync_frequency=-1000.0)
 err("rate_zero", "sample_rate must be positive", sample_rate=0.0)
+# ADR 0869: frequency/sync_frequency past the doubles gave NaN samples (infinity times m = 0)
+err("ratio_overflow", "frequency/sync_frequency = 3.3e308 is past the doubles",
+    sample_rate=1.0, frequency=1e308, sync_frequency=0.3)
+err("ratio_overflow_negative", "frequency/sync_frequency = -2e308 is past the doubles",
+    frequency=-1e308, sync_frequency=0.5)
 
 doc = {
     "schema": 1,

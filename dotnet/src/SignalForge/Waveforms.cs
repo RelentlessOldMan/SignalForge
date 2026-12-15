@@ -712,6 +712,9 @@ public static class Waveforms
         if (!double.IsFinite(frequency))
             throw new ArgumentOutOfRangeException(nameof(frequency), "frequency must be finite");
         double ratio = frequency / syncFrequency;
+        // past the doubles it gave NaN samples (ADR 0869)
+        if (double.IsInfinity(ratio))
+            throw new ArgumentException("frequency/syncFrequency is past the doubles", nameof(frequency));
         for (int n = 0; n < m.Length; n++)
         {
             double s = ratio * m[n];

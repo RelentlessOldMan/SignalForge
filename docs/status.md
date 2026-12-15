@@ -4,7 +4,17 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **More finite arguments that give NaN, inf or the wrong exception (leads from fuzzing
+   every all-scalar function after ADR 0868).** Each in both languages, with vectors:
+   - `pi_loop_gains(1e-300, 1e308, 1.0)` returns NaN gains;
+   - `blit` raises `OverflowError` where `fs/(2f)` overflows (`blit(1e308, 4, 1e-300)`) and where
+     the harmonic count is past the doubles (`blit(1e308, 0, 0.5)`);
+   - `supersaw` raises `OverflowError` from `2 ** (cents/1200)` at a huge `detune`;
+   - `low_shelf` and `peaking_eq` raise `ZeroDivisionError` at `fs = 1e-300` with huge gains;
+   - `lagrange_fir(1e308, 4)` returns infinite taps (`D^N` past the doubles);
+   - `thiran_allpass(5e-324, 1)` returns `[1, inf]`: `(D − 1)/D` overflows at a subnormal `D`.
+   Check C# for each: it may give NaN where Python raises.
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7318,6 +7328,13 @@ Updated with every chunk of work. Dates are absolute.
   fail and the C# ones hang. Mutants 9 of 9.
   Python 18981 passed, 2 skipped; .NET 15425 passed; conformance 10508/10508 in both. Version
   2026.12.15.9.
+- **Hard-synced sawtooth ratio overflow rejected (ADR 0869)**, found fuzzing every all-scalar
+  function after ADR 0868, in both languages: `hard_sync_sawtooth` gave NaN samples once
+  `frequency/sync_frequency` overflowed (infinity times `m = 0`). The ratio past the doubles is now
+  `invalid_argument` naming `frequency`. Two new error cases; both fail on the old code in both
+  runners. The fuzz's other leads are in Next. Mutants 5 of 5.
+  Python 18986 passed, 2 skipped; .NET 15430 passed; conformance 10510/10510 in both. Version
+  2026.12.15.10.
 
 ## Not built
 
