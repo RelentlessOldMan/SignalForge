@@ -1303,6 +1303,37 @@ public static partial class Dsp
         return h;
     }
 
+    /// <summary>Gaussian taps of 3 dB bandwidth bt symbol rates, span·sps + 1 of them, exp(−(c·t)²/2) at
+    /// t = (n − (N−1)/2)/sps symbol periods with c = 2π·bt/√(ln 2), scaled to unit sum (conventions: Pulse
+    /// shaping, Gaussian taps; ADR 0863).</summary>
+    /// <param name="bt">3 dB bandwidth in symbol rates, positive, below about 1.3e307.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, at least 1.</param>
+    /// <param name="spanSymbols">Span in symbols, even and at least 2.</param>
+    /// <returns>The taps, summing to 1.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[] GaussianTaps(double bt, int samplesPerSymbol, int spanSymbols)
+    {
+        Check.PositiveFinite(bt, nameof(bt));
+        ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerSymbol, 1);
+        if (spanSymbols < 2 || spanSymbols % 2 != 0)
+            throw new ArgumentOutOfRangeException(nameof(spanSymbols), spanSymbols, "must be even and at least 2");
+        double c = 2 * Math.PI * bt / Math.Sqrt(Math.Log(2));
+        if (double.IsInfinity(c))
+            throw new ArgumentOutOfRangeException(nameof(bt), bt, "is too large");
+        int n = checked(spanSymbols * samplesPerSymbol + 1);
+        var h = new double[n];
+        double sum = 0;
+        for (int i = 0; i < n; i++)
+        {
+            double u = c * ((i - (n - 1) / 2.0) / samplesPerSymbol);
+            h[i] = Math.Exp(-(u * u) / 2);
+            sum += h[i];
+        }
+        for (int i = 0; i < n; i++)
+            h[i] /= sum;
+        return h;
+    }
+
     /// <summary>Convolve(Upsample(symbols, sps), taps); symbol k peaks at k·sps + (N−1)/2.</summary>
     /// <param name="symbols">Symbols, at least one.</param>
     /// <param name="taps">Shaping filter taps, at least one.</param>

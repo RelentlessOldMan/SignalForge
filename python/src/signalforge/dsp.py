@@ -742,6 +742,30 @@ def rrc_taps(beta: float, samples_per_symbol: int, span_symbols: int) -> NDArray
     return np.asarray(h / math.sqrt(float(np.sum(h * h))), dtype=np.float64)
 
 
+def gaussian_taps(bt: float, samples_per_symbol: int, span_symbols: int) -> NDArray[np.float64]:
+    """Gaussian taps of 3 dB bandwidth ``bt`` symbol rates, ``span * sps + 1`` of them,
+    ``exp(-(c t)^2 / 2)`` with ``c = 2 pi bt / sqrt(ln 2)``, scaled to unit sum (conventions: Pulse
+    shaping, Gaussian taps; ADR 0863)."""
+    b = real(bt, "bt")
+    if b <= 0:
+        raise ValueError("bt must be positive")
+    sps = count(samples_per_symbol, "samples_per_symbol")
+    span = count(span_symbols, "span_symbols")
+    if sps < 1:
+        raise ValueError("samples_per_symbol must be at least 1")
+    if span < 2 or span % 2:
+        raise ValueError("span_symbols must be even and at least 2")
+    c = 2 * math.pi * b / math.sqrt(math.log(2))
+    if math.isinf(c):
+        raise ValueError("bt is too large")
+    n = span * sps + 1
+    u = c * ((np.arange(n) - (n - 1) / 2) / sps)
+    with np.errstate(over="ignore"):  # far from the centre u*u overflows and exp(-inf) is 0
+        h = np.exp(-(u * u) / 2)
+    out: NDArray[np.float64] = h / np.sum(h)
+    return out
+
+
 def pulse_shape(
     symbols: ArrayLike, taps: ArrayLike, samples_per_symbol: int
 ) -> NDArray[np.complex128] | NDArray[np.float64]:

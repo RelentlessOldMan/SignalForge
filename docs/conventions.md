@@ -3684,6 +3684,13 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   `h = (β/√2)·[(1 + 2/π)·sin(π/(4β)) + (1 − 2/π)·cos(π/(4β))]`. Then scaled to **unit energy**,
   `Σh² = 1`. `0 ≤ β ≤ 1`, `sps ≥ 1`, `span ≥ 2` and even (so the center tap is at `t = 0`).
   **(implemented)**
+- **Gaussian taps** (`gaussian_taps(bt, samples_per_symbol, span_symbols)`,
+  [ADR 0863](adr/0863-gaussian-taps.md)): the filter GMSK and GFSK smooth their frequency pulse
+  with, of 3 dB bandwidth `bt` symbol rates. `N = span·sps + 1` taps at the same `t` as RRC; with
+  `c = 2π·bt/√(ln 2)` (as GMSK) and `u = c·t`, `h = exp(−(u·u)/2)`, then scaled to **unit sum**,
+  `Σh = 1`, so a constant passes unchanged (the sum in any order, ADR 0860). Where `u·u` overflows,
+  `h = 0`. `bt` positive and finite with `c` finite (`bt` below about 1.3e307), `sps ≥ 1`,
+  `span ≥ 2` and even. **(implemented)**
 - **Pulse shaping** (`pulse_shape(symbols, taps, samples_per_symbol)`): `convolve(upsample(symbols,
   sps), taps)`, length `len(symbols)·sps + N − 1`. Symbol `k` peaks at sample `k·sps + (N−1)/2`.
   **(implemented)**

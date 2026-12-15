@@ -611,6 +611,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "lpc_to_reflection": dsp.lpc_to_reflection,
     "upsample": dsp.upsample,
     "rrc_taps": dsp.rrc_taps,
+    "gaussian_taps": dsp.gaussian_taps,
     "pulse_shape": dsp.pulse_shape,
     "fir_lowpass": dsp.fir_lowpass,
     "fir_highpass": dsp.fir_highpass,

@@ -123,6 +123,7 @@ from .dsp import (
     fir_response,
     flanger,
     gammatone,
+    gaussian_taps,
     go_cfar,
     haas,
     hampel_filter,
@@ -930,7 +931,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.15.3"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.15.4"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1313,6 +1314,7 @@ __all__ = [
     "gain_compression",
     "gammatone",
     "gardner_timing",
+    "gaussian_taps",
     "gcc_phat",
     "generalized_entropy_index",
     "generalized_lomb_scargle",

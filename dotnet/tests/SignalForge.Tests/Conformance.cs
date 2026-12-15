@@ -995,6 +995,8 @@ public static class Conformance
                 : Bind((Reals(a.Get("x")), a.I("factor")), t => Dsp.Upsample(t.Item1, t.Item2)),
             "rrc_taps" => Bind((a.D("beta"), a.I("samples_per_symbol"), a.I("span_symbols")),
                 t => Dsp.RrcTaps(t.Item1, t.Item2, t.Item3)),
+            "gaussian_taps" => Bind((a.D("bt"), a.I("samples_per_symbol"), a.I("span_symbols")),
+                t => Dsp.GaussianTaps(t.Item1, t.Item2, t.Item3)),
             "pulse_shape" => a.Get("symbols") is Complex[] ps
                 ? Bind((ps, Reals(a.Get("taps")), a.I("samples_per_symbol")), t => Dsp.PulseShape(t.Item1, t.Item2, t.Item3))
                 : Bind((Reals(a.Get("symbols")), Reals(a.Get("taps")), a.I("samples_per_symbol")),

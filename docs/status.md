@@ -7272,6 +7272,13 @@ Updated with every chunk of work. Dates are absolute.
   0.01 rad clear of a tie; ties and a sequence by hand). Mutants 16 of 16.
   Python 18867 passed, 2 skipped; .NET 15323 passed; conformance 10452/10452 in both. Version
   2026.12.15.3.
+- **Gaussian pulse-shaping taps, gaussian_taps (ADR 0863)**: `span·sps + 1` taps laid out like
+  `rrc_taps`, `exp(−(c·t)²/2)` with GMSK's `c = 2π·BT/√(ln 2)` so `bt` is the 3 dB bandwidth,
+  scaled to unit sum so a frequency pulse keeps its deviation; a huge `bt` leaves one tap.
+  New stdlib generator `gaussian_taps.py` (60-digit decimal, checks the transform at `BT` is
+  `1/√2`), 17 cases. Mutants 16 of 16. A GFSK modulator can now be built on it.
+  Python 18901 passed, 2 skipped; .NET 15357 passed; conformance 10469/10469 in both. Version
+  2026.12.15.4.
 
 ## Not built
 
