@@ -1213,7 +1213,7 @@ public static partial class Dsp
     /// <summary>Full linear convolution y[n] = Σ h[k]·x[n−k], length len(x) + len(h) − 1.</summary>
     public static double[] Convolve(ReadOnlySpan<double> x, ReadOnlySpan<double> h)
     {
-        CheckNonEmpty(x.Length, h.Length);
+        CheckNonEmpty(x.Length, h.Length, nameof(x), nameof(h));
         var y = new double[x.Length + h.Length - 1];
         for (int i = 0; i < x.Length; i++)
             for (int k = 0; k < h.Length; k++)
@@ -1224,7 +1224,7 @@ public static partial class Dsp
     /// <summary>Full linear convolution of complex samples with real taps.</summary>
     public static Complex[] Convolve(ReadOnlySpan<Complex> x, ReadOnlySpan<double> h)
     {
-        CheckNonEmpty(x.Length, h.Length);
+        CheckNonEmpty(x.Length, h.Length, nameof(x), nameof(h));
         var y = new Complex[x.Length + h.Length - 1];
         for (int i = 0; i < x.Length; i++)
             for (int k = 0; k < h.Length; k++)
@@ -1235,7 +1235,7 @@ public static partial class Dsp
     /// <summary>Full linear convolution of complex samples with complex taps.</summary>
     public static Complex[] Convolve(ReadOnlySpan<Complex> x, ReadOnlySpan<Complex> h)
     {
-        CheckNonEmpty(x.Length, h.Length);
+        CheckNonEmpty(x.Length, h.Length, nameof(x), nameof(h));
         var y = new Complex[x.Length + h.Length - 1];
         for (int i = 0; i < x.Length; i++)
             for (int k = 0; k < h.Length; k++)
@@ -1246,7 +1246,7 @@ public static partial class Dsp
     /// <summary>Each sample followed by <paramref name="factor"/> − 1 zeros.</summary>
     public static double[] Upsample(ReadOnlySpan<double> x, int factor)
     {
-        CheckUpsample(x.Length, factor);
+        CheckUpsample(x.Length, factor, nameof(x), nameof(factor));
         var y = new double[x.Length * factor];
         for (int i = 0; i < x.Length; i++)
             y[i * factor] = x[i];
@@ -1256,7 +1256,7 @@ public static partial class Dsp
     /// <summary>Each complex sample followed by <paramref name="factor"/> − 1 zeros.</summary>
     public static Complex[] Upsample(ReadOnlySpan<Complex> x, int factor)
     {
-        CheckUpsample(x.Length, factor);
+        CheckUpsample(x.Length, factor, nameof(x), nameof(factor));
         var y = new Complex[x.Length * factor];
         for (int i = 0; i < x.Length; i++)
             y[i * factor] = x[i];
@@ -1307,15 +1307,23 @@ public static partial class Dsp
     /// <param name="symbols">Symbols, at least one.</param>
     /// <param name="taps">Shaping filter taps, at least one.</param>
     /// <param name="samplesPerSymbol">Samples per symbol, at least 1.</param>
-    public static Complex[] PulseShape(ReadOnlySpan<Complex> symbols, ReadOnlySpan<double> taps, int samplesPerSymbol) =>
-        Convolve(Upsample(symbols, samplesPerSymbol), taps);
+    public static Complex[] PulseShape(ReadOnlySpan<Complex> symbols, ReadOnlySpan<double> taps, int samplesPerSymbol)
+    {
+        CheckUpsample(symbols.Length, samplesPerSymbol, nameof(symbols), nameof(samplesPerSymbol));
+        CheckNonEmpty(symbols.Length, taps.Length, nameof(symbols), nameof(taps));
+        return Convolve(Upsample(symbols, samplesPerSymbol), taps);
+    }
 
     /// <summary>Real-symbol form of <see cref="PulseShape(ReadOnlySpan{Complex}, ReadOnlySpan{double}, int)"/>.</summary>
     /// <param name="symbols">Symbols, at least one.</param>
     /// <param name="taps">Shaping filter taps, at least one.</param>
     /// <param name="samplesPerSymbol">Samples per symbol, at least 1.</param>
-    public static double[] PulseShape(ReadOnlySpan<double> symbols, ReadOnlySpan<double> taps, int samplesPerSymbol) =>
-        Convolve(Upsample(symbols, samplesPerSymbol), taps);
+    public static double[] PulseShape(ReadOnlySpan<double> symbols, ReadOnlySpan<double> taps, int samplesPerSymbol)
+    {
+        CheckUpsample(symbols.Length, samplesPerSymbol, nameof(symbols), nameof(samplesPerSymbol));
+        CheckNonEmpty(symbols.Length, taps.Length, nameof(symbols), nameof(taps));
+        return Convolve(Upsample(symbols, samplesPerSymbol), taps);
+    }
 
     /// <summary>Windowed-sinc low-pass taps with unit gain at DC (conventions: FIR filters).</summary>
     /// <param name="numTaps">Number of taps, at least 1.</param>
@@ -1465,7 +1473,11 @@ public static partial class Dsp
     /// <param name="down">Decimation factor, at least 1.</param>
     /// <param name="taps">Real taps of odd length with unit DC gain; null for <see cref="ResampleTaps"/>.</param>
     public static double[] Resample(ReadOnlySpan<double> x, int up, int down, double[]? taps = null) =>
-        ResampleCore(x, up, down, taps, static (s, v, h) => s + v * h);
+        Resample(x, up, down, taps, nameof(up), nameof(down));
+
+    // upName, downName: the caller's parameters for the factors (ADR 0856)
+    private static double[] Resample(ReadOnlySpan<double> x, int up, int down, double[]? taps, string upName, string downName) =>
+        ResampleCore(x, up, down, taps, upName, downName, static (s, v, h) => s + v * h);
 
     /// <summary>Complex form of <see cref="Resample(ReadOnlySpan{double}, int, int, double[])"/>.</summary>
     /// <param name="x">Samples, non-empty.</param>
@@ -1473,38 +1485,42 @@ public static partial class Dsp
     /// <param name="down">Decimation factor, at least 1.</param>
     /// <param name="taps">Real taps of odd length with unit DC gain; null for <see cref="ResampleTaps"/>.</param>
     public static Complex[] Resample(ReadOnlySpan<Complex> x, int up, int down, double[]? taps = null) =>
-        ResampleCore(x, up, down, taps, static (s, v, h) => s + v * h);
+        Resample(x, up, down, taps, nameof(up), nameof(down));
+
+    // upName, downName: the caller's parameters for the factors (ADR 0856)
+    private static Complex[] Resample(ReadOnlySpan<Complex> x, int up, int down, double[]? taps, string upName, string downName) =>
+        ResampleCore(x, up, down, taps, upName, downName, static (s, v, h) => s + v * h);
 
     /// <summary>Resample(x, factor, 1, taps).</summary>
     /// <param name="x">Samples, non-empty.</param>
     /// <param name="factor">Interpolation factor, at least 1.</param>
     /// <param name="taps">Real taps of odd length; null for the default.</param>
-    public static double[] Interpolate(ReadOnlySpan<double> x, int factor, double[]? taps = null) => Resample(x, factor, 1, taps);
+    public static double[] Interpolate(ReadOnlySpan<double> x, int factor, double[]? taps = null) => Resample(x, factor, 1, taps, nameof(factor), nameof(factor));
 
     /// <summary>Resample(x, factor, 1, taps).</summary>
     /// <param name="x">Samples, non-empty.</param>
     /// <param name="factor">Interpolation factor, at least 1.</param>
     /// <param name="taps">Real taps of odd length; null for the default.</param>
-    public static Complex[] Interpolate(ReadOnlySpan<Complex> x, int factor, double[]? taps = null) => Resample(x, factor, 1, taps);
+    public static Complex[] Interpolate(ReadOnlySpan<Complex> x, int factor, double[]? taps = null) => Resample(x, factor, 1, taps, nameof(factor), nameof(factor));
 
     /// <summary>Resample(x, 1, factor, taps).</summary>
     /// <param name="x">Samples, non-empty.</param>
     /// <param name="factor">Decimation factor, at least 1.</param>
     /// <param name="taps">Real taps of odd length; null for the default.</param>
-    public static double[] Decimate(ReadOnlySpan<double> x, int factor, double[]? taps = null) => Resample(x, 1, factor, taps);
+    public static double[] Decimate(ReadOnlySpan<double> x, int factor, double[]? taps = null) => Resample(x, 1, factor, taps, nameof(factor), nameof(factor));
 
     /// <summary>Resample(x, 1, factor, taps).</summary>
     /// <param name="x">Samples, non-empty.</param>
     /// <param name="factor">Decimation factor, at least 1.</param>
     /// <param name="taps">Real taps of odd length; null for the default.</param>
-    public static Complex[] Decimate(ReadOnlySpan<Complex> x, int factor, double[]? taps = null) => Resample(x, 1, factor, taps);
+    public static Complex[] Decimate(ReadOnlySpan<Complex> x, int factor, double[]? taps = null) => Resample(x, 1, factor, taps, nameof(factor), nameof(factor));
 
-    private static T[] ResampleCore<T>(ReadOnlySpan<T> x, int up, int down, double[]? taps, Func<T, T, double, T> mac)
+    private static T[] ResampleCore<T>(ReadOnlySpan<T> x, int up, int down, double[]? taps, string upName, string downName, Func<T, T, double, T> mac)
         where T : struct
     {
         if (x.IsEmpty)
             throw new ArgumentException("x must be non-empty", nameof(x));
-        var (l, m) = Factors(up, down);
+        var (l, m) = Factors(up, down, upName, downName);
         double[] h;
         if (taps is null)
         {
@@ -1538,10 +1554,14 @@ public static partial class Dsp
         return y;
     }
 
-    internal static (int L, int M) Factors(int up, int down)
+    internal static (int L, int M) Factors(int up, int down) => Factors(up, down, nameof(up), nameof(down));
+
+    private static (int L, int M) Factors(int up, int down, string upName, string downName)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(up, 1);
-        ArgumentOutOfRangeException.ThrowIfLessThan(down, 1);
+        if (up < 1)
+            throw new ArgumentOutOfRangeException(upName, up, "must be at least 1");
+        if (down < 1)
+            throw new ArgumentOutOfRangeException(downName, down, "must be at least 1");
         int a = up, b = down;
         while (b != 0)
             (a, b) = (b, a % b);
@@ -2219,17 +2239,21 @@ public static partial class Dsp
     private static double BandEdge(double f, double fs, string name) =>
         f > 0 && f < fs / 2 ? f / fs : throw new ArgumentOutOfRangeException(name, f, "must be between 0 and sampleRate/2");
 
-    private static void CheckNonEmpty(int nx, int nh)
+    // xName, hName, factorName: the caller's parameters (ADR 0856)
+    private static void CheckNonEmpty(int nx, int nh, string xName, string hName)
     {
-        if (nx == 0 || nh == 0)
-            throw new ArgumentException("convolution needs non-empty inputs");
+        if (nx == 0)
+            throw new ArgumentException($"{xName} must not be empty", xName);
+        if (nh == 0)
+            throw new ArgumentException($"{hName} must not be empty", hName);
     }
 
-    private static void CheckUpsample(int n, int factor)
+    private static void CheckUpsample(int n, int factor, string xName, string factorName)
     {
         if (n == 0)
-            throw new ArgumentException("upsample needs at least one sample");
-        ArgumentOutOfRangeException.ThrowIfLessThan(factor, 1);
+            throw new ArgumentException($"{xName} must not be empty", xName);
+        if (factor < 1)
+            throw new ArgumentOutOfRangeException(factorName, factor, "must be at least 1");
         _ = checked(n * factor);
     }
 }
