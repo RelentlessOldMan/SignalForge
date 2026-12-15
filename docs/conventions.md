@@ -111,7 +111,9 @@ rule for code not written yet.
   phase=0)`, C# `Waveforms.DpwSawtooth`, [ADR 0317](adr/0317-dpw-sawtooth.md)): `u[n]` as for
   the oscillators, also at `n = −1`; `x = 2·u − 1`;
   `y[n] = A·((x[n]·x[n] − x[n−1]·x[n−1])·(fs/f/4))` (`4·f` overflows at `fs/2` near 2^1023);
-  at `f = 0`, `y = A·x`. Rules of the PolyBLEP sawtooth. **(implemented)**
+  at `f = 0`, `y = A·x`. Rules of the PolyBLEP sawtooth. A sample past the doubles (`fs/f/4`
+  overflowing, `f/fs` below about 2^−1024) is `invalid_argument` rather than NaN
+  ([ADR 0867](adr/0867-dpw-scale-overflow.md)). **(implemented)**
 - **Supersaw** (`supersaw(sample_rate, num_samples, frequency, detune, voices=7,
   amplitude=1)`, C# `Waveforms.Supersaw`, [ADR 0316](adr/0316-supersaw.md)): voice `k` of `V`
   at `c_k = detune·(2·k/(V − 1) − 1)` cents (0 when `V = 1`), `f_k = f·2^(c_k/1200)`, the

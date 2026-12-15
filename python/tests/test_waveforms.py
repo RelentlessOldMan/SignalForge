@@ -137,6 +137,14 @@ def test_chirp_phase_overflow_rejected(args: tuple[float, ...], cplx: bool) -> N
     assert np.isfinite(waveforms.chirp(1.0, 4, 1e300, -1e300, complex=cplx)).all()
 
 
+@pytest.mark.parametrize("args", [(1e308, 4, 0.5), (1e308, 4, -1e-300), (1e308, 1, 0.5, 1.0, 0.25)])
+def test_dpw_scale_overflow_rejected(args: tuple[float, ...]) -> None:
+    # ADR 0867: fs/f/4 past the doubles gave NaN samples
+    with pytest.raises(ValueError, match="past the doubles"):
+        waveforms.dpw_sawtooth(*args)  # type: ignore[arg-type]
+    assert np.isfinite(waveforms.dpw_sawtooth(1e300, 4, 1.0)).all()
+
+
 @pytest.mark.parametrize("delay", [-13, -1, 0, 3, 1000])
 def test_pulse_train_matches_its_definition(delay: int) -> None:
     x = waveforms.pulse_train(100, 7, 3, 1.5, delay)

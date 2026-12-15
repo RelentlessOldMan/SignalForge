@@ -132,6 +132,17 @@ public class WaveformTests
     }
 
     [Theory]
+    [InlineData(4, 0.5, 0.0)]
+    [InlineData(4, -1e-300, 0.0)]
+    [InlineData(1, 0.5, 0.25)]
+    public void DpwScaleOverflowRejected(int count, double frequency, double phase)
+    {
+        // ADR 0867: fs/f/4 past the doubles gave NaN samples
+        Assert.Throws<ArgumentException>(() => Waveforms.DpwSawtooth(1e308, count, frequency, 1.0, phase));
+        Assert.All(Waveforms.DpwSawtooth(1e300, 4, 1.0), v => Assert.True(double.IsFinite(v)));
+    }
+
+    [Theory]
     [InlineData(-13)]
     [InlineData(-1)]
     [InlineData(0)]

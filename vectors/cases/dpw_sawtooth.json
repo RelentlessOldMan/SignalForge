@@ -12,6 +12,8 @@
     {"id": "dpw_sawtooth.subnormal_rate", "op": "dpw_sawtooth", "args": {"sample_rate": 6.3e-322, "num_samples": 9, "frequency": 8e-323}, "expected": [0.875, -0.875, -0.625, -0.375, -0.125, 0.125, 0.375, 0.625, 0.875], "tol": {"abs": 1e-11, "rel": 1e-11}, "source": "dpw_sawtooth.eighth at a subnormal rate (exact): only f/fs matters; -1/fs overflowed"},
     {"id": "dpw_sawtooth.huge_rate", "op": "dpw_sawtooth", "args": {"sample_rate": 8.98846567431158e+307, "num_samples": 4, "frequency": 4.49423283715579e+307}, "expected": [0.5, -0.5, 0.5, -0.5], "tol": {"abs": 1e-11, "rel": 1e-11}, "source": "f = fs/2 near 2^1023: x alternates -1, 0, so y is 1/2, -1/2; 4f overflowed"},
     {"id": "dpw_sawtooth.above_nyquist", "op": "dpw_sawtooth", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": -4001.0}, "error": "invalid_argument", "source": "|frequency| must be at most sample_rate / 2"},
-    {"id": "dpw_sawtooth.rate_zero", "op": "dpw_sawtooth", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1000.0}, "error": "invalid_argument", "source": "sample_rate must be positive"}
+    {"id": "dpw_sawtooth.rate_zero", "op": "dpw_sawtooth", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1000.0}, "error": "invalid_argument", "source": "sample_rate must be positive"},
+    {"id": "dpw_sawtooth.scale_overflow", "op": "dpw_sawtooth", "args": {"sample_rate": 1e+308, "num_samples": 4, "frequency": 0.5}, "error": "invalid_argument", "source": "fs/f/4 is past the doubles: NaN samples"},
+    {"id": "dpw_sawtooth.scale_overflow_falling", "op": "dpw_sawtooth", "args": {"sample_rate": 1e+308, "num_samples": 4, "frequency": -1e-300}, "error": "invalid_argument", "source": "fs/f/4 is past the doubles: NaN samples"}
   ]
 }

@@ -64,6 +64,11 @@ def err(cid, why, **args):
 
 err("above_nyquist", "|frequency| must be at most sample_rate / 2", frequency=-4001.0)
 err("rate_zero", "sample_rate must be positive", sample_rate=0.0)
+# ADR 0867: fs/f = 2e308 is past the doubles, so the scale is infinite; x[-1] = 1 and x[0] = -1
+# (the wrap rounds away), so y[0] was 0 times infinity, NaN
+err("scale_overflow", "fs/f/4 is past the doubles: NaN samples", sample_rate=1e308, frequency=0.5)
+err("scale_overflow_falling", "fs/f/4 is past the doubles: NaN samples", sample_rate=1e308,
+    frequency=-1e-300)
 
 doc = {
     "schema": 1,

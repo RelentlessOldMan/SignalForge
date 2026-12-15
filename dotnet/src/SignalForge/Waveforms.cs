@@ -778,6 +778,9 @@ public static class Waveforms
         {
             double x = (2 * u[n]) - 1;
             u[n] = amplitude * (((x * x) - (prev * prev)) * scale);
+            // fs/f/4 past the doubles gave NaN samples (ADR 0867)
+            if (!double.IsFinite(u[n]))
+                throw new ArgumentException("the samples are past the doubles: fs/f too large for DPW");
             prev = x;
         }
         return u;

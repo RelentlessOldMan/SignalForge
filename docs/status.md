@@ -4,7 +4,12 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Band-limited oscillators never finish at a huge fs/f (lead from ADR 0867).**
+   `bandlimited_sawtooth`, `bandlimited_square` and `bandlimited_triangle` sum every harmonic
+   below Nyquist, `fs/(2|f|)` of them per sample: at `fs = 1e308`, `f = 1` that is 5e307 terms,
+   so the call runs forever in both languages. Decide a rule (reject past a harmonic budget, or
+   cap `K`), write it in the conventions with an ADR, and add vectors.
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7302,6 +7307,13 @@ Updated with every chunk of work. Dates are absolute.
   the old code in both runners. Mutants 6 of 6.
   Python 18957 passed, 2 skipped; .NET 15407 passed; conformance 10497/10497 in both. Version
   2026.12.15.7.
+- **DPW sawtooth scale overflow rejected (ADR 0867)**, found fuzzing the waveform generators after
+  ADR 0866, in both languages: `dpw_sawtooth` gave NaN samples once `fs/f/4` overflowed (`fs/f`
+  near 1e308), the zero difference of two equal squares times infinity. Any sample past the
+  doubles is now `invalid_argument`. Two new error cases; both fail on the old code in both
+  runners. The fuzz also found the band-limited oscillators' unbounded harmonic count (Next).
+  Mutants 6 of 6. Python 18962 passed, 2 skipped; .NET 15412 passed; conformance 10499/10499 in both. Version
+  2026.12.15.8.
 
 ## Not built
 

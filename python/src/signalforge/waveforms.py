@@ -349,7 +349,13 @@ def dpw_sawtooth(
     t = -(f / sample_rate) + phase  # -1/fs overflows at a subnormal rate
     before = 2 * (t - math.floor(t)) - 1
     prev = np.concatenate(([before], x[:-1]))
-    y = amp * ((x * x - prev * prev) * (sample_rate / f / 4))  # 4f overflows at fs/2 near 2^1023
+    with np.errstate(over="ignore", invalid="ignore"):
+        y = amp * (
+            (x * x - prev * prev) * (sample_rate / f / 4)
+        )  # 4f overflows at fs/2 near 2^1023
+    # fs/f/4 past the doubles gave NaN samples (ADR 0867)
+    if not np.isfinite(y).all():
+        raise ValueError("the samples are past the doubles: fs/f too large for DPW")
     return y
 
 
