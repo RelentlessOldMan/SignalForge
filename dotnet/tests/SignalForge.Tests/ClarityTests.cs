@@ -30,4 +30,19 @@ public class ClarityTests
         Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.Clarity([0.0, 0.0], 10)).ParamName);
         Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.Definition([0.0, 0.0], 10)).ParamName);
     }
+
+    [Fact]
+    public void DynamicRangePastTheSquares()
+    {
+        // ADR 0845: a square below the shared scale underflowed, and clarity gave +infinity or -infinity
+        Assert.Equal(3400, Measurements.Clarity([1.0, 1e-170], 1, 1), 1e-9);
+        Assert.Equal(-3400, Measurements.Clarity([1e-170, 1.0], 1, 1), 1e-9);
+        Assert.Equal(12000, Measurements.Clarity([new System.Numerics.Complex(0, 1e300), new System.Numerics.Complex(1e-300, 0)], 1, 1), 1e-8);
+        Assert.Equal(-12000, Measurements.Clarity([new System.Numerics.Complex(1e-300, 0), new System.Numerics.Complex(0, 1e300)], 1, 1), 1e-8);
+        Assert.Equal(1.0, Measurements.Definition([1.0, 1e-170], 1, 1));
+        Assert.Equal(0.0, Measurements.Definition([1e-300, 1e300], 1, 1));
+        Assert.Equal(0.25, Measurements.Definition([1e300, 1e300, 1e300, 1e300], 1, 1));
+        Assert.Equal(1.0, Measurements.Definition([1e-300, 0.0], 1, 1));
+        Assert.Equal(0.0, Measurements.Definition([0.0, 1e-300], 1, 1));
+    }
 }

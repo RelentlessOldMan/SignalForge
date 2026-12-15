@@ -20,12 +20,12 @@ TOL = {"abs": 1e-13, "rel": 1e-12}
 cases = []
 
 
-def add(cid, op, ir, fs, time, expected, why):
+def add(cid, op, ir, fs, time, expected, why, tol=TOL):
     args = {"impulse_response": ir, "sample_rate": fs}
     if time is not None:
         args["time"] = time
     cases.append({"id": f"clarity.{cid}", "op": op, "args": args, "expected": expected,
-                  "tol": TOL, "source": why})
+                  "tol": tol, "source": why})
 
 
 def geometric(r, n, length):
@@ -50,6 +50,23 @@ add("rounding", "definition", [1.0, 1.0, 1.0, 1.0], 10.0, 0.25, 0.75,
     "N = floor(2.5 + 0.5) = 3: sample 3 is late, 3 of 4")
 add("complex", "clarity", {"re": [3.0, 0.0, 1.0], "im": [4.0, 1.0, 0.0]}, 1.0, 1.0,
     float(10 * D(25 / 2).log10()), "N = 1: early 25, late 1 + 1 = 2")
+add("dynamic_range_late", "clarity", [1.0, 1e-170], 1.0, 1.0,
+    float(10 * (1 / D(1e-170) ** 2).log10()),
+    "N = 1: early 1, late (1e-170)^2, which underflows; about 3400 dB (ADR 0845)")
+add("dynamic_range_early", "clarity", [1e-170, 1.0], 1.0, 1.0,
+    float(10 * (D(1e-170) ** 2).log10()),
+    "N = 1: early (1e-170)^2, which underflows, late 1; about -3400 dB (ADR 0845)")
+add("dynamic_range_wide", "clarity", {"re": [0.0, 1e-300], "im": [1e300, 0.0]}, 1.0, 1.0,
+    float(10 * (D(1e300) ** 2 / D(1e-300) ** 2).log10()),
+    "N = 1: |h|^2 = 1e600 early, 1e-600 late, both past the doubles; about 12000 dB (ADR 0845)")
+add("near_zero_db", "clarity", [1.0, 1 - 2 ** -40], 1.0, 1.0,
+    float(10 * (1 / D(1 - 2 ** -40) ** 2).log10()),
+    "N = 1: early 1, late (1 - 2^-40)^2, at scales 2^0 and 2^-2; about 7.9e-12 dB, which a level "
+    "sum of the two scales would lose to cancellation (ADR 0845)", {"abs": 0.0, "rel": 1e-9})
+add("definition_lone_tiny_early", "definition", [1e-300, 0.0], 1.0, 1.0, 1.0,
+    "no late energy: early over total is 1, however small the early energy (ADR 0845)")
+add("definition_lone_tiny_late", "definition", [0.0, 1e-300], 1.0, 1.0, 0.0,
+    "no early energy: 0, however small the late energy (ADR 0845)")
 add("no_late", "clarity", [1.0, 0.5], 100.0, 0.08, "inf", "N = 8 past the end: all early, +inf")
 add("no_late_definition", "definition", [1.0, 0.5], 100.0, 0.08, 1.0, "all early: definition 1")
 add("no_early", "clarity", [0.0, 0.0, 1.0], 1.0, 2.0, "-inf", "N = 2: early 0, late 1, -inf")

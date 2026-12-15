@@ -30,9 +30,6 @@ Updated with every chunk of work. Dates are absolute.
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
      and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
      and (by reading) `octave_band_levels`.
-   - One response with a dynamic range past about `2^540`: `clarity([1, 1e-170], 1, time=1)`
-     is `+inf` for 3400 dB; the "squared at a power-of-2 scale" convention claims no square
-     underflows.
    - `gammatone` at `fc` near `3e307` or `1e119` raises "response is zero" where taps exist.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
@@ -7181,6 +7178,12 @@ Updated with every chunk of work. Dates are absolute.
   old code. Mutants 15 of 15.
   Python 18780 passed, 2 skipped; .NET 15190 passed; conformance 10409/10409 in both. Version
   2026.12.14.25.
+- **Clarity with a dynamic range past the squares (ADR 0845)**: `clarity` gave `+inf` or `−inf`
+  where one part was more than about `2^540` below the other, as its squares underflowed at the
+  shared scale; each part is now summed at its own power of 2, in clarity and definition. 6
+  vectors; a Python and a C# test fail on the old code. Mutants 17 of 17.
+  Python 18787 passed, 2 skipped; .NET 15197 passed; conformance 10415/10415 in both. Version
+  2026.12.14.26.
 
 ## Not built
 

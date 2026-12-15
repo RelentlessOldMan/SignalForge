@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
 import pytest
@@ -27,3 +28,20 @@ def test_bounds_past_the_doubles() -> None:
     # OverflowError
     assert sf.clarity([1.0, 1.0], 1e300, time=1e300) == math.inf
     assert sf.definition([1.0, 1.0], 1e300, time=1e300) == 1.0
+
+
+def test_dynamic_range_past_the_squares() -> None:
+    # ADR 0845: a square below the shared scale underflowed, and clarity gave +inf or -inf
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert sf.clarity([1.0, 1e-170], 1.0, time=1.0) == pytest.approx(3400, rel=1e-12, abs=0)
+        assert sf.clarity([1e-170, 1.0], 1.0, time=1.0) == pytest.approx(-3400, rel=1e-12, abs=0)
+        assert sf.clarity([1e300j, 1e-300], 1.0, time=1.0) == pytest.approx(12000, rel=1e-12, abs=0)
+        assert sf.clarity([1e-300, 1e300j], 1.0, time=1.0) == pytest.approx(
+            -12000, rel=1e-12, abs=0
+        )
+        assert sf.definition([1.0, 1e-170], 1.0, time=1.0) == 1.0
+        assert sf.definition([1e-300, 1e300], 1.0, time=1.0) == 0.0
+        assert sf.definition([1e300, 1e300, 1e300, 1e300], 1.0, time=1.0) == 0.25
+        assert sf.definition([1e-300, 0.0], 1.0, time=1.0) == 1.0
+        assert sf.definition([0.0, 1e-300], 1.0, time=1.0) == 0.0

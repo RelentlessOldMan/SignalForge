@@ -1957,7 +1957,10 @@ rule for code not written yet.
   early; this and every other `⌊t·fs⌋` sample bound is clipped to the length even when `t·fs`
   passes the doubles, [ADR 0836](adr/0836-sample-bounds-past-the-doubles.md)). Clarity `10 log10(E_early/E_late)` (`+inf` for no late energy, `−inf` for no early);
   definition `E_early/(E_early + E_late)`. Real or complex, finite, not empty, not all zero;
-  `fs` and `time` finite and positive. **(implemented)**
+  `fs` and `time` finite and positive. Each energy is summed over the power of 2 of its own part's
+  largest real or imaginary value, `E = s·2^e`; clarity is `10 log10(2^d·s_early/s_late)`,
+  `d = e_early − e_late`, for `|d| < 900`, and `10 (log10(s_early/s_late) + d log10 2)` past
+  that; definition rescales both to the larger `e` (ADR 0845). **(implemented)**
 - **Reverberation time** ([ADR 0171](adr/0171-reverberation-time.md); `schroeder_decay(impulse_response)`,
   `reverberation_time(impulse_response, sample_rate, *, start_db=-5.0, stop_db=-25.0)`, C#
   `Measurements.SchroederDecay`, `Measurements.ReverberationTime`): `d[n] = 10 log10(E[n]/E[0])`,

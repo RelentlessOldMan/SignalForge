@@ -11378,9 +11378,9 @@ def decay_curvature(impulse_response: ArrayLike, sample_rate: float) -> float:
 
 def _early_late(
     impulse_response: ArrayLike, sample_rate: float, time: float
-) -> tuple[float, float]:
+) -> tuple[float, int, float, int]:
     """The energies before and from sample ``round(time sample_rate)`` (conventions: Clarity and
-    definition; ADR 0172)."""
+    definition; ADR 0172), as ``s 2^e`` each, at its own scale (ADR 0845)."""
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")
@@ -11397,29 +11397,40 @@ def _early_late(
     n = math.floor(min(t * fs + 0.5, 2.0**62))
     if n < 1:
         raise ValueError("time * sample_rate must round to at least 1 sample")
-    p = _powers(h)
-    early, late = float(np.sum(p[:n])), float(np.sum(p[n:]))
+    early, e_early = _scaled_power_sum(h[:n])
+    late, e_late = _scaled_power_sum(h[n:])
     if not early + late > 0:
         raise ValueError("impulse_response must not be all zero")
-    return early, late
+    return early, e_early, late, e_late
 
 
 def clarity(impulse_response: ArrayLike, sample_rate: float, *, time: float = 0.08) -> float:
     """The clarity ``10 log10(E_early/E_late)`` with the boundary at ``time`` seconds (C80 by
     default; conventions: Clarity and definition; ADR 0172)."""
-    early, late = _early_late(impulse_response, sample_rate, time)
+    early, e_early, late, e_late = _early_late(impulse_response, sample_rate, time)
     if late == 0:
         return math.inf
     if early == 0:
         return -math.inf
-    return 10 * math.log10(early / late)
+    d = e_early - e_late
+    if abs(d) < 900:
+        return 10 * math.log10(math.ldexp(early / late, d))
+    # the ratio is past the doubles: its power of 2 is added as a level (ADR 0845)
+    return 10 * (math.log10(early / late) + d * math.log10(2))
 
 
 def definition(impulse_response: ArrayLike, sample_rate: float, *, time: float = 0.05) -> float:
     """The definition ``E_early/E_total`` with the boundary at ``time`` seconds (D50 by default;
     conventions: Clarity and definition; ADR 0172)."""
-    early, late = _early_late(impulse_response, sample_rate, time)
-    return early / (early + late)
+    early, e_early, late, e_late = _early_late(impulse_response, sample_rate, time)
+    if late == 0:
+        return 1.0
+    if early == 0:
+        return 0.0
+    # both at the larger scale: a part far below it rounds to 0 there, not before (ADR 0845)
+    e = max(e_early, e_late)
+    a, b = math.ldexp(early, e_early - e), math.ldexp(late, e_late - e)
+    return a / (a + b)
 
 
 def centre_time(impulse_response: ArrayLike, sample_rate: float) -> float:
