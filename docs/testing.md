@@ -42,6 +42,9 @@ Default when a case gives none: `abs = 1e-12, rel = 1e-12`. Rules of thumb:
   has no `expm1` or `log1p` and uses Kahan's forms), so they can differ by an ulp or two between
   the languages; results built on them, such as the CFAR thresholds, are compared within a
   tolerance, not exactly, even where the conventions fix the order of every sum.
+- A sum the conventions give no order for (NumPy's pairwise `np.sum` and `np.mean` against a C#
+  loop) and `math.hypot` against `Sqrt(a² + b²)` can differ by a few ulps (ADR 0860): compare
+  them within about `N·1e-16` relative of the sum of magnitudes, never exactly.
 - Anything involving an FFT, a filter, or an estimator: set per case from the algorithm's error
   analysis, and write down why in `source`.
 - Monte Carlo BER tests in the unit suites bracket the rate between theory and theory with the

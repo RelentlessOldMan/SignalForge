@@ -4,16 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
-   (C# from reading), worst first; confirm each again before fixing:
-   - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
-     method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854; the LPC ones in ADR 0855; convolution, pulse shaping and `Interpolate`/`Decimate` in ADR 0856; the equalizers' decisions on an output overflowed to NaN in ADR 0857; the SigMF helpers in ADR 0859).
-     The scan's list is done.
-   - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
-     and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
-     and (by reading) `octave_band_levels`.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7256,6 +7247,14 @@ Updated with every chunk of work. Dates are absolute.
   32 cases. Mutants 39 of 40, the survivor a check that cannot fail.
   Python 18808 passed, 2 skipped; .NET 15268 passed; conformance 10425/10425 in both. Version
   2026.12.15.0.
+- **A sum with no order in the conventions may differ by ulps (ADR 0860)**, the last lead from
+  the review of ADRs 0161 to 0180: Python's pairwise `np.sum` and `np.mean` and `math.hypot`
+  round differently from C#'s loops and `Sqrt(re² + im²)` (confirmed again: the sum of squares
+  behind `sound_exposure` differs in 186 of 200 random inputs). Matching them bit for bit would
+  cost speed, accuracy or a copy of NumPy internals, so it is written down instead, in the
+  conventions and `docs/testing.md`. No code changes.
+  Python 18808 passed, 2 skipped; .NET 15268 passed; conformance 10425/10425 in both. Version
+  2026.12.15.1.
 
 ## Not built
 

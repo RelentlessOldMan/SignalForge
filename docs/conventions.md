@@ -18,6 +18,12 @@ rule for code not written yet.
   accumulate in double precision whatever the input type. **(defined)**
 - Low-level functions take plain arrays (NumPy arrays / `ReadOnlySpan<T>`). The `Signal` type carries
   metadata around them; nothing low-level requires it. **(implemented)**
+- A sum with no order given here may be summed in any order (NumPy's pairwise `np.sum` and
+  `np.mean`, a C# loop in index order), and a magnitude `√(a² + b²)` with no stated form may be
+  computed by any method that cannot overflow at the sizes involved, so such results can differ by
+  a few ulps between the languages and are compared within a tolerance. Where the order matters
+  beyond rounding, the entry fixes it ("summed in order of `j`")
+  ([ADR 0860](adr/0860-unordered-sums-may-differ-by-ulps.md)). **(implemented)**
 
 ## Arguments
 
