@@ -4,12 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Band-limited oscillators never finish at a huge fs/f (lead from ADR 0867).**
-   `bandlimited_sawtooth`, `bandlimited_square` and `bandlimited_triangle` sum every harmonic
-   below Nyquist, `fs/(2|f|)` of them per sample: at `fs = 1e308`, `f = 1` that is 5e307 terms,
-   so the call runs forever in both languages. Decide a rule (reject past a harmonic budget, or
-   cap `K`), write it in the conventions with an ADR, and add vectors.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7314,6 +7309,15 @@ Updated with every chunk of work. Dates are absolute.
   runners. The fuzz also found the band-limited oscillators' unbounded harmonic count (Next).
   Mutants 6 of 6. Python 18962 passed, 2 skipped; .NET 15412 passed; conformance 10499/10499 in both. Version
   2026.12.15.8.
+- **Band-limited oscillators limited to 2^20 harmonics (ADR 0868)**, the lead from ADR 0867, in
+  both languages: `bandlimited_sawtooth`, `bandlimited_square` and `bandlimited_triangle` summed
+  `fs/(2|f|)` harmonics a sample, so at `fs = 1e308`, `f = 1` they never finished, and Python
+  raised `OverflowError` where `fs/(2f)` overflowed. `K` past 2^20 is now `invalid_argument`
+  (`frequency`), tested as `(2^20 + 1)·|f| < fs/2`: 0.09 Hz at 192 kHz, below any audio use, and
+  at most about a million terms a sample. Nine new error cases; on the old code the Python ones
+  fail and the C# ones hang. Mutants 9 of 9.
+  Python 18981 passed, 2 skipped; .NET 15425 passed; conformance 10508/10508 in both. Version
+  2026.12.15.9.
 
 ## Not built
 

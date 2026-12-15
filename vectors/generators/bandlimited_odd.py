@@ -56,6 +56,15 @@ for op in SERIES:
     cases.append({"id": f"{op}.frequency_zero", "op": op,
                   "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 0.0},
                   "error": "invalid_argument", "source": "frequency must not be 0"})
+    # ADR 0868: at most 2^20 harmonics; K is the largest k with k |f| < fs/2
+    for cid, fs, f, why in (
+        ("harmonics_one_too_many", 2.0**21 + 4, 1.0, "K = 2^20 + 1, one past the limit"),
+        ("harmonics_huge", 1e308, 1.0, "K = 5e307 harmonics never finished"),
+        ("harmonics_infinite", 1e308, -1e-300, "fs/(2f) is past the doubles"),
+    ):
+        cases.append({"id": f"{op}.{cid}", "op": op,
+                      "args": {"sample_rate": fs, "num_samples": 4, "frequency": f},
+                      "error": "invalid_argument", "source": why})
 y, _ = add("bandlimited_square", "edge", 8000.0, 4, 4000.0, "f = fs/2: K = 0, silence")
 assert y == [0.0] * 4
 

@@ -514,9 +514,14 @@ public static class Waveforms
         return u;
     }
 
+    private const int MaxHarmonics = 1 << 20;
+
     private static long TopHarmonic(double sampleRate, double frequency)
     {
         double half = 0.5 * sampleRate, af = Math.Abs(frequency);
+        // K past 2^20 ran for ever (ADR 0868); the product may overflow to infinity
+        if ((MaxHarmonics + 1.0) * af < half)
+            throw new ArgumentException("frequency is too low: over 2^20 harmonics below Nyquist", nameof(frequency));
         long top = (long)Math.Min(half / af, int.MaxValue);
         while ((top + 1) * af < half)
             top++;

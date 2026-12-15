@@ -160,7 +160,9 @@ rule for code not written yet.
   [ADR 0307](adr/0307-bandlimited-sawtooth.md)): `u` as for the oscillators; `K` the largest
   `k ≥ 0` with `k·|f| < fs/2` in floating point; `S = Σ_{k=1..K} sin((2π·k)·u)/k` from `k = 1`
   up; `y = ((−2·A)/π)·S`. Positive finite `sample_rate`; finite, non-zero `frequency`; finite
-  `amplitude`, `phase`. **(implemented)**
+  `amplitude`, `phase`. `K` at most 2^20: where `(2^20 + 1)·|f| < fs/2` in floating point,
+  `frequency` is `invalid_argument` ([ADR 0868](adr/0868-bandlimited-harmonic-limit.md)).
+  **(implemented)**
 - **Wavetable oscillator** (`wavetable(table, sample_rate, num_samples, frequency, phase=0)`,
   C# `Waveforms.Wavetable`, [ADR 0308](adr/0308-wavetable.md)): `u` as for the oscillators;
   `p = u·L`, `i = floor(p)` (taken as `i − L` if it reaches `L`), `r = p − i`;

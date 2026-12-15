@@ -58,6 +58,12 @@ def err(cid, why, **args):
 
 err("frequency_zero", "frequency must not be 0", frequency=0.0)
 err("rate_zero", "sample_rate must be positive", sample_rate=0.0)
+# ADR 0868: at most 2^20 harmonics; K is the largest k with k |f| < fs/2
+err("harmonics_one_too_many", "fs/2 = 2^20 + 2, f = 1: K = 2^20 + 1 harmonics, one past the limit",
+    sample_rate=2.0**21 + 4, frequency=1.0)
+err("harmonics_huge", "fs/2 = 5e307, f = 1: K = 5e307 harmonics never finished",
+    sample_rate=1e308, frequency=1.0)
+err("harmonics_infinite", "fs/(2f) is past the doubles", sample_rate=1e308, frequency=-1e-300)
 
 doc = {
     "schema": 1,

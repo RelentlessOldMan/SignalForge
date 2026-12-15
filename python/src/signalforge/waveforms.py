@@ -257,10 +257,16 @@ def bandlimited_sawtooth(
     return y
 
 
+_MAX_HARMONICS = 2**20
+
+
 def _top_harmonic(sample_rate: float, frequency: float) -> int:
     """The largest ``k >= 0`` with ``k |f| < fs/2``, tested in floating point."""
     half = 0.5 * float(sample_rate)
     af = abs(frequency)
+    # K past 2^20 ran for ever, or overflowed int() (ADR 0868); the product may overflow to inf
+    if (_MAX_HARMONICS + 1) * af < half:
+        raise ValueError("frequency is too low: over 2^20 harmonics below Nyquist")
     top = int(half / af)
     while (top + 1) * af < half:
         top += 1

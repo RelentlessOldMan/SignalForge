@@ -143,6 +143,25 @@ public class WaveformTests
     }
 
     [Theory]
+    [InlineData(2097156.0, 1.0)]
+    [InlineData(1e308, 1.0)]
+    [InlineData(1e308, -1e-300)]
+    public void BandlimitedHarmonicLimit(double fs, double f)
+    {
+        // ADR 0868: more than 2^20 harmonics ran for ever
+        Assert.Equal("frequency", Assert.Throws<ArgumentException>(() => Waveforms.BandlimitedSawtooth(fs, 4, f)).ParamName);
+        Assert.Equal("frequency", Assert.Throws<ArgumentException>(() => Waveforms.BandlimitedSquare(fs, 4, f)).ParamName);
+        Assert.Equal("frequency", Assert.Throws<ArgumentException>(() => Waveforms.BandlimitedTriangle(fs, 4, f)).ParamName);
+    }
+
+    [Fact]
+    public void BandlimitedHarmonicLimitIsInclusive()
+    {
+        // fs/2 = 2^20 + 1, f = 1: exactly 2^20 harmonics, still allowed
+        Assert.Single(Waveforms.BandlimitedSawtooth(2097154.0, 1, 1.0));
+    }
+
+    [Theory]
     [InlineData(-13)]
     [InlineData(-1)]
     [InlineData(0)]

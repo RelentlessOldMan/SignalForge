@@ -145,6 +145,21 @@ def test_dpw_scale_overflow_rejected(args: tuple[float, ...]) -> None:
     assert np.isfinite(waveforms.dpw_sawtooth(1e300, 4, 1.0)).all()
 
 
+@pytest.mark.parametrize(
+    "name", ["bandlimited_sawtooth", "bandlimited_square", "bandlimited_triangle"]
+)
+@pytest.mark.parametrize("fs, f", [(2.0**21 + 4, 1.0), (1e308, 1.0), (1e308, -1e-300)])
+def test_bandlimited_harmonic_limit(name: str, fs: float, f: float) -> None:
+    # ADR 0868: more than 2^20 harmonics ran for ever, or raised OverflowError
+    with pytest.raises(ValueError, match="harmonics"):
+        getattr(waveforms, name)(fs, 4, f)
+
+
+def test_bandlimited_harmonic_limit_is_inclusive() -> None:
+    # fs/2 = 2^20 + 1, f = 1: exactly 2^20 harmonics, still allowed
+    assert waveforms.bandlimited_sawtooth(2097154.0, 1, 1.0).shape == (1,)
+
+
 @pytest.mark.parametrize("delay", [-13, -1, 0, 3, 1000])
 def test_pulse_train_matches_its_definition(delay: int) -> None:
     x = waveforms.pulse_train(100, 7, 3, 1.5, delay)
