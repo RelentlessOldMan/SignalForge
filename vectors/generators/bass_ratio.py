@@ -17,9 +17,9 @@ TOL = {"abs": 1e-15, "rel": 1e-15}
 cases = []
 
 
-def add(op, cid, times, expected, why):
+def add(op, cid, times, expected, why, tol=TOL):
     cases.append({"id": f"{op}.{cid}", "op": op, "args": {"times": times},
-                  "expected": float(expected), "tol": TOL, "source": why})
+                  "expected": float(expected), "tol": tol, "source": why})
 
 
 HALL = [2.5, 2.25, 2.0, 2.0, 1.75, 1.5]
@@ -31,6 +31,16 @@ add("treble_ratio", "flat", FLAT, 1, "equal times: 1")
 DRY = [0.5, 0.75, 1.0, 1.5, 1.25, 1.25]
 add("bass_ratio", "rising", DRY, F(125, 250), "(0.5 + 0.75)/(1 + 1.5) = 1.25/2.5 = 1/2")
 add("treble_ratio", "rising", DRY, 1, "(1.25 + 1.25)/(1 + 1.5) = 1")
+BIG = F(1e308)  # the double nearest 1e308, exactly
+add("bass_ratio", "sums_past_the_doubles", [1e308] * 6, 1,
+    "both sums pass the doubles: 2B/2B = 1 (ADR 0840)")
+add("treble_ratio", "sums_past_the_doubles", [1e308] * 6, 1,
+    "both sums pass the doubles: 2B/2B = 1 (ADR 0840)")
+add("bass_ratio", "numerator_past_the_doubles", [1e308, 1e308, 1.0, 1.0, 1.0, 1.0], BIG,
+    "the numerator passes the doubles: 2B/2 = B, B the double nearest 1e308 (ADR 0840)")
+add("treble_ratio", "denominator_past_the_doubles", [1.0, 1.0, 1e308, 1e308, 1.0, 1.0], 1 / BIG,
+    "the denominator passes the doubles: 2/2B = 1/B, B the double nearest 1e308 (ADR 0840)",
+    {"abs": 0.0, "rel": 1e-15})
 
 
 def err(op, cid, times, why):

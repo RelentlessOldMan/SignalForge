@@ -9,8 +9,6 @@ Updated with every chunk of work. Dates are absolute.
    - C# `ParamName` (ADR 0839): a wider scan lists about 30 `nameof` sites in `Spectral.cs`,
      `SignalFiles.cs`, `Sync.cs` and `Dsp.cs` whose names it cannot match to a public parameter,
      most likely tuple-typed or defaulted parameters it cannot parse. Check each by hand.
-   - `bass_ratio` and `treble_ratio` of six times `1e308` give nan; expected 1 (`T125 + T250`
-     overflows).
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
      and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
      and (by reading) `octave_band_levels`.
@@ -7137,6 +7135,12 @@ Updated with every chunk of work. Dates are absolute.
   on the old code. Mutants 21 of 21.
   Python 18763 passed, 2 skipped; .NET 15161 passed; conformance 10396/10396 in both. Version
   2026.12.14.20.
+- **Bass and treble ratio past the doubles (ADR 0840)**, from the review of ADRs 0161 to 0180:
+  a sum of two times past the doubles gave nan, infinity or 0 in both languages. Both sums now
+  come from the halved times when either is infinite. 4 vectors. A Python and a C# test fail on
+  the old code. Mutants 8 of 8.
+  Python 18768 passed, 2 skipped; .NET 15166 passed; conformance 10400/10400 in both. Version
+  2026.12.14.21.
 
 ## Not built
 

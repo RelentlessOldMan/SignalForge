@@ -14,4 +14,14 @@ public class BassTrebleRatioTests
         Assert.Equal(Measurements.BassRatio(Times), Measurements.BassRatio(scaled), 1e-15);
         Assert.Equal(Measurements.TrebleRatio(Times), Measurements.TrebleRatio(scaled), 1e-15);
     }
+
+    [Fact]
+    public void SumsPastTheDoubles()
+    {
+        // ADR 0840: T125 + T250 or T500 + T1000 past the doubles gave NaN, infinity or 0
+        Assert.Equal(1.0, Measurements.BassRatio([1e308, 1e308, 1e308, 1e308, 1e308, 1e308]));
+        Assert.Equal(1.0, Measurements.TrebleRatio([1e308, 1e308, 1e308, 1e308, 1e308, 1e308]));
+        Assert.Equal(1e308, Measurements.BassRatio([1e308, 1e308, 1.0, 1.0, 1.0, 1.0]));
+        Assert.Equal(1 / 1e308, Measurements.TrebleRatio([1.0, 1.0, 1e308, 1e308, 1.0, 1.0]));
+    }
 }

@@ -11620,15 +11620,24 @@ def _band_times(times: ArrayLike) -> NDArray[np.float64]:
     return t
 
 
+def _pair_ratio(a: float, b: float, c: float, d: float) -> float:
+    # (a + b)/(c + d); halved when a sum passes the doubles, exact for times that large (ADR 0840)
+    a, b, c, d = float(a), float(b), float(c), float(d)
+    num, den = a + b, c + d
+    if num == math.inf or den == math.inf:
+        num, den = a / 2 + b / 2, c / 2 + d / 2
+    return num / den
+
+
 def bass_ratio(times: ArrayLike) -> float:
     """Beranek's bass ratio ``(T125 + T250)/(T500 + T1000)`` from the six octave-band times at
     125 Hz to 4 kHz (conventions: Bass and treble ratio; ADR 0180)."""
     t = _band_times(times)
-    return float((t[0] + t[1]) / (t[2] + t[3]))
+    return _pair_ratio(t[0], t[1], t[2], t[3])
 
 
 def treble_ratio(times: ArrayLike) -> float:
     """Beranek's treble ratio ``(T2000 + T4000)/(T500 + T1000)`` from the six octave-band times
     at 125 Hz to 4 kHz (conventions: Bass and treble ratio; ADR 0180)."""
     t = _band_times(times)
-    return float((t[4] + t[5]) / (t[2] + t[3]))
+    return _pair_ratio(t[4], t[5], t[2], t[3])

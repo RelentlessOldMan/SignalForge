@@ -17,3 +17,11 @@ def test_the_ratios_ignore_a_common_scale() -> None:
 def test_two_dimensional_times_are_rejected() -> None:
     with pytest.raises(ValueError):
         sf.bass_ratio(np.ones((2, 6)))
+
+
+def test_sums_past_the_doubles() -> None:
+    # ADR 0840: T125 + T250 or T500 + T1000 past the doubles gave nan, inf or 0
+    assert sf.bass_ratio([1e308] * 6) == 1.0
+    assert sf.treble_ratio([1e308] * 6) == 1.0
+    assert sf.bass_ratio([1e308, 1e308, 1.0, 1.0, 1.0, 1.0]) == 1e308
+    assert sf.treble_ratio([1.0, 1.0, 1e308, 1e308, 1.0, 1.0]) == 1 / 1e308

@@ -1903,7 +1903,8 @@ rule for code not written yet.
   `treble_ratio(times)`, C# `Measurements.BassRatio`, `Measurements.TrebleRatio`): `times` is
   exactly six octave-band reverberation times at 125, 250, 500, 1000, 2000, 4000 Hz, all finite
   and positive; `BR = (T125 + T250)/(T500 + T1000)`, `TR = (T2000 + T4000)/(T500 + T1000)`, a
-  plain ratio. **(implemented)**
+  plain ratio. When a sum passes the doubles, both sums are taken from the halved times, the
+  same ratio ([ADR 0840](adr/0840-bass-treble-ratio-past-the-doubles.md)). **(implemented)**
 - **Stage support** ([ADR 0179](adr/0179-stage-support.md); `stage_support(impulse_response,
   sample_rate, *, late=False)`, C# `Measurements.StageSupport`): `N(t) = ⌊t·fs + 1/2⌋`; direct
   `[0, N(0.01))`, early `[N(0.02), N(0.1))`, late `[N(0.1), N(1))`, half-open, clipped to the
