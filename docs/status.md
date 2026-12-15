@@ -8,13 +8,12 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849). `LmsEqualizer` with a decision and taps
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850). `LmsEqualizer` with a decision and taps
      overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
      run) found more, by callee:
-     `Compress` names `thresholdDb`/`ratio` in `TwoBandCompress` (`lowRatio: 0.5`);
      `CombFilter`/`AllpassComb` name `delay`/`gain` in `SchroederReverb` (`combs: [0]`,
      `allpassGain: 1`); `AnalyticSignal` names `samples` in `EnergyTimeCurve([])`; `Tone` and
      `RealTone` name `frequency`/`amplitude`/`phase` in `Multitone`/`RealMultitone`
@@ -7205,6 +7204,12 @@ Updated with every chunk of work. Dates are absolute.
   test fails on the old code. Mutants 7 of 9, the 2 survivors equivalent.
   Python 18796 passed, 2 skipped; .NET 15212 passed; conformance 10423/10423 in both. Version
   2026.12.14.30.
+- **TwoBandCompress's errors name the band (ADR 0850)**, from the ADR 0841 lead: C#
+  `TwoBandCompress` named `thresholdDb` or `ratio` for a bad threshold or ratio in either band, from
+  `Compress`; a private overload now takes the caller's names. A C# test fails on the old code.
+  Mutants 8 of 8.
+  Python 18796 passed, 2 skipped; .NET 15213 passed; conformance 10423/10423 in both. Version
+  2026.12.14.31.
 
 ## Not built
 

@@ -77,8 +77,8 @@ public static partial class Dsp
     public static double[] TwoBandCompress(ReadOnlySpan<double> samples, int order, double cutoff, double sampleRate, double lowThresholdDb, double lowRatio, double highThresholdDb, double highRatio, double attack, double release)
     {
         Bands b = CrossoverSplit(samples, order, cutoff, sampleRate);
-        double[] lo = Compress(b.Low, lowThresholdDb, lowRatio, attack, release);
-        double[] hi = Compress(b.High, highThresholdDb, highRatio, attack, release);
+        double[] lo = Compress(b.Low, lowThresholdDb, lowRatio, attack, release, 0, 0, nameof(lowThresholdDb), nameof(lowRatio));
+        double[] hi = Compress(b.High, highThresholdDb, highRatio, attack, release, 0, 0, nameof(highThresholdDb), nameof(highRatio));
         for (int n = 0; n < lo.Length; n++)
             lo[n] += hi[n];
         return lo;

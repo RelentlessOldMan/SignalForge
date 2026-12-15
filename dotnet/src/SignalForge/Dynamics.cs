@@ -153,9 +153,13 @@ public static partial class Dsp
     /// <param name="makeupDb">The makeup gain in dB, finite.</param>
     /// <returns>One output per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static double[] Compress(ReadOnlySpan<double> samples, double thresholdDb, double ratio, double attack, double release, double kneeDb = 0, double makeupDb = 0)
+    public static double[] Compress(ReadOnlySpan<double> samples, double thresholdDb, double ratio, double attack, double release, double kneeDb = 0, double makeupDb = 0) =>
+        Compress(samples, thresholdDb, ratio, attack, release, kneeDb, makeupDb, nameof(thresholdDb), nameof(ratio));
+
+    // thresholdName, ratioName: the caller's parameters for the threshold and ratio (ADR 0850)
+    private static double[] Compress(ReadOnlySpan<double> samples, double thresholdDb, double ratio, double attack, double release, double kneeDb, double makeupDb, string thresholdName, string ratioName)
     {
-        CheckCompress(thresholdDb, ratio, kneeDb, makeupDb);
+        CheckCompress(thresholdDb, ratio, kneeDb, makeupDb, thresholdName, ratioName);
         double[] f = DynamicsFactors(EnvelopeFollower(samples, attack, release), l => CompressorGain(l, thresholdDb, ratio, kneeDb), makeupDb);
         for (int n = 0; n < f.Length; n++)
             f[n] = samples[n] * f[n];
@@ -183,12 +187,15 @@ public static partial class Dsp
         return y;
     }
 
-    private static void CheckCompress(double thresholdDb, double ratio, double kneeDb, double makeupDb)
+    private static void CheckCompress(double thresholdDb, double ratio, double kneeDb, double makeupDb) =>
+        CheckCompress(thresholdDb, ratio, kneeDb, makeupDb, nameof(thresholdDb), nameof(ratio));
+
+    private static void CheckCompress(double thresholdDb, double ratio, double kneeDb, double makeupDb, string thresholdName, string ratioName)
     {
         if (!double.IsFinite(thresholdDb))
-            throw new ArgumentOutOfRangeException(nameof(thresholdDb), "threshold_db must be finite");
+            throw new ArgumentOutOfRangeException(thresholdName, $"{thresholdName} must be finite");
         if (!double.IsFinite(ratio) || !(ratio >= 1))
-            throw new ArgumentOutOfRangeException(nameof(ratio), "ratio must be at least 1");
+            throw new ArgumentOutOfRangeException(ratioName, $"{ratioName} must be at least 1");
         if (!double.IsFinite(kneeDb) || !(kneeDb >= 0))
             throw new ArgumentOutOfRangeException(nameof(kneeDb), "knee_db must be at least 0");
         if (!double.IsFinite(makeupDb))
