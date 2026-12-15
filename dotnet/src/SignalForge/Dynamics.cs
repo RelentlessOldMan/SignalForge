@@ -401,12 +401,12 @@ public static partial class Dsp
         return y;
     }
 
-    private static double[] DuckFactors(int length, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb, double makeupDb)
+    private static double[] DuckFactors(int samples, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb, double makeupDb)
     {
         CheckCompress(thresholdDb, ratio, kneeDb, makeupDb);
         double[] env = EnvelopeFollower(key, attack, release);
-        if (length != key.Length)
-            throw new ArgumentException("samples and key must have the same length", nameof(length));
+        if (samples != key.Length)
+            throw new ArgumentException("samples and key must have the same length", nameof(samples));
         return DynamicsFactors(env, l => CompressorGain(l, thresholdDb, ratio, kneeDb), makeupDb);
     }
 }

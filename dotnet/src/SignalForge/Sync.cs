@@ -518,11 +518,11 @@ public static class Sync
 
     private static DfeEqualization Equalize(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> training, int numTaps,
         int numFeedback, double step, int samplesPerSymbol, int? center, string? decision, Complex[]? initialTaps,
-        Complex[]? initialFeedback, (double Kp, double Ki)? loop, Complex[]? pilots = null, int? pilotInterval = null,
+        Complex[]? initialFeedback, (double Kp, double Ki)? phaseLoopGains, Complex[]? pilots = null, int? pilotInterval = null,
         int slipWindow = 2, double? forgetting = null, double delta = 0.01)
     {
-        if (loop is { } lg && !(double.IsFinite(lg.Kp) && double.IsFinite(lg.Ki) && lg.Kp >= 0 && lg.Ki >= 0))
-            throw new ArgumentOutOfRangeException(nameof(loop), lg, "phase loop gains must be finite and not negative");
+        if (phaseLoopGains is { } lg && !(double.IsFinite(lg.Kp) && double.IsFinite(lg.Ki) && lg.Kp >= 0 && lg.Ki >= 0))
+            throw new ArgumentOutOfRangeException(nameof(phaseLoopGains), lg, "phase loop gains must be finite and not negative");
         int c = CheckEqualizer(samples, training, numTaps, numFeedback, samplesPerSymbol, center);
         if (!(step >= 0 && step <= 2))
             throw new ArgumentOutOfRangeException(nameof(step), step, "must be in [0, 2]");
@@ -540,7 +540,7 @@ public static class Sync
         {
             if (interval < 1)
                 throw new ArgumentOutOfRangeException(nameof(pilotInterval), interval, "must be at least 1");
-            if (loop is null || decide is null)
+            if (phaseLoopGains is null || decide is null)
                 throw new ArgumentException("pilots need phaseLoopGains and decision", nameof(pilots));
             kp = interval;
             known = StartTaps(pilots, Math.Max(n - training.Length, 0) / kp, nameof(pilots));
@@ -590,7 +590,7 @@ public static class Sync
                 v += w[i] * u[i];
             }
             var rot = new Complex(Math.Cos(theta), -Math.Sin(theta));
-            Complex y = loop is null ? v : v * rot;
+            Complex y = phaseLoopGains is null ? v : v * rot;
             for (int j = 0; j < numFeedback; j++)
                 y += fb[j] * past[j];
             output[k] = y;
@@ -611,7 +611,7 @@ public static class Sync
             if (p > 0 && qm is not null && forgetting is { } lam)
             {
                 for (int i = 0; i < numTaps; i++)
-                    z[i] = loop is null ? u[i] : u[i] * rot;
+                    z[i] = phaseLoopGains is null ? u[i] : u[i] * rot;
                 for (int j = 0; j < numFeedback; j++)
                     z[numTaps + j] = past[j];
                 Complex s = lam;
@@ -644,13 +644,13 @@ public static class Sync
             else if (p > 0)
             {
                 double g = step / p;
-                Complex ef = loop is null ? e : e * Complex.Conjugate(rot);
+                Complex ef = phaseLoopGains is null ? e : e * Complex.Conjugate(rot);
                 for (int i = 0; i < numTaps; i++)
                     w[i] += g * ef * Complex.Conjugate(u[i]);
                 for (int j = 0; j < numFeedback; j++)
                     fb[j] += g * e * Complex.Conjugate(past[j]);
             }
-            if (loop is { } gains)
+            if (phaseLoopGains is { } gains)
             {
                 Complex q = r - f;
                 Complex cc = v * rot * Complex.Conjugate(q);

@@ -16,7 +16,7 @@ public static partial class Dsp
     {
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
-        double[] c = RingCarrier(samples.Length, frequency, sampleRate, phase);
+        double[] c = RingCarrier(samples.Length, frequency, sampleRate, phase, nameof(frequency));
         for (int n = 0; n < c.Length; n++)
         {
             if (!double.IsFinite(samples[n]))
@@ -38,7 +38,7 @@ public static partial class Dsp
     {
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
-        double[] c = RingCarrier(samples.Length, frequency, sampleRate, phase);
+        double[] c = RingCarrier(samples.Length, frequency, sampleRate, phase, nameof(frequency));
         var y = new Complex[c.Length];
         for (int n = 0; n < c.Length; n++)
         {
@@ -53,21 +53,21 @@ public static partial class Dsp
     // The phase (2 pi (f/fs)) n + phase is linear in n, so finite at the last sample means finite
     // everywhere (conventions: Ring modulator). f/fs first: n/fs overflows at a subnormal rate and
     // 2 pi f near 2^1023.
-    private static void CheckLfoPhase(double frequency, double sampleRate, int length, double phase)
+    private static void CheckLfoPhase(double frequency, double sampleRate, int length, double phase, string name)
     {
         if (!double.IsFinite(2.0 * Math.PI * (frequency / sampleRate) * Math.Max(length - 1, 0) + phase))
-            throw new ArgumentOutOfRangeException(nameof(frequency), "the oscillator phase (2 pi rate)(n / sample_rate) overflows");
+            throw new ArgumentOutOfRangeException(name, "the oscillator phase (2 pi rate)(n / sample_rate) overflows");
     }
 
-    private static double[] RingCarrier(int length, double frequency, double sampleRate, double phase)
+    private static double[] RingCarrier(int length, double frequency, double sampleRate, double phase, string name)
     {
         if (!double.IsFinite(frequency))
-            throw new ArgumentOutOfRangeException(nameof(frequency), "frequency must be finite");
+            throw new ArgumentOutOfRangeException(name, $"{name} must be finite");
         if (!double.IsFinite(sampleRate) || !(sampleRate > 0))
             throw new ArgumentOutOfRangeException(nameof(sampleRate), "sample_rate must be positive");
         if (!double.IsFinite(phase))
             throw new ArgumentOutOfRangeException(nameof(phase), "phase must be finite");
-        CheckLfoPhase(frequency, sampleRate, length, phase);
+        CheckLfoPhase(frequency, sampleRate, length, phase, name);
         double w = 2.0 * Math.PI * (frequency / sampleRate);
         var c = new double[length];
         for (int n = 0; n < length; n++)
@@ -125,7 +125,7 @@ public static partial class Dsp
     {
         if (!double.IsFinite(depth) || !(depth >= 0 && depth <= 1))
             throw new ArgumentOutOfRangeException(nameof(depth), "depth must be in [0, 1]");
-        double[] c = RingCarrier(length, rate, sampleRate, 0);
+        double[] c = RingCarrier(length, rate, sampleRate, 0, nameof(rate));
         for (int n = 0; n < length; n++)
             c[n] = 1 - depth * (1 - c[n]) / 2;
         return c;
@@ -150,7 +150,7 @@ public static partial class Dsp
             if (!double.IsFinite(v))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
-        return VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 0));
+        return VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 0, nameof(rate)));
     }
 
     private static double[] VibratoRead(ReadOnlySpan<double> samples, double delay, double depth, double[] c)
@@ -188,7 +188,7 @@ public static partial class Dsp
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
                 throw new ArgumentException("samples must be finite", nameof(samples));
         }
-        return VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 0));
+        return VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 0, nameof(rate)));
     }
 
     private static Complex[] VibratoRead(ReadOnlySpan<Complex> samples, double delay, double depth, double[] c)
@@ -281,7 +281,7 @@ public static partial class Dsp
         double[] wet = Vibrato(samples, delay, depth, rate, sampleRate);
         for (int k = 1; k < voices; k++)
         {
-            double[] v = VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 2.0 * Math.PI * k / voices));
+            double[] v = VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 2.0 * Math.PI * k / voices, nameof(rate)));
             for (int n = 0; n < wet.Length; n++)
                 wet[n] += v[n];
         }
@@ -309,7 +309,7 @@ public static partial class Dsp
         Complex[] wet = Vibrato(samples, delay, depth, rate, sampleRate);
         for (int k = 1; k < voices; k++)
         {
-            Complex[] v = VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 2.0 * Math.PI * k / voices));
+            Complex[] v = VibratoRead(samples, delay, depth, RingCarrier(samples.Length, rate, sampleRate, 2.0 * Math.PI * k / voices, nameof(rate)));
             for (int n = 0; n < wet.Length; n++)
                 wet[n] = new Complex(wet[n].Real + v[n].Real, wet[n].Imaginary + v[n].Imaginary);
         }
@@ -392,7 +392,7 @@ public static partial class Dsp
         return y;
     }
 
-    private static double[] PhaserCoefficients(int length, int stages, double low, double high, double rate, double sampleRate, double mix)
+    private static double[] PhaserCoefficients(int samples, int stages, double low, double high, double rate, double sampleRate, double mix)
     {
         if (stages < 1)
             throw new ArgumentOutOfRangeException(nameof(stages), "stages must be at least 1");
@@ -403,15 +403,15 @@ public static partial class Dsp
         if (!double.IsFinite(rate))
             throw new ArgumentOutOfRangeException(nameof(rate), "rate must be finite");
         CheckMix(mix);
-        if (length == 0)
-            throw new ArgumentException("samples must not be empty", nameof(length));
-        CheckLfoPhase(rate, sampleRate, length, 0);
+        if (samples == 0)
+            throw new ArgumentException("samples must not be empty", nameof(samples));
+        CheckLfoPhase(rate, sampleRate, samples, 0, nameof(rate));
         // Everything as a ratio to fs: n/fs overflows at a subnormal rate, 2πf and πfc near
         // 2^1023, and a subnormal fc keeps too few bits.
         double w = 2.0 * Math.PI * (rate / sampleRate);
         double nl = low / sampleRate, nh = high / sampleRate;
-        var c = new double[length];
-        for (int n = 0; n < length; n++)
+        var c = new double[samples];
+        for (int n = 0; n < samples; n++)
         {
             double t = Math.Tan(Math.PI * (nl + (nh - nl) * ((1 - Math.Cos(w * n)) / 2)));
             c[n] = (t - 1) / (t + 1);

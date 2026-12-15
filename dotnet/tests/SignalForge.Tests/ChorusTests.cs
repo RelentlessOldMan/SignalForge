@@ -15,4 +15,12 @@ public class ChorusTests
     [Fact]
     public void RejectsZeroVoices() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.Chorus([1.0], 2.0, 1.0, 1.0, 8.0, 0, 0.5));
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Assert.Equal("rate", Assert.ThrowsAny<ArgumentException>(() => Dsp.Chorus([1.0], 1, 0.5, double.NaN, 48000, 2, 0.5)).ParamName);
+        Assert.Equal("rate", Assert.ThrowsAny<ArgumentException>(() => Dsp.Chorus([System.Numerics.Complex.One], 1, 0.5, double.NaN, 48000, 2, 0.5)).ParamName);
+    }
 }

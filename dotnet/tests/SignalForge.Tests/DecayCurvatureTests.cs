@@ -16,4 +16,13 @@ public class DecayCurvatureTests
         double t30 = Measurements.ReverberationTime(h, 8000, -5, -35);
         Assert.Equal(100 * (t30 / t20 - 1), Measurements.DecayCurvature(h, 8000), 1e-12);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.DecayCurvature([1.0, 0.5], 48000)).ParamName);
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.DecayCurvature([System.Numerics.Complex.One, new System.Numerics.Complex(0.5, 0)], 48000)).ParamName);
+        Assert.Equal("impulseResponse", Assert.ThrowsAny<ArgumentException>(() => Measurements.DecayCurvature([1.0, 0.0, 0.0, 0.1], 48000)).ParamName);
+    }
 }

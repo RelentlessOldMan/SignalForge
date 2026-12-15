@@ -15,4 +15,12 @@ public class DuckTests
     [Fact]
     public void RejectsMismatchedKey() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([1.0, 2.0], [1.0], 0.0, 2.0, 0.5, 0.5));
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([1.0, 2.0], [1.0], -20, 4, 0.5, 0.5)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([System.Numerics.Complex.One, System.Numerics.Complex.One], [1.0], -20, 4, 0.5, 0.5)).ParamName);
+    }
 }

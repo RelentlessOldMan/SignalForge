@@ -17,4 +17,13 @@ public class TremoloTests
     [Fact]
     public void RejectsDepthAboveOne() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.Tremolo([1.0], 5.0, 1.5, 1000.0));
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Assert.Equal("rate", Assert.ThrowsAny<ArgumentException>(() => Dsp.Tremolo([1.0], double.NaN, 0.5, 48000)).ParamName);
+        Assert.Equal("rate", Assert.ThrowsAny<ArgumentException>(() => Dsp.Tremolo([System.Numerics.Complex.One], double.NaN, 0.5, 48000)).ParamName);
+        Assert.Equal("rate", Assert.ThrowsAny<ArgumentException>(() => Dsp.Tremolo(new double[1000], 1.7e308, 0.5, 1000)).ParamName);
+    }
 }

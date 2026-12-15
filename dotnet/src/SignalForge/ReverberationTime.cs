@@ -54,7 +54,7 @@ public static partial class Measurements
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double ReverberationTime(ReadOnlySpan<Complex> impulseResponse, double sampleRate,
         double startDb = -5, double stopDb = -25) =>
-        FitDecay(SchroederDecay(impulseResponse), sampleRate, startDb, stopDb);
+        FitDecay(SchroederDecay(impulseResponse), sampleRate, startDb, stopDb, nameof(stopDb));
 
     /// <summary>The reverberation time <c>−60/m</c> from the least-squares slope <c>m</c> (dB/s)
     /// of the Schroeder decay between <paramref name="startDb"/> and <paramref name="stopDb"/>
@@ -67,7 +67,7 @@ public static partial class Measurements
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double ReverberationTime(ReadOnlySpan<double> impulseResponse, double sampleRate,
         double startDb = -5, double stopDb = -25) =>
-        FitDecay(SchroederDecay(impulseResponse), sampleRate, startDb, stopDb);
+        FitDecay(SchroederDecay(impulseResponse), sampleRate, startDb, stopDb, nameof(stopDb));
 
     /// <summary>The early decay time: <see cref="ReverberationTime(ReadOnlySpan{Complex}, double, double, double)"/>
     /// fitted from 0 to −10 dB (conventions: Early decay time; ADR 0181).</summary>
@@ -76,7 +76,7 @@ public static partial class Measurements
     /// <returns>The early decay time in seconds.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double EarlyDecayTime(ReadOnlySpan<Complex> impulseResponse, double sampleRate) =>
-        ReverberationTime(impulseResponse, sampleRate, 0, -10);
+        FitDecay(SchroederDecay(impulseResponse), sampleRate, 0, -10, nameof(impulseResponse));
 
     /// <summary>The early decay time: <see cref="ReverberationTime(ReadOnlySpan{double}, double, double, double)"/>
     /// fitted from 0 to −10 dB (conventions: Early decay time; ADR 0181).</summary>
@@ -85,7 +85,7 @@ public static partial class Measurements
     /// <returns>The early decay time in seconds.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double EarlyDecayTime(ReadOnlySpan<double> impulseResponse, double sampleRate) =>
-        ReverberationTime(impulseResponse, sampleRate, 0, -10);
+        FitDecay(SchroederDecay(impulseResponse), sampleRate, 0, -10, nameof(impulseResponse));
 
     /// <summary>The decay curvature <c>100·(T30/T20 − 1)</c> in percent (conventions: Decay
     /// curvature; ADR 0182).</summary>
@@ -94,7 +94,7 @@ public static partial class Measurements
     /// <returns>The curvature in percent, signed.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double DecayCurvature(ReadOnlySpan<Complex> impulseResponse, double sampleRate) =>
-        Curvature(SchroederDecay(impulseResponse), sampleRate);
+        Curvature(SchroederDecay(impulseResponse), sampleRate, nameof(impulseResponse));
 
     /// <summary>The decay curvature <c>100·(T30/T20 − 1)</c> in percent (conventions: Decay
     /// curvature; ADR 0182).</summary>
@@ -103,7 +103,7 @@ public static partial class Measurements
     /// <returns>The curvature in percent, signed.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double DecayCurvature(ReadOnlySpan<double> impulseResponse, double sampleRate) =>
-        Curvature(SchroederDecay(impulseResponse), sampleRate);
+        Curvature(SchroederDecay(impulseResponse), sampleRate, nameof(impulseResponse));
 
     /// <summary>The decay time <c>−60/m</c> from the least-squares slope <c>m</c> (dB/s) of a
     /// supplied dB decay curve between <paramref name="startDb"/> and <paramref name="stopDb"/>
@@ -124,13 +124,13 @@ public static partial class Measurements
             if (double.IsNaN(v) || double.IsPositiveInfinity(v))
                 throw new ArgumentException("decay must not hold NaN or +inf", nameof(decay));
         }
-        return FitDecay(decay.ToArray(), sampleRate, startDb, stopDb);
+        return FitDecay(decay.ToArray(), sampleRate, startDb, stopDb, nameof(stopDb));
     }
 
-    private static double Curvature(double[] d, double sampleRate)
+    private static double Curvature(double[] d, double sampleRate, string name)
     {
-        double t20 = FitDecay(d, sampleRate, -5, -25);
-        double t30 = FitDecay(d, sampleRate, -5, -35);
+        double t20 = FitDecay(d, sampleRate, -5, -25, name);
+        double t30 = FitDecay(d, sampleRate, -5, -35, name);
         return 100 * (t30 / t20 - 1);
     }
 
@@ -150,7 +150,7 @@ public static partial class Measurements
         return d;
     }
 
-    private static double FitDecay(double[] d, double sampleRate, double startDb, double stopDb)
+    private static double FitDecay(double[] d, double sampleRate, double startDb, double stopDb, string name)
     {
         if (!(double.IsFinite(sampleRate) && sampleRate > 0))
             throw new ArgumentOutOfRangeException(nameof(sampleRate), sampleRate, "must be finite and positive");
@@ -158,9 +158,9 @@ public static partial class Measurements
             throw new ArgumentException("need stopDb < startDb <= 0, both finite", nameof(stopDb));
         int n1 = Array.FindIndex(d, v => v <= startDb), n2 = Array.FindIndex(d, v => v <= stopDb);
         if (n2 < 0)
-            throw new ArgumentException("the decay never reaches stopDb", nameof(stopDb));
+            throw new ArgumentException("the decay never reaches stopDb", name);
         if (n2 - n1 < 2)
-            throw new ArgumentException("fewer than two samples lie between startDb and stopDb", nameof(stopDb));
+            throw new ArgumentException("fewer than two samples lie between startDb and stopDb", name);
         int count = n2 - n1;
         double meanN = 0, meanY = 0;
         for (int n = n1; n < n2; n++)

@@ -718,7 +718,7 @@ public static partial class Measurements
         int numHarmonics = 5, double? fundamental = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(numHarmonics);
-        Check(samples.Length, width, fundamental);
+        Check(samples.Length, width, fundamental, nameof(fundamental));
         return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numHarmonics);
     }
 
@@ -731,7 +731,7 @@ public static partial class Measurements
         int numHarmonics = 5, double? fundamental = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(numHarmonics);
-        Check(samples.Length, width, fundamental);
+        Check(samples.Length, width, fundamental, nameof(fundamental));
         return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numHarmonics);
     }
 
@@ -746,7 +746,7 @@ public static partial class Measurements
         double? fundamental = null, int numSpurs = 1)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numSpurs, 1);
-        Check(samples.Length, width, fundamental);
+        Check(samples.Length, width, fundamental, nameof(fundamental));
         return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numSpurs);
     }
 
@@ -760,7 +760,7 @@ public static partial class Measurements
         double? fundamental = null, int numSpurs = 1)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numSpurs, 1);
-        Check(samples.Length, width, fundamental);
+        Check(samples.Length, width, fundamental, nameof(fundamental));
         return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numSpurs);
     }
 
@@ -1467,7 +1467,7 @@ public static partial class Measurements
 
     private static void CheckTones(int samples, int? width, double f1, double f2)
     {
-        Check(samples, width, f1);
+        Check(samples, width, f1, nameof(f1));
         if (!double.IsFinite(f2))
             throw new ArgumentException("f2 must be finite", nameof(f2));
         if (!(f1 < f2))
@@ -1634,14 +1634,14 @@ public static partial class Measurements
             Math.Max(dbc[0], dbc[1]), g.Db(pt));
     }
 
-    private static void Check(int samples, int? width, double? fundamental)
+    private static void Check(int samples, int? width, double? fundamental, string name)
     {
         if (samples < 2)
             throw new ArgumentException("tone metrics need at least two samples", nameof(samples));
         if (width is < 0)
             throw new ArgumentOutOfRangeException(nameof(width), "width must be non-negative");
         if (fundamental is { } f && !double.IsFinite(f))
-            throw new ArgumentException("fundamental must be finite", nameof(fundamental));
+            throw new ArgumentException($"{name} must be finite", name);
     }
 
     /// <summary>

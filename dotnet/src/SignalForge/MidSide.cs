@@ -165,7 +165,7 @@ public static partial class Dsp
         CheckPanLaw(law);
         if (samples.IsEmpty)
             throw new ArgumentException("samples must not be empty", nameof(samples));
-        double[] c = RingCarrier(samples.Length, rate, sampleRate, 0);
+        double[] c = RingCarrier(samples.Length, rate, sampleRate, 0, nameof(rate));
         var left = new double[samples.Length];
         var right = new double[samples.Length];
         for (int n = 0; n < samples.Length; n++)

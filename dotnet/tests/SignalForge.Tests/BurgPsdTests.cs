@@ -33,4 +33,12 @@ public class BurgPsdTests
         int shift = (2 * k) + (k < 0 ? 1000 : -1000);
         Assert.Equal(a.Select(v => Math.ScaleB(v, shift)), Spectral.BurgPsd(y, Math.ScaleB(1.0, k < 0 ? -1000 : 1000), 3).Psd);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Spectral.BurgPsd([1.0, double.NaN, 2, 3], 1000, 1)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Spectral.BurgPsd([Complex.One, new Complex(double.NaN, 0), Complex.One, Complex.One], 1000, 1)).ParamName);
+    }
 }

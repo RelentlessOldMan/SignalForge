@@ -201,7 +201,7 @@ public static class SignalFiles
     public static void WriteSigmf<T>(string path, Signal<T> signal, string? datatype = null) where T : struct
     {
         ArgumentNullException.ThrowIfNull(signal);
-        WriteSigmfChannels(path, [signal], datatype);
+        WriteChannels(path, [signal], datatype, nameof(signal));
     }
 
     /// <summary>Writes <paramref name="channels"/>, one signal per channel, as one interleaved SigMF recording.</summary>
@@ -211,6 +211,11 @@ public static class SignalFiles
     /// frequency, time origin, units, impedance and metadata are identical.</param>
     /// <param name="datatype">The sample datatype; null for <c>cf64_le</c> or <c>rf64_le</c>, which lose nothing.</param>
     public static void WriteSigmfChannels<T>(string path, IReadOnlyList<Signal<T>> channels, string? datatype = null)
+        where T : struct =>
+        WriteChannels(path, channels, datatype, nameof(channels));
+
+    // name: the public parameter a time origin or center frequency past the doubles is blamed on
+    private static void WriteChannels<T>(string path, IReadOnlyList<Signal<T>> channels, string? datatype, string name)
         where T : struct
     {
         ArgumentNullException.ThrowIfNull(channels);
@@ -238,9 +243,9 @@ public static class SignalFiles
         byte[] data = isComplex
             ? EncodeSamples(MemoryMarshal.Cast<T, Complex>(frames.AsSpan()), datatype)
             : EncodeSamples(MemoryMarshal.Cast<T, double>(frames.AsSpan()), datatype);
-        byte[] meta = SigmfMeta(channels[0], datatype, count);
+        byte[] meta = SigmfMeta(channels[0], datatype, count, name);
         for (int c = 1; c < count; c++)
-            if (!SigmfMeta(channels[c], datatype, count).AsSpan().SequenceEqual(meta))
+            if (!SigmfMeta(channels[c], datatype, count, name).AsSpan().SequenceEqual(meta))
                 throw new ArgumentException(
                     "the channels must have the same sample rate, center frequency, time origin, units, impedance and metadata",
                     nameof(channels));
@@ -277,14 +282,14 @@ public static class SignalFiles
         var first = segments[0];
         double t0 = Check.Finite(first.TimeOrigin, nameof(segments));
         var empty = new SigmfLayout(0.0, [], []);
-        byte[] shared = SigmfMeta(first, datatype, 1, empty);
+        byte[] shared = SigmfMeta(first, datatype, 1, nameof(segments), empty);
         var captures = new List<(long Start, double Frequency)>();
         var annotations = new List<object?>();
         long start = 0;
         for (int j = 0; j < segments.Count; j++)
         {
             var s = segments[j];
-            if (j > 0 && !SigmfMeta(s, datatype, 1, empty).AsSpan().SequenceEqual(shared))
+            if (j > 0 && !SigmfMeta(s, datatype, 1, nameof(segments), empty).AsSpan().SequenceEqual(shared))
                 throw new ArgumentException(
                     "the segments must have the same sample rate, units, impedance and metadata apart from annotations",
                     nameof(segments));
@@ -321,7 +326,7 @@ public static class SignalFiles
         byte[] data = isComplex
             ? EncodeSamples(MemoryMarshal.Cast<T, Complex>(samples.AsSpan()), datatype)
             : EncodeSamples(MemoryMarshal.Cast<T, double>(samples.AsSpan()), datatype);
-        byte[] meta = SigmfMeta(first, datatype, 1, new SigmfLayout(t0, captures, annotations));
+        byte[] meta = SigmfMeta(first, datatype, 1, nameof(segments), new SigmfLayout(t0, captures, annotations));
         var (metaPath, dataPath) = Files(path);
         File.WriteAllBytes(dataPath, data);
         File.WriteAllBytes(metaPath, meta);
@@ -332,12 +337,12 @@ public static class SignalFiles
 
     /// <summary>The <c>.sigmf-meta</c> bytes for <paramref name="signal"/>, one of <paramref name="channels"/>, checked;
     /// <paramref name="layout"/> replaces its time origin, captures and annotations (its own are still checked).</summary>
-    private static byte[] SigmfMeta<T>(Signal<T> signal, string datatype, int channels, SigmfLayout? layout = null) where T : struct
+    private static byte[] SigmfMeta<T>(Signal<T> signal, string datatype, int channels, string name, SigmfLayout? layout = null) where T : struct
     {
         if (layout is null)
         {
-            Check.Finite(signal.TimeOrigin, nameof(signal));
-            Check.Finite(signal.CenterFrequency, nameof(signal));
+            Check.Finite(signal.TimeOrigin, name);
+            Check.Finite(signal.CenterFrequency, name);
         }
         object? annotations = signal.Metadata.TryGetValue(AnnotationsKey, out var av) ? av : new List<object?>();
         CheckAnnotations(annotations, $"metadata {AnnotationsKey}");

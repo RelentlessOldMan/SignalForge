@@ -95,4 +95,15 @@ public sealed class DfeEqualizerTests
         Complex[] x = [1, Complex.ImaginaryOne, -1, -Complex.ImaginaryOne];
         Assert.ThrowsAny<ArgumentException>(() => Sync.DfeEqualizer(x, [Complex.One], taps, feedback, step, 1, null, decision));
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Complex[] x = [Complex.One, Complex.One, Complex.One, Complex.One];
+        Assert.Equal("phaseLoopGains", Assert.ThrowsAny<ArgumentException>(
+            () => Sync.DfeEqualizer(x, x, 1, 0, 0.1, decision: "qpsk", phaseLoopGains: (double.NaN, 0))).ParamName);
+        Assert.Equal("phaseLoopGains", Assert.ThrowsAny<ArgumentException>(
+            () => Sync.DfeEqualizer(x, x, 1, 0, 0.1, decision: "qpsk", phaseLoopGains: (0, -1))).ParamName);
+    }
 }

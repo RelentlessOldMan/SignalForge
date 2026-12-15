@@ -6,9 +6,13 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
    (C# from reading), worst first; confirm each again before fixing:
-   - C# `ParamName` (ADR 0839): a wider scan lists about 30 `nameof` sites in `Spectral.cs`,
-     `SignalFiles.cs`, `Sync.cs` and `Dsp.cs` whose names it cannot match to a public parameter,
-     most likely tuple-typed or defaulted parameters it cannot parse. Check each by hand.
+   - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
+     method passes its errors through with the callee's names: `Duck` with an empty or NaN key
+     names `samples` (from `EnvelopeFollower`), `Vocoder` names `samples` through `Svf` and
+     `EnvelopeFollower`. `LmsEqualizer` with a decision and taps overflowing to NaN names
+     `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
+     decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
+     `Obj` throw with no `ParamName`. Scan public-to-public calls and fix the real ones.
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
      and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
      and (by reading) `octave_band_levels`.
@@ -7141,6 +7145,13 @@ Updated with every chunk of work. Dates are absolute.
   the old code. Mutants 8 of 8.
   Python 18768 passed, 2 skipped; .NET 15166 passed; conformance 10400/10400 in both. Version
   2026.12.14.21.
+- **Helper errors name the caller's parameter (ADR 0841)**, from the ADR 0839 lead: C# helpers
+  named their own parameters in Duck, the two-tone measurements, EarlyDecayTime,
+  DecayCurvature, Phaser, Tremolo, Vibrato, Chorus, AutoPan, WriteSigmfChannels, BurgPsd and
+  DfeEqualizer. They now take the caller's name. 12 C# tests, all failing on the old code.
+  Mutants 24 of 26; the 2 survivors are Chorus carriers that Vibrato's check makes unreachable.
+  Python 18768 passed, 2 skipped; .NET 15178 passed; conformance 10400/10400 in both. Version
+  2026.12.14.22.
 
 ## Not built
 

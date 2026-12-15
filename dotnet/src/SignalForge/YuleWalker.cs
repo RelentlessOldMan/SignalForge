@@ -140,15 +140,15 @@ public static partial class Spectral
         int? nfft = null) =>
         Burg(samples.ToArray(), sampleRate, order, nfft, oneSided: false);
 
-    private static SpectralDensity Burg(Complex[] x, double sampleRate, int order, int? nfft, bool oneSided)
+    private static SpectralDensity Burg(Complex[] samples, double sampleRate, int order, int? nfft, bool oneSided)
     {
-        foreach (Complex v in x)
+        foreach (Complex v in samples)
         {
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
-                throw new ArgumentException("samples must be finite", nameof(x));
+                throw new ArgumentException("samples must be finite", nameof(samples));
         }
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
-        int n = x.Length;
+        int n = samples.Length;
         if (order < 1)
             throw new ArgumentOutOfRangeException(nameof(order), "order must be at least 1");
         if (order >= n)
@@ -156,7 +156,7 @@ public static partial class Spectral
         int m = nfft ?? n;
         if (m < order + 1)
             throw new ArgumentException("nfft must be at least order + 1", nameof(nfft));
-        ComplexLevinson fit = Dsp.Burg(UnitScaled(x, out int e), order);
+        ComplexLevinson fit = Dsp.Burg(UnitScaled(samples, out int e), order);
         var buf = new Complex[m];
         Array.Copy(fit.Coefficients, buf, order + 1);
         Transform(buf);

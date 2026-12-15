@@ -91,4 +91,19 @@ public class TwoToneImdTests
         Assert.Equal(want.WorstImdDbc, got.WorstImdDbc, 1e-12);
         Assert.Equal(want.Ip3Db + 20 * e * Math.Log10(2), got.Ip3Db, 1e-9);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Complex[] z = new Complex[64];
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneImd(new double[64], 48000, double.NaN, 1000)).ParamName);
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneImd(z, 48000, double.NaN, 1000)).ParamName);
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneIp2(new double[64], 48000, double.NaN, 1000)).ParamName);
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneIp2(z, 48000, double.NaN, 1000)).ParamName);
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneIp5(new double[64], 48000, double.NaN, 1000)).ParamName);
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneIp5(z, 48000, double.NaN, 1000)).ParamName);
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneIp7(new double[64], 48000, double.NaN, 1000)).ParamName);
+        Assert.Equal("f1", Assert.ThrowsAny<ArgumentException>(() => Measurements.TwoToneIp7(z, 48000, double.NaN, 1000)).ParamName);
+    }
 }

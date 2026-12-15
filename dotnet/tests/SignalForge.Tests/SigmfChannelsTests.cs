@@ -180,4 +180,15 @@ public sealed class SigmfChannelsTests : IDisposable
         Assert.Contains("65535", e.Message, StringComparison.Ordinal);
         Assert.False(File.Exists(P("x.sigmf-meta")));
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0841: the error named a helper's parameter, not the public method's
+        Signal<double> late = new([1.0], 1000, timeOrigin: double.NaN);
+        Signal<double> far = new([1.0], 1000, centerFrequency: double.PositiveInfinity);
+        Assert.Equal("channels", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteSigmfChannels(P("a"), [late])).ParamName);
+        Assert.Equal("channels", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteSigmfChannels(P("b"), [far])).ParamName);
+        Assert.Equal("signal", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteSigmf(P("c"), late)).ParamName);
+    }
 }
