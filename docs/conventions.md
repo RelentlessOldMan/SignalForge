@@ -3423,6 +3423,26 @@ C#: `Measurements.AmAmPm`.
     `d_k·d_{k+1}·(−1)^k > 0`, else 0. One wrong decision makes two bit errors. The sample count
     must be a multiple of `sps`; samples must be finite.
   **(implemented)**
+- **GMSK** ([ADR 0861](adr/0861-gmsk-modulator.md)): MSK whose frequency pulse, a rectangle one symbol long,
+  is first smoothed by a Gaussian filter of 3 dB bandwidth `BT` symbol rates.
+  - `gmsk_modulate(bits, samples_per_symbol, bt)`: `a_k = 2·b_k − 1` for the `N` bits; `N·sps`
+    samples of unit amplitude, sample `n` being `e^{jφ}` with
+    `φ = (π/2)·(S + Σ_k a_k·p(τ_k))` over every bit, where
+    `τ_k = (2n − (2k + 1)·sps)/(2·sps)` (exact integers, one division) is the time from the centre
+    of symbol `k` in symbols, `S` is the exact integer sum of the `a_k` with `p(τ_k) = 1` and the
+    rest are summed in any order (ADR 0860). No symbols are assumed before the first bit or after
+    the last, so the first samples already lean toward the first bits.
+  - The phase pulse `p` rises from 0 to 1 and `p(−τ) = 1 − p(τ)`; `p(τ) = 2q(τ)`, the integral of
+    the Gaussian-filtered rectangle. With `c = 2π·BT/√(ln 2)`, `Φ(y) = erfc(−y/√2)/2` and
+    `ϕ(y) = e^{−y²/2}/√(2π)`: for `τ > 0`, `p(τ) = 1 − p(−τ)`; for `τ ≤ 0`, with
+    `y₁ = c·(τ + ½)` and `y₂ = c·(τ − ½)`, `p(τ) = 0` when `y₁ ≤ −14` (within 1e-44), else
+    `p(τ) = τ·(Φ(y₁) − Φ(y₂)) + (Φ(y₁) + Φ(y₂))/2 − ϕ(y₁)·expm1(c·(c·τ))/c`.
+    That is `H(τ + ½) − H(τ − ½)` with `H(x) = x·Φ(cx) + ϕ(cx)/c`, rearranged so that nothing
+    cancels at small `BT` or overflows at large `BT`.
+  - As `BT` grows the pulse becomes MSK's ramp and the output `msk_modulate`'s. `sps ≥ 1`; `bt`
+    positive and finite with `c` finite (`bt` below about 1.3e307); bits 0 or 1; no bits give no
+    samples.
+  **(implemented)**
 - **OQPSK** ([ADR 0781](adr/0781-oqpsk.md)): offset QPSK with rectangular pulses; `sps` even and
   at least 2, `d = sps/2`.
   - `oqpsk_modulate(bits, samples_per_symbol)`: `s = qpsk_map(bits)`, `n` symbols. None gives no

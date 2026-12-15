@@ -819,6 +819,64 @@ public static class Modulation
     public static Complex[] MskModulate(ReadOnlySpan<byte> bits, int samplesPerSymbol) =>
         FskModulate(bits, 2, samplesPerSymbol, 0.5);
 
+    /// <summary>GMSK: MSK whose frequency pulse is smoothed by a Gaussian filter of 3 dB bandwidth bt symbol
+    /// rates, the phase π/2·Σ_k a_k·p(t − k − ½) over every bit (conventions: Bits and symbols, GMSK;
+    /// ADR 0861).</summary>
+    /// <param name="bits">Bits, 0 or 1.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, at least 1.</param>
+    /// <param name="bt">The filter's 3 dB bandwidth times the symbol time, positive and finite, with
+    /// c = 2π·bt/√(ln 2) finite (bt below about 1.3e307).</param>
+    /// <returns>Unit-amplitude samples, samplesPerSymbol per bit.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1, samplesPerSymbol is below 1, or bt is not
+    /// positive and finite or is too large.</exception>
+    public static Complex[] GmskModulate(ReadOnlySpan<byte> bits, int samplesPerSymbol, double bt)
+    {
+        if (samplesPerSymbol < 1)
+            throw new ArgumentException("samplesPerSymbol must be at least 1", nameof(samplesPerSymbol));
+        Check.PositiveFinite(bt, nameof(bt));
+        double c = 2 * Math.PI * bt / Math.Sqrt(Math.Log(2));
+        if (double.IsInfinity(c))
+            throw new ArgumentException("bt is too large", nameof(bt));
+        int sps = samplesPerSymbol, count = bits.Length;
+        var before = new long[count + 1];
+        for (int k = 0; k < count; k++)
+            before[k + 1] = before[k] + 2 * Label(bits, k, 1) - 1;
+        var samples = new Complex[checked(count * sps)];
+        if (count == 0)
+            return samples;
+        // offsets d = n − k·sps below lo give p = 0 and from hi on p = 1, with a sample to spare
+        long lo = (long)Math.Max(Math.Floor(-14 / c * sps) - 1, -(count - 1.0) * sps);
+        long hi = (long)Math.Min(Math.Ceiling((1 + 14 / c) * sps) + 1, samples.Length);
+        var table = new double[hi - lo];
+        for (long d = lo; d < hi; d++)
+            table[d - lo] = GmskPulse((2 * d - sps) / (2.0 * sps), c);
+        for (int n = 0; n < samples.Length; n++)
+        {
+            // symbols before first are past the pulse (p = 1); those after last have not begun (p = 0)
+            long first = (long)Math.Clamp(Math.Floor((double)(n - hi) / sps) + 1, 0, count);
+            long last = Math.Min((n - lo) / sps, count - 1);
+            double part = 0;
+            for (long k = first; k <= last; k++)
+                part += (2 * bits[(int)k] - 1) * table[n - k * sps - lo];
+            double phi = Math.PI / 2 * (before[first] + part);
+            samples[n] = new Complex(Math.Cos(phi), Math.Sin(phi));
+        }
+        return samples;
+    }
+
+    private static double GmskPulse(double tau, double c)
+    {
+        // p(τ) = 1 − p(−τ); for τ ≤ 0 the form below has no cancellation and no overflow
+        if (tau > 0)
+            return 1 - GmskPulse(-tau, c);
+        double y1 = c * (tau + 0.5), y2 = c * (tau - 0.5);
+        if (y1 <= -14)
+            return 0;
+        double big1 = SpecialFunctions.Erfc(-y1 / Math.Sqrt(2)) / 2, big2 = SpecialFunctions.Erfc(-y2 / Math.Sqrt(2)) / 2;
+        double small1 = Math.Exp(-y1 * y1 / 2) / Math.Sqrt(2 * Math.PI);
+        return tau * (big1 - big2) + (big1 + big2) / 2 - small1 * Spectral.ExpM1(c * (c * tau)) / c;
+    }
+
     /// <summary>Coherent MSK detection, the phase starting at 0 and the symbols aligned: the half-sine
     /// matched filter decides the phase at each symbol boundary, I at even boundaries and Q at odd, and the
     /// bits come from neighbouring decisions (conventions: Bits and symbols, MSK; ADR 0780).</summary>

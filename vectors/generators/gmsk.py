@@ -1,0 +1,194 @@
+"""Writes vectors/cases/gmsk.json from first principles, using only the Python standard library.
+
+It does not import NumPy or SignalForge.
+
+- gmsk_modulate: the phase pi/2 * sum_k a_k * 2q(t - k - 1/2) over every symbol, with no cut-off,
+  in 60-digit decimal, where 2q(tau) = H(tau + 1/2) - H(tau - 1/2), H(x) = x Phi(cx) + phi(cx)/c
+  and c = 2 pi BT / sqrt(ln 2) (conventions: Bits and symbols, GMSK). Phi comes from erfc's
+  Maclaurin series, not math.erfc. The closed form is checked against Simpson's rule on the
+  Gaussian-filtered rectangle it integrates, and the phase is reduced mod 2 pi in decimal before
+  math.cos and math.sin.
+
+Run from the repo root: python vectors/generators/gmsk.py [--check]
+With --check it writes nothing and exits 1 unless the file matches what it would write (numbers
+within 1e-14, since C math libraries can differ in the last bit).
+"""
+
+import json
+import math
+import pathlib
+import sys
+from decimal import Decimal, getcontext
+
+getcontext().prec = 60
+cases = []
+
+PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494459230781640628620899")
+SQRT_PI = Decimal("1.77245385090551602729816748334114518279754945612238712821380778985291128459103218")
+LN2 = Decimal(2).ln()
+
+
+def erfc(x):
+    total, term, n = Decimal(0), x, 0  # term = (-1)^n x^(2n+1)/n!
+    while True:
+        part = term / (2 * n + 1)
+        total += part
+        if abs(part) < Decimal(10) ** -55 and n > 2 * x * x:
+            break
+        n += 1
+        term = -term * x * x / n
+    return 1 - 2 / SQRT_PI * total
+
+
+def big_phi(y):  # the standard normal CDF; past 14 sigma its tail is below 1e-44
+    if y > 14:
+        return Decimal(1)
+    if y < -14:
+        return Decimal(0)
+    return erfc(-y / Decimal(2).sqrt()) / 2
+
+
+def small_phi(y):
+    return (-y * y / 2).exp() / (2 * PI).sqrt()
+
+
+def two_q(tau, c):
+    def h(x):
+        return x * big_phi(c * x) + small_phi(c * x) / c
+
+    half = Decimal(1) / 2
+    if c * (tau + half) < -14:  # past 14 sigma the pulse is within 1e-44 of 0 or 1
+        return Decimal(0)
+    if c * (tau - half) > 14:
+        return Decimal(1)
+    return h(tau + half) - h(tau - half)
+
+
+def frequency_pulse(t, c):  # the derivative of q: the rectangle of width 1 through the Gaussian
+    half = Decimal(1) / 2
+    return (big_phi(c * (t + half)) - big_phi(c * (t - half))) / 2
+
+
+# the closed form integrates the frequency pulse: Simpson's rule from -6 to tau (the pulse is below 1e-30 before -6)
+# to 1e-8, Simpson's own error; a wrong closed form would miss by far more
+for bt in (Decimal("0.3"), Decimal("0.5")):
+    c = 2 * PI * bt / LN2.sqrt()
+    for tau in (Decimal("-0.75"), Decimal("0"), Decimal("0.4")):
+        a, m = Decimal(-6), 600
+        step = (tau - a) / m
+        s = frequency_pulse(a, c) + frequency_pulse(tau, c)
+        for i in range(1, m):
+            s += (4 if i % 2 else 2) * frequency_pulse(a + i * step, c)
+        assert abs(s * step / 3 * 2 - two_q(tau, c)) < Decimal("1e-8"), (bt, tau)
+# 2q(-tau) = 1 - 2q(tau), and 2q(0) = 1/2
+c3 = 2 * PI * Decimal("0.3") / LN2.sqrt()
+assert abs(two_q(Decimal("0.3"), c3) + two_q(Decimal("-0.3"), c3) - 1) < Decimal("1e-50")
+assert abs(two_q(Decimal(0), c3) - Decimal("0.5")) < Decimal("1e-50")
+
+
+def modulate(bits, sps, bt):
+    c = 2 * PI * Decimal(bt) / LN2.sqrt()
+    out = []
+    for n in range(len(bits) * sps):
+        phase = Decimal(0)
+        for k, b in enumerate(bits):
+            tau = Decimal(2 * n - (2 * k + 1) * sps) / (2 * sps)
+            phase += (2 * b - 1) * two_q(tau, c)
+        phi = (PI / 2 * phase) % (2 * PI)
+        out.append(complex(math.cos(float(phi)), math.sin(float(phi))))
+    return out
+
+
+def cx(z):
+    return {"re": [v.real for v in z], "im": [v.imag for v in z]}
+
+
+def bits_of(seed, n):
+    # a small LCG, only to spread the bits around
+    out, x = [], seed
+    for _ in range(n):
+        x = (1103515245 * x + 12345) % 2**31
+        out.append((x >> 16) & 1)
+    return out
+
+
+def add(cid, op, args, expected, source, tol=None):
+    c = {"id": cid, "op": op, "args": args, "expected": expected}
+    if tol is not None:
+        c["tol"] = tol
+    c["source"] = source
+    cases.append(c)
+
+
+def err(cid, op, args, source):
+    cases.append({"id": cid, "op": op, "args": args, "error": "invalid_argument", "source": source})
+
+
+SRC = ("the phase pi/2 sum_k a_k 2q(t - k - 1/2) over every symbol, no cut-off, 2q from its closed "
+       "form in 60-digit decimal (checked against Simpson's rule), reduced mod 2 pi in decimal")
+TOL = {"abs": 1e-12, "rel": 0}
+
+# one symbol: the phase at its centre is a quarter of its whole turn plus the part before
+one = modulate([1], 4, "0.3")
+# by hand: at the centre of the only symbol 2q(0) = 1/2, so the phase is pi/4
+assert abs(one[2] - complex(math.sqrt(0.5), math.sqrt(0.5))) < 1e-15
+# BT that large leaves MSK's phase ramp: pi/2 (S_i + a_i n / sps)
+r = math.sqrt(0.5)
+assert max(abs(a - b) for a, b in zip(modulate([1, 0, 0], 2, "1e6"),
+                                         [1, complex(r, r), 1j, complex(r, r), 1, complex(r, -r)])) < 1e-6
+add("gmsk_modulate.one_symbol", "gmsk_modulate", {"bits": [1], "samples_per_symbol": 4, "bt": 0.3},
+    cx(one), SRC, TOL)
+for name, bits, sps, bt in (
+    ("bt_0.3", bits_of(7, 12), 4, "0.3"),
+    ("bt_0.5", bits_of(11, 10), 8, "0.5"),
+    ("bt_0.25", bits_of(5, 9), 3, "0.25"),
+    ("bt_1", bits_of(3, 8), 2, "1"),
+    ("bt_0.05", bits_of(13, 6), 2, "0.05"),
+    ("one_sample", bits_of(9, 16), 1, "0.3"),
+    ("ones", [1] * 6, 4, "0.3"),
+    ("alternating", [1, 0] * 4, 4, "0.5"),
+):
+    add(f"gmsk_modulate.{name}", "gmsk_modulate", {"bits": bits, "samples_per_symbol": sps, "bt": float(bt)},
+        cx(modulate(bits, sps, bt)), SRC, TOL)
+add("gmsk_modulate.empty", "gmsk_modulate", {"bits": [], "samples_per_symbol": 4, "bt": 0.3},
+    {"re": [], "im": []}, "no bits give no samples")
+
+for name, args, why in (
+    ("bt_zero", {"bits": [1], "samples_per_symbol": 4, "bt": 0.0}, "bt must be positive"),
+    ("bt_negative", {"bits": [1], "samples_per_symbol": 4, "bt": -0.3}, "bt must be positive"),
+    ("bt_inf", {"bits": [1], "samples_per_symbol": 4, "bt": "inf"}, "bt must be finite"),
+    ("bt_huge", {"bits": [1], "samples_per_symbol": 4, "bt": 1e308}, "c = 2 pi bt / sqrt(ln 2) must be finite"),
+    ("bt_nan", {"bits": [1], "samples_per_symbol": 4, "bt": "nan"}, "bt must be finite"),
+    ("sps_zero", {"bits": [1], "samples_per_symbol": 0, "bt": 0.3}, "samples_per_symbol >= 1"),
+    ("bit_two", {"bits": [1, 2], "samples_per_symbol": 4, "bt": 0.3}, "bits are 0 or 1"),
+):
+    err(f"gmsk_modulate.{name}", "gmsk_modulate", args, why)
+
+doc = {
+    "schema": 1,
+    "suite": "gmsk",
+    "description": "GMSK: the modulator (conventions: Bits and symbols, GMSK; ADR 0861).",
+    "cases": cases,
+}
+out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "gmsk.json"
+
+
+def same(a, b):
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    if isinstance(a, int | float) and isinstance(b, int | float) and not isinstance(a, bool):
+        return abs(a - b) <= 1e-14 * max(1.0, abs(b))
+    return a == b
+
+
+if "--check" in sys.argv[1:]:
+    if not same(json.loads(out.read_text(encoding="utf-8")), json.loads(json.dumps(doc))):
+        sys.exit(f"{out} is out of date: run python vectors/generators/gmsk.py")
+    print(f"{out} is up to date")
+    sys.exit(0)
+lines = ",\n".join("    " + json.dumps(c) for c in cases)
+head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, indent=2)[:-2]
+out.write_text(head + ',\n  "cases": [\n' + lines + "\n  ]\n}\n", encoding="utf-8", newline="\n")
+print(f"wrote {out} ({len(cases)} cases)")

@@ -543,6 +543,49 @@ def msk_modulate(bits: ArrayLike, samples_per_symbol: int) -> NDArray[np.complex
     return fsk_modulate(bits, 2, samples_per_symbol, 0.5)
 
 
+def _gmsk_pulse(tau: float, c: float) -> float:
+    # p(tau) = 1 - p(-tau); for tau <= 0 the form below has no cancellation and no overflow
+    if tau > 0:
+        return 1.0 - _gmsk_pulse(-tau, c)
+    y1, y2 = c * (tau + 0.5), c * (tau - 0.5)
+    if y1 <= -14:
+        return 0.0
+    big1, big2 = math.erfc(-y1 / math.sqrt(2)) / 2, math.erfc(-y2 / math.sqrt(2)) / 2
+    small1 = math.exp(-y1 * y1 / 2) / math.sqrt(2 * math.pi)
+    return tau * (big1 - big2) + (big1 + big2) / 2 - small1 * math.expm1(c * (c * tau)) / c
+
+
+def gmsk_modulate(bits: ArrayLike, samples_per_symbol: int, bt: float) -> NDArray[np.complex128]:
+    """GMSK: MSK whose frequency pulse is smoothed by a Gaussian filter of 3 dB bandwidth ``bt``
+    symbol rates, the phase ``pi/2 * sum_k a_k p(t - k - 1/2)`` over every bit (conventions: Bits
+    and symbols, GMSK; ADR 0861)."""
+    sps = count(samples_per_symbol, "samples_per_symbol")
+    if sps < 1:
+        raise ValueError("samples_per_symbol must be at least 1")
+    b = real(bt, "bt")
+    if b <= 0:
+        raise ValueError("bt must be positive")
+    a = 2 * _groups(bits, 1, "GMSK")[:, 0] - 1
+    n_bits, total = a.size, a.size * sps
+    if not n_bits:
+        return np.zeros(0, np.complex128)
+    c = 2 * math.pi * b / math.sqrt(math.log(2))
+    if math.isinf(c):
+        raise ValueError("bt is too large")
+    # offsets d = n - k*sps below lo give p = 0 and from hi on p = 1, with a sample to spare
+    lo = max(math.floor(-14 / c * sps) - 1, -(n_bits - 1) * sps)
+    hi = min(math.ceil((1 + 14 / c) * sps) + 1, total)
+    table = np.array([_gmsk_pulse((2 * d - sps) / (2 * sps), c) for d in range(lo, hi)])
+    u = np.zeros(total)
+    u[::sps] = a
+    part = np.convolve(u, table)[-lo : total - lo]
+    before = np.concatenate(([0], np.cumsum(a)))
+    whole = before[np.clip((np.arange(total) - hi) // sps + 1, 0, n_bits)]
+    phi = np.pi / 2 * (whole + part)
+    out: NDArray[np.complex128] = np.cos(phi) + 1j * np.sin(phi)
+    return out
+
+
 def msk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.uint8]:
     """Coherent MSK detection, the phase starting at 0 and the symbols aligned: the half-sine
     matched filter decides the phase at each symbol boundary, I at even boundaries and Q at odd,

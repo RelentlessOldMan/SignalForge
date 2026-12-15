@@ -1,0 +1,62 @@
+"""GMSK: the modulator (conventions: Bits and symbols, GMSK; ADR 0861)."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+
+from signalforge import gmsk_modulate, msk_modulate
+
+
+@pytest.mark.parametrize(("sps", "bt"), [(1, 0.3), (2, 0.5), (4, 0.25), (8, 0.3), (3, 0.05)])
+def test_unit_amplitude_and_length(sps: int, bt: float) -> None:
+    bits = np.random.default_rng(sps).integers(0, 2, 40)
+    x = gmsk_modulate(bits, sps, bt)
+    assert x.dtype == np.complex128
+    assert x.size == 40 * sps
+    assert np.allclose(np.abs(x), 1, atol=1e-14, rtol=0)
+
+
+@pytest.mark.parametrize("sps", [1, 2, 4, 7])
+def test_wide_filter_is_msk(sps: int) -> None:
+    bits = np.random.default_rng(sps + 10).integers(0, 2, 60)
+    # at BT = 1e6 the pulse leaks 1e-7 of a symbol; at 1e300 nothing
+    assert np.max(np.abs(gmsk_modulate(bits, sps, 1e6) - msk_modulate(bits, sps))) < 1e-6
+    assert np.max(np.abs(gmsk_modulate(bits, sps, 1e300) - msk_modulate(bits, sps))) < 1e-12
+
+
+@pytest.mark.parametrize("bt", [0.25, 0.3, 0.5, 1.0])
+def test_inverted_bits_conjugate(bt: float) -> None:
+    bits = np.random.default_rng(3).integers(0, 2, 33)
+    x = gmsk_modulate(bits, 4, bt)
+    assert np.allclose(gmsk_modulate(1 - bits, 4, bt), x.conj(), atol=1e-12, rtol=0)
+
+
+def test_by_hand() -> None:
+    # one bit: 2q(0) = 1/2 at its centre, so the phase there is pi/4
+    x = gmsk_modulate([1], 2, 0.3)
+    assert abs(x[1] - complex(math.sqrt(0.5), math.sqrt(0.5))) < 1e-15
+    # deep in a run of ones every symbol turns the phase a quarter turn
+    y = gmsk_modulate(np.ones(40, np.int64), 4, 0.3)
+    assert np.allclose(y[84:116] / y[80:112], 1j, atol=1e-13, rtol=0)
+    assert gmsk_modulate([], 4, 0.3).size == 0
+
+
+@pytest.mark.parametrize(
+    ("bits", "sps", "bt", "name"),
+    [
+        ([1], 4, 0.0, "bt"),
+        ([1], 4, -0.3, "bt"),
+        ([1], 4, math.inf, "bt"),
+        ([1], 4, math.nan, "bt"),
+        ([1], 4, 1e308, "bt"),
+        ([1], 4, True, "bt"),
+        ([1], 0, 0.3, "samples_per_symbol"),
+        ([1, 2], 4, 0.3, "bits"),
+    ],
+)
+def test_bad_arguments(bits: list[int], sps: int, bt: float, name: str) -> None:
+    with pytest.raises(ValueError, match=name):
+        gmsk_modulate(bits, sps, bt)
