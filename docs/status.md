@@ -8,9 +8,8 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854; the LPC ones in ADR 0855; convolution, pulse shaping and `Interpolate`/`Decimate` in ADR 0856; the equalizers' decisions on an output overflowed to NaN in ADR 0857). `SignalFiles`' `CheckAnnotations`, `Text` and
-     `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
-     run) found more; the ones left are above. Confirm each with a failing test, then fix.
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854; the LPC ones in ADR 0855; convolution, pulse shaping and `Interpolate`/`Decimate` in ADR 0856; the equalizers' decisions on an output overflowed to NaN in ADR 0857; the SigMF helpers in ADR 0859).
+     The scan's list is done.
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
      and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
      and (by reading) `octave_band_levels`.
@@ -7249,6 +7248,14 @@ Updated with every chunk of work. Dates are absolute.
   on the old code in both runners. Mutants 4 of 4.
   Python 18808 passed, 2 skipped; .NET 15236 passed; conformance 10425/10425 in both. Version
   2026.12.14.39.
+- **The SigMF helpers name the caller's parameter (ADR 0859)**, from the ADR 0841 lead: in C#,
+  the JSON helpers the SigMF readers and writers share (`CheckAnnotations`, `SampleIndex`,
+  `WriteValue`, `Text`, `Obj`, `Num`) and the capture split threw with no `ParamName`, and a
+  reserved metadata key named `signal` from every writer; they now take the caller's name
+  (`signal`, `channels`, `segments` or `path`). `SigmfNameTests` fails on the old code in 31 of
+  32 cases. Mutants 39 of 40, the survivor a check that cannot fail.
+  Python 18808 passed, 2 skipped; .NET 15268 passed; conformance 10425/10425 in both. Version
+  2026.12.15.0.
 
 ## Not built
 

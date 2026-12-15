@@ -303,7 +303,7 @@ public static class SignalFiles
             {
                 foreach (IDictionary a in (IEnumerable)mine!)
                 {
-                    long at = SampleIndex(a["core:sample_start"], AnnotationsKey);
+                    long at = SampleIndex(a["core:sample_start"], AnnotationsKey, nameof(segments));
                     if (!last && at >= s.Length)
                         throw new ArgumentException($"an annotation of segment {j} starts past its {s.Length} samples", nameof(segments));
                     var moved = new Dictionary<string, object?>();
@@ -345,7 +345,7 @@ public static class SignalFiles
             Check.Finite(signal.CenterFrequency, name);
         }
         object? annotations = signal.Metadata.TryGetValue(AnnotationsKey, out var av) ? av : new List<object?>();
-        CheckAnnotations(annotations, $"metadata {AnnotationsKey}");
+        CheckAnnotations(annotations, $"metadata {AnnotationsKey}", name);
         if (layout is not null)
             annotations = layout.Annotations;
 
@@ -371,7 +371,7 @@ public static class SignalFiles
             w.WritePropertyName("signalforge:time_origin");
             WriteDouble(w, layout?.TimeOrigin ?? signal.TimeOrigin);
             if (signal.Units is { } units)
-                w.WriteString("signalforge:units", Text(units, "units"));
+                w.WriteString("signalforge:units", Text(units, "units", name));
             if (signal.Impedance is { } r)
             {
                 w.WritePropertyName("signalforge:impedance");
@@ -383,17 +383,17 @@ public static class SignalFiles
                 w.WriteStartObject("signalforge:metadata");
                 foreach (var (k, v) in plain)
                 {
-                    w.WritePropertyName(Text(k, k));
-                    WriteValue(w, v, k, 4);
+                    w.WritePropertyName(Text(k, k, name));
+                    WriteValue(w, v, k, 4, name);
                 }
                 w.WriteEndObject();
             }
             foreach (var (k, v) in signal.Metadata.Where(kv => kv.Key.Contains(':', StringComparison.Ordinal) && kv.Key != AnnotationsKey))
             {
                 if (Reserved.Contains(k) || k.StartsWith("signalforge:", StringComparison.Ordinal))
-                    throw new ArgumentException($"metadata key '{k}' is reserved", nameof(signal));
-                w.WritePropertyName(Text(k, k));
-                WriteValue(w, v, k, 3);
+                    throw new ArgumentException($"metadata key '{k}' is reserved", name);
+                w.WritePropertyName(Text(k, k, name));
+                WriteValue(w, v, k, 3, name);
             }
             w.WriteEndObject();
             w.WriteStartArray("captures");
@@ -407,7 +407,7 @@ public static class SignalFiles
             }
             w.WriteEndArray();
             w.WritePropertyName("annotations");
-            WriteValue(w, annotations, AnnotationsKey, 2);
+            WriteValue(w, annotations, AnnotationsKey, 2, name);
             w.WriteEndObject();
         }
         buffer.WriteByte((byte)'\n');
@@ -415,28 +415,28 @@ public static class SignalFiles
     }
 
     /// <summary>Checks <paramref name="v"/> as a SigMF annotations list (conventions: Signal files, Annotations).</summary>
-    private static void CheckAnnotations(object? v, string what)
+    private static void CheckAnnotations(object? v, string what, string param)
     {
         if (v is not IEnumerable items || v is string or IDictionary)
-            throw new ArgumentException($"{what} must be a JSON array");
+            throw new ArgumentException($"{what} must be a JSON array", param);
         long last = 0;
         int i = 0;
         foreach (object? a in items)
         {
             if (a is not IDictionary map)
-                throw new ArgumentException($"{what}[{i}] must be a JSON object");
-            long start = SampleIndex(map["core:sample_start"], $"{what}[{i}] core:sample_start");
+                throw new ArgumentException($"{what}[{i}] must be a JSON object", param);
+            long start = SampleIndex(map["core:sample_start"], $"{what}[{i}] core:sample_start", param);
             if (map.Contains("core:sample_count"))
-                SampleIndex(map["core:sample_count"], $"{what}[{i}] core:sample_count");
+                SampleIndex(map["core:sample_count"], $"{what}[{i}] core:sample_count", param);
             if (start < last)
-                throw new ArgumentException($"{what} must be sorted by core:sample_start");
+                throw new ArgumentException($"{what} must be sorted by core:sample_start", param);
             last = start;
             i++;
         }
     }
 
     /// <summary>An annotation's integer field, which must be at least 0.</summary>
-    private static long SampleIndex(object? n, string what)
+    private static long SampleIndex(object? n, string what, string param)
     {
         long? k = n switch
         {
@@ -444,7 +444,7 @@ public static class SignalFiles
             ulong u when u <= long.MaxValue => (long)u,
             _ => null,
         };
-        return k is >= 0 ? k.Value : throw new ArgumentException($"{what} must be an integer >= 0");
+        return k is >= 0 ? k.Value : throw new ArgumentException($"{what} must be an integer >= 0", param);
     }
 
     /// <summary>A float with a fraction or an exponent, so a reader sees a float, not an integer.</summary>
@@ -456,24 +456,24 @@ public static class SignalFiles
 
     /// <summary>Writes metadata value <paramref name="v"/>; an object or array would sit at
     /// <paramref name="depth"/> (the document's top object is level 1).</summary>
-    private static void WriteValue(Utf8JsonWriter w, object? v, string where, int depth)
+    private static void WriteValue(Utf8JsonWriter w, object? v, string where, int depth, string param)
     {
         if (v is IEnumerable and not string && depth > MaxDepth)
-            throw new ArgumentException($"metadata {where}: nested deeper than {MaxDepth} levels");
+            throw new ArgumentException($"metadata {where}: nested deeper than {MaxDepth} levels", param);
         switch (v)
         {
             case null: w.WriteNullValue(); break;
-            case string s: w.WriteStringValue(Text(s, $"metadata {where}")); break;
+            case string s: w.WriteStringValue(Text(s, $"metadata {where}", param)); break;
             case bool b: w.WriteBooleanValue(b); break;
             case sbyte or byte or short or ushort or int or uint or long:
                 w.WriteNumberValue(Convert.ToInt64(v, CultureInfo.InvariantCulture)); break;
             case ulong u when u <= long.MaxValue: w.WriteNumberValue(u); break;
             case ulong:
-                throw new ArgumentException($"metadata {where}: integer outside the signed 64-bit range");
+                throw new ArgumentException($"metadata {where}: integer outside the signed 64-bit range", param);
             case float or double:
                 double d = Convert.ToDouble(v, CultureInfo.InvariantCulture);
                 if (!double.IsFinite(d))
-                    throw new ArgumentException($"metadata {where}: JSON cannot hold {d}");
+                    throw new ArgumentException($"metadata {where}: JSON cannot hold {d}", param);
                 WriteDouble(w, d);
                 break;
             case IDictionary map:
@@ -481,9 +481,9 @@ public static class SignalFiles
                 foreach (DictionaryEntry e in map)
                 {
                     if (e.Key is not string k)
-                        throw new ArgumentException($"metadata {where}: object keys must be strings");
-                    w.WritePropertyName(Text(k, $"metadata {where}"));
-                    WriteValue(w, e.Value, $"{where}.{k}", depth + 1);
+                        throw new ArgumentException($"metadata {where}: object keys must be strings", param);
+                    w.WritePropertyName(Text(k, $"metadata {where}", param));
+                    WriteValue(w, e.Value, $"{where}.{k}", depth + 1, param);
                 }
                 w.WriteEndObject();
                 break;
@@ -491,11 +491,11 @@ public static class SignalFiles
                 w.WriteStartArray();
                 int i = 0;
                 foreach (object? x in items)
-                    WriteValue(w, x, $"{where}[{i++}]", depth + 1);
+                    WriteValue(w, x, $"{where}[{i++}]", depth + 1, param);
                 w.WriteEndArray();
                 break;
             default:
-                throw new ArgumentException($"metadata {where}: {v.GetType().Name} is not JSON data");
+                throw new ArgumentException($"metadata {where}: {v.GetType().Name} is not JSON data", param);
         }
     }
 
@@ -544,13 +544,13 @@ public static class SignalFiles
         {
             throw new ArgumentException($"{metaPath}: not valid JSON: {e.Message}", nameof(path), e);
         }
-        var top = Obj(doc, "the metadata");
-        var glob = Obj(top.GetValueOrDefault("global"), "global");
+        var top = Obj(doc, "the metadata", nameof(path));
+        var glob = Obj(top.GetValueOrDefault("global"), "global", nameof(path));
         if (glob.GetValueOrDefault("core:datatype") is not string datatype)
             throw new ArgumentException("core:datatype is required", nameof(path));
         if (glob.GetValueOrDefault("core:version") is not string version || !version.StartsWith("1.", StringComparison.Ordinal))
             throw new ArgumentException("unsupported core:version", nameof(path));
-        double rate = Num(glob.GetValueOrDefault("core:sample_rate"), "core:sample_rate");
+        double rate = Num(glob.GetValueOrDefault("core:sample_rate"), "core:sample_rate", nameof(path));
         object? nc = glob.TryGetValue("core:num_channels", out var ncv) ? ncv : 1L;
         if (mode != SigmfRead.Channels && nc is not 1L)
             throw new ArgumentException(
@@ -568,10 +568,10 @@ public static class SignalFiles
         var starts = new List<long>();
         for (int i = 0; i < caps.Count; i++)
         {
-            var c = Obj(caps[i], $"captures[{i}]");
+            var c = Obj(caps[i], $"captures[{i}]", nameof(path));
             if (c.TryGetValue("core:header_bytes", out var hb) && hb is not 0L)
                 throw new ArgumentException("captures with header bytes are not supported", nameof(path));
-            freqs.Add(c.TryGetValue("core:frequency", out var fq) ? Num(fq, $"captures[{i}] core:frequency") : 0.0);
+            freqs.Add(c.TryGetValue("core:frequency", out var fq) ? Num(fq, $"captures[{i}] core:frequency", nameof(path)) : 0.0);
             if (mode == SigmfRead.Captures)
                 starts.Add(c.GetValueOrDefault("core:sample_start") is long s && s >= 0
                     ? s
@@ -583,24 +583,24 @@ public static class SignalFiles
         if (glob.ContainsKey(AnnotationsKey))
             throw new ArgumentException($"{AnnotationsKey} belongs at the top level, not in global", nameof(path));
         object? annotations = top.TryGetValue("annotations", out var av) ? av : new List<object?>();
-        CheckAnnotations(annotations, "annotations");
+        CheckAnnotations(annotations, "annotations", nameof(path));
         object? units = glob.GetValueOrDefault("signalforge:units");
         if (units is not (null or string))
             throw new ArgumentException("signalforge:units must be a string", nameof(path));
         object? impedance = glob.GetValueOrDefault("signalforge:impedance");
         var metadata = new Dictionary<string, object?>(
-            Obj(glob.TryGetValue("signalforge:metadata", out var mv) ? mv : new Dictionary<string, object?>(), "signalforge:metadata"));
+            Obj(glob.TryGetValue("signalforge:metadata", out var mv) ? mv : new Dictionary<string, object?>(), "signalforge:metadata", nameof(path)));
         foreach (var (k, v) in glob)
             if (!Reserved.Contains(k) && !k.StartsWith("signalforge:", StringComparison.Ordinal))
                 metadata[k] = v;
         if (annotations is List<object?> { Count: > 0 })
             metadata[AnnotationsKey] = annotations;
-        double timeOrigin = glob.TryGetValue("signalforge:time_origin", out var t0) ? Num(t0, "signalforge:time_origin") : 0.0;
+        double timeOrigin = glob.TryGetValue("signalforge:time_origin", out var t0) ? Num(t0, "signalforge:time_origin", nameof(path)) : 0.0;
         double frequency = freqs.Count > 0 ? freqs[0] : 0.0;
-        double? ohms = impedance is null ? null : Num(impedance, "signalforge:impedance");
+        double? ohms = impedance is null ? null : Num(impedance, "signalforge:impedance", nameof(path));
         T[] samples = DecodeSamples<T>(File.ReadAllBytes(dataPath), datatype);
         if (mode == SigmfRead.Captures)
-            return Segments(samples, starts, freqs, (List<object?>)annotations!, metadata,
+            return Segments(samples, starts, freqs, (List<object?>)annotations!, metadata, nameof(path),
                 s => new(s.Samples, rate, s.Frequency, timeOrigin + s.Start / rate, (string?)units, ohms, s.Metadata));
         int n = (int)count;
         if (samples.Length % n != 0)
@@ -619,18 +619,18 @@ public static class SignalFiles
 
     /// <summary>Splits a recording's samples at its capture starts (conventions: Signal files, Captures).</summary>
     private static List<Signal<T>> Segments<T>(T[] samples, List<long> starts, List<double> freqs, List<object?> annotations,
-        Dictionary<string, object?> metadata, Func<(T[] Samples, long Start, double Frequency, Dictionary<string, object?> Metadata), Signal<T>> make)
+        Dictionary<string, object?> metadata, string param, Func<(T[] Samples, long Start, double Frequency, Dictionary<string, object?> Metadata), Signal<T>> make)
         where T : struct
     {
         if (starts.Count == 0)
             (starts, freqs) = ([0], [0.0]);
         if (starts[0] != 0)
-            throw new ArgumentException("the first capture must start at sample 0");
+            throw new ArgumentException("the first capture must start at sample 0", param);
         for (int j = 1; j < starts.Count; j++)
             if (starts[j] <= starts[j - 1])
-                throw new ArgumentException("each capture must start after the one before");
+                throw new ArgumentException("each capture must start after the one before", param);
         if (starts[^1] > samples.Length)
-            throw new ArgumentException($"a capture starts past the last of {samples.Length} samples");
+            throw new ArgumentException($"a capture starts past the last of {samples.Length} samples", param);
         var result = new List<Signal<T>>(starts.Count);
         for (int j = 0; j < starts.Count; j++)
         {
@@ -666,7 +666,7 @@ public static class SignalFiles
     };
 
     /// <summary><paramref name="s"/>, or an exception if it has a lone surrogate (not valid Unicode).</summary>
-    private static string Text(string s, string where, bool read = false)
+    private static string Text(string s, string where, string? param, bool read = false)
     {
         for (int i = 0; i < s.Length; i++)
         {
@@ -675,19 +675,19 @@ public static class SignalFiles
             else if (char.IsSurrogate(s[i]))
                 throw read
                     ? new JsonException($"{where} is not valid Unicode (a lone surrogate)")
-                    : new ArgumentException($"{where}: not valid Unicode (a lone surrogate)");
+                    : new ArgumentException($"{where}: not valid Unicode (a lone surrogate)", param);
         }
         return s;
     }
 
-    private static Dictionary<string, object?> Obj(object? v, string what) =>
-        v as Dictionary<string, object?> ?? throw new ArgumentException($"{what} must be a JSON object");
+    private static Dictionary<string, object?> Obj(object? v, string what, string param) =>
+        v as Dictionary<string, object?> ?? throw new ArgumentException($"{what} must be a JSON object", param);
 
-    private static double Num(object? v, string what) => v switch
+    private static double Num(object? v, string what, string param) => v switch
     {
         long l => l,
         double d when double.IsFinite(d) => d,
-        _ => throw new ArgumentException($"{what} must be a finite number"),
+        _ => throw new ArgumentException($"{what} must be a finite number", param),
     };
 
     /// <summary>JSON to plain values: string, bool, null, long (no fraction or exponent), double,
@@ -699,13 +699,13 @@ public static class SignalFiles
             case JsonValueKind.Object:
                 var map = new Dictionary<string, object?>();
                 foreach (var p in e.EnumerateObject())
-                    if (!map.TryAdd(Text(p.Name, "a key", read: true), ToValue(p.Value)))
+                    if (!map.TryAdd(Text(p.Name, "a key", null, read: true), ToValue(p.Value)))
                         throw new JsonException($"duplicate JSON key '{p.Name}'");
                 return map;
             case JsonValueKind.Array:
                 return e.EnumerateArray().Select(ToValue).ToList();
             case JsonValueKind.String:
-                return Text(e.GetString()!, "a string", read: true);
+                return Text(e.GetString()!, "a string", null, read: true);
             case JsonValueKind.True:
                 return true;
             case JsonValueKind.False:
