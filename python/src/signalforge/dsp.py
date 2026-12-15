@@ -6353,11 +6353,24 @@ def gammatone(
     b = real(bandwidth_factor, "bandwidth_factor")
     if not (math.isfinite(b) and b > 0):
         raise ValueError("bandwidth_factor must be finite and positive")
-    erb = float(units.erb_bandwidth(fc))
-    t = np.arange(n) / fs
-    g = t ** (k - 1) * np.exp(-2 * math.pi * b * erb * t) * np.cos(2 * math.pi * fc * t)
-    w = 2 * math.pi * fc / fs
+    # in sample time, t = n/fs: the factor fs^(1-N) cancels in the gain, and the envelope
+    # n^(N-1) exp(-a n) is taken relative to its largest tap, m, in logs (ADR 0846)
+    a = 2 * math.pi * b * (float(units.erb_bandwidth(fc)) / fs)
+    w = 2 * math.pi * (fc / fs)
     idx = np.arange(n)
+    first = 0 if k == 1 else 1
+    peak = n - 1.0 if k - 1 >= a * (n - 1) else (k - 1) / a
+    m = max(first, math.floor(peak))
+    if m + 1 < n and k > 1 and (k - 1) * math.log((m + 1) / m) > a:
+        m += 1
+    env = np.zeros(n)
+    if m < n:
+        env[m] = 1.0
+    j = np.flatnonzero((idx >= first) & (idx != m))
+    power = (k - 1) * np.log(j / m) if k > 1 else 0.0
+    with np.errstate(over="ignore"):  # a decay past the doubles is exp(-inf) = 0
+        env[j] = np.exp(power - a * (j - m))
+    g = env * np.cos(w * idx)
     gain = math.hypot(float(np.sum(g * np.cos(w * idx))), float(np.sum(g * np.sin(w * idx))))
     if not gain > 0:
         raise ValueError("the response is zero at center_frequency; use a longer length")

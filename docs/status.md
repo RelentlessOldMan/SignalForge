@@ -30,7 +30,6 @@ Updated with every chunk of work. Dates are absolute.
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
      and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
      and (by reading) `octave_band_levels`.
-   - `gammatone` at `fc` near `3e307` or `1e119` raises "response is zero" where taps exist.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -7184,6 +7183,13 @@ Updated with every chunk of work. Dates are absolute.
   vectors; a Python and a C# test fail on the old code. Mutants 17 of 17.
   Python 18787 passed, 2 skipped; .NET 15197 passed; conformance 10415/10415 in both. Version
   2026.12.14.26.
+- **Gammatone at any scale (ADR 0846)**: `gammatone` raised "the response is zero" at
+  `f_c = 3e307` or `1e119`, and gave `nan` at tiny rates or underflowed at order 200, as
+  `(n/fs)^(N−1)` and `2π f_c` passed the doubles; the taps are now computed in sample time, the
+  envelope relative to its largest tap, in logs. 8 vectors; a Python and a C# test fail on the old
+  code. Mutants 19 of 19.
+  Python 18796 passed, 2 skipped; .NET 15206 passed; conformance 10423/10423 in both. Version
+  2026.12.14.27.
 
 ## Not built
 

@@ -94,6 +94,32 @@ case("order1", 500.0, 8000.0, 24, "N = 1: a decaying cosine starting at t^0 = 1"
 case("order2_wide", 3000.0, 16000.0, 32, "N = 2 with b = 2", order=2, b=2.0)
 case("high_center", 6000.0, 16000.0, 40, "N = 4, f_c = 6 kHz near fs/2 = 8 kHz")
 case("single_tap", 1000.0, 8000.0, 1, "N = 1 with one tap: [1]/|1| = [1]", order=1)
+case("rate_past_the_cube", 3e307, 1e308, 8,
+     "f_c = 0.3 fs at fs = 1e308: t^3 = (n/fs)^3 underflows in doubles, not here (ADR 0846)")
+case("rate_1e120", 1e119, 1e120, 8,
+     "f_c = 0.1 fs at fs = 1e120: (n/fs)^3 = 1e-360 underflows in doubles (ADR 0846)")
+case("far_before_the_peak", 1e119, 1e308, 8,
+     "f_c/fs = 1e-189: the envelope peaks near n = 4e189, so the taps go as n^3 (ADR 0846)")
+case("high_order", 1000.0, 16000.0, 128,
+     "N = 200: (n/fs)^199 underflows in doubles, n^199 overflows; the peak is past the last tap "
+     "(ADR 0846)", order=200)
+case("very_high_order", 1000.0, 16000.0, 4,
+     "N = 5000, b = 50000: the peak, near n = 1.9, rounds up to n = 2; n^4999 exp(-a n) from n = 1 "
+     "would pass the doubles (ADR 0846)", order=5000, b=50000.0)
+case("wide_band_past_the_doubles", 1e307, 1e308, 8,
+     "b = 30 at f_c = 1e307: 2 pi b ERB passes the doubles, 2 pi b ERB/fs is about 2.0 (ADR 0846)",
+     b=30.0)
+cases.append({"id": "gammatone.infinite_decay", "op": "gammatone",
+              "args": {"center_frequency": 1e-308, "sample_rate": 5e-308, "length": 4},
+              "expected": [0.0, 1.0, 0.0, 0.0], "tol": TOL,
+              "source": "ERB/fs about 4.9e308 passes the doubles: as for spike, tap 1 alone is "
+              "left, and cos(0.4 pi) > 0: [0, 1, 0, 0] (ADR 0846)"})
+cases.append({"id": "gammatone.spike", "op": "gammatone",
+              "args": {"center_frequency": 1e-300, "sample_rate": 1e-299, "length": 4},
+              "expected": [0.0, 1.0, 0.0, 0.0], "tol": TOL,
+              "source": "ERB/fs about 2.5e300: tap n over tap 1 is n^3 exp(-2 pi b ERB (n - 1)/fs) "
+              "times a cosine ratio, below 1e-300 for n = 2 and 3, and tap 0 is 0; tap 1 over the "
+              "gain |cos(w) e^(-jw)| is 1, as cos(0.2 pi) > 0: [0, 1, 0, 0] (ADR 0846)"})
 assert taps(1000.0, 8000.0, 1, 1, 1.019) == [1]
 
 

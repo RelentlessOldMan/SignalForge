@@ -3872,7 +3872,9 @@ Decided in [ADR 0010](adr/0010-fir-design-streaming.md). Python: `signalforge.ds
   `h[n] = g(n/fs)/G`, `g(t) = t^(N−1)·exp(−2π b ERB(f_c) t)·cos(2π f_c t)` (`t^0 = 1`), `ERB`
   from `erb_bandwidth`, `G = |Σ g(n/fs) e^(−j 2π f_c n/fs)|` so the gain at `f_c` is 1; `G ≤ 0`
   is an error. `fs` finite and positive, `0 < f_c < fs/2`, `length ≥ 1`, `order ≥ 1`, `b`
-  finite and positive. **(implemented)**
+  finite and positive. Computed in sample time, `n^(N−1)·exp(−2π b (ERB/fs) n)·cos(2π (f_c/fs)
+  n)`, the envelope relative to its largest tap, in logs, so no part passes the doubles first
+  ([ADR 0846](adr/0846-gammatone-at-any-scale.md)). **(implemented)**
 
 ## IIR filters
 

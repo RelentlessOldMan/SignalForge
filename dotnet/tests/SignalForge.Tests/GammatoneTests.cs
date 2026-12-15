@@ -27,4 +27,26 @@ public class GammatoneTests
             hi += 1;
         Assert.InRange(hi - lo, 0.98 * want, 1.02 * want);
     }
+
+    [Fact]
+    public void AnyScale()
+    {
+        // ADR 0846: t^(N-1), t = n/fs, underflowed to 0 for a large fs, or overflowed for a small one
+        // at fs = 1e101 the 24.7 Hz in the ERB is 1e-99 of it, and (n/fs)^3 is still a double
+        foreach ((double fc, double fs) in new[] { (3e307, 1e308), (1e119, 1e120) })
+        {
+            double[] h = Dsp.Gammatone(fc, fs, 48);
+            double[] r = Dsp.Gammatone(fc / fs * 1e101, 1e101, 48);
+            for (int n = 0; n < 48; n++)
+                Assert.Equal(r[n], h[n], 1e-12 + 1e-9 * Math.Abs(r[n]));
+        }
+        double[] g = Dsp.Gammatone(1e119, 1e308, 6);
+        double[] cube = [0, 1, 8, 27, 64, 125];
+        for (int n = 0; n < 6; n++)
+            Assert.Equal(cube[n], g[n] / g[1], 1e-12 * cube[n]);
+        Assert.Equal([0.0, 1.0, 0.0, 0.0], Dsp.Gammatone(1e-300, 1e-299, 4));
+        double[] spike = new double[48];
+        spike[1] = -1;
+        Assert.Equal(spike, Dsp.Gammatone(3e-307, 1e-306, 48));
+    }
 }
