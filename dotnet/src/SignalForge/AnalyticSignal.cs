@@ -11,14 +11,18 @@ public static partial class Spectral
     /// <returns>The analytic signal, as long as the input; its real part is the input up to
     /// rounding.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static Complex[] AnalyticSignal(ReadOnlySpan<double> samples)
+    public static Complex[] AnalyticSignal(ReadOnlySpan<double> samples) =>
+        AnalyticSignal(samples, nameof(samples));
+
+    // name: the caller's parameter for the samples (ADR 0852)
+    internal static Complex[] AnalyticSignal(ReadOnlySpan<double> samples, string name)
     {
         if (samples.IsEmpty)
-            throw new ArgumentException("samples must not be empty", nameof(samples));
+            throw new ArgumentException($"{name} must not be empty", name);
         foreach (double v in samples)
         {
             if (!double.IsFinite(v))
-                throw new ArgumentException("samples must be finite", nameof(samples));
+                throw new ArgumentException($"{name} must be finite", name);
         }
         double top = 0;
         foreach (double v in samples)

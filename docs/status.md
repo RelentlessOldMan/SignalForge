@@ -8,13 +8,13 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851). `LmsEqualizer` with a decision and taps
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852). `LmsEqualizer` with a decision and taps
      overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
      run) found more, by callee:
-     `AnalyticSignal` names `samples` in `EnergyTimeCurve([])`; `Tone` and
+     `Tone` and
      `RealTone` name `frequency`/`amplitude`/`phase` in `Multitone`/`RealMultitone`
      (`frequencies: [NaN]`); the multi-channel `WriteWav` names `channels` from the
      one-signal overload (sample 2.0 in `"s16"`); `LpcToReflection` and `LpcToAutocorrelation`
@@ -7216,6 +7216,12 @@ Updated with every chunk of work. Dates are absolute.
   fails on the old code. Mutants 9 of 9.
   Python 18796 passed, 2 skipped; .NET 15214 passed; conformance 10423/10423 in both. Version
   2026.12.14.32.
+- **EnergyTimeCurve's errors name the impulse response (ADR 0852)**, from the ADR 0841 lead: C#
+  `EnergyTimeCurve` named `samples` for an empty or non-finite impulse response, from
+  `AnalyticSignal`; an internal overload now takes the caller's name. A C# test fails on the old
+  code. Mutants 4 of 4.
+  Python 18796 passed, 2 skipped; .NET 15215 passed; conformance 10423/10423 in both. Version
+  2026.12.14.33.
 
 ## Not built
 

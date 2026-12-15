@@ -9,7 +9,7 @@ public static partial class Measurements
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] EnergyTimeCurve(ReadOnlySpan<double> impulseResponse)
     {
-        var z = Spectral.AnalyticSignal(impulseResponse);
+        var z = Spectral.AnalyticSignal(impulseResponse, nameof(impulseResponse));
         int e = PowerOf2Exponent(LargestMagnitude(z));
         var p = new double[z.Length];
         double peak = 0;
