@@ -29,4 +29,13 @@ public class ItakuraSaitoTests
             h += a[j] * Complex.Exp(new Complex(0, -w * j));
         return (h.Real * h.Real) + (h.Imaginary * h.Imaginary);
     }
+
+    [Fact]
+    public void ErrorsNameTheModel()
+    {
+        // ADR 0855: LpcToReflection and LpcToAutocorrelation named coefficients and power
+        Assert.Equal("test", Assert.ThrowsAny<ArgumentException>(() => Dsp.ItakuraSaito([1.0, 0.5], 1, [1.0, 2.0], 1)).ParamName);
+        Assert.Equal("reference", Assert.ThrowsAny<ArgumentException>(() => Dsp.ItakuraSaito([1.0, 2.0], 1, [1.0, 0.5], 1)).ParamName);
+        Assert.Equal("referenceError", Assert.ThrowsAny<ArgumentException>(() => Dsp.ItakuraSaito([1.0, 0.9], 1e308, [1.0, 0.5], 1)).ParamName);
+    }
 }

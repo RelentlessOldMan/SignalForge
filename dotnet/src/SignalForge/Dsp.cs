@@ -578,20 +578,24 @@ public static partial class Dsp
     /// <param name="coefficients">The filter, finite, <c>a[0] = 1</c>, order at least 1, minimum phase.</param>
     /// <returns>The coefficients <c>k_1 … k_p</c>.</returns>
     /// <exception cref="ArgumentException">An argument is out of range, or a recovered <c>|k| ≥ 1</c>.</exception>
-    public static Complex[] LpcToReflection(ReadOnlySpan<Complex> coefficients)
+    public static Complex[] LpcToReflection(ReadOnlySpan<Complex> coefficients) =>
+        LpcToReflection(coefficients, nameof(coefficients));
+
+    // name: the caller's parameter for the coefficients (ADR 0855)
+    private static Complex[] LpcToReflection(ReadOnlySpan<Complex> coefficients, string name)
     {
         if (coefficients.IsEmpty)
-            throw new ArgumentException("coefficients must not be empty", nameof(coefficients));
+            throw new ArgumentException($"{name} must not be empty", name);
         foreach (Complex v in coefficients)
         {
             if (!(double.IsFinite(v.Real) && double.IsFinite(v.Imaginary)))
-                throw new ArgumentException("coefficients must be finite", nameof(coefficients));
+                throw new ArgumentException($"{name} must be finite", name);
         }
         if (coefficients[0] != Complex.One)
-            throw new ArgumentException("coefficients[0] must be 1", nameof(coefficients));
+            throw new ArgumentException($"{name}[0] must be 1", name);
         int p = coefficients.Length - 1;
         if (p < 1)
-            throw new ArgumentException("the filter must have order at least 1", nameof(coefficients));
+            throw new ArgumentException("the filter must have order at least 1", name);
         var k = new Complex[p];
         var cur = coefficients.ToArray();
         var next = new Complex[p + 1];
@@ -599,7 +603,7 @@ public static partial class Dsp
         {
             Complex km = cur[m];
             if (!(Complex.Abs(km) < 1))
-                throw new ArgumentException("a reflection coefficient has |k| >= 1: the filter is not minimum phase", nameof(coefficients));
+                throw new ArgumentException("a reflection coefficient has |k| >= 1: the filter is not minimum phase", name);
             k[m - 1] = km;
             double scale = 1 - ((km.Real * km.Real) + (km.Imaginary * km.Imaginary));
             for (int j = 0; j < m; j++)
@@ -917,8 +921,8 @@ public static partial class Dsp
         Check.PositiveFinite(referenceError, nameof(referenceError));
         Check.PositiveFinite(testError, nameof(testError));
         if (test.Length > 1)
-            _ = LpcToReflection(test);
-        Complex[] r = LpcToAutocorrelation(reference, referenceError, test.Length - 1);
+            _ = LpcToReflection(test, nameof(test));
+        Complex[] r = LpcToAutocorrelation(reference, referenceError, test.Length - 1, nameof(reference), nameof(referenceError));
         double q = 0;
         for (int i = 0; i < test.Length; i++)
         {
@@ -957,9 +961,9 @@ public static partial class Dsp
         if (numCoefficients < 1)
             throw new ArgumentOutOfRangeException(nameof(numCoefficients), "num_coefficients must be at least 1");
         if (reference.Length > 1)
-            _ = LpcToReflection(reference);
+            _ = LpcToReflection(reference, nameof(reference));
         if (test.Length > 1)
-            _ = LpcToReflection(test);
+            _ = LpcToReflection(test, nameof(test));
         Complex[] cr = LpcCepstrum(reference, 1, numCoefficients + 1);
         Complex[] ct = LpcCepstrum(test, 1, numCoefficients + 1);
         double sum = 0;
@@ -1020,10 +1024,14 @@ public static partial class Dsp
     /// <param name="lags">The last lag, at least 0.</param>
     /// <returns><c>lags + 1</c> values.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static Complex[] LpcToAutocorrelation(ReadOnlySpan<Complex> coefficients, double error, int lags)
+    public static Complex[] LpcToAutocorrelation(ReadOnlySpan<Complex> coefficients, double error, int lags) =>
+        LpcToAutocorrelation(coefficients, error, lags, nameof(coefficients), nameof(error));
+
+    // name, errorName: the caller's parameters for the coefficients and the error (ADR 0855)
+    private static Complex[] LpcToAutocorrelation(ReadOnlySpan<Complex> coefficients, double error, int lags, string name, string errorName)
     {
-        CheckModelFilter(coefficients, nameof(coefficients));
-        Check.PositiveFinite(error, nameof(error));
+        CheckModelFilter(coefficients, name);
+        Check.PositiveFinite(error, errorName);
         if (lags < 0)
             throw new ArgumentOutOfRangeException(nameof(lags), "lags must be at least 0");
         if (coefficients.Length == 1)
@@ -1032,11 +1040,14 @@ public static partial class Dsp
             r[0] = error;
             return r;
         }
-        Complex[] k = LpcToReflection(coefficients);
+        Complex[] k = LpcToReflection(coefficients, name);
         double product = 1;
         foreach (Complex v in k)
             product *= 1 - ((v.Real * v.Real) + (v.Imaginary * v.Imaginary));
-        return ReflectionToAutocorrelation(k, error / product, lags);
+        double power = error / product;
+        if (!double.IsFinite(power))
+            throw new ArgumentOutOfRangeException(errorName, $"the zero-lag autocorrelation {errorName} / prod(1 - |k|^2) is past the doubles");
+        return ReflectionToAutocorrelation(k, power, lags);
     }
 
     /// <summary>The reflection coefficients and prediction error of a real autocorrelation by the

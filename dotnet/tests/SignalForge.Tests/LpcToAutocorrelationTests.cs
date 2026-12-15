@@ -15,4 +15,14 @@ public class LpcToAutocorrelationTests
             Assert.Equal(a[j], fit.Coefficients[j], 1e-12);
         Assert.Equal(0.7, fit.Error, 1e-12);
     }
+
+    [Fact]
+    public void PowerPastTheDoublesNamesError()
+    {
+        // ADR 0855: ReflectionToAutocorrelation named power, a parameter this method does not have
+        Assert.Equal("error", Assert.ThrowsAny<ArgumentException>(() => Dsp.LpcToAutocorrelation([1.0, 0.9], 1e308, 1)).ParamName);
+        Assert.Equal("coefficients", Assert.ThrowsAny<ArgumentException>(() => Dsp.LpcToAutocorrelation([1.0, 2.0], 1, 1)).ParamName);
+        Assert.Equal("coefficients", Assert.ThrowsAny<ArgumentException>(() => Dsp.LpcToReflection([1.0, 2.0])).ParamName);
+        Assert.Equal(2, Dsp.LpcToAutocorrelation([1.0, 0.9], 1.8e307, 1).Length);
+    }
 }

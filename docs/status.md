@@ -8,15 +8,13 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854). `LmsEqualizer` with a decision and taps
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854; the LPC ones in ADR 0855). `LmsEqualizer` with a decision and taps
      overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
      run) found more, by callee:
-     `LpcToReflection` and `LpcToAutocorrelation`
-     name `coefficients`/`power` in `ItakuraSaito` and `CepstralDistance` (`test: [1, 2]`), and
-     `LpcToAutocorrelation([1, 0.9], 1e308, 1)` names `power` for `error`; `Resample` names
+     `Resample` names
      `up`/`down` in `Interpolate(x, 0)`/`Decimate(x, 0)`; `Upsample` names `factor` in
      `PulseShape(symbols, taps, 0)` (`samplesPerSymbol`). Empty input to `Convolve` and
      `Upsample` names nothing. Confirm each with a failing test, then fix.
@@ -7231,6 +7229,13 @@ Updated with every chunk of work. Dates are absolute.
   code. Mutants 6 of 7; the survivor, the file-size error, needs a signal past 4 GB and is untested.
   Python 18796 passed, 2 skipped; .NET 15217 passed; conformance 10423/10423 in both. Version
   2026.12.14.35.
+- **LPC errors name the caller's parameters (ADR 0855)**, from the ADR 0841 lead: C#
+  `ItakuraSaito` and `CepstralDistance` named `coefficients` for an unstable model, from
+  `LpcToReflection` and `LpcToAutocorrelation`, and `LpcToAutocorrelation` named `power` for an
+  error whose zero-lag value passes the doubles; private overloads now take the caller's names. Three
+  C# tests fail on the old code. Mutants 11 of 11.
+  Python 18796 passed, 2 skipped; .NET 15220 passed; conformance 10423/10423 in both. Version
+  2026.12.14.36.
 
 ## Not built
 
