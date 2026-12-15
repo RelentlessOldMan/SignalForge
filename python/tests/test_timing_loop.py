@@ -48,6 +48,23 @@ def _detector_gain(y: NDArray[np.complex128], first: float, nsym: int) -> float:
     return float(late - early) / 0.2
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        (1e-300, 1e308, 1.0),
+        (0.4, 1.0, 1e-310),
+        (0.01, 5e307, 1.0),
+        (0.01, 1.0, 1e-310),
+        (0.49, 0.01, 8.5e-312),
+    ],
+)
+def test_loop_gains_past_the_doubles_rejected(args: tuple[float, float, float]) -> None:
+    # ADR 0870: the gains came back NaN or infinite
+    with pytest.raises(ValueError, match="past the doubles"):
+        sf.pi_loop_gains(*args)
+    assert all(math.isfinite(g) for g in sf.pi_loop_gains(0.4, 1.0, 1e-307))
+
+
 def test_open_loop_reads_like_fractional_delay() -> None:
     _, y, _ = _burst(200)
     r = sf.gardner_timing(y, SPS, 0.0, 0.0, start=1.25)

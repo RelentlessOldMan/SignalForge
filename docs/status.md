@@ -6,7 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **More finite arguments that give NaN, inf or the wrong exception (leads from fuzzing
    every all-scalar function after ADR 0868).** Each in both languages, with vectors:
-   - `pi_loop_gains(1e-300, 1e308, 1.0)` returns NaN gains;
    - `blit` raises `OverflowError` where `fs/(2f)` overflows (`blit(1e308, 4, 1e-300)`) and where
      the harmonic count is past the doubles (`blit(1e308, 0, 0.5)`);
    - `supersaw` raises `OverflowError` from `2 ** (cents/1200)` at a huge `detune`;
@@ -7335,6 +7334,13 @@ Updated with every chunk of work. Dates are absolute.
   runners. The fuzz's other leads are in Next. Mutants 5 of 5.
   Python 18986 passed, 2 skipped; .NET 15430 passed; conformance 10510/10510 in both. Version
   2026.12.15.10.
+- **Loop gains past the doubles rejected (ADR 0870)**, the fuzz lead from ADR 0869, in both
+  languages: `pi_loop_gains` returned NaN gains at a huge damping (`4ζ` overflows while `θ`
+  underflows to 0) and infinite gains at a subnormal detector gain. A `kp` or `ki` that is not
+  finite is now `invalid_argument`. Four new error cases, two of them overflowing one gain only;
+  all fail on the old code in both runners. Mutants 6 of 6.
+  Python 18995 passed, 2 skipped; .NET 15439 passed; conformance 10514/10514 in both. Version
+  2026.12.15.11.
 
 ## Not built
 

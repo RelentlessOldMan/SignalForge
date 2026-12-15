@@ -142,4 +142,18 @@ public class TimingLoopTests
         Assert.ThrowsAny<ArgumentException>(() => Sync.PiLoopGains(0.01, 1, 0));
         Assert.ThrowsAny<ArgumentException>(() => Sync.PiLoopGains(double.NaN, 1, 1));
     }
+    [Theory]
+    [InlineData(1e-300, 1e308, 1.0)]
+    [InlineData(0.4, 1.0, 1e-310)]
+    [InlineData(0.01, 5e307, 1.0)]
+    [InlineData(0.01, 1.0, 1e-310)]
+    [InlineData(0.49, 0.01, 8.5e-312)]
+    public void LoopGainsPastTheDoublesRejected(double bn, double damping, double kd)
+    {
+        // ADR 0870: the gains came back NaN or infinite
+        Assert.Throws<ArgumentException>(() => Sync.PiLoopGains(bn, damping, kd));
+        var (kp, ki) = Sync.PiLoopGains(0.4, 1.0, 1e-307);
+        Assert.True(double.IsFinite(kp) && double.IsFinite(ki));
+    }
+
 }

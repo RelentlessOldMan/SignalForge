@@ -54,7 +54,11 @@ public static class Sync
         double z = damping, kd = detectorGain;
         double theta = loopBandwidth / (z + 1 / (4 * z));
         double d = 1 + 2 * z * theta + theta * theta;
-        return (4 * z * theta / d / kd, 4 * theta * theta / d / kd);
+        double kp = 4 * z * theta / d / kd, ki = 4 * theta * theta / d / kd;
+        // NaN or infinite at a huge damping or a tiny detector gain (ADR 0870)
+        if (!double.IsFinite(kp) || !double.IsFinite(ki))
+            throw new ArgumentException("the gains are past the doubles");
+        return (kp, ki);
     }
 
     /// <summary>Gardner timing recovery: a PI loop on the step between symbols, reading between

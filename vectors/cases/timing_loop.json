@@ -24,6 +24,10 @@
     {"id": "pi_loop_gains.half_bandwidth", "op": "pi_loop_gains", "args": {"loop_bandwidth": 0.5, "damping": 1.0, "detector_gain": 1.0}, "error": "invalid_argument", "source": "loop_bandwidth must be below 0.5"},
     {"id": "pi_loop_gains.zero_damping", "op": "pi_loop_gains", "args": {"loop_bandwidth": 0.01, "damping": 0.0, "detector_gain": 1.0}, "error": "invalid_argument", "source": "damping must be positive"},
     {"id": "pi_loop_gains.negative_gain", "op": "pi_loop_gains", "args": {"loop_bandwidth": 0.01, "damping": 1.0, "detector_gain": -1.0}, "error": "invalid_argument", "source": "detector_gain must be positive"},
-    {"id": "pi_loop_gains.nan_bandwidth", "op": "pi_loop_gains", "args": {"loop_bandwidth": "nan", "damping": 1.0, "detector_gain": 1.0}, "error": "invalid_argument", "source": "loop_bandwidth must not be NaN"}
+    {"id": "pi_loop_gains.nan_bandwidth", "op": "pi_loop_gains", "args": {"loop_bandwidth": "nan", "damping": 1.0, "detector_gain": 1.0}, "error": "invalid_argument", "source": "loop_bandwidth must not be NaN"},
+    {"id": "pi_loop_gains.damping_huge", "op": "pi_loop_gains", "args": {"loop_bandwidth": 1e-300, "damping": 1e+308, "detector_gain": 1.0}, "error": "invalid_argument", "source": "4 zeta overflows and theta underflows to 0: kp was inf times 0"},
+    {"id": "pi_loop_gains.gain_tiny", "op": "pi_loop_gains", "args": {"loop_bandwidth": 0.4, "damping": 1.0, "detector_gain": 1e-310}, "error": "invalid_argument", "source": "kp = 0.7346/1e-310 = 7.3e309 is past the doubles"},
+    {"id": "pi_loop_gains.kp_only", "op": "pi_loop_gains", "args": {"loop_bandwidth": 0.01, "damping": 1.0, "detector_gain": 1e-310}, "error": "invalid_argument", "source": "kp = 0.0317/1e-310 = 3.2e308 is past the doubles; ki = 2.5e306"},
+    {"id": "pi_loop_gains.ki_only", "op": "pi_loop_gains", "args": {"loop_bandwidth": 0.49, "damping": 0.01, "detector_gain": 8.5e-312}, "error": "invalid_argument", "source": "ki = 0.001535/8.5e-312 = 1.8e308 is past the doubles; kp = 9.2e307"}
   ]
 }

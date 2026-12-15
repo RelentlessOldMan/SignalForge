@@ -5172,7 +5172,9 @@ multiplies the block by the power of two that brings its largest real or imagina
     proportional-plus-integral loop whose detector has slope `Kd = detector_gain`, with
     `Bn = loop_bandwidth` the one-sided noise bandwidth per update and `ζ = damping`:
     `θ = Bn/(ζ + 1/(4ζ))`, `d = 1 + 2ζθ + θ²`, `kp = 4ζθ/d/Kd`, `ki = 4θ²/d/Kd`, evaluated
-    left to right as written. `0 < Bn < 0.5`, `ζ > 0`, `Kd > 0`, all finite.
+    left to right as written. `0 < Bn < 0.5`, `ζ > 0`, `Kd > 0`, all finite; a `kp` or `ki`
+    that comes out NaN or infinite is `invalid_argument`
+    ([ADR 0870](adr/0870-loop-gains-overflow.md)).
   - `gardner_timing(samples, samples_per_symbol, kp, ki, *, start=0.0, half_width=8)`: the
     samples `y` (matched-filter output, finite, `sps = samples_per_symbol ≥ 2`) are read between
     samples by the fractional-delay kernel, `z(t) = Σ_j y[b+j]·h(f−j)` with `b = ⌊t⌋`,

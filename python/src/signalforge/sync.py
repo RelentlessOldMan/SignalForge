@@ -220,7 +220,11 @@ def pi_loop_gains(
         raise ValueError("damping and detector_gain must be positive")
     theta = bn / (z + 1 / (4 * z))
     d = 1 + 2 * z * theta + theta * theta
-    return 4 * z * theta / d / kd, 4 * theta * theta / d / kd
+    kp, ki = 4 * z * theta / d / kd, 4 * theta * theta / d / kd
+    # NaN or infinite at a huge damping or a tiny detector gain (ADR 0870)
+    if not (math.isfinite(kp) and math.isfinite(ki)):
+        raise ValueError("the gains are past the doubles")
+    return kp, ki
 
 
 @dataclass(frozen=True)

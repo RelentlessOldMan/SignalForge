@@ -154,7 +154,16 @@ for name, bn, z, kd, why in (("zero_bandwidth", 0.0, 1.0, 1.0, "loop_bandwidth m
                              ("half_bandwidth", 0.5, 1.0, 1.0, "loop_bandwidth must be below 0.5"),
                              ("zero_damping", 0.01, 0.0, 1.0, "damping must be positive"),
                              ("negative_gain", 0.01, 1.0, -1.0, "detector_gain must be positive"),
-                             ("nan_bandwidth", "nan", 1.0, 1.0, "loop_bandwidth must not be NaN")):
+                             ("nan_bandwidth", "nan", 1.0, 1.0, "loop_bandwidth must not be NaN"),
+                             # ADR 0870: gains past the doubles were NaN or infinite
+                             ("damping_huge", 1e-300, 1e308, 1.0,
+                              "4 zeta overflows and theta underflows to 0: kp was inf times 0"),
+                             ("gain_tiny", 0.4, 1.0, 1e-310,
+                              "kp = 0.7346/1e-310 = 7.3e309 is past the doubles"),
+                             ("kp_only", 0.01, 1.0, 1e-310,
+                              "kp = 0.0317/1e-310 = 3.2e308 is past the doubles; ki = 2.5e306"),
+                             ("ki_only", 0.49, 0.01, 8.5e-312,
+                              "ki = 0.001535/8.5e-312 = 1.8e308 is past the doubles; kp = 9.2e307")):
     cases.append({"id": f"pi_loop_gains.{name}", "op": "pi_loop_gains",
                   "args": {"loop_bandwidth": bn, "damping": z, "detector_gain": kd},
                   "error": "invalid_argument", "source": why})
