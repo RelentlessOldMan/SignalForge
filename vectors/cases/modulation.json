@@ -11,6 +11,8 @@
     },
     {"id": "qpsk_map.odd_bits", "op": "qpsk_map", "args": {"bits": [0,1,1]}, "error": "invalid_argument", "source": "needs bit pairs"},
     {"id": "qpsk_map.not_a_bit", "op": "qpsk_map", "args": {"bits": [0,2]}, "error": "invalid_argument", "source": "bits are 0 or 1"},
+    {"id": "qpsk_demap_hard.nan", "op": "qpsk_demap_hard", "args": {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}}, "error": "invalid_argument", "source": "a NaN symbol has no sign to decide (ADR 0858)"},
+    {"id": "qpsk_demap_hard.nan_q", "op": "qpsk_demap_hard", "args": {"symbols": {"re": [1.0, 1.0], "im": [0.0, "nan"]}}, "error": "invalid_argument", "source": "a NaN in Q has no sign to decide (ADR 0858)"},
     {
       "id": "qpsk_demap_hard.noisy", "op": "qpsk_demap_hard",
       "args": {"symbols": {"re": [0.9, -0.1, 0.2, -3, 0], "im": [0.5, 0.3, -0.01, -2, 0]}},

@@ -143,6 +143,7 @@ public static class Modulation
     /// <summary>Hard-decision QPSK demapping: bit is 1 where I (or Q) is negative; exactly 0 gives 0.</summary>
     public static byte[] QpskDemapHard(ReadOnlySpan<Complex> symbols)
     {
+        NotNaN(symbols);
         var bits = new byte[2 * symbols.Length];
         for (int s = 0; s < symbols.Length; s++)
         {

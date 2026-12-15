@@ -6,10 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
    (C# from reading), worst first; confirm each again before fixing:
-   - The QPSK hard decision (`qpsk_demap_hard`, C# `QpskDemapHard`) reads a NaN as bit 0, in both
-     languages, while every other hard demapper rejects a NaN as `invalid_argument` and the QPSK
-     convention says nothing (found for ADR 0857). Decide which is meant, write it in the
-     conventions, then make both languages and the vectors agree.
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
      `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854; the LPC ones in ADR 0855; convolution, pulse shaping and `Interpolate`/`Decimate` in ADR 0856; the equalizers' decisions on an output overflowed to NaN in ADR 0857). `SignalFiles`' `CheckAnnotations`, `Text` and
@@ -7247,6 +7243,12 @@ Updated with every chunk of work. Dates are absolute.
   in both languages fail on the old code. Mutants 11 of 11. New lead: the QPSK hard decision on NaN.
   Python 18806 passed, 2 skipped; .NET 15234 passed; conformance 10423/10423 in both. Version
   2026.12.14.38.
+- **The QPSK hard decision rejects NaN (ADR 0858)**, from the lead found for ADR 0857, in both
+  languages: `qpsk_demap_hard` read a NaN in I or Q as bit 0, while every other hard decision
+  rejects it; it is now `invalid_argument`, in the conventions and two new vector cases. Both fail
+  on the old code in both runners. Mutants 4 of 4.
+  Python 18808 passed, 2 skipped; .NET 15236 passed; conformance 10425/10425 in both. Version
+  2026.12.14.39.
 
 ## Not built
 

@@ -123,6 +123,8 @@ def qpsk_demap_hard(symbols: ArrayLike) -> NDArray[np.uint8]:
     s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
+    if np.isnan(s).any():
+        raise ValueError("symbols must not be NaN")
     out = np.empty(2 * s.size, dtype=np.uint8)
     out[0::2] = s.real < 0
     out[1::2] = s.imag < 0

@@ -3296,7 +3296,8 @@ C#: `Measurements.AmAmPm`.
 - **QPSK (Gray):** a bit pair `(b0, b1)` maps to `((1 − 2·b0) + j·(1 − 2·b1)) / √2`. So
   `00 → (+1+j)/√2`, `01 → (+1−j)/√2`, `10 → (−1+j)/√2`, `11 → (−1−j)/√2`. Average symbol energy is 1.
   Hard decision takes the sign of I for `b0` and the sign of Q for `b1`; a value of exactly 0 decides
-  bit 0. **(implemented)**
+  bit 0. A NaN in either part is `invalid_argument`, as for the other hard decisions
+  ([ADR 0858](adr/0858-qpsk-hard-decision-rejects-nan.md)). **(implemented)**
 - **8-PSK (Gray)** ([ADR 0035](adr/0035-psk8-qam16.md)): three bits, MSB first, form the label
   `m`. Point `p` (0…7) is `e^{jπp/4}` and carries the label `p ⊕ (p >> 1)`, so neighbors differ
   in one bit, around the circle too: `000 → 1`, `001 → e^{jπ/4}`, `011 → j`, `010 → e^{j3π/4}`,
