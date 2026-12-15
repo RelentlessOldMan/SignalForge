@@ -6,12 +6,13 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
    (C# from reading), worst first; confirm each again before fixing:
+   - The QPSK hard decision (`qpsk_demap_hard`, C# `QpskDemapHard`) reads a NaN as bit 0, in both
+     languages, while every other hard demapper rejects a NaN as `invalid_argument` and the QPSK
+     convention says nothing (found for ADR 0857). Decide which is meant, write it in the
+     conventions, then make both languages and the vectors agree.
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854; the LPC ones in ADR 0855; convolution, pulse shaping and `Interpolate`/`Decimate` in ADR 0856). `LmsEqualizer` with a decision and taps
-     overflowing to NaN names
-     `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
-     decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854; the LPC ones in ADR 0855; convolution, pulse shaping and `Interpolate`/`Decimate` in ADR 0856; the equalizers' decisions on an output overflowed to NaN in ADR 0857). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
      run) found more; the ones left are above. Confirm each with a failing test, then fix.
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
@@ -7239,6 +7240,13 @@ Updated with every chunk of work. Dates are absolute.
   code. Mutants 21 of 21.
   Python 18796 passed, 2 skipped; .NET 15224 passed; conformance 10423/10423 in both. Version
   2026.12.14.37.
+- **An equalizer decision on a NaN output names the samples (ADR 0857)**, from the ADR 0841 lead,
+  in both languages: the LMS, RLS and decision-feedback equalizers handed an output that overflowed
+  to NaN to the hard demapper, which named its own `symbols` or, for QPSK, decided bit 0 and went
+  on; they now reject it as `invalid_argument` naming `samples`. Written in the conventions. Tests
+  in both languages fail on the old code. Mutants 11 of 11. New lead: the QPSK hard decision on NaN.
+  Python 18806 passed, 2 skipped; .NET 15234 passed; conformance 10423/10423 in both. Version
+  2026.12.14.38.
 
 ## Not built
 

@@ -107,4 +107,34 @@ public sealed class EqualizerTests
         Sync.LmsEqualizer(x, x.AsSpan(0, 5), 3, 1, decision: "qpsk");
         Assert.Equal(before, x);
     }
+
+    [Theory]
+    [InlineData("qpsk")]
+    [InlineData("psk8")]
+    [InlineData("psk16")]
+    [InlineData("qam16")]
+    [InlineData("qam64")]
+    [InlineData("qam256")]
+    public void DecisionOnNaNNamesSamples(string decision)
+    {
+        // ADR 0857: an output that overflowed to NaN named the demapper's symbols or, for qpsk, got a made-up decision
+        Complex[] x = [1e308, 1e308, 1e308];
+        Complex[] taps = [1, 1, 1];
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Sync.LmsEqualizer(x, [], 3, 1, decision: decision, initialTaps: taps)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Sync.RlsEqualizer(x, [], 3, 0.99, decision: decision, initialTaps: taps)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Sync.DfeEqualizer(x, [], 3, 1, 1, decision: decision, initialTaps: taps)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Sync.DfeEqualizer(x, [], 3, 1, 1, decision: decision, initialTaps: taps, forgetting: 0.99)).ParamName);
+    }
+
+    [Theory]
+    [InlineData("qpsk", true)]
+    [InlineData("qpsk", false)]
+    [InlineData("psk8", true)]
+    [InlineData("psk8", false)]
+    public void DecisionOnOnePartNaNNamesSamples(string decision, bool real)
+    {
+        // ADR 0857: taps [2, -2] give inf - inf in one part of the output only
+        Complex v = real ? new Complex(1e308, 1) : new Complex(1, 1e308);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Sync.LmsEqualizer([v, v], [], 2, 1, center: 1, decision: decision, initialTaps: [2, -2])).ParamName);
+    }
 }

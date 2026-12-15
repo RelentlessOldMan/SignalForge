@@ -231,7 +231,7 @@ public static class Sync
                 y += w[i] * u[i];
             }
             output[k] = y;
-            Complex? d = k < training.Length ? training[k] : decide?.Invoke(y);
+            Complex? d = k < training.Length ? training[k] : Decide(decide, y, nameof(samples));
             if (d is not { } dk)
                 continue;
             Complex e = dk - y;
@@ -516,6 +516,16 @@ public static class Sync
         _ => throw new ArgumentException("must be null, qpsk, psk8, psk16, qam16, qam64 or qam256", nameof(decision)),
     };
 
+    // a decision needs an output that is not NaN; only samples too large make one (ADR 0857)
+    private static Complex? Decide(Func<Complex, Complex>? decide, Complex y, string name)
+    {
+        if (decide is null)
+            return null;
+        if (double.IsNaN(y.Real) || double.IsNaN(y.Imaginary))
+            throw new ArgumentException($"{name} are too large: the equalizer output overflowed to NaN", name);
+        return decide(y);
+    }
+
     private static DfeEqualization Equalize(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> training, int numTaps,
         int numFeedback, double step, int samplesPerSymbol, int? center, string? decision, Complex[]? initialTaps,
         Complex[]? initialFeedback, (double Kp, double Ki)? phaseLoopGains, Complex[]? pilots = null, int? pilotInterval = null,
@@ -595,7 +605,7 @@ public static class Sync
                 y += fb[j] * past[j];
             output[k] = y;
             bool pilot = kp > 0 && k >= training.Length && (k - training.Length) % kp == kp - 1;
-            Complex? d = k < training.Length ? training[k] : pilot ? known[(k - training.Length) / kp] : decide?.Invoke(y);
+            Complex? d = k < training.Length ? training[k] : pilot ? known[(k - training.Length) / kp] : Decide(decide, y, nameof(samples));
             if (d is not { } r)
                 continue;
             Complex e = r - y;

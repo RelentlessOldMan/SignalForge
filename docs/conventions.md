@@ -5188,7 +5188,10 @@ multiplies the block by the power of two that brings its largest real or imagina
   - the reference `d_n = t_n` for `n < T`; for `n ≥ T` with `decision` `"qpsk"`, `"psk8"`,
     `"psk16"` ([ADR 0785](adr/0785-psk16-equalizer.md)), `"qam16"`, `"qam64"` or `"qam256"`
     ([ADR 0788](adr/0788-qam256-equalizer.md)), `d_n` is that
-    modulation's map of its hard demap of `y_n`; otherwise there is none;
+    modulation's map of its hard demap of `y_n`; otherwise there is none. A decision on a `y_n`
+    with a NaN part, which only samples too large for the doubles make, is `invalid_argument`
+    naming `samples` ([ADR 0857](adr/0857-equalizer-decision-on-nan-names-samples.md)); the RLS
+    and decision-feedback equalizers take their decisions the same way;
   - with a reference, `e_n = d_n − y_n`, `P = Σ_i |u_i|²` (as `re² + im²`, in order), and if
     `P > 0` every `w_i ← w_i + (μ/P)·e_n·conj(u_i)` (the factor `μ/P` computed once); without one,
     `e_n = 0` and the taps stay.

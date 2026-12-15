@@ -493,6 +493,12 @@ def lms_equalizer(
     return Equalization(out, errors, w)
 
 
+def _check_decidable(y: complex) -> None:
+    """A decision needs an output that is not NaN; only samples too large make one (ADR 0857)."""
+    if math.isnan(y.real) or math.isnan(y.imag):
+        raise ValueError("samples are too large: the equalizer output overflowed to NaN")
+
+
 def rls_equalizer(
     samples: ArrayLike,
     training: ArrayLike,
@@ -536,6 +542,7 @@ def rls_equalizer(
         if n < len(ts):
             d: complex | None = ts[n]
         elif decision is not None:
+            _check_decidable(y)
             demap, mapper = _DECISIONS[decision]
             d = complex(mapper(demap(np.array([y])))[0])
         else:
@@ -854,6 +861,7 @@ def _equalize(
         elif pilot:
             d = g_p[(n - len(ts)) // k_p]
         elif decision is not None:
+            _check_decidable(y)
             demap, mapper = _DECISIONS[decision]
             d = complex(mapper(demap(np.array([y])))[0])
         else:

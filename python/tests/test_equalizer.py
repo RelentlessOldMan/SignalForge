@@ -101,3 +101,27 @@ def test_rejects(kw: dict[str, Any]) -> None:
     }
     with pytest.raises(ValueError):
         sf.lms_equalizer(**{**args, **kw})
+
+
+@pytest.mark.parametrize("decision", ["qpsk", "psk8", "psk16", "qam16", "qam64", "qam256"])
+def test_decision_on_nan_names_samples(decision: str) -> None:
+    # ADR 0857: an output that overflowed to NaN gave the demapper's "symbols must not be NaN", or,
+    # for qpsk, a made-up decision
+    x = [1e308] * 3
+    taps = [1, 1, 1]
+    with pytest.raises(ValueError, match=r"^samples"):
+        sf.lms_equalizer(x, [], 3, 1, decision=decision, initial_taps=taps)
+    with pytest.raises(ValueError, match=r"^samples"):
+        sf.rls_equalizer(x, [], 3, 0.99, decision=decision, initial_taps=taps)
+    with pytest.raises(ValueError, match=r"^samples"):
+        sf.dfe_equalizer(x, [], 3, 1, 1, decision=decision, initial_taps=taps)
+    with pytest.raises(ValueError, match=r"^samples"):
+        sf.dfe_equalizer(x, [], 3, 1, 1, decision=decision, initial_taps=taps, forgetting=0.99)
+
+
+@pytest.mark.parametrize("x", [[1e308 + 1j] * 2, [1 + 1e308j] * 2])
+@pytest.mark.parametrize("decision", ["qpsk", "psk8"])
+def test_decision_on_one_part_nan_names_samples(x: list[complex], decision: str) -> None:
+    # ADR 0857: taps [2, -2] give inf - inf in one part of the output only
+    with pytest.raises(ValueError, match=r"^samples"):
+        sf.lms_equalizer(x, [], 2, 1, center=1, decision=decision, initial_taps=[2, -2])
