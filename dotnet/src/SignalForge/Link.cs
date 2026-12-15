@@ -216,8 +216,8 @@ public static class Link
             throw new ArgumentOutOfRangeException(nameof(config), c.ClockOffsetPpm, "ClockOffsetPpm must be finite and within 1e5");
         Gains(c.TimingLoopGains, nameof(c.TimingLoopGains), nameof(config));
         Gains(c.CarrierLoopGains, nameof(c.CarrierLoopGains), nameof(config));
-        int[] subcarriers = OfdmSubcarriersOf(c);
-        Complex[]? paths = MultipathGainsOf(c);
+        int[] subcarriers = OfdmSubcarriersOf(c, nameof(config));
+        Complex[]? paths = MultipathGainsOf(c, nameof(config));
         ArgumentOutOfRangeException.ThrowIfNegative(c.EqualizerFeedback, nameof(config));
         if (c.EqualizerFeedback > 0 && c.EqualizerTaps is null)
             throw new ArgumentException("EqualizerFeedback needs EqualizerTaps", nameof(config));
@@ -260,9 +260,9 @@ public static class Link
                 throw new ArgumentException("MultipathDelays and MultipathGains need ofdm or EqualizerTaps", nameof(config));
         }
         if (mod == 6)
-            return OfdmLink(c, subcarriers);
+            return OfdmLink(c, subcarriers, nameof(config));
         if (mod is 4 or 5 or 9 or 10)
-            return FskLink(c, mod switch { 4 => 2, 5 => 4, 9 => 8, _ => 16 });
+            return FskLink(c, mod switch { 4 => 2, 5 => 4, 9 => 8, _ => 16 }, nameof(config));
 
         // transmitter
         byte[] bits = Waveforms.Prbs(c.PrbsOrder, bps * n);
@@ -495,13 +495,13 @@ public static class Link
     }
 
     // the FSK link (conventions: QPSK link, FSK; ADR 0057)
-    private static QpskLinkReport FskLink(QpskLinkConfig c, int m)
+    private static QpskLinkReport FskLink(QpskLinkConfig c, int m, string name)
     {
         int n = c.NumSymbols, sps = c.SamplesPerSymbol, pre = c.PreambleSymbols;
         if (sps < m)
-            throw new ArgumentOutOfRangeException(nameof(c), sps, $"{c.Modulation} needs SamplesPerSymbol of at least {m}");
+            throw new ArgumentOutOfRangeException(name, sps, $"{c.Modulation} needs SamplesPerSymbol of at least {m}");
         if (c.TimingLoopGains is not null || c.CarrierLoopGains is not null)
-            throw new ArgumentException($"{c.Modulation} takes no TimingLoopGains or CarrierLoopGains", nameof(c));
+            throw new ArgumentException($"{c.Modulation} takes no TimingLoopGains or CarrierLoopGains", name);
         Dsp.RrcTaps(c.Rolloff, sps, c.SpanSymbols); // checked as for the other modulations
         int k = BitOperations.Log2((uint)m);
         byte[] bits = Waveforms.Prbs(c.PrbsOrder, k * n);
@@ -557,17 +557,17 @@ public static class Link
     }
 
     // the OFDM fields, checked for every modulation; the used subcarriers (conventions: QPSK link, OFDM)
-    private static int[] OfdmSubcarriersOf(QpskLinkConfig c)
+    private static int[] OfdmSubcarriersOf(QpskLinkConfig c, string name)
     {
         int n = c.OfdmNfft, low = -(n / 2);
-        ArgumentOutOfRangeException.ThrowIfLessThan(n, 2, nameof(c));
+        ArgumentOutOfRangeException.ThrowIfLessThan(n, 2, name);
         if (c.OfdmCpLen < 1 || c.OfdmCpLen > n)
-            throw new ArgumentOutOfRangeException(nameof(c), c.OfdmCpLen, "OfdmCpLen must be between 1 and OfdmNfft");
+            throw new ArgumentOutOfRangeException(name, c.OfdmCpLen, "OfdmCpLen must be between 1 and OfdmNfft");
         if (c.OfdmSubcarriers is null)
             return [.. Enumerable.Range(low, n).Where(k => k != 0)];
         int[] k = [.. c.OfdmSubcarriers];
         if (k.Length == 0 || k.Any(v => v < low || v > low + n - 1) || k.Distinct().Count() != k.Length)
-            throw new ArgumentException($"OfdmSubcarriers must be distinct indices in {low} ... {low + n - 1}, at least one", nameof(c));
+            throw new ArgumentException($"OfdmSubcarriers must be distinct indices in {low} ... {low + n - 1}, at least one", name);
         return k;
     }
 
@@ -598,48 +598,48 @@ public static class Link
         return Math.Atan2(best.Imaginary, best.Real) / (2 * Math.PI);
     }
 
-    private static Complex[]? MultipathGainsOf(QpskLinkConfig c)
+    private static Complex[]? MultipathGainsOf(QpskLinkConfig c, string name)
     {
         IReadOnlyList<int>? dl = c.MultipathDelays;
         IReadOnlyList<IReadOnlyList<double>>? gl = c.MultipathGains;
         if (dl is null && gl is null)
             return null;
         if (dl is null || gl is null || dl.Count != gl.Count || dl.Count == 0)
-            throw new ArgumentException("MultipathDelays and MultipathGains must both be null or of equal non-zero length", nameof(c));
+            throw new ArgumentException("MultipathDelays and MultipathGains must both be null or of equal non-zero length", name);
         if (dl.Any(d => d < 0))
-            throw new ArgumentOutOfRangeException(nameof(c), "MultipathDelays must be at least 0");
+            throw new ArgumentOutOfRangeException(name, "MultipathDelays must be at least 0");
         var g = new Complex[gl.Count];
         for (int i = 0; i < g.Length; i++)
         {
             if (gl[i] is not { Count: 2 } pair)
-                throw new ArgumentException("MultipathGains must be pairs [re, im]", nameof(c));
+                throw new ArgumentException("MultipathGains must be pairs [re, im]", name);
             if (!double.IsFinite(pair[0]) || !double.IsFinite(pair[1]))
-                throw new ArgumentOutOfRangeException(nameof(c), "MultipathGains must be finite");
+                throw new ArgumentOutOfRangeException(name, "MultipathGains must be finite");
             g[i] = new Complex(pair[0], pair[1]);
         }
         return g;
     }
 
     // the OFDM link (conventions: QPSK link, OFDM; ADR 0063, 0064)
-    private static QpskLinkReport OfdmLink(QpskLinkConfig c, int[] k)
+    private static QpskLinkReport OfdmLink(QpskLinkConfig c, int[] k, string name)
     {
         int nf = c.OfdmNfft, cp = c.OfdmCpLen, sps = c.SamplesPerSymbol, u = k.Length;
         double fs = c.SymbolRate * sps;
         if (c.NumSymbols % u != 0 || c.PreambleSymbols % u != 0)
-            throw new ArgumentException($"NumSymbols and PreambleSymbols must be multiples of {u} (subcarriers)", nameof(c));
+            throw new ArgumentException($"NumSymbols and PreambleSymbols must be multiples of {u} (subcarriers)", name);
         Dsp.RrcTaps(c.Rolloff, sps, c.SpanSymbols); // checked as for the other modulations
         if (c.CarrierLoopGains is not null)
-            throw new ArgumentException("ofdm takes no CarrierLoopGains: the block phase is its carrier loop", nameof(c));
+            throw new ArgumentException("ofdm takes no CarrierLoopGains: the block phase is its carrier loop", name);
         if (!(Math.Abs(c.FrequencyOffsetHz) < fs / (2 * nf)))
-            throw new ArgumentOutOfRangeException(nameof(c), c.FrequencyOffsetHz, "ofdm needs |FrequencyOffsetHz| below half a subcarrier spacing");
-        Complex[]? paths = MultipathGainsOf(c);
+            throw new ArgumentOutOfRangeException(name, c.FrequencyOffsetHz, "ofdm needs |FrequencyOffsetHz| below half a subcarrier spacing");
+        Complex[]? paths = MultipathGainsOf(c, name);
         int[] delays = paths is null ? [] : [.. c.MultipathDelays!];
         int spread = delays.Length > 0 ? delays.Max() : 0;
         if (spread > cp / 2)
-            throw new ArgumentOutOfRangeException(nameof(c), "ofdm needs every multipath delay at most half of OfdmCpLen");
+            throw new ArgumentOutOfRangeException(name, "ofdm needs every multipath delay at most half of OfdmCpLen");
         int b = c.NumSymbols / u, p = c.PreambleSymbols / u;
         if (Math.Abs(c.ClockOffsetPpm) * 1e-6 * (c.DelaySamples + (double)b * (nf + cp)) > cp / 2 - spread)
-            throw new ArgumentOutOfRangeException(nameof(c), c.ClockOffsetPpm, "ofdm needs the clock drift over the frame within half the prefix");
+            throw new ArgumentOutOfRangeException(name, c.ClockOffsetPpm, "ofdm needs the clock drift over the frame within half the prefix");
         byte[] bits = Waveforms.Prbs(c.PrbsOrder, 2 * c.NumSymbols);
         Complex[] a = SignalForge.Modulation.QpskMap(bits);
         Complex[] frame = SignalForge.Modulation.OfdmModulate(a, nf, cp, k);

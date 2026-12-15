@@ -6,6 +6,9 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
    (C# from reading), worst first; confirm each again before fixing:
+   - C# `ParamName` (ADR 0839): a wider scan lists about 30 `nameof` sites in `Spectral.cs`,
+     `SignalFiles.cs`, `Sync.cs` and `Dsp.cs` whose names it cannot match to a public parameter,
+     most likely tuple-typed or defaulted parameters it cannot parse. Check each by hand.
    - `bass_ratio` and `treble_ratio` of six times `1e308` give nan; expected 1 (`T125 + T250`
      overflows).
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
@@ -7128,6 +7131,12 @@ Updated with every chunk of work. Dates are absolute.
   tests fail on the old code. Mutants 7 of 7.
   Python 18763 passed, 2 skipped; .NET 15153 passed; conformance 10396/10396 in both. Version
   2026.12.14.19.
+- **More errors name the public parameter (ADR 0839)**: C# helpers named their own parameters
+  in Crossfade, EncodeSamples, QpskLink (FSK, OFDM, multipath), the phase-noise and tone
+  measurements, and the multilevel wavelets. They now take the caller's name. 8 C# tests; 7 fail
+  on the old code. Mutants 21 of 21.
+  Python 18763 passed, 2 skipped; .NET 15161 passed; conformance 10396/10396 in both. Version
+  2026.12.14.20.
 
 ## Not built
 

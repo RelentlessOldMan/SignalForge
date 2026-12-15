@@ -130,4 +130,12 @@ public class LinkFskTests
         var e = Assert.ThrowsAny<ArgumentException>(() => Link.QpskLink(new QpskLinkConfig { NumSymbols = 64, Modulation = "bpsk" }));
         Assert.Contains("fsk2", e.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        Assert.Equal("config", Assert.ThrowsAny<ArgumentException>(() => Link.QpskLink(new QpskLinkConfig { NumSymbols = 64, Modulation = "fsk4", SamplesPerSymbol = 3 })).ParamName);
+        Assert.Equal("config", Assert.ThrowsAny<ArgumentException>(() => Link.QpskLink(new QpskLinkConfig { NumSymbols = 64, Modulation = "fsk4", TimingLoopGains = [0.1, 0.01] })).ParamName);
+    }
 }

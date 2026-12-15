@@ -16,4 +16,12 @@ public class CrossfadeTests
     [Fact]
     public void RejectsOverlapLongerThanAnInput() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.Crossfade([1.0, 2.0], [3.0], 2));
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        Assert.Equal("a", Assert.ThrowsAny<ArgumentException>(() => Dsp.Crossfade([], [1.0], 0)).ParamName);
+        Assert.Equal("b", Assert.ThrowsAny<ArgumentException>(() => Dsp.Crossfade([1.0], [], 0)).ParamName);
+    }
 }

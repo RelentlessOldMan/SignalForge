@@ -719,7 +719,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfNegative(numHarmonics);
         Check(samples.Length, width, fundamental);
-        return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numHarmonics);
+        return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numHarmonics);
     }
 
     /// <summary>
@@ -732,7 +732,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfNegative(numHarmonics);
         Check(samples.Length, width, fundamental);
-        return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numHarmonics);
+        return Tone(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numHarmonics);
     }
 
     /// <summary>
@@ -747,7 +747,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numSpurs, 1);
         Check(samples.Length, width, fundamental);
-        return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numSpurs);
+        return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numSpurs);
     }
 
     /// <summary>
@@ -761,7 +761,7 @@ public static partial class Measurements
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(numSpurs, 1);
         Check(samples.Length, width, fundamental);
-        return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental), numSpurs);
+        return Spurs(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, fundamental, nameof(samples)), numSpurs);
     }
 
     /// <summary>Noise figure from the output powers with a noise source hot and cold:
@@ -1099,7 +1099,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Imd(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Imd(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1116,7 +1116,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Imd(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Imd(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     /// <summary>L(f) in dBc/Hz of real samples at each offset from the strongest bin (or the one
@@ -1140,7 +1140,7 @@ public static partial class Measurements
     {
         CheckSpurs(spurOffsets);
         CheckOffsets(samples.Length, offsets, width, carrier);
-        return Ssb(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width), offsets, spurOffsets);
+        return Ssb(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width, nameof(samples)), offsets, spurOffsets);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1162,7 +1162,7 @@ public static partial class Measurements
     {
         CheckSpurs(spurOffsets);
         CheckOffsets(samples.Length, offsets, width, carrier);
-        return Ssb(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width), offsets, spurOffsets);
+        return Ssb(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width, nameof(samples)), offsets, spurOffsets);
     }
 
     /// <summary>RMS phase error and jitter of real samples from the PSD over offsets
@@ -1188,7 +1188,7 @@ public static partial class Measurements
         CheckSpurs(spurOffsets);
         CheckBand(fLo, fHi);
         CheckCarrierArgs(samples.Length, width, carrier);
-        return Integrate(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width), fLo, fHi, spurOffsets);
+        return Integrate(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width, nameof(samples)), fLo, fHi, spurOffsets);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1212,7 +1212,7 @@ public static partial class Measurements
         CheckSpurs(spurOffsets);
         CheckBand(fLo, fHi);
         CheckCarrierArgs(samples.Length, width, carrier);
-        return Integrate(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width), fLo, fHi, spurOffsets);
+        return Integrate(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width, nameof(samples)), fLo, fHi, spurOffsets);
     }
 
     private static void CheckSpurs(double[]? spurOffsets)
@@ -1270,7 +1270,7 @@ public static partial class Measurements
         CheckBand(fLo, fHi);
         CheckThreshold(thresholdDb);
         CheckCarrierArgs(samples.Length, width, carrier);
-        return FindSpurs(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width), fLo, fHi, thresholdDb);
+        return FindSpurs(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width, nameof(samples)), fLo, fHi, thresholdDb);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1293,7 +1293,7 @@ public static partial class Measurements
         CheckBand(fLo, fHi);
         CheckThreshold(thresholdDb);
         CheckCarrierArgs(samples.Length, width, carrier);
-        return FindSpurs(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width), fLo, fHi, thresholdDb);
+        return FindSpurs(FindCarrier(Spectral.WelchPsd(samples, sampleRate, nperseg, window: window, beta: beta), carrier, window, beta, width, nameof(samples)), fLo, fHi, thresholdDb);
     }
 
     private static void CheckThreshold(double thresholdDb)
@@ -1393,7 +1393,7 @@ public static partial class Measurements
         }
     }
 
-    private static PnCarrier FindCarrier(SpectralDensity d, double? carrier, WindowType window, double? beta, int? width)
+    private static PnCarrier FindCarrier(SpectralDensity d, double? carrier, WindowType window, double? beta, int? width, string name)
     {
         double fs = d.SampleRate, df = d.BinWidth;
         double[] psd = d.Psd;
@@ -1402,7 +1402,7 @@ public static partial class Measurements
         foreach (double v in psd)
             total += v * df;
         if (!double.IsFinite(total))
-            throw new ArgumentException("samples must be finite and small enough for a finite spectrum", nameof(d));
+            throw new ArgumentException("samples must be finite and small enough for a finite spectrum", name);
         int w = Math.Min(width ?? HalfWidth(window, beta), n);
         int c = 0;
         if (carrier is { } given)
@@ -1490,7 +1490,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip2(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Ip2(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1507,7 +1507,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip2(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Ip2(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     /// <summary>The tones at <paramref name="f1"/> &lt; <paramref name="f2"/> of real samples and
@@ -1526,7 +1526,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip5(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Ip5(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1543,7 +1543,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip5(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Ip5(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     private static TwoToneIp5 Ip5(ToneGroups g, double f1, double f2)
@@ -1568,7 +1568,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip7(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Ip7(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     /// <summary>As for real samples, from the two-sided spectrum of complex samples.</summary>
@@ -1585,7 +1585,7 @@ public static partial class Measurements
         WindowType window = WindowType.BlackmanHarris, double? beta = null, int? width = null)
     {
         CheckTones(samples.Length, width, f1, f2);
-        return Ip7(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1), f1, f2);
+        return Ip7(new ToneGroups(ScaledWelch(samples, sampleRate, window, beta), window, beta, width, f1, nameof(samples)), f1, f2);
     }
 
     private static TwoToneIp7 Ip7(ToneGroups g, double f1, double f2)
@@ -1735,7 +1735,7 @@ public static partial class Measurements
 
         private readonly int _w;
 
-        public ToneGroups((SpectralDensity Psd, int E) d, WindowType window, double? beta, int? width, double? fundamental)
+        public ToneGroups((SpectralDensity Psd, int E) d, WindowType window, double? beta, int? width, double? fundamental, string name)
         {
             double fs = d.Psd.SampleRate;
             if (fundamental is { } given && !(Math.Abs(given) <= fs / 2 && (given >= 0 || !d.Psd.OneSided)))
@@ -1753,7 +1753,7 @@ public static partial class Measurements
                 total += P[k];
             }
             if (!double.IsFinite(total) || !double.IsFinite(Out(total)))
-                throw new ArgumentException("samples must be finite and small enough for a finite spectrum", nameof(d));
+                throw new ArgumentException("samples must be finite and small enough for a finite spectrum", name);
             for (int k = 0; k < P.Length; k++)
                 if (P[k] <= Floor * total)
                     P[k] = 0; // rounding error

@@ -172,4 +172,13 @@ public class ToneMetricsTests
         Assert.Equal(Math.ScaleB(want.NoisePower, -1080), got.NoisePower);
         Assert.Equal(want.SnrDb, got.SnrDb, 1e-12);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        double[] x = Enumerable.Repeat(1e300, 64).ToArray();
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Measurements.ToneMetrics(x, 64)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Measurements.Sfdr(x, 64)).ParamName);
+    }
 }

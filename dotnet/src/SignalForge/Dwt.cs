@@ -213,7 +213,7 @@ public static partial class Dsp
         for (int level = 0; level < levels; level++)
         {
             if (level > 0)
-                PastTheDoubles(a);
+                PastTheDoubles(a, nameof(samples));
             Dwt t = Dwt(a, wavelet);
             a = t.Approximation;
             c[levels - level] = ScaleAll(t.Detail, s);
@@ -256,7 +256,7 @@ public static partial class Dsp
         for (int i = 1; i < coefficients.Count; i++)
         {
             if (i > 1)
-                PastTheDoubles(a);
+                PastTheDoubles(a, nameof(coefficients));
             a = Idwt(a, ScaleAll(coefficients[i], -s), wavelet);
         }
         return ScaleAll(a, s);
@@ -285,7 +285,7 @@ public static partial class Dsp
         for (int level = 0; level < levels; level++)
         {
             if (level > 0)
-                PastTheDoubles(a);
+                PastTheDoubles(a, nameof(samples));
             (a, double[] d) = SwtStep(a, h, g, 1 << level);
             c[levels - level] = ScaleAll(d, s);
         }
@@ -329,7 +329,7 @@ public static partial class Dsp
         for (int i = 1; i < coefficients.Count; i++)
         {
             if (i > 1)
-                PastTheDoubles(a);
+                PastTheDoubles(a, nameof(coefficients));
             a = IswtStep(a, ScaleAll(coefficients[i], -s), h, g, 1 << (levels - i));
         }
         return ScaleAll(a, s);
@@ -364,7 +364,7 @@ public static partial class Dsp
             foreach (double[] v in nodes)
             {
                 if (level > 0)
-                    PastTheDoubles(v);
+                    PastTheDoubles(v, nameof(samples));
                 Dwt t = Dwt(v, wavelet);
                 split.Add(t.Approximation);
                 split.Add(t.Detail);
@@ -416,7 +416,7 @@ public static partial class Dsp
             if (!first)
             {
                 foreach (double[] v in nodes)
-                    PastTheDoubles(v);
+                    PastTheDoubles(v, nameof(coefficients));
             }
             double[][] joined = new double[nodes.Length / 2][];
             for (int i = 0; i < joined.Length; i++)
@@ -517,7 +517,7 @@ public static partial class Dsp
             if (level > 0)
             {
                 foreach (double[] row in a)
-                    PastTheDoubles(row);
+                    PastTheDoubles(row, nameof(samples));
             }
             Dwt2 t = Dwt2(a, wavelet);
             a = t.Approximation;
@@ -576,7 +576,7 @@ public static partial class Dsp
             if (i > 0)
             {
                 foreach (double[] row in a)
-                    PastTheDoubles(row);
+                    PastTheDoubles(row, nameof(approximation));
             }
             a = Idwt2(a, ScaleRows(hs[i], -s), ScaleRows(vs[i], -s), ScaleRows(ds[i], -s), wavelet);
         }
@@ -634,7 +634,7 @@ public static partial class Dsp
             if (level > 0)
             {
                 foreach (double[] row in a)
-                    PastTheDoubles(row);
+                    PastTheDoubles(row, nameof(samples));
             }
             (a, double[][] ha, double[][] av, double[][] hd) = Swt2Step(a, h, g, 1 << level);
             hs[levels - 1 - level] = ScaleRows(ha, s);
@@ -692,7 +692,7 @@ public static partial class Dsp
             if (i > 0)
             {
                 foreach (double[] row in a)
-                    PastTheDoubles(row);
+                    PastTheDoubles(row, nameof(approximation));
             }
             a = Iswt2Step(a, ScaleRows(hs[i], -s), ScaleRows(vs[i], -s), ScaleRows(ds[i], -s), h, g, 1 << (levels - 1 - i));
         }
@@ -1045,12 +1045,12 @@ public static partial class Dsp
         }
     }
 
-    private static void PastTheDoubles(double[] values)
+    private static void PastTheDoubles(double[] values, string name)
     {
         foreach (double v in values)
         {
             if (!double.IsFinite(v))
-                throw new ArgumentException("an approximation before the last level is past the doubles", nameof(values));
+                throw new ArgumentException("an approximation before the last level is past the doubles", name);
         }
     }
 

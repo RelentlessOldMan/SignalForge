@@ -120,4 +120,13 @@ public sealed class OfdmLinkTests
         var r = Link.QpskLink(new QpskLinkConfig { NumSymbols = 64, OfdmSubcarriers = [3, -2] });
         Assert.Contains("\"ofdm_subcarriers\": [\n      3,\n      -2\n    ]", r.ToJson().Replace("\r\n", "\n", StringComparison.Ordinal), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        Assert.Equal("config", Assert.ThrowsAny<ArgumentException>(() => Link.QpskLink(Ofdm() with { OfdmCpLen = 0 })).ParamName);
+        Assert.Equal("config", Assert.ThrowsAny<ArgumentException>(() => Link.QpskLink(Ofdm() with { NumSymbols = U * 20 + 1 })).ParamName);
+        Assert.Equal("config", Assert.ThrowsAny<ArgumentException>(() => Link.QpskLink(new QpskLinkConfig { NumSymbols = 64, MultipathDelays = [0] })).ParamName);
+    }
 }

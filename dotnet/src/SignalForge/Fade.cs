@@ -93,7 +93,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] Crossfade(ReadOnlySpan<double> a, ReadOnlySpan<double> b, int overlap, FadeShape shape = FadeShape.Linear)
     {
-        double[] w = CrossfadeWeights(a.Length, b.Length, overlap, shape);
+        double[] w = CrossfadeWeights(a.Length, b.Length, overlap, shape, nameof(a), nameof(b));
         foreach (double v in a)
         {
             if (!double.IsFinite(v))
@@ -124,7 +124,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static Complex[] Crossfade(ReadOnlySpan<Complex> a, ReadOnlySpan<Complex> b, int overlap, FadeShape shape = FadeShape.Linear)
     {
-        double[] w = CrossfadeWeights(a.Length, b.Length, overlap, shape);
+        double[] w = CrossfadeWeights(a.Length, b.Length, overlap, shape, nameof(a), nameof(b));
         foreach (Complex v in a)
         {
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
@@ -148,12 +148,12 @@ public static partial class Dsp
         return y;
     }
 
-    private static double[] CrossfadeWeights(int lengthA, int lengthB, int overlap, FadeShape shape)
+    private static double[] CrossfadeWeights(int lengthA, int lengthB, int overlap, FadeShape shape, string nameA, string nameB)
     {
         if (lengthA == 0)
-            throw new ArgumentException("a must not be empty", nameof(lengthA));
+            throw new ArgumentException("a must not be empty", nameA);
         if (lengthB == 0)
-            throw new ArgumentException("b must not be empty", nameof(lengthB));
+            throw new ArgumentException("b must not be empty", nameB);
         if (overlap < 0 || overlap > Math.Min(lengthA, lengthB))
             throw new ArgumentOutOfRangeException(nameof(overlap), "overlap must be from 0 to the length of each input");
         if (!Enum.IsDefined(shape))

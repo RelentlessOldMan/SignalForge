@@ -74,4 +74,11 @@ public class PhaseNoiseSsbTests
     [Fact]
     public void NanOffsetIsRejected() =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.PhaseNoiseSsb(Enumerable.Repeat(Complex.One, 64).ToArray(), 64, [double.NaN]));
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Measurements.PhaseNoiseSsb(Enumerable.Repeat(new Complex(1e300, 0), 64).ToArray(), 64, [8.0])).ParamName);
+    }
 }

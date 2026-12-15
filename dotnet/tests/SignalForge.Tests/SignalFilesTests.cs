@@ -191,4 +191,12 @@ public sealed class SignalFilesTests : IDisposable
         Assert.Equal(long.MinValue, m["lo"]);
         Assert.Equal(long.MaxValue, m["hi"]);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        Assert.Equal("x", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.EncodeSamples([double.NaN], "ri16_le")).ParamName);
+        Assert.Equal("x", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.EncodeSamples([2.0], "ri16_le")).ParamName);
+    }
 }

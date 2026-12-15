@@ -72,7 +72,7 @@ public static class SignalFiles
         var f = Parse(datatype, nameof(datatype));
         if (f.IsComplex)
             throw new ArgumentException($"{datatype} needs complex samples", nameof(x));
-        return Encode(x, f, datatype);
+        return Encode(x, f, datatype, nameof(x));
     }
 
     /// <summary>The raw bytes of complex samples as <paramref name="datatype"/>, I then Q.</summary>
@@ -83,10 +83,10 @@ public static class SignalFiles
         var f = Parse(datatype, nameof(datatype));
         if (!f.IsComplex)
             throw new ArgumentException($"{datatype} needs real samples", nameof(x));
-        return Encode(MemoryMarshal.Cast<Complex, double>(x), f, datatype);
+        return Encode(MemoryMarshal.Cast<Complex, double>(x), f, datatype, nameof(x));
     }
 
-    private static byte[] Encode(ReadOnlySpan<double> parts, Format f, string datatype)
+    private static byte[] Encode(ReadOnlySpan<double> parts, Format f, string datatype, string name)
     {
         int w = f.PartBytes;
         var bytes = new byte[checked(parts.Length * w)];
@@ -110,10 +110,10 @@ public static class SignalFiles
                 continue;
             }
             if (!double.IsFinite(v))
-                throw new ArgumentException($"{datatype} cannot hold non-finite samples", nameof(parts));
+                throw new ArgumentException($"{datatype} cannot hold non-finite samples", name);
             double code = Math.Round(v * scale, MidpointRounding.ToEven);
             if (code < -scale || code > scale - 1)
-                throw new ArgumentException($"a sample is outside the range of {datatype} (full scale is 1.0)", nameof(parts));
+                throw new ArgumentException($"a sample is outside the range of {datatype} (full scale is 1.0)", name);
             switch (f.Bits)
             {
                 case 32 when f.BigEndian: BinaryPrimitives.WriteInt32BigEndian(b, (int)code); break;

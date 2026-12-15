@@ -1071,4 +1071,39 @@ public class DwtTests
                 [Make((r, c) => s[r] * s[c] * big), z], Wavelet.Haar)).Message, StringComparison.Ordinal);
         Assert.Equal(double.PositiveInfinity, Dsp.Swt2(Make((_, _) => 0.3 * big), Wavelet.Haar, 2).Approximation[0][0]);
     }
+
+    [Fact]
+    public void ErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        double big = 0.9 * double.MaxValue;
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.DwtMultilevel([big, big, big, big], Wavelet.Haar, 2)).ParamName);
+        Assert.Equal("coefficients", Assert.ThrowsAny<ArgumentException>(() => Dsp.IdwtMultilevel([[big], [big], [0.0, 0.0]], Wavelet.Haar)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt([big, big, big, big], Wavelet.Haar, 2)).ParamName);
+        Assert.Equal("coefficients", Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt([[big, big, big, big], [big, big, big, -big], [0.0, 0.0, 0.0, 0.0]], Wavelet.Haar)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Wpt([big, big, big, big], Wavelet.Haar, 2)).ParamName);
+    }
+
+    [Fact]
+    public void TwoDimensionalErrorsNameThePublicParameter()
+    {
+        // ADR 0839: the error named a helper's parameter, not the public method's
+        double big = 0.9 * double.MaxValue;
+        double[][] b1 = [[big]], z2 = [[0.0, 0.0], [0.0, 0.0]], z4 = [new double[4], new double[4], new double[4], new double[4]];
+        double[][] b4 = [[big, big, big, big], [big, big, big, big], [big, big, big, big], [big, big, big, big]];
+        Assert.Equal("coefficients", Assert.ThrowsAny<ArgumentException>(() => Dsp.Iwpt([[big], [big], [0.0], [0.0]], Wavelet.Haar)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Dwt2Multilevel(b4, Wavelet.Haar, 2)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Swt2(b4, Wavelet.Haar, 2)).ParamName);
+        Assert.Equal("approximation", Assert.ThrowsAny<ArgumentException>(() => Dsp.Idwt2Multilevel(b1, [b1, z2], [b1, z2], [b1, z2], Wavelet.Haar)).ParamName);
+        // signs (1 for +big) that a search found to overflow the first of two levels
+        double[][] h = Signs([[1, 0, 0, 0], [1, 1, 0, 0], [1, 1, 0, 1], [1, 0, 1, 1]], big);
+        double[][] v = Signs([[0, 0, 1, 1], [0, 0, 0, 0], [0, 1, 1, 0], [1, 1, 1, 1]], big);
+        double[][] d = Signs([[0, 1, 1, 1], [0, 1, 0, 1], [1, 0, 1, 1], [1, 1, 1, 0]], big);
+        Assert.Equal("approximation", Assert.ThrowsAny<ArgumentException>(() => Dsp.Iswt2(b4, [h, z4], [v, z4], [d, z4], Wavelet.Haar)).ParamName);
+    }
+
+    private static double[][] Signs(int[][] plus, double big)
+    {
+        return [.. plus.Select(row => row.Select(p => p == 1 ? big : -big).ToArray())];
+    }
 }
