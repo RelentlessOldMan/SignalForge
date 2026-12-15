@@ -33,3 +33,12 @@ def test_matches_the_cosine_sum_near_the_wrap() -> None:
 def test_rejects_a_zero_frequency() -> None:
     with pytest.raises(ValueError):
         sf.blit(8000.0, 4, 0.0)
+
+
+@pytest.mark.parametrize("fs, f", [(2.0**53, 1.0), (2.0**53, -1.0), (1e308, 0.5), (1e308, 1e-300)])
+@pytest.mark.parametrize("n", [0, 4])
+def test_harmonic_limit(fs: float, f: float, n: int) -> None:
+    # ADR 0871: past the doubles it raised OverflowError; at 2^52 M had no digits of phase
+    with pytest.raises(ValueError, match="frequency"):
+        sf.blit(fs, n, f)
+    assert sf.blit(2.0**53 - 2, 1, 1.0).tolist() == [1.0]

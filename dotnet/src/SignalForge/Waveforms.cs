@@ -838,7 +838,12 @@ public static class Waveforms
         double f = Math.Abs(frequency);
         if (!(f > 0 && f <= 0.5 * sampleRate))
             throw new ArgumentOutOfRangeException(nameof(frequency), frequency, "must be non-zero with magnitude at most sampleRate/2");
-        double h = Math.Floor(sampleRate / (2 * f));
+        double q = sampleRate / (2 * f);
+        // from 2^52 M = 2H + 1 is no exact odd integer and M pi v keeps no phase; past the
+        // doubles it gave NaN (ADR 0871)
+        if (!(q < 4503599627370496.0))
+            throw new ArgumentOutOfRangeException(nameof(frequency), frequency, "too low: sampleRate/(2|frequency|) must be below 2^52");
+        double h = Math.Floor(q);
         if (h * f >= sampleRate / 2)
             h -= 1;
         double m = (2 * h) + 1;

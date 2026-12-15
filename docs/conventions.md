@@ -101,7 +101,9 @@ rule for code not written yet.
   with `m·|f| < fs/2` (`⌊fs/(2|f|)⌋`, less 1 when `H·|f| ≥ fs/2`), `M = 2H + 1`;
   `y = A·(1 + 2·Σ_{m=1}^{H} cos(2π·m·u))/M`, computed with `v = u` (`u ≤ 1/2`) or `u − 1` as
   `A` at `v = 0`, else `A·(sin(M·(π·v))/(M·sin(π·v)))`. Finite non-zero `frequency`,
-  `|f| ≤ fs/2`; finite `amplitude`, `phase`. **(implemented)**
+  `|f| ≤ fs/2`, and `fs/(2|f|) < 2^52` (so `M` is an exact odd integer), else
+  `invalid_argument` naming `frequency` ([ADR 0871](adr/0871-blit-harmonic-limit.md)); finite
+  `amplitude`, `phase`. **(implemented)**
 - **Phase-distortion oscillator** (`phase_distortion(sample_rate, num_samples, frequency, knee,
   amplitude=1, phase=0)`, C# `Waveforms.PhaseDistortion`,
   [ADR 0319](adr/0319-phase-distortion.md)): `u` as for the oscillators; `w = u/(2·knee)` for

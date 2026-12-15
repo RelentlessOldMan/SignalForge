@@ -66,6 +66,21 @@ def err(cid, why, **args):
 err("zero_frequency", "frequency must be non-zero", frequency=0.0)
 err("above_nyquist", "|frequency| must be at most sample_rate / 2", frequency=4000.5)
 err("rate_zero", "sample_rate must be positive", sample_rate=0.0)
+# ADR 0871: fs/(2|f|) at 2^52 or past it leaves M = 2H + 1 no exact odd integer and M pi v no
+# digits of phase; past the doubles it gave NaN (C#) or OverflowError (Python)
+err("harmonics_limit", "fs/(2|f|) = 2^52 is not below 2^52", sample_rate=2.0**53, frequency=1.0)
+err("harmonics_limit_falling", "fs/(2|f|) = 2^52 is not below 2^52", sample_rate=2.0**53,
+    frequency=-1.0)
+err("harmonics_huge", "fs/(2|f|) = 1e308 is not below 2^52", sample_rate=1e308, frequency=0.5)
+err("harmonics_infinite", "fs/(2|f|) = 5e607 is past the doubles", sample_rate=1e308,
+    frequency=1e-300)
+err("harmonics_huge_empty", "fs/(2|f|) = 1e308 is not below 2^52, even for no samples",
+    sample_rate=1e308, num_samples=0, frequency=0.5)
+cases.append({"id": "blit.harmonics_largest", "op": "blit",
+              "args": {"sample_rate": 2.0**53 - 2, "num_samples": 1, "frequency": 1.0},
+              "expected": [1.0], "tol": TOL,
+              "source": "fs/(2|f|) = 2^52 - 1, just below the limit: H = 2^52 - 2; at u = 0 the "
+                        "sum 1 + 2H over M = 2H + 1 is 1"})
 
 doc = {
     "schema": 1,

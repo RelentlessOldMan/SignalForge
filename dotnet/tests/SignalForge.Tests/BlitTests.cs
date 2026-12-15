@@ -27,4 +27,17 @@ public class BlitTests
     [Fact]
     public void RejectsAZeroFrequency() =>
         Assert.ThrowsAny<ArgumentException>(() => Waveforms.Blit(8000, 4, 0));
+
+    [Theory]
+    [InlineData(9007199254740992.0, 1.0, 4)]
+    [InlineData(9007199254740992.0, -1.0, 4)]
+    [InlineData(1e308, 0.5, 4)]
+    [InlineData(1e308, 1e-300, 4)]
+    [InlineData(1e308, 1e-300, 0)]
+    public void HarmonicLimit(double fs, double f, int n)
+    {
+        // ADR 0871: past the doubles it gave NaN samples; at 2^52 M had no digits of phase
+        Assert.Equal("frequency", Assert.ThrowsAny<ArgumentException>(() => Waveforms.Blit(fs, n, f)).ParamName);
+        Assert.Equal([1.0], Waveforms.Blit(9007199254740990.0, 1, 1.0));
+    }
 }

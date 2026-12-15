@@ -524,7 +524,12 @@ def blit(
     f = abs(real(frequency, "frequency"))
     if not 0 < f <= 0.5 * sample_rate:
         raise ValueError("frequency must be non-zero with |frequency| at most sample_rate/2")
-    h = math.floor(sample_rate / (2 * f))
+    q = sample_rate / (2 * f)
+    # from 2^52 M = 2H + 1 is no exact odd integer and M pi v keeps no phase; past the doubles
+    # it overflowed (ADR 0871)
+    if not q < 2.0**52:
+        raise ValueError("frequency is too low: sample_rate/(2|frequency|) must be below 2^52")
+    h = math.floor(q)
     if h * f >= sample_rate / 2:
         h -= 1
     m = 2 * h + 1

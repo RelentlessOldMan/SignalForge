@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **More finite arguments that give NaN, inf or the wrong exception (leads from fuzzing
    every all-scalar function after ADR 0868).** Each in both languages, with vectors:
-   - `blit` raises `OverflowError` where `fs/(2f)` overflows (`blit(1e308, 4, 1e-300)`) and where
-     the harmonic count is past the doubles (`blit(1e308, 0, 0.5)`);
    - `supersaw` raises `OverflowError` from `2 ** (cents/1200)` at a huge `detune`;
    - `low_shelf` and `peaking_eq` raise `ZeroDivisionError` at `fs = 1e-300` with huge gains;
    - `lagrange_fir(1e308, 4)` returns infinite taps (`D^N` past the doubles);
@@ -7341,6 +7339,13 @@ Updated with every chunk of work. Dates are absolute.
   all fail on the old code in both runners. Mutants 6 of 6.
   Python 18995 passed, 2 skipped; .NET 15439 passed; conformance 10514/10514 in both. Version
   2026.12.15.11.
+- **BLIT harmonic limit (ADR 0871)**, the fuzz lead from ADR 0870, in both languages: `blit` gave
+  NaN samples (C#) or `OverflowError` (Python) where `fs/(2|f|)` or `M = 2H + 1` overflowed, and
+  from `fs/(2|f|) = 2^52` `M` was no longer an exact odd integer. `fs/(2|f|) < 2^52` is now
+  required, else `invalid_argument` naming `frequency`. Five new error cases and one at the
+  largest allowed ratio; the error cases fail on the old code in both runners. Mutants 7 of 7.
+  Python 19009 passed, 2 skipped; .NET 15450 passed; conformance 10520/10520 in both. Version
+  2026.12.15.12.
 
 ## Not built
 

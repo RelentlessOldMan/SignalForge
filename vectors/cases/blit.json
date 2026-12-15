@@ -11,6 +11,12 @@
     {"id": "blit.nyquist", "op": "blit", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 4000.0, "amplitude": 2.0}, "expected": [2.0, 2.0, 2.0, 2.0], "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "f = fs/2: no harmonics below Nyquist, y = A"},
     {"id": "blit.zero_frequency", "op": "blit", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 0.0}, "error": "invalid_argument", "source": "frequency must be non-zero"},
     {"id": "blit.above_nyquist", "op": "blit", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 4000.5}, "error": "invalid_argument", "source": "|frequency| must be at most sample_rate / 2"},
-    {"id": "blit.rate_zero", "op": "blit", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1000.0}, "error": "invalid_argument", "source": "sample_rate must be positive"}
+    {"id": "blit.rate_zero", "op": "blit", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1000.0}, "error": "invalid_argument", "source": "sample_rate must be positive"},
+    {"id": "blit.harmonics_limit", "op": "blit", "args": {"sample_rate": 9007199254740992.0, "num_samples": 4, "frequency": 1.0}, "error": "invalid_argument", "source": "fs/(2|f|) = 2^52 is not below 2^52"},
+    {"id": "blit.harmonics_limit_falling", "op": "blit", "args": {"sample_rate": 9007199254740992.0, "num_samples": 4, "frequency": -1.0}, "error": "invalid_argument", "source": "fs/(2|f|) = 2^52 is not below 2^52"},
+    {"id": "blit.harmonics_huge", "op": "blit", "args": {"sample_rate": 1e+308, "num_samples": 4, "frequency": 0.5}, "error": "invalid_argument", "source": "fs/(2|f|) = 1e308 is not below 2^52"},
+    {"id": "blit.harmonics_infinite", "op": "blit", "args": {"sample_rate": 1e+308, "num_samples": 4, "frequency": 1e-300}, "error": "invalid_argument", "source": "fs/(2|f|) = 5e607 is past the doubles"},
+    {"id": "blit.harmonics_huge_empty", "op": "blit", "args": {"sample_rate": 1e+308, "num_samples": 0, "frequency": 0.5}, "error": "invalid_argument", "source": "fs/(2|f|) = 1e308 is not below 2^52, even for no samples"},
+    {"id": "blit.harmonics_largest", "op": "blit", "args": {"sample_rate": 9007199254740990.0, "num_samples": 1, "frequency": 1.0}, "expected": [1.0], "tol": {"abs": 1e-12, "rel": 1e-12}, "source": "fs/(2|f|) = 2^52 - 1, just below the limit: H = 2^52 - 2; at u = 0 the sum 1 + 2H over M = 2H + 1 is 1"}
   ]
 }
