@@ -12,13 +12,26 @@ Updated with every chunk of work. Dates are absolute.
      `EnvelopeFollower`. `LmsEqualizer` with a decision and taps overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
-     `Obj` throw with no `ParamName`. Scan public-to-public calls and fix the real ones.
+     `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
+     run) found more, by callee: `Window` names `type` for an undefined `WindowType` in all 24
+     methods with a `window` (e.g. `WelchDof(256, 128, 4, (WindowType)99)`); `Vibrato` and
+     `Tremolo` name `rate`/`depth` in `Rotary` (`hornRate`, `drumRate`, `tremoloDepth`);
+     `Compress` names `thresholdDb`/`ratio` in `TwoBandCompress` (`lowRatio: 0.5`);
+     `CombFilter`/`AllpassComb` name `delay`/`gain` in `SchroederReverb` (`combs: [0]`,
+     `allpassGain: 1`); `AnalyticSignal` names `samples` in `EnergyTimeCurve([])`; `Tone` and
+     `RealTone` name `frequency`/`amplitude`/`phase` in `Multitone`/`RealMultitone`
+     (`frequencies: [NaN]`); the multi-channel `WriteWav` names `channels` from the
+     one-signal overload (sample 2.0 in `"s16"`); `LpcToReflection` and `LpcToAutocorrelation`
+     name `coefficients`/`power` in `ItakuraSaito` and `CepstralDistance` (`test: [1, 2]`), and
+     `LpcToAutocorrelation([1, 0.9], 1e308, 1)` names `power` for `error`; `Resample` names
+     `up`/`down` in `Interpolate(x, 0)`/`Decimate(x, 0)`; `Upsample` names `factor` in
+     `PulseShape(symbols, taps, 0)` (`samplesPerSymbol`). Empty input to `Convolve` and
+     `Upsample` names nothing. Confirm each with a failing test, then fix.
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
      and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
      and (by reading) `octave_band_levels`.
    - `sound_exposure([1e154, 1e154], 1e10)` and `block_leq([1e154, 1e154], 1, 2)` give inf: the
      sum of squares overflows before the division.
-   - `hz_to_bark(1e308)` is inf in both; expected 27.6396 (`26.81 f` overflows).
    - `reverberation_time` at `fs = 1e308` gives 0 where `6e-308` is right: `slope·fs` overflows.
    - One response with a dynamic range past about `2^540`: `clarity([1, 1e-170], 1, time=1)`
      is `+inf` for 3400 dB; the "squared at a power-of-2 scale" convention claims no square
@@ -7152,6 +7165,12 @@ Updated with every chunk of work. Dates are absolute.
   Mutants 24 of 26; the 2 survivors are Chorus carriers that Vibrato's check makes unreachable.
   Python 18768 passed, 2 skipped; .NET 15178 passed; conformance 10400/10400 in both. Version
   2026.12.14.22.
+- **Bark scale past the doubles (ADR 0842)**, from the review of ADRs 0161 to 0180:
+  `hz_to_bark` above about 6.7e306 gave inf in both languages, where 27.6396 is right: `26.81 f`
+  overflowed. Above 1e300 it is now `26.81/(1960/f + 1)`, exact there. 2 vectors; a Python and a
+  C# test fail on the old code. Mutants 5 of 5.
+  Python 18771 passed, 2 skipped; .NET 15181 passed; conformance 10402/10402 in both. Version
+  2026.12.14.23.
 
 ## Not built
 

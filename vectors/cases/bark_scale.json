@@ -11,6 +11,8 @@
     {"id": "hz_to_bark.above_20_1", "op": "hz_to_bark", "args": {"hz": 6543.0}, "expected": 20.100134870045867, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "just above the z = 20.1 edge: high correction, in fractions"},
     {"id": "hz_to_bark.f_20000", "op": "hz_to_bark", "args": {"hz": 20000.0}, "expected": 24.720288888888888, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "high correction, in fractions"},
     {"id": "hz_to_bark.f_1e6", "op": "hz_to_bark", "args": {"hz": 1000000.0}, "expected": 27.57561733402531, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "near the limit 27.6396, in fractions"},
+    {"id": "hz_to_bark.f_1e307", "op": "hz_to_bark", "args": {"hz": 1e+307}, "expected": 27.6396, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "26.81 f passes the doubles here; the limit 27.6396 in fractions (ADR 0842)"},
+    {"id": "hz_to_bark.f_max", "op": "hz_to_bark", "args": {"hz": 1.7976931348623157e+308}, "expected": 27.6396, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "the largest double: the limit 27.6396 in fractions (ADR 0842)"},
     {"id": "bark_to_hz.b_12_875", "op": "bark_to_hz", "args": {"bark": 12.875}, "expected": 1960.0, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "the middle branch: 1960 (13.405)/(13.405) = 1960 exactly"},
     {"id": "bark_to_hz.zero", "op": "bark_to_hz", "args": {"bark": 0.0}, "expected": 13.030303030303031, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "low branch: z = -0.3/0.85, then 1960 (z + 0.53)/(26.28 - z), in fractions"},
     {"id": "bark_to_hz.b_1_999", "op": "bark_to_hz", "args": {"bark": 1.999}, "expected": 204.12907602112506, "tol": {"abs": 1e-12, "rel": 1e-13}, "source": "just below 2: low branch, in fractions"},

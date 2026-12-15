@@ -153,7 +153,8 @@ public static class Units
     public static double HzToBark(double hz)
     {
         FiniteNonNegative(hz, nameof(hz));
-        double z = 26.81 * hz / (1960.0 + hz) - 0.53;
+        // 26.81 hz passes the doubles above about 6.7e306: there 26.81/(1960/hz + 1), exact (ADR 0842)
+        double z = (hz > 1e300 ? 26.81 / (1960.0 / hz + 1.0) : 26.81 * hz / (1960.0 + hz)) - 0.53;
         return z < 2.0 ? z + 0.15 * (2.0 - z) : z > 20.1 ? z + 0.22 * (z - 20.1) : z;
     }
 

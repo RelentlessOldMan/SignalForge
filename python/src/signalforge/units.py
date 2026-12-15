@@ -186,7 +186,13 @@ def hz_to_bark(hz: ArrayLike) -> NDArray[np.float64] | float:
     """Frequency in Hz to Bark, Traunmüller (1990) with both corrections (conventions: Bark
     scale; ADR 0163)."""
     f = _finite_non_negative(hz, "hz")
-    z = 26.81 * f / (1960.0 + f) - 0.53
+    # 26.81 f passes the doubles above about 6.7e306: there 26.81/(1960/f + 1), exact (ADR 0842)
+    big = f > 1e300
+    small = np.where(big, 0.0, f)
+    z = np.where(
+        big, 26.81 / (1960.0 / np.where(big, f, 1.0) + 1.0), 26.81 * small / (1960.0 + small)
+    )
+    z = z - 0.53
     return _out(
         np.where(z < 2.0, z + 0.15 * (2.0 - z), np.where(z > 20.1, z + 0.22 * (z - 20.1), z))
     )

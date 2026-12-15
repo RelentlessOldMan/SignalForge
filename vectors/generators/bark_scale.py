@@ -62,6 +62,8 @@ fwd("below_20_1", 6542.0, "just below the z = 20.1 edge (f = 6542.8...): uncorre
 fwd("above_20_1", 6543.0, "just above the z = 20.1 edge: high correction, in fractions")
 fwd("f_20000", 20000.0, "high correction, in fractions")
 fwd("f_1e6", 1e6, "near the limit 27.6396, in fractions")
+fwd("f_1e307", 1e307, "26.81 f passes the doubles here; the limit 27.6396 in fractions (ADR 0842)")
+fwd("f_max", 1.7976931348623157e308, "the largest double: the limit 27.6396 in fractions (ADR 0842)")
 inv("b_12_875", 12.875, "the middle branch: 1960 (13.405)/(13.405) = 1960 exactly")
 inv("zero", 0.0, "low branch: z = -0.3/0.85, then 1960 (z + 0.53)/(26.28 - z), in fractions")
 inv("b_1_999", 1.999, "just below 2: low branch, in fractions")

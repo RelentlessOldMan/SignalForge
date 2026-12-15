@@ -2061,7 +2061,8 @@ rule for code not written yet.
   `z < 2`: `z + 0.15 (2 − z)`; `z > 20.1`: `z + 0.22 (z − 20.1)`. Inverse: below 2 `z = (b −
   0.3)/0.85`, above 20.1 `z = (b + 4.422)/1.22`, then `f = 1960 (z + 0.53)/(26.28 − z)`, clamped
   at 0. `hz` finite and `≥ 0`; `bark` finite, `≥ −0.53 + 0.15 (2 + 0.53)` (computed in floating
-  point) and with `z < 26.28`. **(implemented)**
+  point) and with `z < 26.28`. Above `f = 1e300`, `26.81/(1960/f + 1)`, the same value with no
+  overflow of `26.81 f` (ADR 0842). **(implemented)**
 - **Frequency weightings** (`a_weighting(frequency)`, `c_weighting(frequency)`, C#
   `Units.AWeighting`, `Units.CWeighting`, [ADR 0164](adr/0164-frequency-weightings.md)): IEC
   61672-1 curves in dB from the poles `f1 = 20.598997`, `f2 = 107.65265`, `f3 = 737.86223`,

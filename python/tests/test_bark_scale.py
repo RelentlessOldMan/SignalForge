@@ -23,3 +23,15 @@ def test_continuous_at_both_branch_edges() -> None:
 
 def test_zero_round_trips_to_exactly_zero() -> None:
     assert sf.bark_to_hz(sf.hz_to_bark(0.0)) == 0.0
+
+
+def test_past_the_doubles() -> None:
+    # ADR 0842: 26.81 f overflowed above about 6.7e306 and gave inf
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert sf.hz_to_bark(1e307) == pytest.approx(27.6396, rel=1e-13, abs=1e-12)
+        assert sf.hz_to_bark(1.7976931348623157e308) == pytest.approx(27.6396, rel=1e-13, abs=1e-12)
+        z = np.asarray(sf.hz_to_bark([0.0, 1960.0, 1e308]))
+    assert z == pytest.approx([-0.1505, 12.875, 27.6396], rel=1e-13, abs=1e-12)

@@ -28,4 +28,12 @@ public class BarkScaleTests
 
     [Fact]
     public void ZeroRoundTripsToExactlyZero() => Assert.Equal(0.0, Units.BarkToHz(Units.HzToBark(0)));
+
+    [Fact]
+    public void PastTheDoubles()
+    {
+        // ADR 0842: 26.81 f overflowed above about 6.7e306 and gave infinity
+        Assert.Equal(27.6396, Units.HzToBark(1e307), 1e-12);
+        Assert.Equal(27.6396, Units.HzToBark(double.MaxValue), 1e-12);
+    }
 }
