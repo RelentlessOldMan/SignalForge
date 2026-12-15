@@ -23,21 +23,21 @@ def powers(samples):
     return [F(v) ** 2 for v in samples]
 
 
-def blocks(cid, samples, fs, duration, n, why, expected):
+def blocks(cid, samples, fs, duration, n, why, expected, tol=TOL):
     p = powers(samples)
     got = [float(sum(p[i * n:(i + 1) * n]) / n) for i in range(len(p) // n)]
     assert got == expected, (cid, got)
     cases.append({"id": f"block_leq.{cid}", "op": "block_leq",
                   "args": {"samples": samples, "sample_rate": fs, "duration": duration},
-                  "expected": got, "tol": TOL, "source": why})
+                  "expected": got, "tol": tol, "source": why})
 
 
-def exposure(cid, samples, fs, why, expected):
+def exposure(cid, samples, fs, why, expected, tol=TOL):
     got = float(sum(powers(samples), F(0)) / F(fs))
     assert got == expected, (cid, got)
     cases.append({"id": f"block_leq.{cid}", "op": "sound_exposure",
                   "args": {"samples": samples, "sample_rate": fs},
-                  "expected": got, "tol": TOL, "source": why})
+                  "expected": got, "tol": tol, "source": why})
 
 
 blocks("exact", [1.0, -1.0, 2.0, 0.0, 0.5, 0.5], 4.0, 0.5, 2,
@@ -56,6 +56,23 @@ exposure("exposure_complex", {"re": [3.0, 0.0], "im": [4.0, 2.0]}, 10.0, "(25 + 
 exposure("exposure_empty", [], 48000.0, "an empty input has zero exposure", 0.0)
 blocks("past_the_doubles", [1.0, 2.0], 1e300, 1e300, 3,
        "a block longer than the samples: no blocks; time * fs passes the doubles; the bound is clipped to the length (ADR 0836)", [])
+REL = {"abs": 0.0, "rel": 1e-14}
+blocks("squares_past_the_doubles", [1e154, 1e154, 1e-170, 1e-170], 1.0, 2.0, 2,
+       "N = 2: the sum of the squares passes the doubles in the first block, the squares "
+       "underflow in the second; means about 1e308 and 1e-340 (0) (ADR 0844)",
+       [float(F(1e154) ** 2), 0.0], REL)
+exposure("exposure_squares_past_the_doubles", [1e154, 1e154], 1e10,
+         "the sum of squares, 2e308, passes the doubles; over 1e10, about 2e298 (ADR 0844)",
+         float((F(1e154) ** 2 * 2) / F(1e10)), REL)
+exposure("exposure_square_past_the_doubles", [1e155], 1e10,
+         "the square itself passes the doubles; over 1e10, about 1e300 (ADR 0844)",
+         float(F(1e155) ** 2 / F(1e10)), REL)
+exposure("exposure_complex_past_the_doubles", {"re": [1e154], "im": [-1e154]}, 2.0,
+         "|x|^2 = 2e308 passes the doubles; over 2, about 1e308 (ADR 0844)",
+         float(F(1e154) ** 2), REL)
+exposure("exposure_squares_underflow", [3e-170, 4e-170], 1e-300,
+         "the squares underflow to 0; 25e-340/1e-300, about 2.5e-39 (ADR 0844)",
+         float((F(3e-170) ** 2 + F(4e-170) ** 2) / F(1e-300)), REL)
 
 
 def err(cid, op, change, why):

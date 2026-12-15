@@ -30,8 +30,6 @@ Updated with every chunk of work. Dates are absolute.
    - Summation order: Python's pairwise `np.sum`/`np.mean` and `math.hypot` against C#'s loops
      and `Sqrt(re² + im²)` differ by an ulp in `gammatone`'s gain, `sound_exposure`, `block_leq`
      and (by reading) `octave_band_levels`.
-   - `sound_exposure([1e154, 1e154], 1e10)` and `block_leq([1e154, 1e154], 1, 2)` give inf: the
-     sum of squares overflows before the division.
    - One response with a dynamic range past about `2^540`: `clarity([1, 1e-170], 1, time=1)`
      is `+inf` for 3400 dB; the "squared at a power-of-2 scale" convention claims no square
      underflows.
@@ -7176,6 +7174,13 @@ Updated with every chunk of work. Dates are absolute.
   (the survivor's branch was removed as equivalent).
   Python 18774 passed, 2 skipped; .NET 15184 passed; conformance 10404/10404 in both. Version
   2026.12.14.24.
+- **Short Leq and sound exposure with squares past the doubles (ADR 0844)**: `block_leq` and
+  `sound_exposure` gave inf where the squares or their sum passed the doubles, and 0 where they
+  underflowed, though the result was in the doubles. Each block, and the exposure's input, is now
+  squared over the power of 2 of its largest part. 5 vectors; a Python and a C# test fail on the
+  old code. Mutants 15 of 15.
+  Python 18780 passed, 2 skipped; .NET 15190 passed; conformance 10409/10409 in both. Version
+  2026.12.14.25.
 
 ## Not built
 

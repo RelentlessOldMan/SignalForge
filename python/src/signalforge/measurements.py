@@ -6,6 +6,7 @@ import math
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -11058,8 +11059,8 @@ def exceedance_levels(powers: ArrayLike, percents: ArrayLike) -> NDArray[np.floa
     return out
 
 
-def _level_powers(samples: ArrayLike, sample_rate: float) -> tuple[NDArray[np.float64], float]:
-    """``|x|^2`` of finite one-dimensional real or complex samples, and the checked rate."""
+def _level_samples(samples: ArrayLike, sample_rate: float) -> tuple[NDArray[Any], float]:
+    """Finite one-dimensional real or complex samples, and the checked rate."""
     x = np.asarray(samples)
     if x.ndim != 1:
         raise ValueError("samples must be a one-dimensional array")
@@ -11070,30 +11071,54 @@ def _level_powers(samples: ArrayLike, sample_rate: float) -> tuple[NDArray[np.fl
     fs = real(sample_rate, "sample_rate")
     if not (math.isfinite(fs) and fs > 0):
         raise ValueError("sample_rate must be finite and positive")
-    return np.asarray(x.real * x.real + x.imag * x.imag, dtype=np.float64), fs
+    return x, fs
+
+
+def _scaled_power_sum(x: NDArray[Any]) -> tuple[float, int]:
+    """``sum |x|^2`` as ``s 2^e``: the samples over the power of 2 of their largest part are
+    squared, so no square passes the doubles or underflows unseen (ADR 0844)."""
+    top = float(max(np.max(np.abs(x.real)), np.max(np.abs(x.imag)))) if x.size else 0.0
+    if top == 0:
+        return 0.0, 0
+    k = math.frexp(top)[1] - 1
+    re, im = np.ldexp(x.real, -k), np.ldexp(x.imag, -k)
+    return float(np.sum(re * re + im * im)), 2 * k
+
+
+def _scaled_power_mean(x: NDArray[Any]) -> float:
+    """The mean ``|x|^2``, squared at a power-of-2 scale (ADR 0844); past the doubles, inf."""
+    top = float(max(np.max(np.abs(x.real)), np.max(np.abs(x.imag))))
+    if top == 0:
+        return 0.0
+    k = math.frexp(top)[1] - 1
+    re, im = np.ldexp(x.real, -k), np.ldexp(x.imag, -k)
+    return dsp._ldexp_or_inf(float(np.mean(re * re + im * im)), 2 * k)
 
 
 def block_leq(samples: ArrayLike, sample_rate: float, duration: float) -> NDArray[np.float64]:
     """The mean ``|x|^2`` over consecutive blocks of ``round(duration sample_rate)`` samples, a
     partial last block dropped (conventions: Short Leq series and sound exposure; ADR 0170)."""
-    p, fs = _level_powers(samples, sample_rate)
+    x, fs = _level_samples(samples, sample_rate)
     d = real(duration, "duration")
     if not (math.isfinite(d) and d > 0):
         raise ValueError("duration must be finite and positive")
     n = math.floor(min(d * fs + 0.5, 2.0**62))
     if n < 1:
         raise ValueError("duration * sample_rate must round to at least 1 sample")
-    blocks = p.shape[0] // n
+    blocks = x.shape[0] // n
     return np.array(
-        [float(np.mean(p[i * n : (i + 1) * n])) for i in range(blocks)], dtype=np.float64
+        [_scaled_power_mean(x[i * n : (i + 1) * n]) for i in range(blocks)], dtype=np.float64
     )
 
 
 def sound_exposure(samples: ArrayLike, sample_rate: float) -> float:
     """The sound exposure ``sum |x|^2 / sample_rate`` (conventions: Short Leq series and sound
     exposure; ADR 0170)."""
-    p, fs = _level_powers(samples, sample_rate)
-    return float(np.sum(p)) / fs
+    x, fs = _level_samples(samples, sample_rate)
+    s, e = _scaled_power_sum(x)
+    # (s 2^e)/fs as (s/m) 2^(e - f), fs = m 2^f: one rounding where the result is normal (ADR 0844)
+    m, f = math.frexp(fs)
+    return dsp._ldexp_or_inf(s / m, e - f)
 
 
 def _shared_exponent(*records: NDArray[np.float64] | NDArray[np.complex128]) -> int:
