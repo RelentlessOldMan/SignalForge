@@ -540,6 +540,13 @@ public static class Modulation
         return k;
     }
 
+    // the phase stays within (π·h)·bound; where that overflows the samples would be NaN (ADR 0865)
+    private static void PhaseBound(double modulationIndex, long bound)
+    {
+        if (double.IsInfinity(Math.PI * modulationIndex * bound))
+            throw new ArgumentException("modulationIndex is too large: the phase overflows", nameof(modulationIndex));
+    }
+
     private static readonly Complex[] QuarterTurns = [Complex.One, Complex.ImaginaryOne, new(-1, 0), new(0, -1)];
 
     /// <summary>Differential BPSK: a reference 1, then each symbol the last times 1 − 2·b (conventions:
@@ -738,6 +745,7 @@ public static class Modulation
     {
         int k = FskBits(order, samplesPerSymbol, modulationIndex);
         CheckLength(bits, k, $"{order}-FSK");
+        PhaseBound(modulationIndex, (long)(order - 1) * (bits.Length / k));
         int sps = samplesPerSymbol;
         var samples = new Complex[bits.Length / k * sps];
         long start = 0;
@@ -763,6 +771,7 @@ public static class Modulation
     public static byte[] FskDemodNoncoherent(ReadOnlySpan<Complex> samples, int order, int samplesPerSymbol, double modulationIndex)
     {
         int k = FskBits(order, samplesPerSymbol, modulationIndex);
+        PhaseBound(modulationIndex, order - 1);
         int sps = samplesPerSymbol;
         if (samples.Length % sps != 0)
             throw new ArgumentException("samples must be a multiple of samplesPerSymbol", nameof(samples));
@@ -862,6 +871,7 @@ public static class Modulation
         var before = new long[count + 1];
         for (int k = 0; k < count; k++)
             before[k + 1] = before[k] + 2 * Label(bits, k, 1) - 1;
+        PhaseBound(h, count);
         var samples = new Complex[checked(count * sps)];
         if (count == 0)
             return samples;

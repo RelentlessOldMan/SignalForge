@@ -391,6 +391,12 @@ def _fsk_args(
     return _FSK_ORDERS[int(order)], sps, h
 
 
+def _phase_bound(h: float, bound: int) -> None:
+    # the phase stays within (pi h) * bound; if that overflows the samples would be NaN (ADR 0865)
+    if math.isinf(math.pi * h * bound):
+        raise ValueError("modulation_index is too large: the phase overflows")
+
+
 _QUARTER_TURNS = np.array([1, 1j, -1, complex(0, -1)], np.complex128)  # every zero part +0
 _DQPSK_STEP = np.array([0, 1, 3, 2])  # the pair's value 2*b0 + b1 to its Gray step in quarter turns
 _DQPSK_PAIR = np.array([[0, 0], [0, 1], [1, 1], [1, 0]], np.uint8)  # the step back to its pair
@@ -506,6 +512,7 @@ def fsk_modulate(
     cycles per symbol (conventions: Bits and symbols, FSK; ADR 0054)."""
     k, sps, h = _fsk_args(order, samples_per_symbol, modulation_index)
     g = _groups(bits, k, f"{order}-FSK")
+    _phase_bound(h, (int(order) - 1) * g.shape[0])
     m = g @ (1 << np.arange(k - 1, -1, -1))
     a = 2 * m - (int(order) - 1)
     start = np.concatenate(([0], np.cumsum(a)[:-1])) if a.size else a
@@ -521,6 +528,7 @@ def fsk_demod_noncoherent(
     """Square-law M-FSK detection, one block of ``samples_per_symbol`` per symbol; the label with
     the most energy wins, ties to the smallest (conventions: Bits and symbols, FSK; ADR 0054)."""
     k, sps, h = _fsk_args(order, samples_per_symbol, modulation_index)
+    _phase_bound(h, int(order) - 1)
     x = sample_values(np.asarray(samples), "samples").astype(np.complex128)
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
@@ -584,6 +592,7 @@ def _gaussian_fsk(
     if b <= 0:
         raise ValueError("bt must be positive")
     a = 2 * _groups(bits, 1, name)[:, 0] - 1
+    _phase_bound(h, a.size)
     n_bits, total = a.size, a.size * sps
     if not n_bits:
         return np.zeros(0, np.complex128)

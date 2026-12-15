@@ -3396,7 +3396,10 @@ C#: `Measurements.AmAmPm`.
   symbol, MSB first, form the label `m` (natural binary), and the label's tone level is
   `a = 2m − (M − 1)` (so −1, +1 for `M = 2`; −3, −1, +1, +3 for `M = 4`).
   `modulation_index` `h` is positive and finite; tone `a` sits at `a·h/2` cycles per symbol, so
-  neighboring tones are `h` symbol rates apart.
+  neighboring tones are `h` symbol rates apart. The phase never exceeds `(π·h)·B` in size, `B`
+  being `(M − 1)·N` for `N` symbols in the modulator and `M − 1` in the detector, so where that
+  product (`π·h` rounded first, `B` exact) overflows, `h` is rejected as `invalid_argument`
+  rather than giving NaN samples ([ADR 0865](adr/0865-fsk-phase-overflow.md)).
   - `fsk_modulate(bits, order, samples_per_symbol, modulation_index)`: continuous-phase FSK of
     unit amplitude, `len(bits)/k · sps` samples. Sample `n` (0 … sps − 1) of symbol `i` is
     `e^{jφ}` with `φ = π·h·(S_i + a_i·n/sps)`, where `S_i = a_0 + … + a_{i−1}` (an exact
@@ -3446,7 +3449,7 @@ C#: `Measurements.AmAmPm`.
     ([ADR 0864](adr/0864-gfsk-modulator.md)): binary GFSK, the same with `φ = (π·h)·(S + Σ_k
     a_k·p(τ_k))`, `π·h` rounded first; `π·½` is `π/2` exactly, so at `h = ½` it is
     `gmsk_modulate` bit for bit. `h` (`modulation_index`) positive and finite, checked first; the
-    rest as `gmsk_modulate`.
+    rest as `gmsk_modulate`; then `(π·h)·N` for `N` bits must be finite, as for FSK (ADR 0865).
   - `gmsk_demodulate(samples, samples_per_symbol)` ([ADR 0862](adr/0862-gmsk-differential-detector.md)):
     one-symbol differential detection, the samples starting on a symbol. For each symbol `k` of
     `N = len/sps`, with `u = x[(k + 1)·sps − 1]` (its last sample) and `v = x[k·sps]` (its

@@ -106,4 +106,21 @@ public class FskTests
         Assert.ThrowsAny<ArgumentException>(() => Modulation.FskDemodNoncoherent([1, double.PositiveInfinity], 2, 2, 1.0));
         Assert.ThrowsAny<ArgumentException>(() => Metrics.FskSerTheory(double.NaN, 4));
     }
+
+
+    [Fact]
+    public void PhaseOverflowRejected()
+    {
+        // ADR 0865: where (π·h)·((M − 1)·N) overflows the samples were NaN
+        byte[] ones = [1, 1, 1, 1, 1, 1, 1, 1];
+        Assert.Equal("modulationIndex", Assert.ThrowsAny<ArgumentException>(() => Modulation.FskModulate(ones, 2, 4, 1e307)).ParamName);
+        Assert.Equal("modulationIndex", Assert.ThrowsAny<ArgumentException>(() => Modulation.FskModulate(ones, 16, 4, 4e306)).ParamName);
+        Assert.Equal("modulationIndex", Assert.ThrowsAny<ArgumentException>(
+            () => Modulation.FskDemodNoncoherent([1, 1], 16, 2, 5e306)).ParamName);
+        Assert.Equal("modulationIndex", Assert.ThrowsAny<ArgumentException>(
+            () => Modulation.FskDemodNoncoherent([1, 1], 2, 2, 1e308)).ParamName);
+        // just inside the bound, and no bits at all, are fine
+        Assert.All(Modulation.FskModulate(ones.AsSpan(0, 4), 2, 4, 1e307), z => Assert.True(double.IsFinite(z.Real)));
+        Assert.Empty(Modulation.FskModulate([], 2, 4, 1e308));
+    }
 }

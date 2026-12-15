@@ -4,10 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **FSK phase overflow (lead from ADR 0864).** `fsk_modulate` and `gfsk_modulate` give NaN
-   samples once `π·h` times the running phase sum overflows (`h` near 1e307): they should reject
-   such an `h` as `invalid_argument` up front, in both languages, with vectors.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7289,6 +7286,14 @@ Updated with every chunk of work. Dates are absolute.
   `gmsk.json`, two detector cases. Mutants 8 of 10; the two survivors reassociate `π·h·x`, ulps that no vector tolerance sees. New lead: FSK phase overflow at huge `h`.
   Python 18934 passed, 2 skipped; .NET 15390 passed; conformance 10486/10486 in both. Version
   2026.12.15.5.
+- **FSK phase overflow rejected (ADR 0865)**, the lead from ADR 0864, in both languages:
+  `fsk_modulate`, `fsk_demod_noncoherent` and `gfsk_modulate` gave NaN samples or garbage decisions
+  once `π·h` times the phase overflowed (`h` near 1e307). Each now rejects `h` as
+  `invalid_argument` where the bound `(π·h)·B` overflows, `B` = `(M − 1)·N`, `M − 1` or `N`;
+  floating multiplication is monotonic, so a finite bound means a finite phase. Six new error cases
+  and one huge-but-finite case; all six fail on the old code in both runners. Mutants 15 of 15.
+  Python 18942 passed, 2 skipped; .NET 15398 passed; conformance 10492/10492 in both. Version
+  2026.12.15.6.
 
 ## Not built
 

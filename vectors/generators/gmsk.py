@@ -236,6 +236,8 @@ for name, args, why in (
     ("bt_huge", {"bt": 1e308}, "c = 2 pi bt / sqrt(ln 2) must be finite"),
     ("sps_zero", {"samples_per_symbol": 0}, "samples_per_symbol >= 1"),
     ("bit_two", {"bits": [1, 2]}, "bits are 0 or 1"),
+    ("h_overflow", {"bits": [1] * 8, "modulation_index": 1e307},
+     "(pi h) N = pi 1e307 * 8 overflows: modulation_index is too large (ADR 0865)"),
 ):
     err(f"gfsk_modulate.{name}", "gfsk_modulate",
         {"bits": [1, 0], "samples_per_symbol": 4, "bt": 0.5, "modulation_index": 0.32} | args, why)

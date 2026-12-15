@@ -132,3 +132,10 @@ def test_gfsk_detected_differentially(sps: int, bt: float, h: float) -> None:
 def test_gfsk_bad_arguments(sps: int, bt: float, h: float, name: str) -> None:
     with pytest.raises(ValueError, match=name):
         gfsk_modulate([1, 0], sps, bt, h)
+
+
+def test_gfsk_phase_overflow_rejected() -> None:
+    # ADR 0865: where (pi h) N overflows the samples were NaN
+    with pytest.raises(ValueError, match="modulation_index"):
+        gfsk_modulate([1] * 8, 4, 0.5, 1e307)
+    assert np.isfinite(gfsk_modulate([1] * 4, 4, 0.5, 1e307)).all()

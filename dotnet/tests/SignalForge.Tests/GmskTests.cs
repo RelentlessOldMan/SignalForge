@@ -180,4 +180,14 @@ public class GmskTests
     [InlineData(0, 0.5, 0.32, "samplesPerSymbol")]
     public void GfskBadArguments(int sps, double bt, double h, string name) =>
         Assert.Equal(name, Assert.ThrowsAny<ArgumentException>(() => Modulation.GfskModulate([1, 0], sps, bt, h)).ParamName);
+
+
+    [Fact]
+    public void GfskPhaseOverflowRejected()
+    {
+        // ADR 0865: where (π·h)·N overflows the samples were NaN
+        byte[] ones = [1, 1, 1, 1, 1, 1, 1, 1];
+        Assert.Equal("modulationIndex", Assert.ThrowsAny<ArgumentException>(() => Modulation.GfskModulate(ones, 4, 0.5, 1e307)).ParamName);
+        Assert.All(Modulation.GfskModulate(ones.AsSpan(0, 4), 4, 0.5, 1e307), z => Assert.True(double.IsFinite(z.Real)));
+    }
 }

@@ -98,3 +98,19 @@ def test_bad_arguments() -> None:
         fsk_demod_noncoherent([1, np.inf], 2, 2, 1.0)
     with pytest.raises(ValueError, match="NaN"):
         fsk_ser_theory(math.nan, 4)
+
+
+def test_phase_overflow_rejected() -> None:
+    # ADR 0865: where (pi h)((M - 1) N) overflows the samples were NaN
+    with pytest.raises(ValueError, match="modulation_index"):
+        fsk_modulate([1] * 8, 2, 4, 1e307)
+    with pytest.raises(ValueError, match="modulation_index"):
+        fsk_modulate([1] * 8, 16, 4, 4e306)
+    with pytest.raises(ValueError, match="modulation_index"):
+        fsk_demod_noncoherent(np.ones(2), 16, 2, 5e306)
+    with pytest.raises(ValueError, match="modulation_index"):
+        fsk_demod_noncoherent(np.ones(2), 2, 2, 1e308)
+    # just inside the bound, and no bits at all, are fine
+    assert np.isfinite(fsk_modulate([1] * 4, 2, 4, 1e307)).all()
+    assert fsk_modulate([], 2, 4, 1e308).size == 0
+    assert np.isfinite(fsk_modulate([1, 0, 1, 1], 2, 4, 1e300)).all()

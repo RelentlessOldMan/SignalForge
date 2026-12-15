@@ -96,6 +96,20 @@ err("fsk_modulate.h_0", "fsk_modulate",
     {"bits": [0], "order": 2, "samples_per_symbol": 8, "modulation_index": 0.0}, "modulation_index must be positive")
 err("fsk_modulate.h_nan", "fsk_modulate",
     {"bits": [0], "order": 2, "samples_per_symbol": 8, "modulation_index": "nan"}, "modulation_index must be finite")
+# ADR 0865: the phase pi h (S + a n / sps) stays within (pi h)((M - 1) N) for N symbols; where that
+# bound overflows the samples would be NaN, so the call is rejected
+err("fsk_modulate.h_overflow", "fsk_modulate",
+    {"bits": [1] * 8, "order": 2, "samples_per_symbol": 4, "modulation_index": 1e307},
+    "(pi h)((M - 1) N) = pi 1e307 * 8 overflows: modulation_index is too large")
+err("fsk_modulate.h_overflow_m16", "fsk_modulate",
+    {"bits": [1] * 8, "order": 16, "samples_per_symbol": 4, "modulation_index": 4e306},
+    "(pi h)((M - 1) N) = pi 4e306 * 30 overflows, though pi 4e306 * 2 symbols would not")
+big = modulate([1, 0, 1, 1], 2, 4, 1e300)
+assert all(math.isfinite(z.real) and math.isfinite(z.imag) for z in big)
+add("fsk_modulate.h_huge", "fsk_modulate",
+    {"bits": [1, 0, 1, 1], "order": 2, "samples_per_symbol": 4, "modulation_index": 1e300},
+    cx(big), MOD_SRC + "; (pi h)((M - 1) N) = pi 1e300 * 4 is finite, so accepted",
+    {"abs": 1e-12, "rel": 0})
 err("fsk_modulate.bit_2", "fsk_modulate",
     {"bits": [0, 2], "order": 2, "samples_per_symbol": 8, "modulation_index": 1.0}, "bits must be 0 or 1")
 
@@ -126,6 +140,12 @@ err("fsk_demod_noncoherent.length", "fsk_demod_noncoherent",
 err("fsk_demod_noncoherent.nan", "fsk_demod_noncoherent",
     {"samples": {"re": [1.0, "nan"], "im": [0.0, 0.0]}, "order": 2, "samples_per_symbol": 2,
      "modulation_index": 1.0}, "samples must be finite")
+err("fsk_demod_noncoherent.h_overflow", "fsk_demod_noncoherent",
+    {"samples": cx([1, 1]), "order": 16, "samples_per_symbol": 2, "modulation_index": 5e306},
+    "the reference phase stays within (pi h)(M - 1) = pi 5e306 * 15, which overflows (ADR 0865)")
+err("fsk_demod_noncoherent.h_inf_product", "fsk_demod_noncoherent",
+    {"samples": cx([1, 1]), "order": 2, "samples_per_symbol": 2, "modulation_index": 1e308},
+    "pi h = pi 1e308 overflows (ADR 0865)")
 err("fsk_demod_noncoherent.order_32", "fsk_demod_noncoherent",
     {"samples": cx([1, 1]), "order": 32, "samples_per_symbol": 2, "modulation_index": 1.0},
     "order must be 2, 4, 8 or 16")
