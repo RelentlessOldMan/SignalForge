@@ -59,6 +59,24 @@ public static partial class Dsp
             throw new ArgumentException("combGains must hold one gain per comb", nameof(combGains));
         if (allpasses.Length > 64)
             throw new ArgumentException("allpasses must hold at most 64 delays", nameof(allpasses));
+        // the combs' and all-passes' own checks would name delay and gain (ADR 0851)
+        foreach (int d in combs)
+        {
+            if (d < 1)
+                throw new ArgumentOutOfRangeException(nameof(combs), "each comb delay must be at least 1");
+        }
+        foreach (double g in combGains)
+        {
+            if (!(Math.Abs(g) < 1))
+                throw new ArgumentOutOfRangeException(nameof(combGains), "each comb gain must satisfy |gain| < 1");
+        }
+        foreach (int d in allpasses)
+        {
+            if (d < 1)
+                throw new ArgumentOutOfRangeException(nameof(allpasses), "each all-pass delay must be at least 1");
+        }
+        if (allpasses.Length > 0 && !(Math.Abs(allpassGain) < 1))
+            throw new ArgumentOutOfRangeException(nameof(allpassGain), "allpassGain must satisfy |allpassGain| < 1");
         CheckMix(mix);
         foreach (double v in samples)
         {

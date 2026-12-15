@@ -8,14 +8,13 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850). `LmsEqualizer` with a decision and taps
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851). `LmsEqualizer` with a decision and taps
      overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
      run) found more, by callee:
-     `CombFilter`/`AllpassComb` name `delay`/`gain` in `SchroederReverb` (`combs: [0]`,
-     `allpassGain: 1`); `AnalyticSignal` names `samples` in `EnergyTimeCurve([])`; `Tone` and
+     `AnalyticSignal` names `samples` in `EnergyTimeCurve([])`; `Tone` and
      `RealTone` name `frequency`/`amplitude`/`phase` in `Multitone`/`RealMultitone`
      (`frequencies: [NaN]`); the multi-channel `WriteWav` names `channels` from the
      one-signal overload (sample 2.0 in `"s16"`); `LpcToReflection` and `LpcToAutocorrelation`
@@ -7210,6 +7209,13 @@ Updated with every chunk of work. Dates are absolute.
   Mutants 8 of 8.
   Python 18796 passed, 2 skipped; .NET 15213 passed; conformance 10423/10423 in both. Version
   2026.12.14.31.
+- **SchroederReverb's errors name its own parameters (ADR 0851)**, from the ADR 0841 lead: C#
+  `SchroederReverb` named `delay` or `gain` for a bad comb or all-pass delay or gain, from
+  `CombFilter` and `AllpassComb`; it now checks them itself and names `combs`, `combGains`,
+  `allpasses` and `allpassGain`. An unused all-pass gain is still accepted, as in Python. A C# test
+  fails on the old code. Mutants 9 of 9.
+  Python 18796 passed, 2 skipped; .NET 15214 passed; conformance 10423/10423 in both. Version
+  2026.12.14.32.
 
 ## Not built
 
