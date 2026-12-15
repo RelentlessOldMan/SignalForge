@@ -583,7 +583,11 @@ def supersaw(
     acc = np.zeros(_count(num_samples, "num_samples"))
     for k in range(v):
         cents = 0.0 if v == 1 else c * (2 * k / (v - 1) - 1)
-        acc += polyblep_sawtooth(sample_rate, num_samples, f * 2 ** (cents / 1200), 1.0, k / v)
+        try:
+            r = 2 ** (cents / 1200)
+        except OverflowError:  # past the doubles, so above sample_rate/2 (ADR 0872)
+            r = math.inf
+        acc += polyblep_sawtooth(sample_rate, num_samples, f * r, 1.0, k / v)
     y: NDArray[np.float64] = amp * (acc / v)
     return y
 

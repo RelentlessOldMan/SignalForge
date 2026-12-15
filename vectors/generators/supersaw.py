@@ -78,6 +78,15 @@ err("detune_negative", "detune must be at least 0", detune=-1.0)
 err("top_voice_above_nyquist", "4000 Hz detuned up 10 cents is above fs/2",
     frequency=4000.0)
 err("rate_zero", "sample_rate must be positive", sample_rate=0.0)
+# ADR 0872: 2^(c/1200) past the doubles raised OverflowError in Python
+err("detune_huge", "the top voice, 1000 Hz up 1e308 cents, is past the doubles and above fs/2",
+    detune=1e308)
+err("detune_huge_zero_frequency", "0 Hz times 2^(1e308/1200) is no frequency: past the doubles",
+    frequency=0.0, detune=1e308, voices=2)
+err("detune_overflow", "the top voice, up 1.3e6 cents (2^1083), is past the doubles",
+    detune=1.3e6, voices=3)
+err("detune_huge_empty", "the top voice is past the doubles, even for no samples",
+    num_samples=0, detune=1e308)
 
 doc = {
     "schema": 1,

@@ -11,6 +11,10 @@
     {"id": "supersaw.voices_zero", "op": "supersaw", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 1000.0, "detune": 10.0, "voices": 0}, "error": "invalid_argument", "source": "voices must be at least 1"},
     {"id": "supersaw.detune_negative", "op": "supersaw", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 1000.0, "detune": -1.0}, "error": "invalid_argument", "source": "detune must be at least 0"},
     {"id": "supersaw.top_voice_above_nyquist", "op": "supersaw", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 4000.0, "detune": 10.0}, "error": "invalid_argument", "source": "4000 Hz detuned up 10 cents is above fs/2"},
-    {"id": "supersaw.rate_zero", "op": "supersaw", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1000.0, "detune": 10.0}, "error": "invalid_argument", "source": "sample_rate must be positive"}
+    {"id": "supersaw.rate_zero", "op": "supersaw", "args": {"sample_rate": 0.0, "num_samples": 4, "frequency": 1000.0, "detune": 10.0}, "error": "invalid_argument", "source": "sample_rate must be positive"},
+    {"id": "supersaw.detune_huge", "op": "supersaw", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 1000.0, "detune": 1e+308}, "error": "invalid_argument", "source": "the top voice, 1000 Hz up 1e308 cents, is past the doubles and above fs/2"},
+    {"id": "supersaw.detune_huge_zero_frequency", "op": "supersaw", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 0.0, "detune": 1e+308, "voices": 2}, "error": "invalid_argument", "source": "0 Hz times 2^(1e308/1200) is no frequency: past the doubles"},
+    {"id": "supersaw.detune_overflow", "op": "supersaw", "args": {"sample_rate": 8000.0, "num_samples": 4, "frequency": 1000.0, "detune": 1300000.0, "voices": 3}, "error": "invalid_argument", "source": "the top voice, up 1.3e6 cents (2^1083), is past the doubles"},
+    {"id": "supersaw.detune_huge_empty", "op": "supersaw", "args": {"sample_rate": 8000.0, "num_samples": 0, "frequency": 1000.0, "detune": 1e+308}, "error": "invalid_argument", "source": "the top voice is past the doubles, even for no samples"}
   ]
 }

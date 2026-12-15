@@ -32,3 +32,15 @@ def test_the_voices_sit_at_their_detuned_pitches() -> None:
 def test_rejects_bad_voices_or_detune(voices: int, detune: float) -> None:
     with pytest.raises(ValueError):
         sf.supersaw(8000.0, 4, 1000.0, detune, voices)
+
+
+@pytest.mark.parametrize(
+    ("n", "frequency", "detune", "voices"),
+    [(4, 1000.0, 1e308, 7), (4, 0.0, 1e308, 2), (4, 1000.0, 1.3e6, 3), (0, 1000.0, 1e308, 7)],
+)
+def test_rejects_a_voice_past_the_doubles(
+    n: int, frequency: float, detune: float, voices: int
+) -> None:
+    # ADR 0872: 2 ** (cents / 1200) raised OverflowError
+    with pytest.raises(ValueError):
+        sf.supersaw(8000.0, n, frequency, detune, voices)

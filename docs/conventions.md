@@ -121,7 +121,8 @@ rule for code not written yet.
   at `c_k = detune·(2·k/(V − 1) − 1)` cents (0 when `V = 1`), `f_k = f·2^(c_k/1200)`, the
   PolyBLEP sawtooth at `f_k`, amplitude 1, phase `k/V`; `y = A·(Σ_k voice_k)/V`, summed in order
   of `k`. Finite `frequency`, `amplitude`; finite `detune ≥ 0`; integer `voices ≥ 1`; every
-  `|f_k| ≤ fs/2`. **(implemented)**
+  `|f_k| ≤ fs/2`, and every `f_k` finite (`2^(c_k/1200)` past the doubles is
+  `invalid_argument`, [ADR 0872](adr/0872-supersaw-voice-overflow.md)). **(implemented)**
 - **Hard-synced sawtooth** (`hard_sync_sawtooth(sample_rate, num_samples, frequency,
   sync_frequency, amplitude=1)`, C# `Waveforms.HardSyncSawtooth`,
   [ADR 0315](adr/0315-hard-sync-sawtooth.md)): `m = frac(sync_frequency·(n/fs))`;

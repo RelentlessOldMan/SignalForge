@@ -6,7 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **More finite arguments that give NaN, inf or the wrong exception (leads from fuzzing
    every all-scalar function after ADR 0868).** Each in both languages, with vectors:
-   - `supersaw` raises `OverflowError` from `2 ** (cents/1200)` at a huge `detune`;
    - `low_shelf` and `peaking_eq` raise `ZeroDivisionError` at `fs = 1e-300` with huge gains;
    - `lagrange_fir(1e308, 4)` returns infinite taps (`D^N` past the doubles);
    - `thiran_allpass(5e-324, 1)` returns `[1, inf]`: `(D − 1)/D` overflows at a subnormal `D`.
@@ -7346,6 +7345,12 @@ Updated with every chunk of work. Dates are absolute.
   largest allowed ratio; the error cases fail on the old code in both runners. Mutants 7 of 7.
   Python 19009 passed, 2 skipped; .NET 15450 passed; conformance 10520/10520 in both. Version
   2026.12.15.12.
+- **Supersaw voice past the doubles rejected (ADR 0872)**, the fuzz lead from ADR 0871: Python's
+  `supersaw` raised `OverflowError` from `2 ** (cents/1200)` at a huge `detune`; it now takes that
+  as an infinite voice frequency, `invalid_argument` as C# already gave. Four new error cases; they
+  fail on the old Python and pass on C# unchanged. Mutants 3 of 3.
+  Python 19017 passed, 2 skipped; .NET 15458 passed; conformance 10524/10524 in both. Version
+  2026.12.15.13.
 
 ## Not built
 
