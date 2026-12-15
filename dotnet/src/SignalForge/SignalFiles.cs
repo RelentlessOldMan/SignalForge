@@ -742,7 +742,7 @@ public static class SignalFiles
         IEnumerable<KeyValuePair<string, string>>? info = null, IReadOnlyList<(long Position, long Length, string Label)>? cues = null)
     {
         ArgumentNullException.ThrowIfNull(signal);
-        WriteWav(path, [signal], sampleFormat, info, cues);
+        WriteWav(path, [signal], sampleFormat, info, cues, nameof(signal));
     }
 
     /// <summary>Writes real signals, one per channel, as a PCM or IEEE float WAV file (conventions: Signal files, WAV).
@@ -757,7 +757,13 @@ public static class SignalFiles
     /// position + length at most the signal length) and a printable ASCII label (ADR 0094, 0095). None or empty writes
     /// no chunk.</param>
     public static void WriteWav(string path, IReadOnlyList<Signal<double>> channels, string sampleFormat = "f32",
-        IEnumerable<KeyValuePair<string, string>>? info = null, IReadOnlyList<(long Position, long Length, string Label)>? cues = null)
+        IEnumerable<KeyValuePair<string, string>>? info = null, IReadOnlyList<(long Position, long Length, string Label)>? cues = null) =>
+        WriteWav(path, channels, sampleFormat, info, cues, nameof(channels));
+
+    // name: the caller's parameter for the samples, signal or channels, in the errors one signal can
+    // raise (ADR 0854)
+    private static void WriteWav(string path, IReadOnlyList<Signal<double>> channels, string sampleFormat,
+        IEnumerable<KeyValuePair<string, string>>? info, IReadOnlyList<(long Position, long Length, string Label)>? cues, string name)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         byte[] tags = WavInfoChunk(info);
@@ -772,18 +778,18 @@ public static class SignalFiles
         if (channels.Any(s => s.SampleRate != rate || s.Length != n))
             throw new ArgumentException("every channel must have the same sample rate and length", nameof(channels));
         if (rate != Math.Floor(rate) || rate > uint.MaxValue)
-            throw new ArgumentException("the sample rate must be a whole number of hertz below 2^32", nameof(channels));
+            throw new ArgumentException("the sample rate must be a whole number of hertz below 2^32", name);
         bool isFloat = sampleFormat[0] == 'f';
         long block = (long)nch * w;
         if (block > ushort.MaxValue)
             throw new ArgumentException("too many channels: the block align must fit 16 bits", nameof(channels));
         if ((long)rate * block > uint.MaxValue)
-            throw new ArgumentException("the byte rate (sample rate x block align) must fit 32 bits", nameof(channels));
+            throw new ArgumentException("the byte rate (sample rate x block align) must fit 32 bits", name);
         tags = [.. WavCueChunks(cues, n), .. tags];
         long nbytes = n * block;
         long riffSize = 4 + (isFloat ? 38 : 24) + 8 + nbytes + nbytes % 2 + tags.Length;
         if (riffSize > uint.MaxValue)
-            throw new ArgumentException("too many samples for a WAV file", nameof(channels));
+            throw new ArgumentException("too many samples for a WAV file", name);
         var data = new byte[checked((int)nbytes)];
         double scale = Math.ScaleB(1.0, bits - 1);
         for (int c = 0; c < nch; c++)
@@ -800,10 +806,10 @@ public static class SignalFiles
                     continue;
                 }
                 if (!double.IsFinite(v))
-                    throw new ArgumentException($"{sampleFormat} cannot hold non-finite samples", nameof(channels));
+                    throw new ArgumentException($"{sampleFormat} cannot hold non-finite samples", name);
                 double code = Math.Round(v * scale, MidpointRounding.ToEven);
                 if (code < -scale || code > scale - 1)
-                    throw new ArgumentException($"a sample is outside the range of {sampleFormat} (full scale is 1.0)", nameof(channels));
+                    throw new ArgumentException($"a sample is outside the range of {sampleFormat} (full scale is 1.0)", name);
                 int k = (int)code;
                 switch (bits)
                 {

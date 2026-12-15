@@ -94,4 +94,21 @@ public sealed class WavTests : IDisposable
     [Fact]
     public void MissingFileIsAnIOError() =>
         Assert.ThrowsAny<IOException>(() => SignalFiles.ReadWav(PathOf("missing.wav")));
+
+    [Fact]
+    public void OneSignalErrorsNameSignal()
+    {
+        // ADR 0854: the one-signal overload passed its errors through, naming channels
+        string path = PathOf("bad.wav");
+        Assert.Equal("signal", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, new Signal<double>([2.0], 8000), "i16")).ParamName);
+        Assert.Equal("signal", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, new Signal<double>([double.NaN], 8000), "i16")).ParamName);
+        Assert.Equal("signal", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, new Signal<double>([0.5], 8000.5))).ParamName);
+        Assert.Equal("signal", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, new Signal<double>([0.5], 1e9), "f64")).ParamName);
+        Signal<double> a = new([2.0], 8000);
+        Assert.Equal("channels", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, [a, a], "i16")).ParamName);
+        Assert.Equal("channels", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, [new Signal<double>([double.NaN], 8000)], "i16")).ParamName);
+        Assert.Equal("channels", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, [new Signal<double>([0.5], 8000.5)])).ParamName);
+        Assert.Equal("channels", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, [new Signal<double>([0.5], 1e9)], "f64")).ParamName);
+        Assert.False(File.Exists(path));
+    }
 }

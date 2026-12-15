@@ -8,14 +8,13 @@ Updated with every chunk of work. Dates are absolute.
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
      method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
-     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853). `LmsEqualizer` with a decision and taps
+     `Svf` fixed in ADR 0847; `Window` in ADR 0848; `Rotary` in ADR 0849; `TwoBandCompress` in ADR 0850; `SchroederReverb` in ADR 0851; `EnergyTimeCurve` in ADR 0852; `Multitone` in ADR 0853; one-signal `WriteWav` in ADR 0854). `LmsEqualizer` with a decision and taps
      overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
      run) found more, by callee:
-     the multi-channel `WriteWav` names `channels` from the
-     one-signal overload (sample 2.0 in `"s16"`); `LpcToReflection` and `LpcToAutocorrelation`
+     `LpcToReflection` and `LpcToAutocorrelation`
      name `coefficients`/`power` in `ItakuraSaito` and `CepstralDistance` (`test: [1, 2]`), and
      `LpcToAutocorrelation([1, 0.9], 1e308, 1)` names `power` for `error`; `Resample` names
      `up`/`down` in `Interpolate(x, 0)`/`Decimate(x, 0)`; `Upsample` names `factor` in
@@ -7226,6 +7225,12 @@ Updated with every chunk of work. Dates are absolute.
   on the old code. Mutants 5 of 5.
   Python 18796 passed, 2 skipped; .NET 15216 passed; conformance 10423/10423 in both. Version
   2026.12.14.34.
+- **The one-signal WriteWav names its signal (ADR 0854)**, from the ADR 0841 lead: C#
+  `WriteWav(path, signal)` named `channels` for a bad sample, sample rate or byte rate, from the
+  multi-channel overload; a private overload now takes the caller's name. A C# test fails on the old
+  code. Mutants 6 of 7; the survivor, the file-size error, needs a signal past 4 GB and is untested.
+  Python 18796 passed, 2 skipped; .NET 15217 passed; conformance 10423/10423 in both. Version
+  2026.12.14.35.
 
 ## Not built
 
