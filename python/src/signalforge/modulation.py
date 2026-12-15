@@ -586,6 +586,27 @@ def gmsk_modulate(bits: ArrayLike, samples_per_symbol: int, bt: float) -> NDArra
     return out
 
 
+def gmsk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.uint8]:
+    """Differential GMSK detection, one symbol apart: bit 1 where the phase rises from the first
+    sample of a symbol to its last, ``Im(x[(k+1)sps - 1] conj(x[k sps])) > 0``; no phase
+    reference needed (conventions: Bits and symbols, GMSK; ADR 0862)."""
+    sps = count(samples_per_symbol, "samples_per_symbol")
+    if sps < 2:
+        raise ValueError("samples_per_symbol must be at least 2")
+    x = sample_values(np.asarray(samples), "samples").astype(np.complex128)
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if x.size % sps:
+        raise ValueError("samples must be a multiple of samples_per_symbol")
+    if not np.isfinite(x).all():
+        raise ValueError("samples must be finite")
+    k = np.arange(x.size // sps)
+    last, first = x[(k + 1) * sps - 1], x[k * sps]
+    im = last.imag * first.real - last.real * first.imag
+    out: NDArray[np.uint8] = (im > 0).astype(np.uint8)
+    return out
+
+
 def msk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.uint8]:
     """Coherent MSK detection, the phase starting at 0 and the symbols aligned: the half-sine
     matched filter decides the phase at each symbol boundary, I at even boundaries and Q at odd,

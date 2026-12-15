@@ -687,6 +687,7 @@ from .modulation import (
     fm_modulate,
     fsk_demod_noncoherent,
     fsk_modulate,
+    gmsk_demodulate,
     gmsk_modulate,
     msk_demodulate,
     msk_modulate,
@@ -929,7 +930,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.15.2"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.15.3"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1322,6 +1323,7 @@ __all__ = [
     "gini_coefficient",
     "glass_delta",
     "gleason_index",
+    "gmsk_demodulate",
     "gmsk_modulate",
     "go_cfar",
     "goertzel",

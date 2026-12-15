@@ -3,7 +3,8 @@ using Xunit;
 
 namespace SignalForge.Tests;
 
-/// <summary>GMSK: the modulator (conventions: Bits and symbols, GMSK; ADR 0861).</summary>
+/// <summary>GMSK: the modulator and its differential detector (conventions: Bits and symbols, GMSK;
+/// ADRs 0861, 0862).</summary>
 public class GmskTests
 {
     private static byte[] RandomBits(int seed, int n)
@@ -87,4 +88,42 @@ public class GmskTests
     [Fact]
     public void BadBit() =>
         Assert.Equal("bits", Assert.ThrowsAny<ArgumentException>(() => Modulation.GmskModulate([1, 2], 4, 0.3)).ParamName);
+
+    [Theory]
+    [InlineData(2, 0.5)]
+    [InlineData(3, 0.3)]
+    [InlineData(4, 0.3)]
+    [InlineData(8, 0.25)]
+    [InlineData(4, 0.2)]
+    public void RoundTripAnyGainAndPhase(int sps, double bt)
+    {
+        byte[] bits = RandomBits(sps, 200);
+        Complex[] x = Modulation.GmskModulate(bits, sps, bt);
+        Assert.Equal(bits, Modulation.GmskDemodulate(x, sps));
+        // the detector needs no phase reference and no gain
+        Complex turn = Complex.FromPolarCoordinates(0.01, 2.1);
+        Assert.Equal(bits, Modulation.GmskDemodulate([.. x.Select(v => turn * v)], sps));
+        Assert.Equal(bits, Modulation.GmskDemodulate(Modulation.MskModulate(bits, sps), sps));
+    }
+
+    [Fact]
+    public void DemodulateByHand()
+    {
+        double r = Math.Sqrt(0.5);
+        Complex[] x = [1, Complex.ImaginaryOne, Complex.ImaginaryOne, 1, -1, new(r, -r), 1, 1];
+        Assert.Equal([1, 0, 1, 0], Modulation.GmskDemodulate(x, 2));
+        Assert.Equal([0, 0], Modulation.GmskDemodulate(new Complex[6], 3));
+        Assert.Empty(Modulation.GmskDemodulate([], 2));
+    }
+
+    [Fact]
+    public void DemodulateBadArguments()
+    {
+        Assert.Equal("samplesPerSymbol", Assert.ThrowsAny<ArgumentException>(() => Modulation.GmskDemodulate([1, 1], 1)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Modulation.GmskDemodulate([1, 1, 1], 2)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(
+            () => Modulation.GmskDemodulate([1, double.PositiveInfinity], 2)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(
+            () => Modulation.GmskDemodulate([new(1, double.NaN), 1], 2)).ParamName);
+    }
 }

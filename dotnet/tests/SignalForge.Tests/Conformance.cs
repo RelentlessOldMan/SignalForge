@@ -707,6 +707,7 @@ public static class Conformance
             "msk_demodulate" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol")), t => Modulation.MskDemodulate(t.Item1, t.Item2)),
             "gmsk_modulate" => Bind((Bits(a.Get("bits")), a.I("samples_per_symbol"), a.D("bt")),
                 t => Modulation.GmskModulate(t.Item1, t.Item2, t.Item3)),
+            "gmsk_demodulate" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol")), t => Modulation.GmskDemodulate(t.Item1, t.Item2)),
             "bit_errors" => Bind((Bits(a.Get("reference")), Bits(a.Get("received"))), t => Metrics.BitErrors(t.Item1, t.Item2)),
             "fft" => a.Get("samples") is Complex[] fc
                 ? () => Spectral.Fft(fc)

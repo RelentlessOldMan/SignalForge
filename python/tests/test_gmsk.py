@@ -1,4 +1,5 @@
-"""GMSK: the modulator (conventions: Bits and symbols, GMSK; ADR 0861)."""
+"""GMSK: the modulator and its differential detector (conventions: Bits and symbols, GMSK;
+ADRs 0861, 0862)."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ import math
 import numpy as np
 import pytest
 
-from signalforge import gmsk_modulate, msk_modulate
+from signalforge import gmsk_demodulate, gmsk_modulate, msk_modulate
 
 
 @pytest.mark.parametrize(("sps", "bt"), [(1, 0.3), (2, 0.5), (4, 0.25), (8, 0.3), (3, 0.05)])
@@ -60,3 +61,35 @@ def test_by_hand() -> None:
 def test_bad_arguments(bits: list[int], sps: int, bt: float, name: str) -> None:
     with pytest.raises(ValueError, match=name):
         gmsk_modulate(bits, sps, bt)
+
+
+@pytest.mark.parametrize(("sps", "bt"), [(2, 0.5), (3, 0.3), (4, 0.3), (8, 0.25), (4, 0.2)])
+def test_round_trip_any_gain_and_phase(sps: int, bt: float) -> None:
+    bits = np.random.default_rng(sps).integers(0, 2, 200)
+    x = gmsk_modulate(bits, sps, bt)
+    assert np.array_equal(gmsk_demodulate(x, sps), bits)
+    # the detector needs no phase reference and no gain
+    assert np.array_equal(gmsk_demodulate(0.01 * np.exp(2.1j) * x, sps), bits)
+    assert np.array_equal(gmsk_demodulate(msk_modulate(bits, sps), sps), bits)
+
+
+def test_demodulate_by_hand() -> None:
+    r = math.sqrt(0.5)
+    x = [1, 1j, 1j, 1, -1, complex(r, -r), 1, 1]
+    assert gmsk_demodulate(x, 2).tolist() == [1, 0, 1, 0]
+    assert gmsk_demodulate(np.zeros(6), 3).tolist() == [0, 0]
+    assert gmsk_demodulate(np.zeros(0, np.complex128), 2).size == 0
+
+
+@pytest.mark.parametrize(
+    ("samples", "sps", "name"),
+    [
+        ([1.0, 1.0], 1, "samples_per_symbol"),
+        ([1.0, 1.0, 1.0], 2, "multiple"),
+        ([1.0, math.inf], 2, "finite"),
+        ([complex(1, math.nan), 1.0], 2, "finite"),
+    ],
+)
+def test_demodulate_bad_arguments(samples: list[complex], sps: int, name: str) -> None:
+    with pytest.raises(ValueError, match=name):
+        gmsk_demodulate(samples, sps)

@@ -864,6 +864,34 @@ public static class Modulation
         return samples;
     }
 
+    /// <summary>Differential GMSK detection, one symbol apart: bit 1 where the phase rises from the first
+    /// sample of a symbol to its last, Im(x[(k+1)·sps − 1]·conj(x[k·sps])) &gt; 0; no phase reference needed
+    /// (conventions: Bits and symbols, GMSK; ADR 0862).</summary>
+    /// <param name="samples">Samples, finite, a multiple of samplesPerSymbol.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, at least 2.</param>
+    /// <returns>One bit per symbol.</returns>
+    /// <exception cref="ArgumentException">samplesPerSymbol is below 2, or the samples are not finite or
+    /// not a multiple of it.</exception>
+    public static byte[] GmskDemodulate(ReadOnlySpan<Complex> samples, int samplesPerSymbol)
+    {
+        int sps = samplesPerSymbol;
+        if (sps < 2)
+            throw new ArgumentException("samplesPerSymbol must be at least 2", nameof(samplesPerSymbol));
+        if (samples.Length % sps != 0)
+            throw new ArgumentException("samples must be a multiple of samplesPerSymbol", nameof(samples));
+        foreach (Complex x in samples)
+            if (!double.IsFinite(x.Real) || !double.IsFinite(x.Imaginary))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+        var bits = new byte[samples.Length / sps];
+        for (int k = 0; k < bits.Length; k++)
+        {
+            Complex last = samples[(k + 1) * sps - 1], first = samples[k * sps];
+            double im = last.Imaginary * first.Real - last.Real * first.Imaginary;
+            bits[k] = im > 0 ? (byte)1 : (byte)0;
+        }
+        return bits;
+    }
+
     private static double GmskPulse(double tau, double c)
     {
         // p(τ) = 1 − p(−τ); for τ ≤ 0 the form below has no cancellation and no overflow

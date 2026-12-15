@@ -8,6 +8,8 @@ It does not import NumPy or SignalForge.
   Maclaurin series, not math.erfc. The closed form is checked against Simpson's rule on the
   Gaussian-filtered rectangle it integrates, and the phase is reduced mod 2 pi in decimal before
   math.cos and math.sin.
+- gmsk_demodulate: noiseless waveforms from that phase decide the bits they carry, each decision
+  at least 0.01 rad from a tie; a short sequence and ties by hand.
 
 Run from the repo root: python vectors/generators/gmsk.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write (numbers
@@ -164,10 +166,53 @@ for name, args, why in (
 ):
     err(f"gmsk_modulate.{name}", "gmsk_modulate", args, why)
 
+# ---- gmsk_demodulate
+SRC_D = ("noiseless waveforms from the closed-form phase above decide the bits they carry (the "
+         "expected value is the input, not a detector's output); each decision's angle is at least "
+         "0.01 rad from a tie, checked here")
+
+
+def demod_margin(x, sps):
+    worst = math.inf
+    for k in range(len(x) // sps):
+        a, b = x[(k + 1) * sps - 1], x[k * sps]
+        worst = min(worst, abs(math.atan2(a.imag * b.real - a.real * b.imag,
+                                          a.real * b.real + a.imag * b.imag)))
+    return worst
+
+
+for name, bits, sps, bt in (
+    ("bt_0.3", bits_of(21, 24), 4, "0.3"),
+    ("bt_0.5", bits_of(23, 16), 2, "0.5"),
+    ("bt_0.25", bits_of(25, 12), 8, "0.25"),
+):
+    x = modulate(bits, sps, bt)
+    assert demod_margin(x, sps) > 0.01
+    add(f"gmsk_demodulate.{name}", "gmsk_demodulate", {"samples": cx(x), "samples_per_symbol": sps},
+        bits, SRC_D)
+r = math.sqrt(0.5)
+add("gmsk_demodulate.by_hand", "gmsk_demodulate",
+    {"samples": cx([1, 1j, 1j, 1, -1, complex(r, -r), 1, 1]), "samples_per_symbol": 2},
+    [1, 0, 1, 0], "by hand: z = x[2k+1] conj(x[2k]) is j, -j, (-1 + j)/sqrt 2 and 1, Im 0 a tie that decides 0")
+add("gmsk_demodulate.zeros", "gmsk_demodulate",
+    {"samples": {"re": [0.0] * 6, "im": [0.0] * 6}, "samples_per_symbol": 3}, [0, 0],
+    "by hand: every z is 0, a tie, which decides 0")
+add("gmsk_demodulate.empty", "gmsk_demodulate", {"samples": {"re": [], "im": []}, "samples_per_symbol": 2},
+    [], "no samples give no bits")
+for name, args, why in (
+    ("sps_one", {"samples": {"re": [1.0, 1.0], "im": [0.0, 0.0]}, "samples_per_symbol": 1}, "samples_per_symbol >= 2"),
+    ("ragged", {"samples": {"re": [1.0, 1.0, 1.0], "im": [0.0, 0.0, 0.0]}, "samples_per_symbol": 2},
+     "the sample count must be a multiple of samples_per_symbol"),
+    ("inf", {"samples": {"re": [1.0, "inf"], "im": [0.0, 0.0]}, "samples_per_symbol": 2}, "samples must be finite"),
+    ("nan", {"samples": {"re": [1.0, 1.0], "im": ["nan", 0.0]}, "samples_per_symbol": 2}, "samples must be finite"),
+):
+    err(f"gmsk_demodulate.{name}", "gmsk_demodulate", args, why)
+
 doc = {
     "schema": 1,
     "suite": "gmsk",
-    "description": "GMSK: the modulator (conventions: Bits and symbols, GMSK; ADR 0861).",
+    "description": "GMSK: the modulator and its differential detector (conventions: Bits and "
+    "symbols, GMSK; ADRs 0861, 0862).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "gmsk.json"
