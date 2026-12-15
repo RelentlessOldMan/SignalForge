@@ -106,7 +106,11 @@ def chirp(
     # in cycles per sample, f/fs first: n/fs overflows at a subnormal rate
     k = np.arange(n, dtype=np.float64)
     nu0, nu1 = f0 / fs, f1 / fs
-    arg = 2.0 * np.pi * (nu0 * k + (nu1 - nu0) * (k * k) / (2 * n)) + ph
+    with np.errstate(over="ignore", invalid="ignore"):
+        arg = 2.0 * np.pi * (nu0 * k + (nu1 - nu0) * (k * k) / (2 * n)) + ph
+    # a phase past the doubles would give NaN samples (ADR 0866)
+    if not np.isfinite(arg).all():
+        raise ValueError("the phase is past the doubles")
     if complex:
         return np.asarray(amp * np.exp(1j * arg), dtype=np.complex128)
     return np.asarray(amp * np.cos(arg), dtype=np.float64)

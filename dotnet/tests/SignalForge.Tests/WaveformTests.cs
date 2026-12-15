@@ -117,6 +117,21 @@ public class WaveformTests
     }
 
     [Theory]
+    [InlineData(1e-300, 1e10, 1e10, 0.0)]
+    [InlineData(1.0, 1e308, 1e308, 0.0)]
+    [InlineData(1.0, 1.5e308, -1.5e308, 0.0)]
+    [InlineData(1.0, 2e307, 2e307, 1.7e308)]
+    public void ChirpPhaseOverflowRejected(double fs, double start, double stop, double phase)
+    {
+        // ADR 0866: a phase past the doubles gave NaN samples
+        Assert.Throws<ArgumentException>(() => Waveforms.Chirp(fs, 4, start, stop, 1.0, phase));
+        Assert.Throws<ArgumentException>(() => Waveforms.RealChirp(fs, 4, start, stop, 1.0, phase));
+        Assert.All(Waveforms.Chirp(1.0, 4, 1e300, -1e300), z => Assert.True(double.IsFinite(z.Real)));
+        // only sample 0, whose phase is inf times 0
+        Assert.Throws<ArgumentException>(() => Waveforms.Chirp(1e-300, 1, 1e10, 0.0));
+    }
+
+    [Theory]
     [InlineData(-13)]
     [InlineData(-1)]
     [InlineData(0)]

@@ -80,7 +80,9 @@ rule for code not written yet.
   frequency jump. Samples `A·e^(jθ[n])` (or `A·cos θ[n]`) with
   `θ[n] = 2π·(start·t + (stop − start)·t²/(2T)) + φ`, `t = n/fs`, computed as
   `2π·(ν₀·n + (ν₁ − ν₀)·n²/(2N)) + φ` with `ν₀ = start/fs`, `ν₁ = stop/fs`, `N` the sample
-  count. With `num_samples = 0` the result is empty. Frequencies, amplitude and phase finite.
+  count. With `num_samples = 0` the result is empty. Frequencies, amplitude and phase finite. A
+  `θ[n]` past the doubles, as that expression rounds it, is `invalid_argument` rather than NaN
+  samples ([ADR 0866](adr/0866-chirp-phase-overflow.md)).
 - **FM tone** (`fm_tone(sample_rate, num_samples, carrier, modulator, index, amplitude=1)`,
   C# `Waveforms.FmTone`, [ADR 0306](adr/0306-fm-tone.md)): real,
   `A·cos(2π·νc·n + I·sin(2π·νm·n))`, each `ν = fmod(f, fs)/fs` as in `tone`. Positive

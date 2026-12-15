@@ -198,7 +198,12 @@ public static class Waveforms
         double nu0 = start / fs, nu1 = stop / fs;
         var theta = new double[numSamples];
         for (int n = 0; n < numSamples; n++)
+        {
             theta[n] = 2.0 * Math.PI * (nu0 * n + (nu1 - nu0) * ((double)n * n) / (2.0 * numSamples)) + phase;
+            // a phase past the doubles would give NaN samples (ADR 0866)
+            if (!double.IsFinite(theta[n]))
+                throw new ArgumentException("the phase is past the doubles");
+        }
         return theta;
     }
 

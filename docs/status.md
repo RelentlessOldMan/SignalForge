@@ -7294,6 +7294,14 @@ Updated with every chunk of work. Dates are absolute.
   and one huge-but-finite case; all six fail on the old code in both runners. Mutants 15 of 15.
   Python 18942 passed, 2 skipped; .NET 15398 passed; conformance 10492/10492 in both. Version
   2026.12.15.6.
+- **Chirp phase overflow rejected (ADR 0866)**, found by probing the phase-based generators after
+  ADR 0865, in both languages: `chirp` gave NaN samples once `θ[n]` overflowed (`start/fs`,
+  `ν₀·n`, `stop − start` or the added `phase` past the doubles). It now rejects that as
+  `invalid_argument`, as the FM and PM modulators already did. `tone`, `fm_tone` and
+  `frequency_shift` reduce their phase and were already finite. Five new error cases; all fail on
+  the old code in both runners. Mutants 6 of 6.
+  Python 18957 passed, 2 skipped; .NET 15407 passed; conformance 10497/10497 in both. Version
+  2026.12.15.7.
 
 ## Not built
 

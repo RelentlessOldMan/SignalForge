@@ -118,6 +118,25 @@ def test_constant_chirp_is_a_tone() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        (1e-300, 4, 1e10, 1e10),
+        (1e-300, 1, 1e10, 0.0),
+        (1.0, 4, 1e308, 1e308),
+        (1.0, 4, 1.5e308, -1.5e308),
+        (1.0, 4, 2e307, 2e307, 1.0, 1.7e308),
+    ],
+)
+@pytest.mark.parametrize("cplx", [True, False])
+def test_chirp_phase_overflow_rejected(args: tuple[float, ...], cplx: bool) -> None:
+    # ADR 0866: a phase past the doubles gave NaN samples
+    with pytest.raises(ValueError, match="past the doubles"):
+        waveforms.chirp(*args, complex=cplx)  # type: ignore[arg-type]
+    # huge but finite still works
+    assert np.isfinite(waveforms.chirp(1.0, 4, 1e300, -1e300, complex=cplx)).all()
+
+
 @pytest.mark.parametrize("delay", [-13, -1, 0, 3, 1000])
 def test_pulse_train_matches_its_definition(delay: int) -> None:
     x = waveforms.pulse_train(100, 7, 3, 1.5, delay)
