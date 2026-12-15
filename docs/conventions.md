@@ -4614,7 +4614,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `b = [1 + αA, −2c, 1 − αA]`, `a = [1 + α/A, −2c, 1 − α/A]`; the shelf forms are in the ADR.
   Gain `A²` at DC (low shelf), fs/2 (high shelf) or `w0` (peaking), 1 at the other end(s).
   `0 < frequency < fs/2`, finite `q > 0`, finite `gain_db` with `A` finite (a `gain_db` past
-  about 12330 overflows it and is `invalid_argument`). **(implemented)**
+  about 12330 overflows it and is `invalid_argument`) and `A > 0` (a `gain_db` below about
+  −12930 underflows it to 0 and is `invalid_argument` naming `gain_db`,
+  [ADR 0873](adr/0873-eq-gain-underflow.md)). **(implemented)**
 - **Notch and peak filters** (`notch_filter`, `peak_filter`, each `(frequency, q, sample_rate)`,
   C# `Dsp.NotchFilter`, `Dsp.PeakFilter`, [ADR 0698](adr/0698-notch-peak.md)): one section with
   `a0 = 1`, from `w0`, `c` and `α` as for shelving and peaking EQ: the bilinear transforms of

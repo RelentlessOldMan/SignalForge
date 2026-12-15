@@ -2664,6 +2664,8 @@ def _eq_terms(
     if not qq > 0:
         raise ValueError("q must be positive")
     a = _amplitude_40(gd)
+    if a == 0:  # it divided by zero (ADR 0873)
+        raise ValueError("gain_db is too small: 10^(gain_db/40) underflows to 0")
     w0 = 2 * math.pi * (f / fs)  # from f/fs: 2 pi f can overflow or round to a subnormal
     return a, math.cos(w0), math.sin(w0) / (2 * qq), math.sqrt(a)
 

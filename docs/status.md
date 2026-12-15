@@ -6,7 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **More finite arguments that give NaN, inf or the wrong exception (leads from fuzzing
    every all-scalar function after ADR 0868).** Each in both languages, with vectors:
-   - `low_shelf` and `peaking_eq` raise `ZeroDivisionError` at `fs = 1e-300` with huge gains;
    - `lagrange_fir(1e308, 4)` returns infinite taps (`D^N` past the doubles);
    - `thiran_allpass(5e-324, 1)` returns `[1, inf]`: `(D − 1)/D` overflows at a subnormal `D`.
    Check C# for each: it may give NaN where Python raises.
@@ -7351,6 +7350,14 @@ Updated with every chunk of work. Dates are absolute.
   fail on the old Python and pass on C# unchanged. Mutants 3 of 3.
   Python 19017 passed, 2 skipped; .NET 15458 passed; conformance 10524/10524 in both. Version
   2026.12.15.13.
+- **EQ gain that underflows rejected (ADR 0873)**, the fuzz lead from ADR 0872, in both
+  languages: at `gain_db` below about −12930, `A = 10^(gain_db/40)` is 0; Python's
+  `peaking_eq`, `low_shelf` and `high_shelf` divided by zero (`ZeroDivisionError`), and C# rejected
+  the design with no parameter name. `A = 0` is now `invalid_argument` naming `gain_db`. Nine new
+  error cases fail on the old Python; the C# unit test fails on the old parameter name. Mutants
+  4 of 4.
+  Python 19035 passed, 2 skipped; .NET 15470 passed; conformance 10533/10533 in both. Version
+  2026.12.15.14.
 
 ## Not built
 

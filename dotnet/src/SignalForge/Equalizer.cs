@@ -68,6 +68,8 @@ public static partial class Dsp
         if (!double.IsFinite(q) || !(q > 0))
             throw new ArgumentOutOfRangeException(nameof(q), "q must be positive");
         double a = Math.Pow(10, gainDb / 40);
+        if (a == 0)
+            throw new ArgumentOutOfRangeException(nameof(gainDb), "gainDb is too small: 10^(gainDb/40) underflows to 0");
         double w0 = 2 * Math.PI * (frequency / sampleRate); // 2πf alone can overflow or be subnormal
         return (a, Math.Cos(w0), Math.Sin(w0) / (2 * q), Math.Sqrt(a));
     }

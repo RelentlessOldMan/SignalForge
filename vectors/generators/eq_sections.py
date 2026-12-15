@@ -85,6 +85,11 @@ for op in ("peaking_eq", "low_shelf", "high_shelf"):
     err(op, "frequency_nyquist", "frequency must be below fs/2", frequency=4.0)
     err(op, "q_zero", "q must be positive", q=0.0)
     err(op, "gain_overflows", "A = 10^(gain_db/40) = 10^(2.5e306) overflows: the gain is not a finite number", gain_db=1e308)
+    # ADR 0873: A underflowing to 0 divided by zero in Python
+    err(op, "gain_underflows", "A = 10^(gain_db/40) = 10^(-500) underflows to 0", gain_db=-20000.0)
+    err(op, "gain_underflows_far", "A = 10^(-2.5e306) underflows to 0", gain_db=-1e308)
+    err(op, "gain_underflows_low_frequency", "A underflows to 0 (here a0 would be 0 too)",
+        frequency=1e-300, gain_db=-1e308, q=1e308, sample_rate=1.0)
 
 doc = {
     "schema": 1,

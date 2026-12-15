@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pytest
 from numpy.typing import NDArray
@@ -39,3 +41,15 @@ def test_section_shape_and_filtering() -> None:
 def test_rejects_frequency_at_nyquist() -> None:
     with pytest.raises(ValueError):
         sf.peaking_eq(4.0, 3.0, 1.0, 8.0)
+
+
+@pytest.mark.parametrize("design", [sf.peaking_eq, sf.low_shelf, sf.high_shelf])
+@pytest.mark.parametrize(
+    "args", [(1000.0, -20000.0, 1.0, 8000.0), (1e-300, -1e308, 1e308, 1.0), (0.3, -1e308, 1.0, 1.0)]
+)
+def test_rejects_a_gain_that_underflows(
+    design: Callable[[float, float, float, float], object], args: tuple[float, float, float, float]
+) -> None:
+    # ADR 0873: A = 0 divided by zero in Python
+    with pytest.raises(ValueError, match="gain_db"):
+        design(*args)
