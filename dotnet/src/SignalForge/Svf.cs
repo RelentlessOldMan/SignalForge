@@ -30,14 +30,18 @@ public static partial class Dsp
     /// <param name="output">Which response to return.</param>
     /// <returns>One output per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static double[] Svf(ReadOnlySpan<double> samples, double cutoff, double q, double sampleRate, SvfOutput output = SvfOutput.Lowpass)
+    public static double[] Svf(ReadOnlySpan<double> samples, double cutoff, double q, double sampleRate, SvfOutput output = SvfOutput.Lowpass) =>
+        Svf(samples, cutoff, q, sampleRate, output, nameof(samples));
+
+    // name: the caller's parameter for the samples (ADR 0847)
+    private static double[] Svf(ReadOnlySpan<double> samples, double cutoff, double q, double sampleRate, SvfOutput output, string name)
     {
-        (double g, double k) = SvfCoefficients(samples.Length, cutoff, q, sampleRate, output);
+        (double g, double k) = SvfCoefficients(samples.Length, cutoff, q, sampleRate, output, name);
         var v = new double[samples.Length];
         for (int n = 0; n < v.Length; n++)
         {
             if (!double.IsFinite(samples[n]))
-                throw new ArgumentException("samples must be finite", nameof(samples));
+                throw new ArgumentException($"{name} must be finite", name);
             v[n] = samples[n];
         }
         return SvfRun(v, SvfConstant(g, v.Length), k, output);
@@ -54,7 +58,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static Complex[] Svf(ReadOnlySpan<Complex> samples, double cutoff, double q, double sampleRate, SvfOutput output = SvfOutput.Lowpass)
     {
-        (double g, double k) = SvfCoefficients(samples.Length, cutoff, q, sampleRate, output);
+        (double g, double k) = SvfCoefficients(samples.Length, cutoff, q, sampleRate, output, nameof(samples));
         var re = new double[samples.Length];
         var im = new double[samples.Length];
         for (int n = 0; n < re.Length; n++)
@@ -72,7 +76,7 @@ public static partial class Dsp
         return y;
     }
 
-    private static (double G, double K) SvfCoefficients(int length, double cutoff, double q, double sampleRate, SvfOutput output)
+    private static (double G, double K) SvfCoefficients(int length, double cutoff, double q, double sampleRate, SvfOutput output, string name)
     {
         if (!double.IsFinite(sampleRate) || sampleRate <= 0)
             throw new ArgumentOutOfRangeException(nameof(sampleRate), "sampleRate must be positive");
@@ -83,7 +87,7 @@ public static partial class Dsp
         if (output is not (SvfOutput.Lowpass or SvfOutput.Bandpass or SvfOutput.Highpass or SvfOutput.Notch))
             throw new ArgumentOutOfRangeException(nameof(output), "output must be Lowpass, Bandpass, Highpass or Notch");
         if (length == 0)
-            throw new ArgumentException("samples must not be empty", nameof(length));
+            throw new ArgumentException($"{name} must not be empty", name);
         return (Math.Tan(Math.PI * (cutoff / sampleRate)), 1 / q); // πfc alone can overflow or be subnormal
     }
 
@@ -219,7 +223,8 @@ public static partial class Dsp
         double k = 1 / q;
         for (int n = 0; n < key.Length; n++)
             key[n] = k * key[n];
-        return Duck(samples, key, thresholdDb, ratio, attack, release);
+        // the key is made from the samples, so its errors name them (ADR 0847)
+        return Duck(samples, key, thresholdDb, ratio, attack, release, 0, 0, nameof(samples));
     }
 
     /// <summary>Channel vocoder: each band of <paramref name="carrier"/> scaled by the envelope
@@ -253,11 +258,11 @@ public static partial class Dsp
         for (int b = 0; b < bands; b++)
         {
             double f = low * Math.Pow(high / low, (b + 0.5) / bands);
-            double[] cb = Svf(carrier, f, q, sampleRate, SvfOutput.Bandpass);
-            double[] mb = Svf(modulator, f, q, sampleRate, SvfOutput.Bandpass);
+            double[] cb = Svf(carrier, f, q, sampleRate, SvfOutput.Bandpass, nameof(carrier));
+            double[] mb = Svf(modulator, f, q, sampleRate, SvfOutput.Bandpass, nameof(modulator));
             for (int n = 0; n < mb.Length; n++)
                 mb[n] *= k;
-            double[] e = EnvelopeFollower(mb, attack, release);
+            double[] e = EnvelopeFollower(ToComplexArray(mb), attack, release, nameof(modulator));
             for (int n = 0; n < y.Length; n++)
                 y[n] += cb[n] * k * e[n];
         }

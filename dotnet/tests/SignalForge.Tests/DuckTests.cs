@@ -23,4 +23,13 @@ public class DuckTests
         Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([1.0, 2.0], [1.0], -20, 4, 0.5, 0.5)).ParamName);
         Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([System.Numerics.Complex.One, System.Numerics.Complex.One], [1.0], -20, 4, 0.5, 0.5)).ParamName);
     }
+
+    [Fact]
+    public void KeyErrorsNameKey()
+    {
+        // ADR 0847: the envelope follower's checks named its own parameter, samples
+        Assert.Equal("key", Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([1.0], [], -20, 4, 0.5, 0.5)).ParamName);
+        Assert.Equal("key", Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([1.0], [double.NaN], -20, 4, 0.5, 0.5)).ParamName);
+        Assert.Equal("key", Assert.ThrowsAny<ArgumentException>(() => Dsp.Duck([System.Numerics.Complex.One], [double.NaN], -20, 4, 0.5, 0.5)).ParamName);
+    }
 }

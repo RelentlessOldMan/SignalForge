@@ -21,18 +21,22 @@ public static partial class Dsp
     /// <param name="release">The coefficient otherwise, in <c>[0, 1)</c>.</param>
     /// <returns>One envelope value per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static double[] EnvelopeFollower(ReadOnlySpan<Complex> samples, double attack, double release)
+    public static double[] EnvelopeFollower(ReadOnlySpan<Complex> samples, double attack, double release) =>
+        EnvelopeFollower(samples, attack, release, nameof(samples));
+
+    // name: the caller's parameter for the samples (ADR 0847)
+    private static double[] EnvelopeFollower(ReadOnlySpan<Complex> samples, double attack, double release, string name)
     {
         if (!double.IsFinite(attack) || attack < 0 || attack >= 1)
             throw new ArgumentOutOfRangeException(nameof(attack), "attack must be in [0, 1)");
         if (!double.IsFinite(release) || release < 0 || release >= 1)
             throw new ArgumentOutOfRangeException(nameof(release), "release must be in [0, 1)");
         if (samples.IsEmpty)
-            throw new ArgumentException("samples must not be empty", nameof(samples));
+            throw new ArgumentException($"{name} must not be empty", name);
         foreach (Complex v in samples)
         {
             if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
-                throw new ArgumentException("samples must be finite", nameof(samples));
+                throw new ArgumentException($"{name} must be finite", name);
         }
         var e = new double[samples.Length];
         double prev = 0;

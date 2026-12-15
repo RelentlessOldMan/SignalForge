@@ -19,4 +19,12 @@ public class SvfTests
     [Fact]
     public void RejectsZeroQ() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.Svf([1.0], 1.0, 0.0, 8.0));
+
+    [Fact]
+    public void EmptyNamesSamples()
+    {
+        // ADR 0847: the shared check named its own parameter, length
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Svf(ReadOnlySpan<double>.Empty, 1000, 1, 8000)).ParamName);
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.Svf(ReadOnlySpan<System.Numerics.Complex>.Empty, 1000, 1, 8000)).ParamName);
+    }
 }

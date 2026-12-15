@@ -361,9 +361,13 @@ public static partial class Dsp
     /// <param name="makeupDb">The makeup gain in dB, finite.</param>
     /// <returns>One output per sample.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static double[] Duck(ReadOnlySpan<double> samples, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb = 0, double makeupDb = 0)
+    public static double[] Duck(ReadOnlySpan<double> samples, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb = 0, double makeupDb = 0) =>
+        Duck(samples, key, thresholdDb, ratio, attack, release, kneeDb, makeupDb, nameof(key));
+
+    // keyName: the caller's parameter for the key (ADR 0847)
+    private static double[] Duck(ReadOnlySpan<double> samples, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb, double makeupDb, string keyName)
     {
-        double[] f = DuckFactors(samples.Length, key, thresholdDb, ratio, attack, release, kneeDb, makeupDb);
+        double[] f = DuckFactors(samples.Length, key, thresholdDb, ratio, attack, release, kneeDb, makeupDb, keyName);
         for (int n = 0; n < f.Length; n++)
         {
             if (!double.IsFinite(samples[n]))
@@ -389,7 +393,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static Complex[] Duck(ReadOnlySpan<Complex> samples, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb = 0, double makeupDb = 0)
     {
-        double[] f = DuckFactors(samples.Length, key, thresholdDb, ratio, attack, release, kneeDb, makeupDb);
+        double[] f = DuckFactors(samples.Length, key, thresholdDb, ratio, attack, release, kneeDb, makeupDb, nameof(key));
         var y = new Complex[f.Length];
         for (int n = 0; n < f.Length; n++)
         {
@@ -401,10 +405,10 @@ public static partial class Dsp
         return y;
     }
 
-    private static double[] DuckFactors(int samples, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb, double makeupDb)
+    private static double[] DuckFactors(int samples, ReadOnlySpan<double> key, double thresholdDb, double ratio, double attack, double release, double kneeDb, double makeupDb, string keyName)
     {
         CheckCompress(thresholdDb, ratio, kneeDb, makeupDb);
-        double[] env = EnvelopeFollower(key, attack, release);
+        double[] env = EnvelopeFollower(ToComplexArray(key), attack, release, keyName);
         if (samples != key.Length)
             throw new ArgumentException("samples and key must have the same length", nameof(samples));
         return DynamicsFactors(env, l => CompressorGain(l, thresholdDb, ratio, kneeDb), makeupDb);

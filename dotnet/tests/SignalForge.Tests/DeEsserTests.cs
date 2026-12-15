@@ -17,4 +17,14 @@ public class DeEsserTests
     [Fact]
     public void RejectsZeroQ() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.DeEsser([1.0], 1.0, 0.0, 0.0, 2.0, 0.5, 0.5, 8.0));
+
+    [Fact]
+    public void EmptyNamesSamples()
+    {
+        // ADR 0847: the filter's shared check named its own parameter, length
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.DeEsser([], 2000, 1, -20, 4, 0.5, 0.5, 8000)).ParamName);
+        // the key, made from the samples, passes the doubles in the filter: its errors name the samples
+        double[] loud = [double.MaxValue, double.MaxValue, double.MaxValue, double.MaxValue];
+        Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(() => Dsp.DeEsser(loud, 1000, 1, -20, 4, 0.5, 0.5, 8000)).ParamName);
+    }
 }

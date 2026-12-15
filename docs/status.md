@@ -7,9 +7,8 @@ Updated with every chunk of work. Dates are absolute.
 1. **Leads from the review of ADRs 0161 to 0180** (2026-12-14), probed by the reviewers in Python
    (C# from reading), worst first; confirm each again before fixing:
    - C# `ParamName` through public calls (ADR 0841): a public method that calls another public
-     method passes its errors through with the callee's names: `Duck` with an empty or NaN key
-     names `samples` (from `EnvelopeFollower`), `Vocoder` names `samples` through `Svf` and
-     `EnvelopeFollower`. `LmsEqualizer` with a decision and taps overflowing to NaN names
+     method passes its errors through with the callee's names (`Duck`, `Vocoder`, `DeEsser` and
+     `Svf` fixed in ADR 0847). `LmsEqualizer` with a decision and taps overflowing to NaN names
      `symbols` (`LmsEqualizer(samples: [1e308] * 3, training: [], numTaps: 3, step: 1,
      decision: "psk8", initialTaps: [1, 1, 1])`). `SignalFiles`' `CheckAnnotations`, `Text` and
      `Obj` throw with no `ParamName`. A scan of public-to-public calls (by reading, not yet
@@ -7190,6 +7189,12 @@ Updated with every chunk of work. Dates are absolute.
   code. Mutants 19 of 19.
   Python 18796 passed, 2 skipped; .NET 15206 passed; conformance 10423/10423 in both. Version
   2026.12.14.27.
+- **Errors through the filter and the envelope follower name the caller (ADR 0847)**, from the
+  ADR 0841 lead: C# `Svf` and `DeEsser` named `length` for empty samples, `Duck` named `samples`
+  for a bad key, and `Vocoder` named `length` or `samples` for its carrier and modulator; private
+  overloads now take the caller's name. 4 C# tests fail on the old code. Mutants 11 of 11.
+  Python 18796 passed, 2 skipped; .NET 15210 passed; conformance 10423/10423 in both. Version
+  2026.12.14.28.
 
 ## Not built
 
