@@ -176,9 +176,11 @@ public static partial class Measurements
             sxy += (n - meanN) * (d[n] - meanY);
             sxx += (n - meanN) * (n - meanN);
         }
-        double slope = sxy / sxx * sampleRate;
-        if (!(slope < 0))
+        double m = sxy / sxx;
+        if (!(m < 0))
             throw new ArgumentException("the decay slope must be negative", nameof(stopDb));
-        return -60.0 / slope;
+        double slope = m * sampleRate;
+        // m fs past the doubles: -60/m/fs; underflowed to -0, -60/slope is already +infinity (ADR 0843)
+        return double.IsNegativeInfinity(slope) ? -60.0 / m / sampleRate : -60.0 / slope;
     }
 }

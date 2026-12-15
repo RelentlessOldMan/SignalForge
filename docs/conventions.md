@@ -1884,7 +1884,9 @@ rule for code not written yet.
   sample_rate, *, start_db=-5, stop_db=-25)`, C# `Measurements.DecayTime`): the ADR 0171 fit on
   a supplied real dB curve; `reverberation_time(h, …)` is `decay_time(schroeder_decay(h), …)`.
   The curve may hold `−inf` (below every level), not NaN or `+inf`; one-dimensional, not empty;
-  the same threshold samples and errors. **(implemented)**
+  the same threshold samples and errors. The sign test is on the per-sample slope `m`; where
+  `m·fs` overflows to `−inf` the time is `−60/m/fs`, and where it underflows to 0 the time is
+  `+inf` (ADR 0843). **(implemented)**
 - **Noise-compensated decay** ([ADR 0183](adr/0183-noise-compensated-decay.md);
   `noise_compensated_decay(impulse_response, *, tail=0.1)`, C# `Measurements.NoiseCompensatedDecay`):
   noise window the last `M = ⌊tail·N + 1/2⌋` samples (`1 ≤ M < N`), `ν` their mean `|h|²`;

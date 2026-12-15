@@ -28,7 +28,7 @@ def slope_time(d, fs, a, b):
     return -60 / m
 
 
-def add(cid, d, fs, why, a=None, b=None):
+def add(cid, d, fs, why, a=None, b=None, tol=TOL):
     args = {"decay": d, "sample_rate": fs}
     if a is not None:
         args["start_db"] = a
@@ -36,7 +36,8 @@ def add(cid, d, fs, why, a=None, b=None):
         args["stop_db"] = b
     t = slope_time(d, fs, -5 if a is None else a, -25 if b is None else b)
     cases.append({"id": f"decay_time.{cid}", "op": "decay_time", "args": args,
-                  "expected": float(t), "tol": TOL, "source": why})
+                  "expected": float(t) if t < F(1.7976931348623157e308) else "inf", "tol": tol,
+                  "source": why})
 
 
 LINE = [-0.5 * n for n in range(80)]
@@ -54,6 +55,12 @@ add("ends_in_minus_inf", [0.0, -3.0, -6.0, -9.0, "-inf", "-inf"], 1000.0,
 add("non_monotonic", [0.0, -6.0, -4.0, -10.0, -26.0], 1.0,
     "n1 = 1 (first at or below -5), n2 = 4; points (1, -6), (2, -4), (3, -10): slope -2 dB/s at "
     "1 Hz, T = 30 s")
+add("rate_past_the_doubles", [0.0, -10.0, -20.0, -30.0], 1e308,
+    "-10 dB per sample at fs = 1e308: m fs passes the doubles; 6/fs = 6e-308, in fractions "
+    "(ADR 0843)", tol={"abs": 0.0, "rel": 1e-12})
+add("slope_underflows", [-1e-20 * n for n in range(5)], 1e-305,
+    "-1e-20 dB per sample at fs = 1e-305: m fs underflows to 0; the time, 6e325, passes the "
+    "doubles (ADR 0843)", a=-0.5e-20, b=-2.5e-20)
 
 
 def err(cid, d, fs, why, a=None, b=None):

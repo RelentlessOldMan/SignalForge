@@ -32,7 +32,6 @@ Updated with every chunk of work. Dates are absolute.
      and (by reading) `octave_band_levels`.
    - `sound_exposure([1e154, 1e154], 1e10)` and `block_leq([1e154, 1e154], 1, 2)` give inf: the
      sum of squares overflows before the division.
-   - `reverberation_time` at `fs = 1e308` gives 0 where `6e-308` is right: `slope·fs` overflows.
    - One response with a dynamic range past about `2^540`: `clarity([1, 1e-170], 1, time=1)`
      is `+inf` for 3400 dB; the "squared at a power-of-2 scale" convention claims no square
      underflows.
@@ -7171,6 +7170,12 @@ Updated with every chunk of work. Dates are absolute.
   C# test fail on the old code. Mutants 5 of 5.
   Python 18771 passed, 2 skipped; .NET 15181 passed; conformance 10402/10402 in both. Version
   2026.12.14.23.
+- **Decay time with the slope past the doubles (ADR 0843)**: `decay_time` at `fs = 1e308` gave 0
+  where `6e-308` is right, as `m·fs` overflowed; where `m·fs` underflowed it raised for a falling
+  decay. Now `−60/m/fs` and `+inf`. 2 vectors; a Python and a C# test fail on the old code. Mutants 5 of 6
+  (the survivor's branch was removed as equivalent).
+  Python 18774 passed, 2 skipped; .NET 15184 passed; conformance 10404/10404 in both. Version
+  2026.12.14.24.
 
 ## Not built
 

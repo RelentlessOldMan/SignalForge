@@ -11327,9 +11327,13 @@ def decay_time(
     n = np.arange(n1, n2, dtype=np.float64)
     y = d[n1:n2]
     nc = n - n.mean()
-    slope = float(np.sum(nc * (y - y.mean())) / np.sum(nc * nc)) * fs
-    if not slope < 0:
+    m = float(np.sum(nc * (y - y.mean())) / np.sum(nc * nc))
+    if not m < 0:
         raise ValueError("the decay slope must be negative")
+    slope = m * fs
+    if slope == -math.inf or slope == 0:
+        # m fs past the doubles either way: -60/m/fs (ADR 0843)
+        return -60.0 / m / fs
     return -60.0 / slope
 
 
