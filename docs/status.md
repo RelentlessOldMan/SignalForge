@@ -4,7 +4,10 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **FSK phase overflow (lead from ADR 0864).** `fsk_modulate` and `gfsk_modulate` give NaN
+   samples once `π·h` times the running phase sum overflows (`h` near 1e307): they should reject
+   such an `h` as `invalid_argument` up front, in both languages, with vectors.
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7279,6 +7282,13 @@ Updated with every chunk of work. Dates are absolute.
   `1/√2`), 17 cases. Mutants 16 of 16. A GFSK modulator can now be built on it.
   Python 18901 passed, 2 skipped; .NET 15357 passed; conformance 10469/10469 in both. Version
   2026.12.15.4.
+- **Binary GFSK modulator, gfsk_modulate (ADR 0864)**: GMSK's closed-form Gaussian phase pulse at
+  any modulation index `h`, the phase `(π·h)·(S + Σ a_k·p)`; `gmsk_modulate` is now the `h = ½`
+  case and its vectors are unchanged bit for bit. `gmsk_demodulate` reads GFSK at `h < 1`
+  (noiseless margin at least 0.29 rad at Bluetooth's `BT = 0.5`, `h = 0.32`). 15 new cases in
+  `gmsk.json`, two detector cases. Mutants 8 of 10; the two survivors reassociate `π·h·x`, ulps that no vector tolerance sees. New lead: FSK phase overflow at huge `h`.
+  Python 18934 passed, 2 skipped; .NET 15390 passed; conformance 10486/10486 in both. Version
+  2026.12.15.5.
 
 ## Not built
 
@@ -7312,7 +7322,7 @@ Updated with every chunk of work. Dates are absolute.
 
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
-beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, other modulation indices beyond MSK's ½, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB, PLL FM demodulators)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
+beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, M-ary GFSK, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB, PLL FM demodulators)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
 NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads and writes,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.

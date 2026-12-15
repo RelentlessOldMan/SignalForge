@@ -688,6 +688,7 @@ from .modulation import (
     fm_modulate,
     fsk_demod_noncoherent,
     fsk_modulate,
+    gfsk_modulate,
     gmsk_demodulate,
     gmsk_modulate,
     msk_demodulate,
@@ -931,7 +932,7 @@ from .waveforms import (
     wavetable,
 )
 
-__version__ = "2026.12.15.4"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.15.5"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1319,6 +1320,7 @@ __all__ = [
     "generalized_entropy_index",
     "generalized_lomb_scargle",
     "generalized_memory_polynomial",
+    "gfsk_modulate",
     "ghorbani_amplifier",
     "gilbert_skill_score",
     "gilbert_wells_coefficient",

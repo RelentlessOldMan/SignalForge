@@ -126,4 +126,58 @@ public class GmskTests
         Assert.Equal("samples", Assert.ThrowsAny<ArgumentException>(
             () => Modulation.GmskDemodulate([new(1, double.NaN), 1], 2)).ParamName);
     }
+
+    [Theory]
+    [InlineData(1, 0.3)]
+    [InlineData(4, 0.5)]
+    [InlineData(8, 0.25)]
+    public void GfskAtHalfIsGmsk(int sps, double bt)
+    {
+        byte[] bits = RandomBits(sps, 40);
+        Assert.Equal(Modulation.GmskModulate(bits, sps, bt), Modulation.GfskModulate(bits, sps, bt, 0.5));
+    }
+
+    [Theory]
+    [InlineData(4, 0.5, 0.32)]
+    [InlineData(2, 0.3, 0.7)]
+    [InlineData(8, 0.25, 1.5)]
+    public void GfskScalesThePhase(int sps, double bt, double h)
+    {
+        byte[] bits = RandomBits(sps, 40);
+        Complex[] x = Modulation.GfskModulate(bits, sps, bt, h);
+        Complex[] g = Modulation.GmskModulate(bits, sps, bt);
+        // the phase is GMSK's, unwrapped, times 2h
+        double phase = 0;
+        var expected = new Complex[g.Length];
+        for (int n = 0; n < g.Length; n++)
+        {
+            if (n > 0)
+                phase += (g[n] * Complex.Conjugate(g[n - 1])).Phase;
+            else
+                phase = g[0].Phase;
+            expected[n] = Complex.FromPolarCoordinates(1, 2 * h * phase);
+        }
+        Assert.True(MaxDiff(expected, x) < 1e-12);
+    }
+
+    [Theory]
+    [InlineData(4, 0.5, 0.32)]
+    [InlineData(2, 0.3, 0.7)]
+    [InlineData(8, 0.5, 0.25)]
+    public void GfskDetectedDifferentially(int sps, double bt, double h)
+    {
+        byte[] bits = RandomBits(sps, 200);
+        Assert.Equal(bits, Modulation.GmskDemodulate(Modulation.GfskModulate(bits, sps, bt, h), sps));
+    }
+
+    [Theory]
+    [InlineData(4, 0.5, 0.0, "modulationIndex")]
+    [InlineData(4, 0.5, -0.32, "modulationIndex")]
+    [InlineData(4, 0.5, double.PositiveInfinity, "modulationIndex")]
+    [InlineData(4, 0.5, double.NaN, "modulationIndex")]
+    [InlineData(4, 0.0, 0.32, "bt")]
+    [InlineData(4, 1e308, 0.32, "bt")]
+    [InlineData(0, 0.5, 0.32, "samplesPerSymbol")]
+    public void GfskBadArguments(int sps, double bt, double h, string name) =>
+        Assert.Equal(name, Assert.ThrowsAny<ArgumentException>(() => Modulation.GfskModulate([1, 0], sps, bt, h)).ParamName);
 }

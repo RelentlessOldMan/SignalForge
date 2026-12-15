@@ -8,6 +8,7 @@ It does not import NumPy or SignalForge.
   Maclaurin series, not math.erfc. The closed form is checked against Simpson's rule on the
   Gaussian-filtered rectangle it integrates, and the phase is reduced mod 2 pi in decimal before
   math.cos and math.sin.
+- gfsk_modulate: the same with pi h in place of pi/2 (ADR 0864); at h = 1/2 it is gmsk_modulate.
 - gmsk_demodulate: noiseless waveforms from that phase decide the bits they carry, each decision
   at least 0.01 rad from a tie; a short sequence and ties by hand.
 
@@ -88,7 +89,7 @@ assert abs(two_q(Decimal("0.3"), c3) + two_q(Decimal("-0.3"), c3) - 1) < Decimal
 assert abs(two_q(Decimal(0), c3) - Decimal("0.5")) < Decimal("1e-50")
 
 
-def modulate(bits, sps, bt):
+def modulate(bits, sps, bt, h="0.5"):  # GMSK is GFSK at h = 1/2: pi h is pi/2 exactly
     c = 2 * PI * Decimal(bt) / LN2.sqrt()
     out = []
     for n in range(len(bits) * sps):
@@ -96,7 +97,7 @@ def modulate(bits, sps, bt):
         for k, b in enumerate(bits):
             tau = Decimal(2 * n - (2 * k + 1) * sps) / (2 * sps)
             phase += (2 * b - 1) * two_q(tau, c)
-        phi = (PI / 2 * phase) % (2 * PI)
+        phi = (PI * Decimal(h) * phase) % (2 * PI)
         out.append(complex(math.cos(float(phi)), math.sin(float(phi))))
     return out
 
@@ -208,11 +209,51 @@ for name, args, why in (
 ):
     err(f"gmsk_demodulate.{name}", "gmsk_demodulate", args, why)
 
+SRC_F = ("the phase pi h sum_k a_k 2q(t - k - 1/2) over every symbol, no cut-off, 2q as for "
+         "gmsk_modulate in 60-digit decimal, reduced mod 2 pi in decimal")
+for name, bits, sps, bt, h in (
+    ("bluetooth", bits_of(17, 12), 4, "0.5", "0.32"),
+    ("h_0.5_is_gmsk", bits_of(7, 12), 4, "0.3", "0.5"),
+    ("h_1", bits_of(19, 8), 3, "0.3", "1"),
+    ("h_0.7", bits_of(27, 9), 8, "0.25", "0.7"),
+    ("h_2.5", bits_of(29, 10), 2, "0.5", "2.5"),
+    ("one_sample", bits_of(31, 14), 1, "0.5", "0.35"),
+):
+    add(f"gfsk_modulate.{name}", "gfsk_modulate",
+        {"bits": bits, "samples_per_symbol": sps, "bt": float(bt), "modulation_index": float(h)},
+        cx(modulate(bits, sps, bt, h)), SRC_F, TOL)
+# at h = 1/2 the phase is GMSK's: the same case as gmsk_modulate.bt_0.3
+assert cases[-5]["expected"] == next(c for c in cases if c["id"] == "gmsk_modulate.bt_0.3")["expected"]
+add("gfsk_modulate.empty", "gfsk_modulate",
+    {"bits": [], "samples_per_symbol": 4, "bt": 0.5, "modulation_index": 0.32},
+    {"re": [], "im": []}, "no bits give no samples")
+for name, args, why in (
+    ("h_zero", {"modulation_index": 0.0}, "modulation_index must be positive"),
+    ("h_negative", {"modulation_index": -0.32}, "modulation_index must be positive"),
+    ("h_inf", {"modulation_index": "inf"}, "modulation_index must be finite"),
+    ("h_nan", {"modulation_index": "nan"}, "modulation_index must be finite"),
+    ("bt_zero", {"bt": 0.0}, "bt must be positive"),
+    ("bt_huge", {"bt": 1e308}, "c = 2 pi bt / sqrt(ln 2) must be finite"),
+    ("sps_zero", {"samples_per_symbol": 0}, "samples_per_symbol >= 1"),
+    ("bit_two", {"bits": [1, 2]}, "bits are 0 or 1"),
+):
+    err(f"gfsk_modulate.{name}", "gfsk_modulate",
+        {"bits": [1, 0], "samples_per_symbol": 4, "bt": 0.5, "modulation_index": 0.32} | args, why)
+# the differential detector reads GFSK at h below 1
+for name, bits, sps, bt, h in (
+    ("gfsk_bluetooth", bits_of(33, 20), 4, "0.5", "0.32"),
+    ("gfsk_h_0.7", bits_of(35, 16), 2, "0.3", "0.7"),
+):
+    x = modulate(bits, sps, bt, h)
+    assert demod_margin(x, sps) > 0.01
+    add(f"gmsk_demodulate.{name}", "gmsk_demodulate", {"samples": cx(x), "samples_per_symbol": sps},
+        bits, SRC_D)
+
 doc = {
     "schema": 1,
     "suite": "gmsk",
-    "description": "GMSK: the modulator and its differential detector (conventions: Bits and "
-    "symbols, GMSK; ADRs 0861, 0862).",
+    "description": "GMSK and GFSK: the modulators and the differential detector (conventions: "
+    "Bits and symbols, GMSK; ADRs 0861, 0862, 0864).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "gmsk.json"

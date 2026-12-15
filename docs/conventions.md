@@ -3442,12 +3442,17 @@ C#: `Measurements.AmAmPm`.
   - As `BT` grows the pulse becomes MSK's ramp and the output `msk_modulate`'s. `sps ≥ 1`; `bt`
     positive and finite with `c` finite (`bt` below about 1.3e307); bits 0 or 1; no bits give no
     samples.
+  - `gfsk_modulate(bits, samples_per_symbol, bt, modulation_index)`
+    ([ADR 0864](adr/0864-gfsk-modulator.md)): binary GFSK, the same with `φ = (π·h)·(S + Σ_k
+    a_k·p(τ_k))`, `π·h` rounded first; `π·½` is `π/2` exactly, so at `h = ½` it is
+    `gmsk_modulate` bit for bit. `h` (`modulation_index`) positive and finite, checked first; the
+    rest as `gmsk_modulate`.
   - `gmsk_demodulate(samples, samples_per_symbol)` ([ADR 0862](adr/0862-gmsk-differential-detector.md)):
     one-symbol differential detection, the samples starting on a symbol. For each symbol `k` of
     `N = len/sps`, with `u = x[(k + 1)·sps − 1]` (its last sample) and `v = x[k·sps]` (its
     first), `Im(u·conj(v)) = Im u·Re v − Re u·Im v`, evaluated in that order; bit `k` is 1 when it
     is positive, else 0 (a tie, as for zero samples, is 0). No phase reference or gain is needed;
-    it reads `msk_modulate`'s output too. `sps ≥ 2`; the sample count must be a multiple of
+    it reads `msk_modulate`'s output and GFSK at `h < 1` too. `sps ≥ 2`; the sample count must be a multiple of
     `sps`; samples must be finite.
   **(implemented)**
 - **OQPSK** ([ADR 0781](adr/0781-oqpsk.md)): offset QPSK with rectangular pulses; `sps` even and

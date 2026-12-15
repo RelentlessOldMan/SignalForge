@@ -559,13 +559,31 @@ def gmsk_modulate(bits: ArrayLike, samples_per_symbol: int, bt: float) -> NDArra
     """GMSK: MSK whose frequency pulse is smoothed by a Gaussian filter of 3 dB bandwidth ``bt``
     symbol rates, the phase ``pi/2 * sum_k a_k p(t - k - 1/2)`` over every bit (conventions: Bits
     and symbols, GMSK; ADR 0861)."""
+    return _gaussian_fsk(bits, samples_per_symbol, bt, 0.5, "GMSK")
+
+
+def gfsk_modulate(
+    bits: ArrayLike, samples_per_symbol: int, bt: float, modulation_index: float
+) -> NDArray[np.complex128]:
+    """Binary GFSK: GMSK's Gaussian-smoothed phase pulse at modulation index ``h``, the phase
+    ``pi h * sum_k a_k p(t - k - 1/2)``; at ``h = 1/2`` it is ``gmsk_modulate`` (conventions: Bits
+    and symbols, GMSK; ADR 0864)."""
+    h = real(modulation_index, "modulation_index")
+    if h <= 0:
+        raise ValueError("modulation_index must be positive")
+    return _gaussian_fsk(bits, samples_per_symbol, bt, h, "GFSK")
+
+
+def _gaussian_fsk(
+    bits: ArrayLike, samples_per_symbol: int, bt: float, h: float, name: str
+) -> NDArray[np.complex128]:
     sps = count(samples_per_symbol, "samples_per_symbol")
     if sps < 1:
         raise ValueError("samples_per_symbol must be at least 1")
     b = real(bt, "bt")
     if b <= 0:
         raise ValueError("bt must be positive")
-    a = 2 * _groups(bits, 1, "GMSK")[:, 0] - 1
+    a = 2 * _groups(bits, 1, name)[:, 0] - 1
     n_bits, total = a.size, a.size * sps
     if not n_bits:
         return np.zeros(0, np.complex128)
@@ -581,7 +599,7 @@ def gmsk_modulate(bits: ArrayLike, samples_per_symbol: int, bt: float) -> NDArra
     part = np.convolve(u, table)[-lo : total - lo]
     before = np.concatenate(([0], np.cumsum(a)))
     whole = before[np.clip((np.arange(total) - hi) // sps + 1, 0, n_bits)]
-    phi = np.pi / 2 * (whole + part)
+    phi = np.pi * h * (whole + part)
     out: NDArray[np.complex128] = np.cos(phi) + 1j * np.sin(phi)
     return out
 

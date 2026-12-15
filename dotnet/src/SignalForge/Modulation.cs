@@ -829,7 +829,28 @@ public static class Modulation
     /// <returns>Unit-amplitude samples, samplesPerSymbol per bit.</returns>
     /// <exception cref="ArgumentException">A bit is not 0 or 1, samplesPerSymbol is below 1, or bt is not
     /// positive and finite or is too large.</exception>
-    public static Complex[] GmskModulate(ReadOnlySpan<byte> bits, int samplesPerSymbol, double bt)
+    public static Complex[] GmskModulate(ReadOnlySpan<byte> bits, int samplesPerSymbol, double bt) =>
+        GaussianFsk(bits, samplesPerSymbol, bt, 0.5);
+
+    /// <summary>Binary GFSK: GMSK's Gaussian-smoothed phase pulse at modulation index h, the phase
+    /// π·h·Σ_k a_k·p(t − k − ½); at h = ½ it is <see cref="GmskModulate"/> (conventions: Bits and symbols,
+    /// GMSK; ADR 0864).</summary>
+    /// <param name="bits">Bits, 0 or 1.</param>
+    /// <param name="samplesPerSymbol">Samples per symbol, at least 1.</param>
+    /// <param name="bt">The filter's 3 dB bandwidth times the symbol time, positive and finite, with
+    /// c = 2π·bt/√(ln 2) finite (bt below about 1.3e307).</param>
+    /// <param name="modulationIndex">The modulation index h, positive and finite: the phase turns π·h
+    /// over a whole symbol of one sign.</param>
+    /// <returns>Unit-amplitude samples, samplesPerSymbol per bit.</returns>
+    /// <exception cref="ArgumentException">A bit is not 0 or 1, samplesPerSymbol is below 1, or bt or
+    /// modulationIndex is not positive and finite, or bt is too large.</exception>
+    public static Complex[] GfskModulate(ReadOnlySpan<byte> bits, int samplesPerSymbol, double bt, double modulationIndex)
+    {
+        Check.PositiveFinite(modulationIndex, nameof(modulationIndex));
+        return GaussianFsk(bits, samplesPerSymbol, bt, modulationIndex);
+    }
+
+    private static Complex[] GaussianFsk(ReadOnlySpan<byte> bits, int samplesPerSymbol, double bt, double h)
     {
         if (samplesPerSymbol < 1)
             throw new ArgumentException("samplesPerSymbol must be at least 1", nameof(samplesPerSymbol));
@@ -858,7 +879,7 @@ public static class Modulation
             double part = 0;
             for (long k = first; k <= last; k++)
                 part += (2 * bits[(int)k] - 1) * table[n - k * sps - lo];
-            double phi = Math.PI / 2 * (before[first] + part);
+            double phi = Math.PI * h * (before[first] + part);
             samples[n] = new Complex(Math.Cos(phi), Math.Sin(phi));
         }
         return samples;

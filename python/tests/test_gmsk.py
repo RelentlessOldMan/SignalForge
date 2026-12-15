@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 
-from signalforge import gmsk_demodulate, gmsk_modulate, msk_modulate
+from signalforge import gfsk_modulate, gmsk_demodulate, gmsk_modulate, msk_modulate
 
 
 @pytest.mark.parametrize(("sps", "bt"), [(1, 0.3), (2, 0.5), (4, 0.25), (8, 0.3), (3, 0.05)])
@@ -93,3 +93,42 @@ def test_demodulate_by_hand() -> None:
 def test_demodulate_bad_arguments(samples: list[complex], sps: int, name: str) -> None:
     with pytest.raises(ValueError, match=name):
         gmsk_demodulate(samples, sps)
+
+
+@pytest.mark.parametrize(("sps", "bt"), [(1, 0.3), (4, 0.5), (8, 0.25)])
+def test_gfsk_at_half_is_gmsk(sps: int, bt: float) -> None:
+    bits = np.random.default_rng(sps).integers(0, 2, 40)
+    assert np.array_equal(gfsk_modulate(bits, sps, bt, 0.5), gmsk_modulate(bits, sps, bt))
+
+
+@pytest.mark.parametrize(("sps", "bt", "h"), [(4, 0.5, 0.32), (2, 0.3, 0.7), (8, 0.25, 1.5)])
+def test_gfsk_scales_the_phase(sps: int, bt: float, h: float) -> None:
+    bits = np.random.default_rng(sps).integers(0, 2, 40)
+    x = gfsk_modulate(bits, sps, bt, h)
+    assert np.allclose(np.abs(x), 1, atol=1e-14, rtol=0)
+    # the phase is GMSK's times 2h
+    phase = np.unwrap(np.angle(gmsk_modulate(bits, sps, bt)))
+    assert np.allclose(x, np.exp(2j * h * phase), atol=1e-12, rtol=0)
+
+
+@pytest.mark.parametrize(("sps", "bt", "h"), [(4, 0.5, 0.32), (2, 0.3, 0.7), (8, 0.5, 0.25)])
+def test_gfsk_detected_differentially(sps: int, bt: float, h: float) -> None:
+    bits = np.random.default_rng(sps).integers(0, 2, 200)
+    assert np.array_equal(gmsk_demodulate(gfsk_modulate(bits, sps, bt, h), sps), bits)
+
+
+@pytest.mark.parametrize(
+    ("sps", "bt", "h", "name"),
+    [
+        (4, 0.5, 0.0, "modulation_index"),
+        (4, 0.5, -0.32, "modulation_index"),
+        (4, 0.5, math.inf, "modulation_index"),
+        (4, 0.5, math.nan, "modulation_index"),
+        (4, 0.0, 0.32, "bt"),
+        (4, 1e308, 0.32, "bt"),
+        (0, 0.5, 0.32, "samples_per_symbol"),
+    ],
+)
+def test_gfsk_bad_arguments(sps: int, bt: float, h: float, name: str) -> None:
+    with pytest.raises(ValueError, match=name):
+        gfsk_modulate([1, 0], sps, bt, h)
