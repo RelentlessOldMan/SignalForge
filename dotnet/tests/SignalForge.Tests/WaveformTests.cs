@@ -151,4 +151,18 @@ public class WaveformTests
         Assert.ThrowsAny<ArgumentException>(() => Waveforms.RealTone(1, 4, 0.1, double.PositiveInfinity));
         Assert.ThrowsAny<ArgumentException>(() => Waveforms.Tone(1, 4, 0.1, 1, double.NaN));
     }
+
+    [Fact]
+    public void MultitoneErrorsNameTheArrays()
+    {
+        // ADR 0853: Tone and RealTone named their own parameters, frequency, amplitude and phase
+        double[] ok = [1.0, 2.0];
+        Assert.Equal("frequencies", Assert.ThrowsAny<ArgumentException>(() => Waveforms.Multitone(100, 8, [10.0, double.NaN])).ParamName);
+        Assert.Equal("amplitudes", Assert.ThrowsAny<ArgumentException>(() => Waveforms.Multitone(100, 8, [10.0, 20.0], [1.0, double.PositiveInfinity], ok)).ParamName);
+        Assert.Equal("phases", Assert.ThrowsAny<ArgumentException>(() => Waveforms.Multitone(100, 8, [10.0, 20.0], ok, [0.0, double.NaN])).ParamName);
+        Assert.Equal("frequencies", Assert.ThrowsAny<ArgumentException>(() => Waveforms.RealMultitone(100, 8, [10.0, double.NaN])).ParamName);
+        Assert.Equal("frequencies", Assert.ThrowsAny<ArgumentException>(() => Waveforms.RealMultitone(100, 8, [double.NaN, 10.0])).ParamName);
+        Assert.Equal("amplitudes", Assert.ThrowsAny<ArgumentException>(() => Waveforms.RealMultitone(100, 8, [10.0, 20.0], [1.0, double.PositiveInfinity], ok)).ParamName);
+        Assert.Equal("phases", Assert.ThrowsAny<ArgumentException>(() => Waveforms.RealMultitone(100, 8, [10.0, 20.0], ok, [0.0, double.NaN])).ParamName);
+    }
 }

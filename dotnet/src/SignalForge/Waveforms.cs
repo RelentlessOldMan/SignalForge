@@ -175,6 +175,13 @@ public static class Waveforms
             throw new ArgumentException("amplitudes needs one value per frequency", nameof(amplitudes));
         if (p.Length != frequencies.Length)
             throw new ArgumentException("phases needs one value per frequency", nameof(phases));
+        // the tones' own checks would name frequency, amplitude and phase (ADR 0853)
+        for (int k = 0; k < frequencies.Length; k++)
+        {
+            Check.Finite(frequencies[k], nameof(frequencies));
+            Check.Finite(a[k], nameof(amplitudes));
+            Check.Finite(p[k], nameof(phases));
+        }
         return (a, p);
     }
 
