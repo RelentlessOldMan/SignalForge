@@ -7454,6 +7454,15 @@ Updated with every chunk of work. Dates are absolute.
   0.1 % apart whose energies are subnormal). Mutants 9 of 9.
   Python 19131 passed, 2 skipped; .NET 15565 passed; conformance 10580/10580 in both. Version
   2026.12.15.25.
+- **Menhinick's, Margalef's and Gleason's indices past the doubles (ADR 0885)**, in both
+  languages, found by the near-max scale fuzz and a probe of the diversity family at 1e307: a
+  record whose total is past the largest double gave each index 0. An infinite total is taken
+  again of the values times 2^-64, so `√N = √S·2^32` and `ln N = ln S + 64 ln 2`; every other
+  record unchanged bit for bit. Three new cases fail on the old code in both runners (the
+  Menhinick case checks relative error only, as its value is near 1.5e-154). The rest of the
+  family divides by the largest value first and agreed with its scaled records. Mutants 6 of 6.
+  Python 19137 passed, 2 skipped; .NET 15571 passed; conformance 10583/10583 in both. Version
+  2026.12.15.26.
 
 ## Not built
 

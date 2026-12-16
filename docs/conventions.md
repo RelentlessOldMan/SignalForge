@@ -1404,16 +1404,18 @@ rule for code not written yet.
   values, every value at least 0, not all 0. **(implemented)**
 - **Menhinick's index** ([ADR 0541](adr/0541-menhinick-index.md);
   `menhinick_index(samples)`, C# `Measurements.MenhinickIndex`): `k/√N`, `k` the count of
-  values above 0, `N = Σᵢ xᵢ` in record order. Records as for the Gini coefficient.
+  values above 0, `N = Σᵢ xᵢ` in record order. Records as for the Gini coefficient. An
+  infinite `N` is taken again of `xᵢ·2^-64` ([ADR 0885](adr/0885-richness-total-overflow.md)).
   **(implemented)**
 - **Margalef's index** ([ADR 0542](adr/0542-margalef-index.md);
   `margalef_index(samples)`, C# `Measurements.MargalefIndex`): `(k − 1)/ln N`, `k` the count
   of values above 0, `N = Σᵢ xᵢ` in record order. Real, finite, every value at least 0,
-  `N > 1`. **(implemented)**
+  `N > 1`. An infinite `N` is taken again of `xᵢ·2^-64`, `ln N = ln S + 64·ln 2`
+  ([ADR 0885](adr/0885-richness-total-overflow.md)). **(implemented)**
 - **Gleason's index** ([ADR 0543](adr/0543-gleason-index.md);
   `gleason_index(samples)`, C# `Measurements.GleasonIndex`): `k/ln N`, `k` the count of
   values above 0, `N = Σᵢ xᵢ` in record order. Real, finite, every value at least 0,
-  `N > 1`. **(implemented)**
+  `N > 1`. An infinite `N` as for Margalef's index. **(implemented)**
 - **Good's coverage** ([ADR 0544](adr/0544-goods-coverage.md);
   `goods_coverage(samples)`, C# `Measurements.GoodsCoverage`): `1 − F₁/N`, `F₁` the count
   of values exactly equal to 1, `N = Σᵢ xᵢ` in record order. Records as for the Gini

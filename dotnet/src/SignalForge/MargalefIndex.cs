@@ -30,6 +30,14 @@ public static partial class Measurements
             if (v > 0)
                 k++;
         }
+        if (double.IsPositiveInfinity(total))
+        {
+            // past the doubles: the total of the values times 2^-64, exact (ADR 0885)
+            double scaled = 0;
+            foreach (double v in samples)
+                scaled += Math.ScaleB(v, -64);
+            return (k - 1) / (Math.Log(scaled) + 64 * Math.Log(2));
+        }
         return (k - 1) / Math.Log(total);
     }
 }

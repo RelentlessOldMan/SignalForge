@@ -53,6 +53,8 @@ assert near(add("ones", [1.0] * 9, "k = 9, N = 9: 3"), 3)
 assert near(add("one_zero", [0.0, 2.0, 2.0, 2.0], "k = 3, N = 6: 3/sqrt 6"), 3 / D(6).sqrt())
 assert near(add("single", [5.0], "k = 1, N = 5: 1/sqrt 5"), 1 / D(5).sqrt())
 add("ramp", [4.0, 1.0, 3.0, 2.0], "k = 4, N = 10")
+add("huge", [1e308, 1.5e308, 0.0, 1.7e308], "k = 3, N = 4.2e308, past the doubles (ADR 0885)")
+cases[-1]["tol"] = {"abs": 0, "rel": 1e-14}  # the index is about 1.5e-154
 rng = random.Random(541)
 x = [rng.randint(0, 64) / 8 for _ in range(30)]
 add("random", x, "30 values k/8, k from random.Random(541).randint(0, 64)")

@@ -25,3 +25,9 @@ def test_matches_the_count_and_total() -> None:
 def test_rejects_bad_records(bad: list[float]) -> None:
     with pytest.raises(ValueError):
         sf.menhinick_index(bad)
+
+
+def test_total_past_the_doubles() -> None:
+    # ADR 0885: the total overflowed to inf and the index came back 0
+    x = np.array([3.0, 1.0, 4.0, 1.0, 5.0, 9.0, 2.0, 6.0, 5.0, 3.0])
+    assert sf.menhinick_index(x * 2.0**1020) == sf.menhinick_index(x) * 2.0**-510

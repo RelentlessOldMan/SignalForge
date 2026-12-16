@@ -54,6 +54,7 @@ assert near(add("one_zero", [0.0, 2.0, 2.0, 2.0], "k = 3, N = 6: 3/ln 6"), 3 / D
 assert near(add("four_to_one", [16.0, 4.0], "k = 2, N = 20: 2/ln 20"), 2 / D(20).ln())
 add("ramp", [4.0, 1.0, 3.0, 2.0], "k = 4, N = 10")
 add("near_one", [0.5, 0.5, 0.125], "k = 3, N = 9/8")
+add("huge", [1e308, 1.5e308, 0.0, 1.7e308], "k = 3, N = 4.2e308, past the doubles (ADR 0885)")
 rng = random.Random(543)
 x = [rng.randint(0, 64) / 8 for _ in range(30)]
 add("random", x, "30 values k/8, k from random.Random(543).randint(0, 64)")

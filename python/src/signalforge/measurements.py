@@ -7021,6 +7021,8 @@ def menhinick_index(samples: ArrayLike) -> float:
     if not total > 0:
         raise ValueError("samples must not all be 0")
     k = int(np.count_nonzero(x > 0))
+    if total == math.inf:  # past the doubles: the total of x 2^-64, exact (ADR 0885)
+        return math.ldexp(k / math.sqrt(_ordered_sum(x * 2.0**-64)), -32)
     return k / math.sqrt(total)
 
 
@@ -7045,6 +7047,8 @@ def margalef_index(samples: ArrayLike) -> float:
     if not total > 1:
         raise ValueError("samples must total more than 1")
     k = int(np.count_nonzero(x > 0))
+    if total == math.inf:  # past the doubles: the total of x 2^-64, exact (ADR 0885)
+        return (k - 1) / (math.log(_ordered_sum(x * 2.0**-64)) + 64 * math.log(2))
     return (k - 1) / math.log(total)
 
 
@@ -7069,6 +7073,8 @@ def gleason_index(samples: ArrayLike) -> float:
     if not total > 1:
         raise ValueError("samples must total more than 1")
     k = int(np.count_nonzero(x > 0))
+    if total == math.inf:  # past the doubles: the total of x 2^-64, exact (ADR 0885)
+        return k / (math.log(_ordered_sum(x * 2.0**-64)) + 64 * math.log(2))
     return k / math.log(total)
 
 
