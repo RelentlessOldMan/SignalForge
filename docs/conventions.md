@@ -2634,7 +2634,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
 - **Lomb-Scargle false-alarm level** (`lomb_scargle_false_alarm_level(probability, num_samples,
   num_frequencies=1, center=True)`, [ADR 0082](adr/0082-lomb-scargle-false-alarm-level.md)) is the
   inverse of the false-alarm probability. It computes `P₁ = −expm1(log1p(−p)/M)`, then
-  `z = −expm1(2·log(P₁)/(N − d))`. `p = 0` gives 1 and `p = 1` gives 0. `p` is in `[0, 1]`,
+  `z = −expm1(2·log(P₁)/(N − d))`; where `P₁` is below 2^-1022, `log P₁ = log p − log M`
+  ([ADR 0893](adr/0893-lomb-scargle-level-tiny-probability.md)). `p = 0` gives 1 and `p = 1`
+  gives 0. `p` is in `[0, 1]`,
   and `N`, `M` and `d` are as for the false-alarm probability; otherwise the call raises
   `invalid_argument`. With `center=True` it also holds for the generalized form.
   **(implemented)**

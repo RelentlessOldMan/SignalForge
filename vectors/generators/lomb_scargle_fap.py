@@ -111,6 +111,12 @@ add(FL, "zero_probability", {"probability": 0.0, "num_samples": 13, "num_frequen
     "by hand: only z = 1 is never exceeded")
 add(FL, "unit_probability", {"probability": 1.0, "num_samples": 13, "num_frequencies": 7}, 0.0,
     "by hand: noise always exceeds z = 0")
+# ADR 0893: P1 = 1 - (1 - p)^(1/M) rounds to 0 for a tiny p; it is p/M to within p
+add(FL, "tiny_probability", {"probability": 2.0**-1074, "num_samples": 2155, "num_frequencies": 4},
+    0.5, "by hand: P1 = 2^-1076 to within 2^-1074, z = 1 - P1^(2/2152) = 1 - 1/2")
+add(FL, "tiny_probability_many_frequencies",
+    {"probability": 2.0**-1060, "num_samples": 2163, "num_frequencies": 2**20}, 0.5,
+    "by hand: P1 = 2^-1080 to within 2^-1060, z = 1 - P1^(2/2160) = 1 - 1/2")
 err(FL, "probability_above_one", {"probability": 1.5, "num_samples": 10}, "p must be in [0, 1]")
 err(FL, "probability_negative", {"probability": -0.1, "num_samples": 10}, "p must be in [0, 1]")
 err(FL, "probability_nan", {"probability": "nan", "num_samples": 10}, "p must be in [0, 1]")

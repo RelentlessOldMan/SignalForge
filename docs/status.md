@@ -7534,6 +7534,14 @@ Updated with every chunk of work. Dates are absolute.
   new vectors and a test in each language fail on the old code in both languages. Mutants 4 of 4.
   Python 19174 passed, 2 skipped; .NET 15608 passed; conformance 10605/10605 in both. Version
   2026.12.15.33.
+- **The Lomb-Scargle false-alarm level at a tiny probability (ADR 0893)**, found by the
+  extreme-scalar fuzz. For a subnormal probability and more than one frequency,
+  `P₁ = −expm1(log1p(−p)/M)` rounded to 0. Python then raised `math domain error` and C# returned
+  1, where the level is exactly 1/2 for `p = 2^-1074`, `M = 4` and `N = 2155`. Below 2^-1022,
+  `log P₁` is now `log p − log M`. Two new vectors and a test in each language fail on the old
+  code in both languages. Mutants 4 of 4.
+  Python 19178 passed, 2 skipped; .NET 15612 passed; conformance 10607/10607 in both. Version
+  2026.12.16.0.
 
 ## Not built
 

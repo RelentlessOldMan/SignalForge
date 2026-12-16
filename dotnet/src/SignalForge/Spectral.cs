@@ -1556,7 +1556,9 @@ public static partial class Spectral
         if (probability == 0)
             return 1.0;
         double p1 = probability < 1 ? -ExpM1(LogP1(-probability) / numFrequencies) : 1.0;
-        return -ExpM1(2 * Math.Log(p1) / (numSamples - d));
+        // P1 rounded to 0 or a subnormal: it is p/M to within p (ADR 0893)
+        double lp1 = p1 < Math.ScaleB(1.0, -1022) ? Math.Log(probability) - Math.Log(numFrequencies) : Math.Log(p1);
+        return -ExpM1(2 * lp1 / (numSamples - d));
     }
 
     /// <summary>Baluev's alias-free estimate of the chance that white Gaussian noise gives a standard Lomb-Scargle

@@ -62,4 +62,12 @@ public sealed class LombScargleFalseAlarmLevelTests
         Assert.ThrowsAny<ArgumentException>(() => Spectral.LombScargleFalseAlarmLevel(0.5, 2, center: false));
         Assert.ThrowsAny<ArgumentException>(() => Spectral.LombScargleFalseAlarmLevel(0.5, 10, 0));
     }
+    [Theory]
+    [InlineData(-1074, 2155, 4)]
+    [InlineData(-1060, 2163, 1 << 20)]
+    public void TinyProbability(int log2P, int n, int m)
+    {
+        // ADR 0893: P1 = 1 - (1 - p)^(1/M) rounded to 0, and the level came back 1
+        Assert.Equal(0.5, Spectral.LombScargleFalseAlarmLevel(Math.ScaleB(1.0, log2P), n, m), 13);
+    }
 }

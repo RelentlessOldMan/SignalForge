@@ -50,3 +50,10 @@ def test_rejects() -> None:
         sf.lomb_scargle_false_alarm_level(0.5, 2, center=False)
     with pytest.raises(ValueError):
         sf.lomb_scargle_false_alarm_level(0.5, 10, num_frequencies=0)
+
+
+@pytest.mark.parametrize(("p", "n", "m"), [(2.0**-1074, 2155, 4), (2.0**-1060, 2163, 2**20)])
+def test_tiny_probability(p: float, n: int, m: int) -> None:
+    # ADR 0893: P1 = 1 - (1 - p)^(1/M) rounded to 0, and the call raised
+    z = sf.lomb_scargle_false_alarm_level(p, n, num_frequencies=m)
+    assert z == pytest.approx(0.5, rel=1e-13, abs=0)

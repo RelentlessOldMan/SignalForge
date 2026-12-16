@@ -1774,6 +1774,8 @@ def lomb_scargle_false_alarm_level(
     if p == 0:
         return 1.0
     p1 = -math.expm1(math.log1p(-p) / m) if p < 1 else 1.0
+    if p1 < 2.0**-1022:  # P1 rounded to 0 or a subnormal: it is p/M to within p (ADR 0893)
+        return -math.expm1(2 * (math.log(p) - math.log(m)) / (n - d))
     return -math.expm1(2 * math.log(p1) / (n - d))
 
 
