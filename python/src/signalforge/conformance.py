@@ -23,6 +23,7 @@ import numpy as np
 
 from . import (
     channel,
+    coding,
     dsp,
     files,
     link,
@@ -61,6 +62,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "tone": waveforms.tone,
     "prbs": waveforms.prbs,
     "zadoff_chu": waveforms.zadoff_chu,
+    "crc": coding.crc,
     "multitone": waveforms.multitone,
     "newman_phases": waveforms.newman_phases,
     "chirp": waveforms.chirp,

@@ -123,12 +123,17 @@ public static class Conformance
         string op = json.GetProperty("op").GetString()!;
         var args = new Dictionary<string, object?>();
         var fractional = new HashSet<string>(); // numbers written with a point or exponent
+        var raw = new Dictionary<string, string>(); // every number as written, for 64-bit integers
         if (json.TryGetProperty("args", out var a))
             foreach (var p in a.EnumerateObject())
             {
                 args[p.Name] = Decode(p.Value);
-                if (p.Value.ValueKind == JsonValueKind.Number && p.Value.GetRawText().IndexOfAny(['.', 'e', 'E']) >= 0)
-                    fractional.Add(p.Name);
+                if (p.Value.ValueKind == JsonValueKind.Number)
+                {
+                    raw[p.Name] = p.Value.GetRawText();
+                    if (raw[p.Name].IndexOfAny(['.', 'e', 'E']) >= 0)
+                        fractional.Add(p.Name);
+                }
             }
         double abs = DefaultAbs, rel = DefaultRel;
         if (json.TryGetProperty("tol", out var tol))
@@ -141,7 +146,7 @@ public static class Conformance
         object? actual;
         try
         {
-            actual = Invoke(op, new Args(args, fractional));
+            actual = Invoke(op, new Args(args, fractional, raw));
             canonical = Canonical(actual);
         }
         catch (LibraryArgumentException e)
@@ -171,7 +176,8 @@ public static class Conformance
     /// <summary>A case's arguments. Every argument must be read exactly once, so a misspelled one fails.
     /// An integer argument must be written as a JSON integer: Python rejects 2.0 where it wants an
     /// int, and the C# API cannot be given one, so such a case could only pass in one language.</summary>
-    private sealed class Args(Dictionary<string, object?> a, HashSet<string>? fractional = null)
+    private sealed class Args(Dictionary<string, object?> a, HashSet<string>? fractional = null,
+        Dictionary<string, string>? raw = null)
     {
         private readonly HashSet<string> _unused = [.. a.Keys];
 
@@ -202,6 +208,19 @@ public static class Conformance
         }
 
         public int? OptInt(string k) => Has(k) ? I(k) : null;
+
+        /// <summary>A non-negative 64-bit integer, read from the number as written, since a double
+        /// holds only 53 bits.</summary>
+        public ulong U64(string k)
+        {
+            Get(k);
+            return raw is not null && raw.TryGetValue(k, out var t)
+                && ulong.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out ulong u)
+                ? u
+                : throw new InvalidDataException($"{k} must be an integer in 0 .. 2^64 - 1");
+        }
+
+        public ulong OptU64(string k) => Has(k) ? U64(k) : 0;
 
         public bool Flag(string k, bool dflt = false) =>
             !Has(k) ? dflt : Get(k) as bool? ?? throw new InvalidDataException($"{k} must be true or false");
@@ -238,6 +257,9 @@ public static class Conformance
             "dbm_to_vrms" => Bind((a.D("dbm"), a.Opt("impedance", Units.DefaultImpedance)), t => Units.DbmToVrms(t.Item1, t.Item2)),
             "tone" => Tone(a),
             "prbs" => Prbs(a),
+            "crc" => Bind((Bits(a.Get("bits")), a.I("width"), a.U64("poly"), a.OptU64("init"), a.Flag("reflect_in"),
+                a.Flag("reflect_out"), a.OptU64("xor_out")),
+                t => Coding.Crc(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7)),
             "zadoff_chu" => Bind((a.I("root"), a.I("length"), a.Has("q") ? a.I("q") : 0),
                 t => Waveforms.ZadoffChu(t.Item1, t.Item2, t.Item3)),
             "multitone" => Multitone(a),

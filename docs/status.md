@@ -7658,6 +7658,16 @@ Updated with every chunk of work. Dates are absolute.
   gcd test too). Also a fuzz round of string arguments (names swapped, cased, padded or
   emptied) found no new bug. Python 19288 passed, 2 skipped; .NET 15713 passed; conformance 10666/10666 in both. Version
   2026.12.16.14.
+- **CRCs, `crc` (ADR 0906), a new slice and a new module, `coding` / `Coding`:** the Rocksoft
+  model (width 1 to 64, poly, init, reflect in and out, xor out), bits in and `W` bits out, MSB
+  first, so a 64-bit CRC stays exact in the vectors; the C# runner now reads a 64-bit integer
+  argument from the number as written. New stdlib generator `crc.py`: polynomial division on
+  Python integers, checked against `zlib.crc32`, `binascii.crc_hqx` and the published check values
+  of eleven named CRCs (CRC-3/GSM to CRC-64/XZ); 34 cases. Tests of those check values, an
+  appended CRC leaving zero, every single-bit error detected. Mutants 22 of 22 (after a 12-bit
+  `reflect_in` case for two).
+  Python 19354 passed, 2 skipped; .NET 15771 passed; conformance 10700/10700 in both. Version
+  2026.12.16.15.
 
 ## Not built
 

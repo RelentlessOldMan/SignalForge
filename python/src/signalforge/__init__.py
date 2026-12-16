@@ -24,6 +24,7 @@ from .channel import (
     rician_fading,
     saleh_amplifier,
 )
+from .coding import crc
 from .core import Signal
 from .dsp import (
     ArOrderSelection,
@@ -933,7 +934,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.14"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.15"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1196,6 +1197,7 @@ __all__ = [
     "cosine_similarity_entropy",
     "covariance_method_psd",
     "cramer_von_mises",
+    "crc",
     "cronbach_alpha",
     "cross_correlation",
     "cross_entropy",

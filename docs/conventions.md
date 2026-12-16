@@ -6029,7 +6029,21 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   inversion or bit order; never assume two tools' PRBS outputs line up without checking.
   **(implemented)**
 
-## Zadoff–Chu sequences
+## CRCs
+
+- `crc(bits, width, poly, *, init=0, reflect_in=False, reflect_out=False, xor_out=0)`, C#
+  `Coding.Crc` ([ADR 0906](adr/0906-crc.md)): the Rocksoft model (Williams, 1993). A `W`-bit
+  register starts at `init`; for each message bit `b` in order, `t = (top register bit) XOR b`,
+  the register shifts left one (dropping its top bit), and if `t` is 1 it is XORed with `poly`
+  (the generator polynomial without its `x^W` term). This is
+  `(M(x)·x^W + init(x)·x^L) mod (x^W + P(x))` with the first of the `L` message bits the highest
+  power of `M(x)`. With `reflect_in`, each group of 8 message bits enters last bit first (a byte's
+  bits are taken MSB first, so this is the LSB-first order of reflected CRCs); then, with
+  `reflect_out`, the register's `W` bits are reversed; then XOR `xor_out`. The result is the `W`
+  register bits, **MSB first**, as `uint8` / `byte`. `1 ≤ W ≤ 64`; `poly`, `init` and `xor_out`
+  in `0 … 2^W − 1`; with `reflect_in`, the bit count a multiple of 8. Checked in the order bits,
+  width, poly, init, xor_out, `reflect_in`. With `init` and `xor_out` 0 and no reflection, the
+  message followed by its CRC has CRC 0. **(implemented)**
 
 - `zadoff_chu(root, length, *, q=0)`, C# `Waveforms.ZadoffChu` ([ADR 0905](adr/0905-zadoff-chu.md)):
   `x[n] = exp(−jπ·u·n·(n + c_f + 2q)/N)`, `c_f = N mod 2`, `n = 0 … N − 1`, complex. For odd `N`
