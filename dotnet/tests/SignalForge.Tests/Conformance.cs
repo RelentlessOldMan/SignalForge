@@ -209,6 +209,17 @@ public static class Conformance
 
         public int? OptInt(string k) => Has(k) ? I(k) : null;
 
+        /// <summary>A 64-bit integer that a double holds exactly (|v| at most 2^53).</summary>
+        public long L(string k)
+        {
+            double v = D(k);
+            if (fractional?.Contains(k) == true)
+                throw new InvalidDataException($"{k} must be written as a JSON integer, got {v}");
+            return v == Math.Floor(v) && Math.Abs(v) <= 9007199254740992.0
+                ? (long)v
+                : throw new InvalidDataException($"{k} must be an integer up to 2^53, got {v}");
+        }
+
         /// <summary>A non-negative 64-bit integer, read from the number as written, since a double
         /// holds only 53 bits.</summary>
         public ulong U64(string k)
@@ -266,6 +277,10 @@ public static class Conformance
                 a.Flag("terminate", true)), t => Coding.ViterbiDecode(t.Item1, t.Item2, t.Item3, t.Item4)),
             "viterbi_decode_soft" => Bind((Reals(a.Get("llrs")), a.I("constraint_length"), Ints(a.Get("generators")),
                 a.Flag("terminate", true)), t => Coding.ViterbiDecodeSoft(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "lfsr_sequence" => Bind((a.L("poly"), a.I("num_bits"), a.Has("seed") ? a.L("seed") : (long?)null),
+                t => Waveforms.LfsrSequence(t.Item1, t.Item2, t.Item3)),
+            "gold_code" => Bind((a.L("poly1"), a.L("poly2"), a.L("shift")),
+                t => Waveforms.GoldCode(t.Item1, t.Item2, t.Item3)),
             "zadoff_chu" => Bind((a.I("root"), a.I("length"), a.Has("q") ? a.I("q") : 0),
                 t => Waveforms.ZadoffChu(t.Item1, t.Item2, t.Item3)),
             "multitone" => Multitone(a),

@@ -61,6 +61,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "dbm_to_vrms": units.dbm_to_vrms,
     "tone": waveforms.tone,
     "prbs": waveforms.prbs,
+    "lfsr_sequence": waveforms.lfsr_sequence,
+    "gold_code": waveforms.gold_code,
     "zadoff_chu": waveforms.zadoff_chu,
     "crc": coding.crc,
     "convolutional_encode": coding.convolutional_encode,

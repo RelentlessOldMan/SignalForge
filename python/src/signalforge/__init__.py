@@ -914,7 +914,9 @@ from .waveforms import (
     dpw_sawtooth,
     feedback_fm,
     fm_tone,
+    gold_code,
     hard_sync_sawtooth,
+    lfsr_sequence,
     multitone,
     newman_phases,
     phase_distortion,
@@ -934,7 +936,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.17"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.18"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1335,6 +1337,7 @@ __all__ = [
     "gmsk_modulate",
     "go_cfar",
     "goertzel",
+    "gold_code",
     "goodman_kruskal_gamma",
     "goodman_kruskal_lambda",
     "goods_coverage",
@@ -1437,6 +1440,7 @@ __all__ = [
     "lempel_ziv_complexity",
     "lennon_gradient_beta",
     "levinson",
+    "lfsr_sequence",
     "limit",
     "lin_to_db",
     "line_spectral_frequencies",

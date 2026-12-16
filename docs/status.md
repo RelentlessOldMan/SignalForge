@@ -7694,6 +7694,18 @@ Updated with every chunk of work. Dates are absolute.
   rounded-up step count after the remainder check).
   Python 19460 passed, 2 skipped; .NET 15858 passed; conformance 10757/10757 in both. Version
   2026.12.16.17.
+- **LFSR sequences and Gold codes, `lfsr_sequence` and `gold_code` (ADR 0909), a new slice in both
+  languages:** a Fibonacci LFSR for any polynomial of degree 1 to 30 given as one integer (`gᵢ` in
+  bit `i`, the constant term required), seeded with its first `m` bits as `prbs` is, so the O.150
+  polynomials reproduce `prbs`; one period of a Gold code, the second sequence delayed by `shift`,
+  so GPS's G2 delays work as written. Preferred pairs are not checked. New stdlib generator
+  `gold.py`, which checks all 32 GPS C/A PRNs three ways (phase-selector taps, G2 delay, published
+  first chips in octal), 36 cases. Tests of `prbs` agreement, period and balance, the two-valued
+  autocorrelation, the three-valued cross-correlation of preferred pairs (m = 5 and 10) and GPS
+  first chips. The C# runner gained a 64-bit integer reader. Mutants 25 of 27 (two equivalent: a
+  `poly2` above degree 24 fails the same-degree check anyway, and C#'s negative-`poly` check is
+  also caught by the degree check). Python 19527 passed, 2 skipped; .NET 15921 passed; conformance 10793/10793 in both. Version
+  2026.12.16.18.
 
 ## Not built
 

@@ -249,6 +249,76 @@ public static class Waveforms
         return output;
     }
 
+    private static int Degree(long poly, string paramName, int top)
+    {
+        if (poly < 0)
+            throw new ArgumentOutOfRangeException(paramName, poly, "must not be negative");
+        if ((poly & 1) == 0)
+            throw new ArgumentException($"{paramName} must have its constant term 1", paramName);
+        int m = 63 - System.Numerics.BitOperations.LeadingZeroCount((ulong)poly);
+        if (m < 1 || m > top)
+            throw new ArgumentOutOfRangeException(paramName, poly, $"must have degree 1 .. {top}");
+        return m;
+    }
+
+    private static byte[] Lfsr(long poly, int m, int numBits, long state)
+    {
+        long taps = poly >> 1, full = (1L << m) - 1;
+        var output = new byte[numBits];
+        // state holds the next m bits, the next one out in the most significant position; the bit m
+        // ahead is the parity of the taps, a[t - i] sitting at position i - 1
+        for (int i = 0; i < numBits; i++)
+        {
+            output[i] = (byte)(state >> (m - 1));
+            state = ((state << 1) & full) | (long)(System.Numerics.BitOperations.PopCount((ulong)(state & taps)) & 1);
+        }
+        return output;
+    }
+
+    /// <summary>The bits of a Fibonacci LFSR for the polynomial 1 + Σ gᵢxⁱ of degree m (conventions:
+    /// LFSR sequences and Gold codes; ADR 0909): a[t] = XOR over gᵢ = 1 of a[t − i].</summary>
+    /// <param name="poly">The polynomial, gᵢ in bit i, bit 0 set, degree 1 … 30.</param>
+    /// <param name="numBits">The number of bits.</param>
+    /// <param name="seed">The first m bits, a[0] in the most significant position, in 1 … 2ᵐ − 1; all
+    /// ones by default, as for <see cref="Prbs"/>.</param>
+    /// <returns>The bits, 0 or 1.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] LfsrSequence(long poly, int numBits, long? seed = null)
+    {
+        int m = Degree(poly, nameof(poly), 30);
+        ArgumentOutOfRangeException.ThrowIfNegative(numBits);
+        long state = seed ?? (1L << m) - 1;
+        if (state <= 0 || state >= 1L << m)
+            throw new ArgumentOutOfRangeException(nameof(seed), seed, "must be in 1 .. 2^m - 1");
+        return Lfsr(poly, m, numBits, state);
+    }
+
+    /// <summary>One period of a Gold code, c[t] = a[t] XOR b[(t − shift) mod N] for N = 2ᵐ − 1
+    /// (conventions: LFSR sequences and Gold codes; ADR 0909). a and b are <see cref="LfsrSequence"/>
+    /// of the two polynomials from all ones. Gold's three-valued correlation needs a preferred pair of
+    /// primitive polynomials, which is not checked.</summary>
+    /// <param name="poly1">The first polynomial, as for <see cref="LfsrSequence"/>, degree 2 … 24.</param>
+    /// <param name="poly2">The second polynomial, of the same degree.</param>
+    /// <param name="shift">The delay of the second sequence, in 0 … N − 1.</param>
+    /// <returns>The N chips, 0 or 1.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] GoldCode(long poly1, long poly2, long shift)
+    {
+        int m = Degree(poly1, nameof(poly1), 24);
+        if (m < 2)
+            throw new ArgumentOutOfRangeException(nameof(poly1), poly1, "must have degree 2 .. 24");
+        if (Degree(poly2, nameof(poly2), 24) != m)
+            throw new ArgumentException("poly2 must have the degree of poly1", nameof(poly2));
+        int n = (1 << m) - 1;
+        if (shift < 0 || shift >= n)
+            throw new ArgumentOutOfRangeException(nameof(shift), shift, "must be in 0 .. 2^m - 2");
+        byte[] a = Lfsr(poly1, m, n, n), b = Lfsr(poly2, m, n, n);
+        var output = new byte[n];
+        for (int t = 0; t < n; t++)
+            output[t] = (byte)(a[t] ^ b[(int)((t - shift + n) % n)]);
+        return output;
+    }
+
     /// <summary>The Zadoff–Chu sequence exp(−jπ·u·n·(n + c_f + 2q)/N), c_f = N mod 2, for a root u in
     /// 1 … N − 1 coprime to N (conventions: Zadoff–Chu sequences; ADR 0905).</summary>
     /// <param name="root">The root u, in 1 … <paramref name="length"/> − 1 and coprime to it.</param>

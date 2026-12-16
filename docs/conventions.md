@@ -6029,6 +6029,19 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   inversion or bit order; never assume two tools' PRBS outputs line up without checking.
   **(implemented)**
 
+## LFSR sequences and Gold codes
+
+- `lfsr_sequence(poly, num_bits, seed=None)` is the Fibonacci LFSR for `1 + Σ gᵢxⁱ`, with `gᵢ` in
+  bit `i` of `poly`: `a[t] = XOR over gᵢ = 1 of a[t − i]`. Bit 0 must be set; degree `m` in
+  `1 … 30`. The seed is the first `m` bits, `a[0]` most significant, default all ones, so the O.150
+  polynomial `xᵐ + xᵏ + 1` gives `prbs(m)`'s bits. Primitive polynomials are not checked.
+  **(implemented)**
+- `gold_code(poly1, poly2, shift)` is one period `c[t] = a[t] XOR b[(t − shift) mod N]`,
+  `N = 2ᵐ − 1`, both sequences from all ones, the same degree `m` in `2 … 24`, `shift` in
+  `0 … N − 1`. With GPS's G1 `x¹⁰+x³+1` and G2 `x¹⁰+x⁹+x⁸+x⁶+x³+x²+1`, `shift` is IS-GPS-200's
+  "G2 delay" (PRN 1: 5, first chips octal 1440). For a preferred pair the cyclic cross-correlation in
+  ±1 takes only `−1`, `−t` and `t − 2`, `t = 2^⌊(m+2)/2⌋ + 1`; that is not checked. **(implemented)**
+
 ## CRCs
 
 - `crc(bits, width, poly, *, init=0, reflect_in=False, reflect_out=False, xor_out=0)`, C#

@@ -683,6 +683,64 @@ def prbs(
     return out
 
 
+def _poly(value: int, what: str, top: int) -> int:
+    p = _count(value, what)
+    if not p & 1:
+        raise ValueError(f"{what} must have its constant term 1")
+    if not 1 <= p.bit_length() - 1 <= top:
+        raise ValueError(f"{what} must have degree 1 .. {top}")
+    return p
+
+
+def _lfsr(poly: int, num_bits: int, state: int) -> NDArray[np.uint8]:
+    m = poly.bit_length() - 1
+    taps, full = poly >> 1, (1 << m) - 1
+    out = np.empty(num_bits, dtype=np.uint8)
+    # state holds the next m bits, the next one out in the most significant position; the bit m
+    # ahead is the parity of the taps, a[t - i] sitting at position i - 1
+    for i in range(num_bits):
+        out[i] = state >> (m - 1)
+        state = ((state << 1) & full) | (bin(state & taps).count("1") & 1)
+    return out
+
+
+def lfsr_sequence(poly: int, num_bits: int, *, seed: int | None = None) -> NDArray[np.uint8]:
+    """The bits of a Fibonacci LFSR (``uint8``) for the polynomial ``1 + sum g_i x^i`` of degree
+    ``m`` (conventions: LFSR sequences and Gold codes; ADR 0909): ``a[t] = XOR over g_i = 1 of
+    a[t - i]``. ``poly`` holds ``g_i`` in bit ``i``, its bit 0 set, ``1 <= m <= 30``. ``seed``
+    gives the first ``m`` bits, ``a[0]`` in its most significant position; the default is all
+    ones, as for :func:`prbs`."""
+    p = _poly(poly, "poly", 30)
+    n = _count(num_bits, "num_bits")
+    m = p.bit_length() - 1
+    state = (1 << m) - 1 if seed is None else _count(seed, "seed")
+    if not 0 < state < 1 << m:
+        raise ValueError("seed must be in 1 .. 2^m - 1")
+    return _lfsr(p, n, state)
+
+
+def gold_code(poly1: int, poly2: int, shift: int) -> NDArray[np.uint8]:
+    """One period of a Gold code (``uint8``), ``c[t] = a[t] XOR b[(t - shift) mod N]`` for
+    ``N = 2^m - 1`` (conventions: LFSR sequences and Gold codes; ADR 0909). ``a`` and ``b`` are
+    :func:`lfsr_sequence` of the two polynomials from all ones, of the same degree
+    ``2 <= m <= 24``. Gold's three-valued correlation needs a preferred pair of primitive
+    polynomials, which is not checked."""
+    p1 = _poly(poly1, "poly1", 24)
+    if p1.bit_length() - 1 < 2:
+        raise ValueError("poly1 must have degree 2 .. 24")
+    p2 = _poly(poly2, "poly2", 24)
+    m = p1.bit_length() - 1
+    if p2.bit_length() - 1 != m:
+        raise ValueError("poly2 must have the degree of poly1")
+    n = (1 << m) - 1
+    s = _count(shift, "shift")
+    if s >= n:
+        raise ValueError("shift must be in 0 .. 2^m - 2")
+    a = _lfsr(p1, n, n)
+    b = _lfsr(p2, n, n)
+    return a ^ np.roll(b, s)
+
+
 def zadoff_chu(root: int, length: int, *, q: int = 0) -> NDArray[np.complex128]:
     """The Zadoff-Chu sequence ``exp(-j pi u n (n + c_f + 2q) / N)``, ``c_f = N mod 2``, for a
     root ``u`` in ``1 .. N - 1`` coprime to ``N`` (conventions: Zadoff-Chu sequences; ADR 0905)."""
