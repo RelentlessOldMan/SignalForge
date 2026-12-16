@@ -5642,7 +5642,12 @@ def mid_side_encode(left: ArrayLike, right: ArrayLike) -> MidSide:
     """``mid = (left + right)/2``, ``side = (left - right)/2`` (conventions: Mid/side coding;
     ADR 0264)."""
     a, b = _stereo(left, right, ("left", "right"))
-    return MidSide((a + b) / 2, (a - b) / 2)
+    with np.errstate(over="ignore"):  # past the doubles: halves first, below
+        mid, side = (a + b) / 2, (a - b) / 2
+    for v, h in ((mid, a / 2 + b / 2), (side, a / 2 - b / 2)):
+        bad = ~np.isfinite(v)
+        v[bad] = h[bad]  # exact halves, so a value that fits is not lost (ADR 0881)
+    return MidSide(mid, side)
 
 
 def mid_side_decode(mid: ArrayLike, side: ArrayLike) -> LeftRight:
@@ -5658,9 +5663,16 @@ def stereo_width(left: ArrayLike, right: ArrayLike, width: float) -> LeftRight:
     if not w >= 0:
         raise ValueError("width must be at least 0")
     a, b = _stereo(left, right, ("left", "right"))
-    m = (a + b) / 2
-    s = ((a - b) / 2) * w
-    return LeftRight(m + s, m - s)
+    with np.errstate(over="ignore", invalid="ignore"):  # inf, or 0 times inf: halves below
+        m = (a + b) / 2
+        s = ((a - b) / 2) * w
+    bad = ~(np.isfinite(m) & np.isfinite(s))
+    if bad.any():  # a sum past the doubles: exact halves first (ADR 0881)
+        m[bad] = a[bad] / 2 + b[bad] / 2
+        with np.errstate(over="ignore"):  # a wide image past the doubles is infinite
+            s[bad] = (a[bad] / 2 - b[bad] / 2) * w
+    with np.errstate(over="ignore"):
+        return LeftRight(m + s, m - s)
 
 
 def balance(left: ArrayLike, right: ArrayLike, position: float) -> LeftRight:

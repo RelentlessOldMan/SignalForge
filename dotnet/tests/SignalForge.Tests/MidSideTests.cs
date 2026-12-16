@@ -18,4 +18,13 @@ public class MidSideTests
     [Fact]
     public void RejectsUnequalLengths() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.MidSideEncode([1.0, 2.0], [1.0]));
+    [Fact]
+    public void ChannelsNearTheLargestDouble()
+    {
+        // ADR 0881: (left + right)/2 overflowed though mid fits
+        const double x = 1.5e308;
+        MidSide ms = Dsp.MidSideEncode([x, x], [x, -x]);
+        Assert.Equal([x, 0.0], ms.Mid);
+        Assert.Equal([0.0, x], ms.Side);
+    }
 }

@@ -26,3 +26,12 @@ def test_zero_width_is_mono() -> None:
 def test_rejects_negative_width() -> None:
     with pytest.raises(ValueError):
         sf.stereo_width([1.0], [1.0], -1.0)
+
+
+@pytest.mark.parametrize("width", [0.0, 0.5, 1.0])
+def test_channels_near_the_largest_double(width: float) -> None:
+    # ADR 0881: (left + right)/2 overflowed to inf, and width 0 times inf gave NaN
+    x = 1.5e308
+    lr = sf.stereo_width([x, x], [x, -x], width)
+    assert lr.left.tolist() == [x, x * width]
+    assert lr.right.tolist() == [x, -x * width]

@@ -49,6 +49,9 @@ assert left == [Fr(v) for v in L] and right == [Fr(v) for v in R]
 enc("mono", [0.5, -1.5], [0.5, -1.5], "identical channels: side is zero")
 enc("opposite", [2.0, -0.25], [-2.0, 0.25], "opposite channels: mid is zero")
 dec("decode", [1.0, 0.0, -0.5], [0.25, -1.0, -0.5], "left = m + s, right = m - s")
+# ADR 0881: left + right past the doubles, though mid and side fit
+enc("huge", [1.5e308, 1.5e308, -1.7976931348623157e308, 8.98846567431158e307], [1.5e308, -1.5e308, -1.7976931348623157e308, 1.348269851146737e308],
+    "left + right or left - right is past the doubles; mid and side fit, exactly")
 
 
 def err(cid, op, why, **args):

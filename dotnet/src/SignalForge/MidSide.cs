@@ -59,6 +59,11 @@ public static partial class Dsp
                 throw new ArgumentException("right must be finite", nameof(right));
             mid[n] = (a + b) / 2;
             side[n] = (a - b) / 2;
+            // past the doubles: exact halves first, so a value that fits is not lost (ADR 0881)
+            if (!double.IsFinite(mid[n]))
+                mid[n] = a / 2 + b / 2;
+            if (!double.IsFinite(side[n]))
+                side[n] = a / 2 - b / 2;
         }
         return new MidSide(mid, side);
     }
@@ -143,6 +148,12 @@ public static partial class Dsp
             if (!double.IsFinite(b))
                 throw new ArgumentException("right must be finite", nameof(right));
             double m = (a + b) / 2, s = (a - b) / 2 * width;
+            if (!double.IsFinite(m) || !double.IsFinite(s))
+            {
+                // a sum past the doubles (or 0 times infinity): exact halves first (ADR 0881)
+                m = a / 2 + b / 2;
+                s = (a / 2 - b / 2) * width;
+            }
             outLeft[n] = m + s;
             outRight[n] = m - s;
         }

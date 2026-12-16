@@ -27,3 +27,11 @@ def test_mono_has_no_side() -> None:
 def test_rejects_complex() -> None:
     with pytest.raises(ValueError):
         sf.mid_side_encode(np.array([1j]), np.array([1.0]))
+
+
+def test_channels_near_the_largest_double() -> None:
+    # ADR 0881: (left + right)/2 overflowed though mid fits
+    x = 1.5e308
+    ms = sf.mid_side_encode([x, x], [x, -x])
+    assert ms.mid.tolist() == [x, 0.0]
+    assert ms.side.tolist() == [0.0, x]

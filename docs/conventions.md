@@ -4547,7 +4547,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
 - **Mid/side coding** (`mid_side_encode(left, right)`, `mid_side_decode(mid, side)`, C#
   `Dsp.MidSideEncode`, `Dsp.MidSideDecode`, [ADR 0264](adr/0264-mid-side.md)):
   `mid = (left + right)/2`, `side = (left − right)/2`; `left = mid + side`,
-  `right = mid − side`. Inputs real, finite, non-empty, equal length. **(implemented)**
+  `right = mid − side`. Where `mid` or `side` is not finite (the sum overflowed), it is formed
+  again as `left/2 + right/2` or `left/2 − right/2`, exact
+  ([ADR 0881](adr/0881-stereo-sums-overflow.md)); `mid + side` past the doubles is infinite.
+  Inputs real, finite, non-empty, equal length. **(implemented)**
 - **Panner** (`pan(samples, position, *, law="constant_power")`, C# `Dsp.Pan`,
   [ADR 0265](adr/0265-pan.md)): constant power `θ = (position + 1)·(π/4)`, `gL = cos θ`,
   `gR = sin θ`; linear `gL = (1 − position)/2`, `gR = (1 + position)/2`; `left = x·gL`,
@@ -4558,8 +4561,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   from 2 to 24, integer `hold ≥ 1`; samples real, finite, non-empty. **(implemented)**
 - **Stereo width** (`stereo_width(left, right, width)`, C# `Dsp.StereoWidth`,
   [ADR 0267](adr/0267-stereo-width.md)): `m = (left + right)/2`, `s = ((left − right)/2)·width`,
-  `left' = m + s`, `right' = m − s`. Finite `width ≥ 0`; inputs real, finite, non-empty, equal
-  length. **(implemented)**
+  `left' = m + s`, `right' = m − s`. Where `m` or `s` is not finite, both are formed again as
+  `m = left/2 + right/2`, `s = (left/2 − right/2)·width`
+  ([ADR 0881](adr/0881-stereo-sums-overflow.md)). Finite `width ≥ 0`; inputs real, finite,
+  non-empty, equal length. **(implemented)**
 - **Peak normalization** (`normalize_peak(samples, peak=1.0)`, C# `Dsp.NormalizePeak`,
   [ADR 0268](adr/0268-normalize-peak.md)): `g = peak / max|x|`, `y = x·g` (complex: part by
   part). Finite `peak > 0`; samples finite, non-empty, not all zero; output the same kind.

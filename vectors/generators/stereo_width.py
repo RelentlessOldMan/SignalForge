@@ -39,6 +39,11 @@ add("narrow", L, R, 0.5, "width 1/2: side halved")
 lo, ro = add("wide", L, R, 2.0, "width 2: side doubled, l' = (3l - r)/2")
 assert lo[0] == Fr(5, 4)
 
+# ADR 0881: left + right past the doubles, though every output fits
+for cid, w in (("huge_mono", 0.0), ("huge_narrow", 0.5), ("huge_unity", 1.0)):
+    add(cid, [1.5e308, 1.5e308, 8.98846567431158e307], [1.5e308, -1.5e308, 1.348269851146737e308], w,
+        f"width {w}: left + right or left - right is past the doubles; every output fits, exactly")
+
 
 def err(cid, why, **args):
     base = {"left": [1.0], "right": [0.0], "width": 1.0}

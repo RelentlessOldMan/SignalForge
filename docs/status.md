@@ -7417,6 +7417,15 @@ Updated with every chunk of work. Dates are absolute.
   showed a branch for `p = 0` was dead, and it is gone.
   Python 19102 passed, 2 skipped; .NET 15537 passed; conformance 10566/10566 in both. Version
   2026.12.15.21.
+- **Mid/side encoding and stereo width near the largest double (ADR 0881)**, in both languages,
+  found by the scale fuzz extended to two-array functions: channels of 1.5e308 gave a mid of `∞`,
+  and a width of 0 on opposite channels gave NaN, as `(left ± right)/2` overflowed though the
+  results fit. Where a mid, side, `m` or `s` is not finite it is formed again from exact halves;
+  every other value is unchanged bit for bit. Four new cases fail on the old code in both runners.
+  The fuzz's other two-array hits are by design (absolute step sizes, levels in dB, an index; RLS
+  squares past the doubles in its own state). Mutants 10 of 10.
+  Python 19110 passed, 2 skipped; .NET 15545 passed; conformance 10570/10570 in both. Version
+  2026.12.15.22.
 
 ## Not built
 

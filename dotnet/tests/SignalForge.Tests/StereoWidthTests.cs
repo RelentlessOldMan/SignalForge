@@ -16,4 +16,16 @@ public class StereoWidthTests
     [Fact]
     public void RejectsNegativeWidth() =>
         Assert.ThrowsAny<ArgumentException>(() => Dsp.StereoWidth([1.0], [1.0], -1.0));
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.5)]
+    [InlineData(1.0)]
+    public void ChannelsNearTheLargestDouble(double width)
+    {
+        // ADR 0881: (left + right)/2 overflowed to infinity, and width 0 times infinity gave NaN
+        const double x = 1.5e308;
+        LeftRight lr = Dsp.StereoWidth([x, x], [x, -x], width);
+        Assert.Equal([x, x * width], lr.Left);
+        Assert.Equal([x, -x * width], lr.Right);
+    }
 }
