@@ -7435,6 +7435,16 @@ Updated with every chunk of work. Dates are absolute.
   biweight midcorrelation, the running median) agreed with their scaled records. Mutants 7 of 7.
   Python 19115 passed, 2 skipped; .NET 15549 passed; conformance 10573/10573 in both. Version
   2026.12.15.23.
+- **Group delay of taps near the largest double (ADR 0883)**, in both languages, found by a scale
+  fuzz that puts each function's input just under the largest double: `Σ|c_n|`, `P` or `R`
+  overflowed and `fir_group_delay` and `sos_group_delay` gave NaN at every frequency. Where any of
+  them is not finite, all three are taken again of the taps times `2^-m`, `2^m` just above the
+  largest tap, an exact scaling; every other frequency is unchanged bit for bit. Four new cases
+  fail on the old code in both runners (one has only `Im R` past the doubles). Mutants 7 of 9; the
+  other two change the power of 2, equivalent. The fuzz's other hits are thresholds, constellations,
+  phases and adaptive step sizes, not scale-free by design, or leads for the next units.
+  Python 19122 passed, 2 skipped; .NET 15556 passed; conformance 10577/10577 in both. Version
+  2026.12.15.24.
 
 ## Not built
 

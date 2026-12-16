@@ -68,3 +68,15 @@ def test_nan_only_at_the_zero() -> None:
 def test_bad_arguments(call) -> None:  # type: ignore[no-untyped-def]
     with pytest.raises(ValueError):
         call()
+
+
+@pytest.mark.parametrize("k", [1000, 1018, 1019])
+def test_taps_near_the_largest_double(k: int) -> None:
+    # ADR 0883: the sums overflowed and the delay came back NaN; scaling by 2^k is exact
+    h = np.random.default_rng(3).integers(0, 9, 24) + 0.5
+    f = np.array([0.01, 0.02, 0.05, 0.3])
+    assert sf.fir_group_delay(h * 2.0**k, f, 1).tolist() == sf.fir_group_delay(h, f, 1).tolist()
+    s = np.array([[h[0], h[1], h[2], 1.0, -0.5, 0.0]])
+    big = s.copy()
+    big[0, :3] *= 2.0**k
+    assert sf.sos_group_delay(big, f, 1).tolist() == sf.sos_group_delay(s, f, 1).tolist()

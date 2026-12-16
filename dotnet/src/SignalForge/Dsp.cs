@@ -1471,20 +1471,27 @@ public static partial class Dsp
 
     /// <summary>Re(R/P) for P = Σ c_n·e^(−j2πνn), R = Σ n·c_n·e^(−j2πνn); NaN where
     /// |P| ≤ 1e-10·Σ|c_n|.</summary>
-    private static double PolyDelay(ReadOnlySpan<double> c, double nu)
+    private static double PolyDelay(ReadOnlySpan<double> c, double nu, int shift = 0)
     {
         Complex p = Complex.Zero, r = Complex.Zero;
-        double size = 0;
+        double size = 0, top = 0;
         for (int n = 0; n < c.Length; n++)
         {
             double ph = -2 * Math.PI * nu * n;
             var e = new Complex(Math.Cos(ph), Math.Sin(ph));
-            p += c[n] * e;
-            r += n * c[n] * e;
-            size += Math.Abs(c[n]);
+            double cn = Math.ScaleB(c[n], -shift);
+            p += cn * e;
+            r += n * cn * e;
+            size += Math.Abs(cn);
+            top = Math.Max(top, Math.Abs(c[n]));
         }
+        // past the doubles: the same sums of c times 2^-m, 2^m above every |c_n|, exact (ADR 0883)
+        if (shift == 0 && !(Finite(p) && Finite(r) && double.IsFinite(size)))
+            return PolyDelay(c, nu, Math.ILogB(top) + 1);
         return Complex.Abs(p) <= 1e-10 * size ? double.NaN : (r / p).Real;
     }
+
+    private static bool Finite(Complex z) => double.IsFinite(z.Real) && double.IsFinite(z.Imaginary);
 
     /// <summary>Default anti-aliasing taps for <see cref="Resample(ReadOnlySpan{double}, int, int, double[])"/>:
     /// FirLowpass(20R + 1, 1/(2R), 1) with R = max(up, down) after reducing by their gcd

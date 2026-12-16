@@ -84,4 +84,19 @@ public class GroupDelayTests
         Assert.ThrowsAny<ArgumentException>(() => Dsp.SosGroupDelay([[1, 0, 0, 1, 0]], [0.0], 1));
         Assert.ThrowsAny<ArgumentException>(() => Dsp.SosGroupDelay([[1, 0, 0, 1, 0, 0]], [double.PositiveInfinity], 1));
     }
+    [Theory]
+    [InlineData(1000)]
+    [InlineData(1018)]
+    [InlineData(1019)]
+    public void TapsNearTheLargestDouble(int k)
+    {
+        // ADR 0883: the sums overflowed and the delay came back NaN; scaling by 2^k is exact
+        double[] h = [4.5, 0.5, 7.5, 2.5, 8.5, 1.5, 3.5, 6.5, 0.5, 5.5, 2.5, 8.5];
+        double[] f = [0.01, 0.02, 0.05, 0.3];
+        double[] big = [.. h.Select(v => Math.ScaleB(v, k))];
+        Assert.Equal(Dsp.FirGroupDelay(h, f, 1), Dsp.FirGroupDelay(big, f, 1));
+        double[][] s = [[h[0], h[1], h[2], 1, -0.5, 0]];
+        double[][] sb = [[big[0], big[1], big[2], 1, -0.5, 0]];
+        Assert.Equal(Dsp.SosGroupDelay(s, f, 1), Dsp.SosGroupDelay(sb, f, 1));
+    }
 }

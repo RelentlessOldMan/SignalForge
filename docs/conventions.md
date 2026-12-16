@@ -3936,7 +3936,10 @@ Decided in [ADR 0010](adr/0010-fir-design-streaming.md). Python: `signalforge.ds
   It is computed in closed form, never by unwrapping a phase: for a polynomial
   `P(ω) = Σ c_n·e^(−jωn)` and `R(ω) = Σ n·c_n·e^(−jωn)`, `τ_P = Re(R/P)`. Where
   `|P| ≤ 1e-10·Σ|c_n|` (a zero on or within rounding of the unit circle, where the phase jumps)
-  the result is NaN. Arguments as for `fir_response`.
+  the result is NaN. Where `P`, `R` or `Σ|c_n|` is past the doubles, all three are taken again of
+  `c_n·2^(−m)`, `2^m` just above the largest `|c_n|`, an exact scaling that leaves `τ` and the
+  NaN test unchanged ([ADR 0883](adr/0883-group-delay-sums-overflow.md)). Arguments as for
+  `fir_response`.
 - **Streaming filter** (`FirFilter(taps)`, method `process(chunk)`, `reset()`): causal direct
   form, `y[n] = Σₖ h[k]·x[n−k]` over the concatenation of every chunk since the start or the last
   reset, with `x` zero before the first sample. Each call returns as many samples as it is given,

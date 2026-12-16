@@ -1379,9 +1379,17 @@ def _poly_delay(c: NDArray[np.float64], nu: NDArray[np.float64]) -> NDArray[np.f
     where ``|P| <= 1e-10 sum |c_n|``."""
     n = np.arange(c.size, dtype=np.float64)
     e = np.exp(-2j * np.pi * np.outer(nu, n))
-    p = e @ c
-    r = e @ (n * c)
-    small = np.abs(p) <= 1e-10 * np.sum(np.abs(c))
+    with np.errstate(over="ignore", invalid="ignore"):  # past the doubles: again below
+        p = e @ c
+        r = e @ (n * c)
+        size = np.full(nu.size, np.sum(np.abs(c)))
+    bad = ~(np.isfinite(p) & np.isfinite(r) & np.isfinite(size))
+    if bad.any():  # the same sums of c times 2^-m, 2^m above every |c_n|, exact (ADR 0883)
+        c = np.ldexp(c, -np.frexp(np.max(np.abs(c)))[1])
+        p[bad] = e[bad] @ c
+        r[bad] = e[bad] @ (n * c)
+        size[bad] = np.sum(np.abs(c))
+    small = np.abs(p) <= 1e-10 * size
     tau = np.real(r / np.where(small, 1.0, p))
     return np.asarray(np.where(small, np.nan, tau), dtype=np.float64)
 
