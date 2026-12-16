@@ -123,4 +123,19 @@ public class FskTests
         Assert.All(Modulation.FskModulate(ones.AsSpan(0, 4), 2, 4, 1e307), z => Assert.True(double.IsFinite(z.Real)));
         Assert.Empty(Modulation.FskModulate([], 2, 4, 1e308));
     }
+    [Theory]
+    [InlineData(-1060)]
+    [InlineData(-1000)]
+    [InlineData(-600)]
+    [InlineData(600)]
+    [InlineData(1000)]
+    [InlineData(1020)]
+    public void NoncoherentAnyLevel(int k)
+    {
+        // ADR 0884: the energies overflowed to infinity or underflowed to 0, and every symbol tied
+        byte[] bits = RandomBits(7, 200 * 2);
+        Complex g = Complex.FromPolarCoordinates(0.3, 1.1) * Math.ScaleB(1.0, k);
+        Complex[] x = [.. Modulation.FskModulate(bits, 4, 8, 1.0).Select(v => v * g)];
+        Assert.Equal(bits, Modulation.FskDemodNoncoherent(x, 4, 8, 1.0));
+    }
 }

@@ -122,6 +122,15 @@ for order, sps, h, n in ((2, 4, 1.0, 16), (4, 8, 1.0, 24), (8, 16, 1.0, 30), (16
         "the bits that were modulated: with orthogonal tones only the sent label's correlator "
         "sees energy (sps*sps against about 0)")
 
+# ADR 0884: energies of samples near 2^600 overflow and near 2^-600 underflow; scaling by a power
+# of 2 is exact, so the bits are the same
+b = bits_of(4 * 11 + 8, 24)
+for name, k in (("huge", 600), ("tiny", -600)):
+    add(f"fsk_demod_noncoherent.{name}", "fsk_demod_noncoherent",
+        {"samples": cx([v * 2.0**k for v in modulate(b, 4, 8, 1.0)]), "order": 4,
+         "samples_per_symbol": 8, "modulation_index": 1.0}, b,
+        f"noiseless_m4_h1 times 2^{k}, exactly: the same bits")
+
 
 def tone(order, sps, h, m, amp, phase):
     a = 2 * m - (order - 1)
@@ -149,6 +158,13 @@ err("fsk_demod_noncoherent.h_inf_product", "fsk_demod_noncoherent",
 err("fsk_demod_noncoherent.order_32", "fsk_demod_noncoherent",
     {"samples": cx([1, 1]), "order": 32, "samples_per_symbol": 2, "modulation_index": 1.0},
     "order must be 2, 4, 8 or 16")
+tiny = 2.0**-538
+two = [x + y for x, y in zip(tone(4, 8, 1.0, 2, 1.001 * tiny, 0.3), tone(4, 8, 1.0, 0, tiny, -1.0))]
+add("fsk_demod_noncoherent.two_tones_subnormal_energy", "fsk_demod_noncoherent",
+    {"samples": cx(two), "order": 4, "samples_per_symbol": 8, "modulation_index": 1.0}, [1, 0],
+    "by hand: as two_tones_by_hand with amplitudes 1.001 * 2^-538 (label 2) and 2^-538 (label "
+    "0): energies 64 * 2^-1076 (1.001^2 against 1) are subnormal, round to a tie, but label 2 "
+    "has more: 10 (ADR 0884)")
 
 
 # ---- theory

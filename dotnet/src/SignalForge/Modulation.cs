@@ -792,31 +792,59 @@ public static class Modulation
         }
         int symbols = samples.Length / sps;
         var bits = new byte[symbols * k];
+        var energy = new double[order];
         for (int i = 0; i < symbols; i++)
         {
+            ReadOnlySpan<Complex> block = samples.Slice(i * sps, sps);
+            FskEnergies(block, cosRef, sinRef, 0, energy);
+            bool fine = true;
+            double most = double.NegativeInfinity;
+            foreach (double e in energy)
+            {
+                fine &= double.IsFinite(e);
+                most = Math.Max(most, e);
+            }
+            if (!fine || !(most >= Math.ScaleB(1.0, -968)))
+            {
+                // the block times 2^-m, 2^m just above its largest part, exact (ADR 0884)
+                double top = 0;
+                foreach (Complex x in block)
+                    top = Math.Max(top, Math.Max(Math.Abs(x.Real), Math.Abs(x.Imaginary)));
+                if (top > 0)
+                    FskEnergies(block, cosRef, sinRef, Math.ILogB(top) + 1, energy);
+            }
             int best = 0;
             double bestEnergy = double.NegativeInfinity;
             for (int m = 0; m < order; m++)
             {
-                double re = 0, im = 0;
-                for (int n = 0; n < sps; n++)
-                {
-                    Complex x = samples[i * sps + n];
-                    double c = cosRef[m * sps + n], s = sinRef[m * sps + n];
-                    re += x.Real * c + x.Imaginary * s;
-                    im += x.Imaginary * c - x.Real * s;
-                }
-                double energy = re * re + im * im;
-                if (energy > bestEnergy)
+                if (energy[m] > bestEnergy)
                 {
                     best = m;
-                    bestEnergy = energy;
+                    bestEnergy = energy[m];
                 }
             }
             for (int b = 0; b < k; b++)
                 bits[i * k + b] = (byte)((best >> (k - 1 - b)) & 1);
         }
         return bits;
+    }
+
+    // |Σ_n x[n] 2^-shift e^(−jψ_m(n))|² for each label m
+    private static void FskEnergies(ReadOnlySpan<Complex> block, double[] cosRef, double[] sinRef, int shift, double[] energy)
+    {
+        int sps = block.Length;
+        for (int m = 0; m < energy.Length; m++)
+        {
+            double re = 0, im = 0;
+            for (int n = 0; n < sps; n++)
+            {
+                double xr = Math.ScaleB(block[n].Real, -shift), xi = Math.ScaleB(block[n].Imaginary, -shift);
+                double c = cosRef[m * sps + n], s = sinRef[m * sps + n];
+                re += xr * c + xi * s;
+                im += xi * c - xr * s;
+            }
+            energy[m] = re * re + im * im;
+        }
     }
 
     /// <summary>MSK: continuous-phase 2-FSK with modulation index ½, bit 1 turning the phase up a quarter

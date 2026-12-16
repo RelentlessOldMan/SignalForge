@@ -3434,7 +3434,10 @@ C#: `Measurements.AmAmPm`.
     energy is decided (on a tie, the smallest label) and written out as `k` bits, MSB first.
     The tones are orthogonal over a block, so the detector is the noncoherent optimum, when `h`
     is a whole number and `sps > h·(M − 1)` (no tone aliases onto another). The sample count
-    must be a multiple of `sps`; samples must be finite.
+    must be a multiple of `sps`; samples must be finite. A block with an energy past the doubles,
+    or whose largest energy is below 2^-968, is multiplied by `2^-m` (`2^m` just above its
+    largest `|Re|` or `|Im|`, exact) and its energies taken again
+    ([ADR 0884](adr/0884-fsk-detector-scale.md)).
   **(implemented)**
 - **MSK** ([ADR 0780](adr/0780-msk.md)): binary continuous-phase FSK at `h = ½`.
   - `msk_modulate(bits, samples_per_symbol)` is `fsk_modulate(bits, 2, sps, 0.5)`: bit 1 turns

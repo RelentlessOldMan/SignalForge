@@ -114,3 +114,11 @@ def test_phase_overflow_rejected() -> None:
     assert np.isfinite(fsk_modulate([1] * 4, 2, 4, 1e307)).all()
     assert fsk_modulate([], 2, 4, 1e308).size == 0
     assert np.isfinite(fsk_modulate([1, 0, 1, 1], 2, 4, 1e300)).all()
+
+
+@pytest.mark.parametrize("k", [-1060, -1000, -600, 600, 1000, 1020])
+def test_noncoherent_any_level(k: int) -> None:
+    # ADR 0884: the energies overflowed to inf or underflowed to 0, and every symbol tied
+    bits = np.random.default_rng(7).integers(0, 2, 200 * 2)
+    x = fsk_modulate(bits, 4, 8, 1.0) * 0.3 * np.exp(1.1j)
+    assert np.array_equal(fsk_demod_noncoherent(x * 2.0**k, 4, 8, 1.0), bits)

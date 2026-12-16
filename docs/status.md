@@ -7445,6 +7445,15 @@ Updated with every chunk of work. Dates are absolute.
   phases and adaptive step sizes, not scale-free by design, or leads for the next units.
   Python 19122 passed, 2 skipped; .NET 15556 passed; conformance 10577/10577 in both. Version
   2026.12.15.24.
+- **FSK square-law detector at any level (ADR 0884)**, in both languages, found by the near-max
+  scale fuzz: `fsk_demod_noncoherent` decided label 0 for every symbol of samples near 2^600
+  (every energy infinite) and near 2^-600 (every energy 0), and close labels tied below about
+  2^-530. A block with an energy that is not finite, or whose largest energy is below 2^-968, is
+  multiplied by `2^-m`, `2^m` just above its largest part, and its energies taken again; every
+  other block unchanged. Three new cases fail on the old code in both runners (one has two tones
+  0.1 % apart whose energies are subnormal). Mutants 9 of 9.
+  Python 19131 passed, 2 skipped; .NET 15565 passed; conformance 10580/10580 in both. Version
+  2026.12.15.25.
 
 ## Not built
 

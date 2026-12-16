@@ -539,8 +539,17 @@ def fsk_demod_noncoherent(
     levels = 2 * np.arange(int(order)) - (int(order) - 1)
     psi = np.pi * h * ((levels[:, None] * np.arange(sps)[None, :]) / sps)
     ref = np.cos(psi) - 1j * np.sin(psi)
-    c = x.reshape(-1, sps) @ ref.T
-    energy = c.real * c.real + c.imag * c.imag
+    xb = x.reshape(-1, sps)
+    with np.errstate(over="ignore", invalid="ignore"):  # past the doubles: again below
+        c = xb @ ref.T
+        energy = c.real * c.real + c.imag * c.imag
+    bad = ~(np.isfinite(energy).all(axis=1) & (energy.max(axis=1) >= 2.0**-968))
+    if bad.any():  # the block times 2^-m, 2^m just above its largest part, exact (ADR 0884)
+        blk = xb[bad]
+        top = np.maximum(np.abs(blk.real), np.abs(blk.imag)).max(axis=1)
+        e = np.where(top > 0, -np.frexp(top)[1], 0)[:, None]
+        c = (np.ldexp(blk.real, e) + 1j * np.ldexp(blk.imag, e)) @ ref.T
+        energy[bad] = c.real * c.real + c.imag * c.imag
     return _bits_of(np.argmax(energy, axis=1).astype(np.int64), k)
 
 
