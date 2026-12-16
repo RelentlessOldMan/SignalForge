@@ -771,6 +771,7 @@ from .spectral import (
     SpectralDensity,
     SpectralEntropy,
     SpectralFlatness,
+    SpectralKurtosis,
     SpectralMoments,
     SpectralPeak,
     SpectralShape,
@@ -856,6 +857,7 @@ from .spectral import (
     spectral_flatness,
     spectral_flux,
     spectral_irregularity,
+    spectral_kurtosis,
     spectral_moments,
     spectral_peaks,
     spectral_rolloff,
@@ -956,7 +958,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.26"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.27"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1039,6 +1041,7 @@ __all__ = [
     "SpectralDensity",
     "SpectralEntropy",
     "SpectralFlatness",
+    "SpectralKurtosis",
     "SpectralMoments",
     "SpectralPeak",
     "SpectralShape",
@@ -1790,6 +1793,7 @@ __all__ = [
     "spectral_flatness",
     "spectral_flux",
     "spectral_irregularity",
+    "spectral_kurtosis",
     "spectral_moments",
     "spectral_peaks",
     "spectral_rolloff",

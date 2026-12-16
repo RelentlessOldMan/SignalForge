@@ -746,6 +746,55 @@ def coherence(
     return Coherence(gx.frequencies(float(sample_rate)), values, gx.count)
 
 
+@dataclass(frozen=True, eq=False)
+class SpectralKurtosis:
+    """Spectral kurtosis per bin: one-sided for real input, shifted for complex (conventions:
+    Spectral kurtosis; ADR 0918)."""
+
+    frequencies: NDArray[np.float64]
+    values: NDArray[np.float64]
+    num_segments: int
+
+
+def spectral_kurtosis(
+    samples: ArrayLike,
+    sample_rate: float,
+    *,
+    nperseg: int | None = None,
+    noverlap: int | None = None,
+    window: str = "hann",
+    beta: float | None = None,
+    detrend: str = "none",
+    nfft: int | None = None,
+) -> SpectralKurtosis:
+    """``S sum |X_s|^4 / (sum |X_s|^2)^2 - 2`` per bin over Welch's ``S`` segments, NaN where
+    ``sum |X_s|^2`` is 0 (conventions: Spectral kurtosis; ADR 0918): 0 for complex Gaussian
+    noise, -1 for a steady tone, large for impulsive noise; 1 at DC and Nyquist for real
+    Gaussian noise."""
+    x = _vector(samples, "samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    # the ratio does not change with a power-of-two scale (ADR 0655)
+    x = _parts_ldexp(x, -_exponent_past_200(x))
+    g = _segments(x, sample_rate, nperseg, noverlap, window, None, beta, detrend, nfft)
+    p2 = np.zeros(g.nfft)
+    p4 = np.zeros(g.nfft)
+    for s in range(g.count):
+        z = g.spectrum(s)
+        q = z.real * z.real + z.imag * z.imag
+        p2 += q
+        p4 += q * q
+    if g.one_sided:
+        m = g.nfft // 2 + 1
+        p2, p4 = p2[:m], p4[:m]
+    else:
+        p2, p4 = np.fft.fftshift(p2), np.fft.fftshift(p4)
+    values = np.full(p2.size, np.nan)
+    pos = p2 > 0
+    values[pos] = g.count * p4[pos] / (p2[pos] * p2[pos]) - 2
+    return SpectralKurtosis(g.frequencies(float(sample_rate)), values, g.count)
+
+
 def welch_psd(
     samples: ArrayLike,
     sample_rate: float,

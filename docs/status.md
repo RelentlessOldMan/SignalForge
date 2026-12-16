@@ -7766,6 +7766,14 @@ Updated with every chunk of work. Dates are absolute.
   equivalent because `_bits` already copies).
   Python 19913 passed, 2 skipped; .NET 16239 passed; conformance 10985/10985 in both. Version
   2026.12.16.26.
+- **Spectral kurtosis** ([ADR 0918](adr/0918-spectral-kurtosis.md)): `spectral_kurtosis` in
+  `spectral` / `Spectral`, `S·Σ|X_s|⁴ / (Σ|X_s|²)² − 2` per bin over Welch's segments, one-sided
+  for real input and shifted for complex, NaN where a bin has no power, samples scaled past ±200
+  first. The stdlib generator works impulses by hand and checks the rest against a direct DFT of
+  each segment, 22 cases; tests in both languages (Gaussian noise 0, real noise 1 at DC and
+  Nyquist, a tone −1, impulsive noise large); mutants 18 of 18 (a nineteenth, `>= 0` for `> 0` in C#, is equivalent: 0/0 is NaN there too).
+  Python 19954 passed, 2 skipped; .NET 16269 passed; conformance 11007/11007 in both. Version
+  2026.12.16.27.
 
 ## Not built
 

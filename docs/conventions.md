@@ -2219,6 +2219,18 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   `2^−e`, `e` the exponent of the largest part, when `|e| > 200`; H1, H2, the cross-spectral
   density and the coherent output power, which share these sums, scale back by `2^(ey − ex)`,
   `2^(ex + ey)` and `2^(2·ey)` ([ADR 0655](adr/0655-cross-spectra-scaled.md)). **(implemented)**
+- **Spectral kurtosis** ([ADR 0918](adr/0918-spectral-kurtosis.md); `spectral_kurtosis(samples,
+  sample_rate, *, nperseg=None, noverlap=None, window="hann", beta=None, detrend="none",
+  nfft=None)`, C# `Spectral.SpectralKurtosis`, real and complex): the `welch_psd` segments; with
+  `X_s` the length-`M` transform of windowed, detrended segment `s` and `S` segments,
+  `SK[k] = S·Σ|X_s[k]|⁴ / (Σ|X_s[k]|²)² − 2` (Antoni's estimator, not bias-corrected), NaN where
+  `Σ|X_s[k]|² = 0`; `|X|²` is `re² + im²`. Bins `k = 0 … ⌊M/2⌋` at `k·fs/M` for real samples,
+  all `M` bins in `fftshift` order for complex samples, as for the coherence. Result
+  `SpectralKurtosis(frequencies, values, num_segments)`. Samples 1-D and finite, checked first;
+  then multiplied by `2^−e`, `e` the exponent of the largest part, when `|e| > 200` (the ratio
+  needs no scaling back). Complex Gaussian noise gives 0, a steady tone −1, one segment −1
+  wherever `X ≠ 0`, impulsive noise large values. Real Gaussian noise gives 0 in the inner bins
+  but 1 at DC and at Nyquist (even `M`), where the bin is real. **(implemented)**
 - **Transfer function (H1)** ([ADR 0193](adr/0193-transfer-function.md);
   `transfer_function(x, y, sample_rate, *, nperseg=None, noverlap=None, window="hann",
   beta=None, detrend="none", nfft=None)`, C# `Spectral.TransferFunction`): the `coherence`

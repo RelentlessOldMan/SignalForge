@@ -793,6 +793,7 @@ public static class Conformance
             "window_stats" => Bind(Reals(a.Get("w")), w => Spectral.WindowStats(w)),
             "welch_psd" => Welch(a),
             "coherence" => CoherenceOp(a),
+            "spectral_kurtosis" => SpectralKurtosisOp(a),
             "transfer_function" => TransferFunctionOp(a),
             "coherent_output_power" => CoherenceOp(a, cop: true),
             "welch_dof" => Bind((a.I("nperseg"), a.I("noverlap"), a.I("num_segments"),
@@ -1505,6 +1506,20 @@ public static class Conformance
         var (order, n, invert) = (a.I("order"), a.I("num_bits"), a.Flag("invert"));
         uint? seed = a.Has("seed") ? (a.I("seed") is var v and >= 0 ? (uint)v : throw new InvalidDataException("seed < 0")) : null;
         return () => Waveforms.Prbs(order, n, seed, invert);
+    }
+
+    private static Func<object?> SpectralKurtosisOp(Args a)
+    {
+        object? xs = a.Get("samples");
+        var (fs, nperseg, noverlap) = (a.D("sample_rate"), a.OptInt("nperseg"), a.OptInt("noverlap"));
+        var window = a.Has("window") ? WindowName(a.Get("window")) : WindowType.Hann;
+        double? beta = a.OptD("beta");
+        var detrend = DetrendName(a);
+        int? nfft = a.OptInt("nfft");
+        if (xs is Complex[] z)
+            return () => Spectral.SpectralKurtosis(z, fs, nperseg, noverlap, window, beta, detrend, nfft);
+        double[] x = Reals(xs);
+        return () => Spectral.SpectralKurtosis(x, fs, nperseg, noverlap, window, beta, detrend, nfft);
     }
 
     private static Func<object?> CoherenceOp(Args a, bool cop = false)

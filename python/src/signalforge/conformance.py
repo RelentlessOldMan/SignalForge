@@ -522,6 +522,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "window_stats": spectral.window_stats,
     "welch_psd": spectral.welch_psd,
     "coherence": spectral.coherence,
+    "spectral_kurtosis": spectral.spectral_kurtosis,
     "coherence_confidence_interval": spectral.coherence_confidence_interval,
     "welch_dof": spectral.welch_dof,
     "yule_walker_psd": spectral.yule_walker_psd,
