@@ -288,6 +288,8 @@ public static class Conformance
                 t => Coding.Scramble(t.Item1, t.Item2, t.Item3)),
             "descramble" => Bind((Bits(a.Get("bits")), a.L("poly"), a.Has("seed") ? a.L("seed") : 0L),
                 t => Coding.Descramble(t.Item1, t.Item2, t.Item3)),
+            "hamming_encode" => Bind((Bits(a.Get("bits")), a.I("parity_bits")), t => Coding.HammingEncode(t.Item1, t.Item2)),
+            "hamming_decode" => Bind((Bits(a.Get("bits")), a.I("parity_bits")), t => Coding.HammingDecode(t.Item1, t.Item2)),
             "lfsr_sequence" => Bind((a.L("poly"), a.I("num_bits"), a.Has("seed") ? a.L("seed") : (long?)null),
                 t => Waveforms.LfsrSequence(t.Item1, t.Item2, t.Item3)),
             "gold_code" => Bind((a.L("poly1"), a.L("poly2"), a.L("shift")),

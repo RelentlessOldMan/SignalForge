@@ -75,6 +75,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "block_deinterleave": coding.block_deinterleave,
     "scramble": coding.scramble,
     "descramble": coding.descramble,
+    "hamming_encode": coding.hamming_encode,
+    "hamming_decode": coding.hamming_decode,
     "multitone": waveforms.multitone,
     "newman_phases": waveforms.newman_phases,
     "chirp": waveforms.chirp,

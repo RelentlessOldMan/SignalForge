@@ -7735,6 +7735,13 @@ Updated with every chunk of work. Dates are absolute.
   by brute force over all 2ⁿ sequences, n ≤ 13, 16 cases; tests in both languages; mutants 12 of 12.
   Python 19742 passed, 2 skipped; .NET 16088 passed; conformance 10899/10899 in both. Version
   2026.12.16.22.
+- **Hamming codes** ([ADR 0914](adr/0914-hamming-codes.md)): `hamming_encode` and
+  `hamming_decode` in `coding` / `Coding`, `r` from 2 (the repetition code) to 16, Hamming's
+  positional form, so the syndrome is the error position; whole blocks only. The stdlib generator
+  encodes position by position and decodes by exhaustive nearest-codeword search, 23 cases; tests
+  in both languages; mutants 18 of 18 (a redundant copy found by a surviving mutant was removed).
+  Python 19790 passed, 2 skipped; .NET 16132 passed; conformance 10922/10922 in both. Version
+  2026.12.16.23.
 
 ## Not built
 

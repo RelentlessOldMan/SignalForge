@@ -31,6 +31,8 @@ from .coding import (
     crc,
     depuncture,
     descramble,
+    hamming_decode,
+    hamming_encode,
     puncture,
     scramble,
     viterbi_decode,
@@ -948,7 +950,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.22"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.23"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1368,7 +1370,9 @@ __all__ = [
     "haldane_log_odds_ratio_standard_error",
     "hall_tideman_index",
     "hamann_coefficient",
+    "hamming_decode",
     "hamming_distance",
+    "hamming_encode",
     "hampel_filter",
     "hannah_kay_index",
     "hard_clip",

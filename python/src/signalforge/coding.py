@@ -301,3 +301,46 @@ def descramble(bits: ArrayLike, poly: int, *, seed: int = 0) -> NDArray[np.uint8
         out[t] = y ^ (bin(state & taps).count("1") & 1)
         state = ((state << 1) | y) & full
     return out
+
+
+def _hamming(
+    bits: ArrayLike, parity_bits: int, coded: bool
+) -> tuple[NDArray[np.uint8], int, NDArray[np.uint8], NDArray[np.intp]]:
+    b = _bits(bits)
+    r = _count(parity_bits, "parity_bits")
+    if not 2 <= r <= 16:
+        raise ValueError("parity_bits must be in 2 .. 16")
+    n = (1 << r) - 1
+    size = n if coded else n - r
+    if b.size % size:
+        raise ValueError(f"bits must be a whole number of blocks of {size}")
+    position = np.arange(1, n + 1)
+    # check[j, i] = bit j of position i + 1; the data sit where the position is not a power of two
+    check = ((position >> np.arange(r)[:, None]) & 1).astype(np.uint8)
+    return b.reshape(-1, size), n, check, np.flatnonzero(position & (position - 1))
+
+
+def hamming_encode(bits: ArrayLike, parity_bits: int) -> NDArray[np.uint8]:
+    """The (2^r - 1, 2^r - 1 - r) Hamming code, ``r = parity_bits`` in 2 .. 16, in Hamming's
+    positional form (conventions: Hamming codes; ADR 0914): in each block of ``n = 2^r - 1``
+    positions numbered from 1, the data fill the positions that are not powers of two, in order, and
+    parity bit ``2^j`` makes the XOR over the positions with bit ``j`` set zero. ``bits`` is a whole
+    number of blocks of ``n - r``."""
+    data, n, check, where = _hamming(bits, parity_bits, False)
+    out = np.zeros((data.shape[0], n), dtype=np.uint8)
+    out[:, where] = data
+    parity = (out.astype(np.int64) @ check.T.astype(np.int64)) % 2
+    out[:, (1 << np.arange(check.shape[0])) - 1] = parity
+    return out.ravel()
+
+
+def hamming_decode(bits: ArrayLike, parity_bits: int) -> NDArray[np.uint8]:
+    """The data bits of :func:`hamming_encode`'s blocks (conventions: Hamming codes; ADR 0914),
+    after correcting one error per block: the syndrome, the XOR of the positions holding a 1, is the
+    position in error, 0 for none. Two or more errors in a block decode to a wrong codeword."""
+    words, _, check, where = _hamming(bits, parity_bits, True)
+    bit = (words.astype(np.int64) @ check.T.astype(np.int64)) % 2
+    syndrome = bit @ (1 << np.arange(check.shape[0]))
+    rows = np.flatnonzero(syndrome)
+    words[rows, syndrome[rows] - 1] ^= 1
+    return words[:, where].ravel()

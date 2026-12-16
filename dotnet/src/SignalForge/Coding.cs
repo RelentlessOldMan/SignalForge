@@ -414,4 +414,80 @@ public static class Coding
         }
         return output;
     }
+
+    private static int HammingBlock(ReadOnlySpan<byte> bits, int parityBits, bool coded)
+    {
+        foreach (byte b in bits)
+        {
+            if (b > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+        }
+        if (parityBits < 2 || parityBits > 16)
+            throw new ArgumentOutOfRangeException(nameof(parityBits), parityBits, "must be in 2 .. 16");
+        int n = (1 << parityBits) - 1;
+        int size = coded ? n : n - parityBits;
+        if (bits.Length % size != 0)
+            throw new ArgumentException($"must be a whole number of blocks of {size}", nameof(bits));
+        return n;
+    }
+
+    /// <summary>The (2ʳ − 1, 2ʳ − 1 − r) Hamming code in Hamming's positional form (conventions:
+    /// Hamming codes; ADR 0914): in each block of n = 2ʳ − 1 positions numbered from 1, the data fill
+    /// the positions that are not powers of two, in order, and parity bit 2ʲ makes the XOR over the
+    /// positions with bit j set zero.</summary>
+    /// <param name="bits">The data bits, 0 or 1, a whole number of blocks of n − r.</param>
+    /// <param name="parityBits">r, in 2 … 16.</param>
+    /// <returns>The code bits, n per block.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] HammingEncode(ReadOnlySpan<byte> bits, int parityBits)
+    {
+        int n = HammingBlock(bits, parityBits, false);
+        int k = n - parityBits;
+        var output = new byte[bits.Length / k * n];
+        for (int block = 0, i = 0; block < bits.Length / k; block++)
+        {
+            int o = block * n, syndrome = 0;
+            for (int p = 1; p <= n; p++)
+            {
+                if ((p & (p - 1)) == 0)
+                    continue;
+                output[o + p - 1] = bits[i++];
+                if (output[o + p - 1] != 0)
+                    syndrome ^= p;
+            }
+            for (int j = 0; j < parityBits; j++)
+                output[o + (1 << j) - 1] = (byte)((syndrome >> j) & 1);
+        }
+        return output;
+    }
+
+    /// <summary>The data bits of <see cref="HammingEncode"/>'s blocks (conventions: Hamming codes;
+    /// ADR 0914), after correcting one error per block: the syndrome, the XOR of the positions holding
+    /// a 1, is the position in error, 0 for none. Two or more errors in a block decode to a wrong
+    /// codeword.</summary>
+    /// <param name="bits">The code bits, 0 or 1, a whole number of blocks of n.</param>
+    /// <param name="parityBits">r, in 2 … 16.</param>
+    /// <returns>The data bits, n − r per block.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] HammingDecode(ReadOnlySpan<byte> bits, int parityBits)
+    {
+        int n = HammingBlock(bits, parityBits, true);
+        int k = n - parityBits;
+        var output = new byte[bits.Length / n * k];
+        for (int block = 0, i = 0; block < bits.Length / n; block++)
+        {
+            int o = block * n, syndrome = 0;
+            for (int p = 1; p <= n; p++)
+            {
+                if (bits[o + p - 1] != 0)
+                    syndrome ^= p;
+            }
+            for (int p = 1; p <= n; p++)
+            {
+                if ((p & (p - 1)) != 0)
+                    output[i++] = (byte)(bits[o + p - 1] ^ (p == syndrome ? 1 : 0));
+            }
+        }
+        return output;
+    }
 }
