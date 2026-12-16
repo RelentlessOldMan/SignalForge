@@ -7706,6 +7706,14 @@ Updated with every chunk of work. Dates are absolute.
   `poly2` above degree 24 fails the same-degree check anyway, and C#'s negative-`poly` check is
   also caught by the degree check). Python 19527 passed, 2 skipped; .NET 15921 passed; conformance 10793/10793 in both. Version
   2026.12.16.18.
+- **Puncturing, `puncture` and `depuncture` (ADR 0910), in coding / Coding:** a flat 0/1 pattern
+  over the code bits in transmission order keeps bit `i` where `pattern[i mod P]` is 1, the bits
+  not necessarily whole periods; the receiver puts the punctured positions back as LLR 0.0, an
+  erasure for `viterbi_decode_soft`, given the unpunctured length. New stdlib generator
+  `puncture.py`, positions walked one by one with the first cases by hand, 27 cases. Tests include
+  the K = 7 (171, 133) code punctured to rate 2/3 and 3/4 decoding noiselessly. Mutants 16 of 17
+  (one equivalent: slicing the kept bits to the input's length). Python 19578 passed, 2 skipped; .NET 15964 passed; conformance 10820/10820 in both. Version
+  2026.12.16.19.
 
 ## Not built
 

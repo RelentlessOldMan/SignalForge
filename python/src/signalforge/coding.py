@@ -189,3 +189,42 @@ def viterbi_decode_soft(
         return d
 
     return _trellis(k, steps, branch, np.inf, terminate)
+
+
+def _pattern(pattern: ArrayLike) -> NDArray[np.bool_]:
+    p = np.asarray(pattern)
+    if p.ndim != 1:
+        raise ValueError("pattern must be one-dimensional")
+    if not np.all((p == 0) | (p == 1)):
+        raise ValueError("pattern must be 0 or 1")
+    if not p.any():
+        raise ValueError("pattern must keep at least one position")
+    return p.astype(bool)
+
+
+def puncture(bits: ArrayLike, pattern: ArrayLike) -> NDArray[np.uint8]:
+    """The code bits that ``pattern`` keeps: bit ``i`` where ``pattern[i mod P]`` is 1, ``P`` the
+    pattern's length (conventions: Puncturing; ADR 0910). The bits need not fill whole periods.
+    ``pattern`` holds 0 or 1 and keeps at least one position."""
+    b = _bits(bits)
+    p = _pattern(pattern)
+    return b[np.resize(p, b.size)]
+
+
+def depuncture(llrs: ArrayLike, pattern: ArrayLike, length: int) -> NDArray[np.float64]:
+    """The inverse placement of :func:`puncture` for a receiver (conventions: Puncturing;
+    ADR 0910): ``length`` values, the positions ``pattern`` keeps filled with ``llrs`` in order
+    and the punctured ones 0.0, an erasure that :func:`viterbi_decode_soft` counts as no
+    information. ``llrs`` must have one value per kept position; the values are not checked."""
+    a = reals(llrs, "llrs")
+    if a.ndim != 1:
+        raise ValueError("llrs must be one-dimensional")
+    p = _pattern(pattern)
+    n = _count(length, "length")
+    keep = np.resize(p, n)
+    kept = int(keep.sum())
+    if a.size != kept:
+        raise ValueError(f"llrs must have {kept} values, one per kept position")
+    out = np.zeros(n)
+    out[keep] = a
+    return out

@@ -6095,6 +6095,17 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   for odd `N`, `q` shifts the sequence cyclically by `q` and multiplies it by
   `exp(jπ·u·q(q + 1)/N)`. **(implemented)**
 
+## Puncturing
+
+- `puncture(bits, pattern)` keeps bit `i` where `pattern[i mod P]` is 1 ([ADR 0910](adr/0910-puncturing.md)).
+  The pattern is flat, over the code bits in transmission order (`A₁ B₁ A₂ B₂ …` for a rate 1/2
+  code), so `[1, 1, 0, 1]` gives rate 2/3 and `[1, 1, 0, 1, 1, 0]` rate 3/4. It holds 0 or 1 and
+  keeps at least one position; the bits need not fill whole periods. **(implemented)**
+- `depuncture(llrs, pattern, length)` gives `length` values: the kept positions take the LLRs in
+  order, the punctured ones 0.0, an erasure for `viterbi_decode_soft`. The number of LLRs must be
+  the number of kept positions among the first `length`. Values are placed, not checked.
+  **(implemented)**
+
 ## Random numbers
 
 - Every random function takes an explicit seed or generator. Nothing reads global random state.

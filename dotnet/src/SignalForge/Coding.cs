@@ -231,4 +231,69 @@ public static class Coding
             }
         }, terminate);
     }
+
+    private static void CheckPattern(ReadOnlySpan<byte> pattern)
+    {
+        bool any = false;
+        foreach (byte p in pattern)
+        {
+            if (p > 1)
+                throw new ArgumentException("pattern must be 0 or 1", nameof(pattern));
+            any |= p == 1;
+        }
+        if (!any)
+            throw new ArgumentException("pattern must keep at least one position", nameof(pattern));
+    }
+
+    /// <summary>The code bits that <paramref name="pattern"/> keeps: bit i where pattern[i mod P] is 1,
+    /// P the pattern's length (conventions: Puncturing; ADR 0910). The bits need not fill whole
+    /// periods.</summary>
+    /// <param name="bits">The code bits, 0 or 1.</param>
+    /// <param name="pattern">The puncturing pattern, 0 or 1, keeping at least one position.</param>
+    /// <returns>The kept bits, in order.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] Puncture(ReadOnlySpan<byte> bits, ReadOnlySpan<byte> pattern)
+    {
+        foreach (byte b in bits)
+        {
+            if (b > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+        }
+        CheckPattern(pattern);
+        var output = new List<byte>(bits.Length);
+        for (int i = 0; i < bits.Length; i++)
+        {
+            if (pattern[i % pattern.Length] == 1)
+                output.Add(bits[i]);
+        }
+        return [.. output];
+    }
+
+    /// <summary>The inverse placement of <see cref="Puncture"/> for a receiver (conventions:
+    /// Puncturing; ADR 0910): the positions <paramref name="pattern"/> keeps filled with
+    /// <paramref name="llrs"/> in order and the punctured ones 0.0, an erasure that
+    /// <see cref="ViterbiDecodeSoft"/> counts as no information. The values are not checked.</summary>
+    /// <param name="llrs">One LLR per kept position.</param>
+    /// <param name="pattern">The puncturing pattern, as for <see cref="Puncture"/>.</param>
+    /// <param name="length">The number of code bits before puncturing.</param>
+    /// <returns>The <paramref name="length"/> values.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[] Depuncture(ReadOnlySpan<double> llrs, ReadOnlySpan<byte> pattern, int length)
+    {
+        CheckPattern(pattern);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        int kept = 0;
+        for (int i = 0; i < length; i++)
+            kept += pattern[i % pattern.Length];
+        if (llrs.Length != kept)
+            throw new ArgumentException($"llrs must have {kept} values, one per kept position", nameof(llrs));
+        var output = new double[length];
+        int j = 0;
+        for (int i = 0; i < length; i++)
+        {
+            if (pattern[i % pattern.Length] == 1)
+                output[i] = llrs[j++];
+        }
+        return output;
+    }
 }

@@ -24,7 +24,14 @@ from .channel import (
     rician_fading,
     saleh_amplifier,
 )
-from .coding import convolutional_encode, crc, viterbi_decode, viterbi_decode_soft
+from .coding import (
+    convolutional_encode,
+    crc,
+    depuncture,
+    puncture,
+    viterbi_decode,
+    viterbi_decode_soft,
+)
 from .core import Signal
 from .dsp import (
     ArOrderSelection,
@@ -936,7 +943,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.18"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.19"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1233,6 +1240,7 @@ __all__ = [
     "definition",
     "delta",
     "dennis_coefficient",
+    "depuncture",
     "detrended_fluctuation",
     "dfe_equalizer",
     "dfe_least_squares",
@@ -1623,6 +1631,7 @@ __all__ = [
     "pulse_shape",
     "pulse_train",
     "pulse_train_metrics",
+    "puncture",
     "pwm",
     "qam16_ber_theory",
     "qam16_carrier_tracking",
