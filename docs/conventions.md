@@ -5183,6 +5183,8 @@ is in `(−π, π]`. The timing sum uses `e^{−j2π(n mod sps)/sps}`, the same 
 argument. The estimates do not depend on the input's scale: each implementation first
 multiplies the block by the power of two that brings its largest real or imaginary part into
 `[0.5, 1)` (exact), so `|z|⁴` and `|y|²` neither overflow nor underflow for any finite input.
+Each value is scaled by `ldexp`/`ScaleB`, not multiplied by a factor `2^e`, which is itself past
+the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnormal-scale.md)).
 
 - **Timing offset** (`timing_offset(samples, samples_per_symbol)`), Oerder–Meyr: with
   `S = Σₙ |y[n]|²·e^{−j2πn/sps}`, `τ = −sps·arg(S)/(2π)`, wrapped into `[0, sps)` (add `sps` if

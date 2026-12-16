@@ -63,6 +63,11 @@ cases.append({"id": "psk16_phase_offset.scaled", "op": "psk16_phase_offset",
               "args": {"symbols": C([z * cmath.rect(1e-150, 0.12) for z in SYMS[:16]])},
               "expected": 0.12, "tol": {"abs": 1e-12, "rel": 0},
               "source": f"{OFF}; magnitude 1e-150, whose sixteenth power would underflow unscaled"})
+cases.append({"id": "psk16_phase_offset.subnormal", "op": "psk16_phase_offset",
+              "args": {"symbols": {"re": [2 * 2.0**-1070], "im": [2.0**-1070]}},
+              "expected": math.atan2(354144, 164833) / 16, "tol": {"abs": 1e-12, "rel": 0},
+              "source": "2 + j times 2^-1070, subnormal: z^16 = 164833 + 354144j, its arg/16 "
+                        "(ADR 0887)"})
 cases.append({"id": "psk16_phase_offset.empty", "op": "psk16_phase_offset",
               "args": {"symbols": {"re": [], "im": []}}, "error": "invalid_argument",
               "source": "at least one symbol"})

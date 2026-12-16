@@ -23,6 +23,7 @@ from signalforge import (
     rrc_taps,
     timing_offset,
 )
+from signalforge.sync import psk8_phase_offset
 
 
 def _link(
@@ -131,3 +132,13 @@ def test_fractional_timing_end_to_end(delay: float) -> None:
         late = math.floor(first)
         late_bits = qpsk_demap_hard(rx[late : late + nsym * sps : sps])
         assert bit_errors(bits, late_bits).rate > 1.3 * theory
+
+
+def test_subnormal_symbols() -> None:
+    # ADR 0887: C# scaled by 2^-e as a factor, which overflowed for subnormal values
+    z = np.array([8 + 3j, -2 + 9j, -7 - 4j, 5 - 6j, 1 + 7j])
+    t = z * 2.0**-1070  # exact: whole multiples of 2^-1074
+    assert qpsk_phase_offset(t) == qpsk_phase_offset(z * 2.0**-10)
+    assert psk8_phase_offset(t) == psk8_phase_offset(z * 2.0**-10)
+    assert qpsk_frequency_offset(t, 1000) == qpsk_frequency_offset(z * 2.0**-10, 1000)
+    assert timing_offset(t, 2) == timing_offset(z * 2.0**-10, 2)

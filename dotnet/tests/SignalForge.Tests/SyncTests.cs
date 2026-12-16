@@ -132,4 +132,18 @@ public class SyncTests
 
     private static Complex[] Every(Complex[] x, int start, int nsym) =>
         [.. Enumerable.Range(0, nsym).Select(k => x[start + k * 4])];
+    [Fact]
+    public void SubnormalSymbols()
+    {
+        // ADR 0887: the scale 2^-e was formed as a factor, which overflowed for subnormal values
+        Complex[] z = [new(8, 3), new(-2, 9), new(-7, -4), new(5, -6), new(1, 7)];
+        Complex[] t = [.. z.Select(v => new Complex(Math.ScaleB(v.Real, -1070), Math.ScaleB(v.Imaginary, -1070)))];
+        Complex[] u = [.. z.Select(v => new Complex(Math.ScaleB(v.Real, -10), Math.ScaleB(v.Imaginary, -10)))];
+        Assert.Equal(Sync.QpskPhaseOffset(u), Sync.QpskPhaseOffset(t));
+        Assert.Equal(Sync.Psk8PhaseOffset(u), Sync.Psk8PhaseOffset(t));
+        Assert.Equal(Sync.Psk16PhaseOffset(u), Sync.Psk16PhaseOffset(t));
+        Assert.Equal(Sync.QpskFrequencyOffset(u, 1000), Sync.QpskFrequencyOffset(t, 1000));
+        Assert.Equal(Sync.PowerFrequencyOffset(u, 1000, 4), Sync.PowerFrequencyOffset(t, 1000, 4));
+        Assert.Equal(Sync.TimingOffset(u, 2), Sync.TimingOffset(t, 2));
+    }
 }

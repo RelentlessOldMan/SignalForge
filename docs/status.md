@@ -7474,6 +7474,18 @@ Updated with every chunk of work. Dates are absolute.
   code in both runners, as does a sign test in each language. Mutants 8 of 8.
   Python 19141 passed, 2 skipped; .NET 15575 passed; conformance 10584/10584 in both. Version
   2026.12.15.27.
+- **Synchronization estimators on subnormal input (ADR 0887)**, in C#, found by a cross-language
+  differential fuzz with every case's data scaled by 2^-1060 and 2^1000 (7291 of 7368 agreed;
+  the rest last-digit differences past 1e300 under absolute tolerances, subnormal inputs that
+  lose digits, and findings still to triage): C# formed the scale 2^e as a factor, infinite for
+  a subnormal block, and `timing_offset`, the QPSK, 8-PSK and 16-PSK phase and frequency
+  estimators and their block forms gave NaN (`power_frequency_offset` 0). Each part is now
+  scaled with `ScaleB`, as Python does; every other input unchanged bit for bit. Seven new
+  vectors of whole numbers times 2^-1070 fail on the old code in the C# runner, as does a
+  subnormal test; Python passed already and has the same test. Mutants 9 of 10, one equivalent
+  (another exact scale).
+  Python 19149 passed, 2 skipped; .NET 15583 passed; conformance 10591/10591 in both. Version
+  2026.12.15.28.
 
 ## Not built
 

@@ -782,11 +782,11 @@ public static class Sync
     public static double TimingOffset(ReadOnlySpan<Complex> samples, int samplesPerSymbol)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerSymbol, 2);
-        double scale = CheckFinite(samples, 1, nameof(samples));
+        int scale = CheckFinite(samples, 1, nameof(samples));
         Complex s = Complex.Zero;
         for (int n = 0; n < samples.Length; n++)
         {
-            Complex y = samples[n] * scale;
+            Complex y = Scale(samples[n], scale);
             double p = y.Real * y.Real + y.Imaginary * y.Imaginary;
             s += p * Complex.FromPolarCoordinates(1, -2 * Math.PI * (n % samplesPerSymbol) / samplesPerSymbol);
         }
@@ -803,11 +803,11 @@ public static class Sync
     public static double QpskFrequencyOffset(ReadOnlySpan<Complex> symbols, double symbolRate)
     {
         Check.PositiveFinite(symbolRate, nameof(symbolRate));
-        double scale = CheckFinite(symbols, 2, nameof(symbols));
-        Complex s = Complex.Zero, prev = Fourth(symbols[0] * scale);
+        int scale = CheckFinite(symbols, 2, nameof(symbols));
+        Complex s = Complex.Zero, prev = Fourth(Scale(symbols[0], scale));
         for (int k = 1; k < symbols.Length; k++)
         {
-            Complex w = Fourth(symbols[k] * scale);
+            Complex w = Fourth(Scale(symbols[k], scale));
             s += w * Complex.Conjugate(prev);
             prev = w;
         }
@@ -825,12 +825,12 @@ public static class Sync
         Check.PositiveFinite(symbolRate, nameof(symbolRate));
         ArgumentOutOfRangeException.ThrowIfLessThan(power, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(power, 16);
-        double scale = CheckFinite(symbols, 2, nameof(symbols));
+        int scale = CheckFinite(symbols, 2, nameof(symbols));
         int n = symbols.Length;
         var w = new Complex[n];
         for (int k = 0; k < n; k++)
         {
-            Complex z = symbols[k] * scale, v = z;
+            Complex z = Scale(symbols[k], scale), v = z;
             for (int j = 1; j < power; j++)
                 v *= z;
             w[k] = v;
@@ -893,10 +893,10 @@ public static class Sync
     /// <param name="symbols">One complex value per symbol, at least one, all finite.</param>
     public static double QpskPhaseOffset(ReadOnlySpan<Complex> symbols)
     {
-        double scale = CheckFinite(symbols, 1, nameof(symbols));
+        int scale = CheckFinite(symbols, 1, nameof(symbols));
         Complex s = Complex.Zero;
         foreach (var z in symbols)
-            s += Fourth(z * scale);
+            s += Fourth(Scale(z, scale));
         return Arg(-s) / 4;
     }
 
@@ -926,11 +926,11 @@ public static class Sync
     /// <param name="symbols">One complex value per symbol, at least one, all finite.</param>
     public static double Psk8PhaseOffset(ReadOnlySpan<Complex> symbols)
     {
-        double scale = CheckFinite(symbols, 1, nameof(symbols));
+        int scale = CheckFinite(symbols, 1, nameof(symbols));
         Complex s = Complex.Zero;
         foreach (var z in symbols)
         {
-            Complex z4 = Fourth(z * scale);
+            Complex z4 = Fourth(Scale(z, scale));
             s += z4 * z4;
         }
         return Arg(s) / 8;
@@ -962,11 +962,11 @@ public static class Sync
     /// <param name="symbols">One complex value per symbol, at least one, all finite.</param>
     public static double Psk16PhaseOffset(ReadOnlySpan<Complex> symbols)
     {
-        double scale = CheckFinite(symbols, 1, nameof(symbols));
+        int scale = CheckFinite(symbols, 1, nameof(symbols));
         Complex s = Complex.Zero;
         foreach (var z in symbols)
         {
-            Complex z4 = Fourth(z * scale);
+            Complex z4 = Fourth(Scale(z, scale));
             Complex z8 = z4 * z4;
             s += z8 * z8;
         }
@@ -1013,7 +1013,9 @@ public static class Sync
     /// <summary>Checks the length and that every value is finite; returns the power of two that
     /// brings the largest component into [0.5, 1). The estimates do not depend on scale, and the
     /// exact scaling keeps |z|⁴ from overflowing or underflowing.</summary>
-    private static double CheckFinite(ReadOnlySpan<Complex> x, int minimum, string name)
+    // the exponent e that puts the largest part in [1/2, 1) times 2^e: a factor 2^e would overflow
+    // for subnormal values (ADR 0887)
+    private static int CheckFinite(ReadOnlySpan<Complex> x, int minimum, string name)
     {
         if (x.Length < minimum)
             throw new ArgumentException($"needs at least {minimum} value(s)", name);
@@ -1024,6 +1026,8 @@ public static class Sync
                 throw new ArgumentException("values must be finite", name);
             m = Math.Max(m, Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary)));
         }
-        return m > 0 ? Math.ScaleB(1.0, -(Math.ILogB(m) + 1)) : 1.0;
+        return m > 0 ? -(Math.ILogB(m) + 1) : 0;
     }
+
+    private static Complex Scale(Complex z, int e) => new(Math.ScaleB(z.Real, e), Math.ScaleB(z.Imaginary, e));
 }
