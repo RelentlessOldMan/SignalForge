@@ -585,7 +585,8 @@ rule for code not written yet.
   1 for a monotone pair without ties. Real, finite, equal lengths; `N ≥ 5`. **(implemented)**
 - **Blomqvist's beta** ([ADR 0375](adr/0375-blomqvist-beta.md); `blomqvist_beta(x, y)`, C#
   `Measurements.BlomqvistBeta`): medians the middle value, or `(a + b)/2` of the two middle
-  values for even `N`; samples on either median dropped; `β = (n₊ − n₋)/(n₊ + n₋)` with `n₊`
+  values for even `N`, or `a/2 + b/2` where that sum is past the doubles
+  ([ADR 0882](adr/0882-blomqvist-median-overflow.md)); samples on either median dropped; `β = (n₊ − n₋)/(n₊ + n₋)` with `n₊`
   the samples on the same side of both medians and `n₋` on opposite sides. Real, finite, equal
   lengths; at least one sample off both medians. **(implemented)**
 - **Chatterjee's xi** ([ADR 0376](adr/0376-chatterjee-xi.md); `chatterjee_xi(x, y)`, C#

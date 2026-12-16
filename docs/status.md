@@ -7426,6 +7426,15 @@ Updated with every chunk of work. Dates are absolute.
   squares past the doubles in its own state). Mutants 10 of 10.
   Python 19110 passed, 2 skipped; .NET 15545 passed; conformance 10570/10570 in both. Version
   2026.12.15.22.
+- **Blomqvist's beta near the largest double (ADR 0882)**, in both languages, found by searching
+  the source for midpoint sums after ADR 0881: with an even count the median `(a + b)/2` of
+  values near 1.7e308 overflowed, every sample fell below it, and beta was 0 where it is 1. Where
+  that median is not finite it is formed again as `a/2 + b/2`; every other record is unchanged
+  bit for bit (a subnormal case pins that the halves are not used there). Two new cases fail on
+  the old code in both runners. The other midpoint sums and medians (Hodges-Lehmann, Sen's slope,
+  biweight midcorrelation, the running median) agreed with their scaled records. Mutants 7 of 7.
+  Python 19115 passed, 2 skipped; .NET 15549 passed; conformance 10573/10573 in both. Version
+  2026.12.15.23.
 
 ## Not built
 

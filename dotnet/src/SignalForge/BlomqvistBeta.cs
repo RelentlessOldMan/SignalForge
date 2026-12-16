@@ -24,7 +24,7 @@ public static partial class Measurements
             if (!double.IsFinite(y[i]))
                 throw new ArgumentException("y must be finite", nameof(y));
         }
-        double mx = SortedMedian(x.ToArray()), my = SortedMedian(y.ToArray());
+        double mx = HalvedMedian(x.ToArray()), my = HalvedMedian(y.ToArray());
         int agree = 0, disagree = 0;
         for (int i = 0; i < n; i++)
         {
@@ -37,5 +37,17 @@ public static partial class Measurements
         if (agree + disagree == 0)
             throw new ArgumentException("every sample lies on a median", nameof(x));
         return (double)(agree - disagree) / (agree + disagree);
+    }
+
+    // The median, (a + b)/2 of the two middle values for even N; where that sum is past the
+    // doubles, a/2 + b/2, exact there (ADR 0882)
+    static double HalvedMedian(double[] values)
+    {
+        Array.Sort(values);
+        int k = values.Length;
+        if (k % 2 == 1)
+            return values[k / 2];
+        double m = (values[k / 2 - 1] + values[k / 2]) / 2;
+        return double.IsFinite(m) ? m : (values[k / 2 - 1] / 2) + (values[k / 2] / 2);
     }
 }

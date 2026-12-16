@@ -62,6 +62,15 @@ xs = [rng.randint(-40, 40) / 8 for _ in range(50)]
 ys = [-v + rng.randint(-40, 40) / 8 for v in xs]
 add("even_negative", xs, ys, "50 random eighths, y = -x plus random eighths")
 
+# ADR 0882: the two middle values' sum is past the doubles; the median, 1.65e308, fits
+add("huge_even", [1.5e308, 1.6e308, 1.7e308, 1.75e308], [1.0, 2.0, 3.0, 5.0],
+    "even N, the middle values' sum 3.3e308 is past the doubles: every sample agrees, 1")
+add("huge_even_falling", [1.5e308, 1.6e308, 1.7e308, 1.75e308], [5.0, 3.0, 2.0, 1.0],
+    "even N, the middle values' sum past the doubles, y falling: every sample disagrees, -1")
+add("subnormal_middle", [-1.0, 5e-324, 5e-324, 1.0], [1.0, 2.0, 3.0, 4.0],
+    "even N, both middle values the least subnormal: the median is that value (halves would "
+    "round it to 0), so two samples lie on it and the other two agree, 1")
+
 
 def err(cid, why, **args):
     base = {"x": [0.0, 1.0, 0.5, 2.0, 3.0], "y": [2.0, 1.0, 3.0, 0.0, 1.0]}

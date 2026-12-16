@@ -2220,8 +2220,12 @@ def blomqvist_beta(x: ArrayLike, y: ArrayLike) -> float:
     for v in (a, b):
         s = np.sort(v)
         k = n // 2
-        med = s[k] if n % 2 == 1 else (s[k - 1] + s[k]) / 2
-        signs.append(np.sign(v - med))
+        with np.errstate(over="ignore"):  # inf: halves below
+            med = s[k] if n % 2 == 1 else (s[k - 1] + s[k]) / 2
+        if not np.isfinite(med):  # the middle values' sum past the doubles (ADR 0882)
+            med = s[k - 1] / 2 + s[k] / 2
+        with np.errstate(over="ignore"):  # a difference past the doubles keeps its sign
+            signs.append(np.sign(v - med))
     p = signs[0] * signs[1]
     agree = int(np.count_nonzero(p > 0))
     disagree = int(np.count_nonzero(p < 0))

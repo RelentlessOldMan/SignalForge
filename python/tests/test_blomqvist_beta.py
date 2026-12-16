@@ -29,3 +29,16 @@ def test_is_near_zero_for_independent_records() -> None:
 def test_rejects_every_sample_on_a_median() -> None:
     with pytest.raises(ValueError):
         sf.blomqvist_beta([1.0, 1.0, 1.0], [1.0, 2.0, 3.0])
+
+
+def test_middle_values_past_the_doubles() -> None:
+    # ADR 0882: (a + b)/2 of the two middle values overflowed, so every sample fell below an
+    # infinite median and beta came back 0
+    x = [1.5e308, 1.6e308, 1.7e308, 1.75e308]
+    assert sf.blomqvist_beta(x, [1.0, 2.0, 3.0, 5.0]) == 1.0
+    assert sf.blomqvist_beta(x, [5.0, 3.0, 2.0, 1.0]) == -1.0
+
+
+def test_a_difference_past_the_doubles_is_quiet() -> None:
+    x = [-1.7e308, 1.6e308, 1.65e308, 1.7e308, 1.75e308]
+    assert sf.blomqvist_beta(x, [1.0, 2.0, 3.0, 4.0, 5.0]) == 1.0
