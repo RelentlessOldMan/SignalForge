@@ -137,3 +137,11 @@ def test_a_positive_f_from_bad_powers_is_rejected(
 ) -> None:
     with pytest.raises(ValueError, match=match):
         sf.noise_figure_y_factor_spectrum(hot, cold, enr, cold_temperature=tc)  # type: ignore[arg-type]
+
+
+def test_rejects_an_enr_of_minus_infinity() -> None:
+    # ADR 0890: ENR = 0 at -inf dB, and with a cold source below 290 K, F came out finite
+    with pytest.raises(ValueError, match="bin 1: enr_db"):
+        sf.noise_figure_y_factor_spectrum(
+            [2.0, 3.0], [1.0, 1.0], [15.0, -math.inf], cold_temperature=77
+        )

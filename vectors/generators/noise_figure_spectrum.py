@@ -75,6 +75,9 @@ for cid, change, why in (
     ("hot_inf", {"hot_psd": [30.0, "inf"]}, "bin 1: hot must be finite"),
     ("enr_nan", {"enr_db": [10.0, "nan"]}, "bin 1: enr_db must be finite"),
     ("enr_overflows", {"enr_db": [4000.0, 10.0]}, "bin 0: ENR = 10^400 overflows"),
+    ("enr_minus_inf", {"enr_db": [10.0, "-inf"], "cold_temperature": 77.0},
+     "bin 1: enr_db must be finite; -inf would make ENR 0 and F = 9 (1 - 77/290)/8 finite and "
+     "positive (ADR 0890)"),
     ("cold_temperature_zero", {"cold_temperature": 0.0}, "cold_temperature must be positive"),
     ("f_negative", {"hot_psd": [30.0, 2.0], "cold_psd": [10.0, 1.0], "enr_db": [10.0, 0.0],
                     "cold_temperature": 580.0},

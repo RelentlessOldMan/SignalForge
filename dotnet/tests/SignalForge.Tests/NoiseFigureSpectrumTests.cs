@@ -136,4 +136,13 @@ public class NoiseFigureSpectrumTests
         Assert.StartsWith(start, e.Message, StringComparison.Ordinal);
         Assert.Equal(2, e.Message.Split("(Parameter '").Length); // the parameter named once
     }
+    [Fact]
+    public void RejectsAnEnrOfMinusInfinity()
+    {
+        // ADR 0890: ENR = 0 at -inf dB, and with a cold source below 290 K, F would come out finite
+        var e = Assert.ThrowsAny<ArgumentException>(
+            () => Measurements.NoiseFigureYFactorSpectrum([2.0, 3], [1.0, 1], [15.0, double.NegativeInfinity], 77));
+        Assert.Equal("enrDb", e.ParamName);
+        Assert.StartsWith("bin 1:", e.Message, StringComparison.Ordinal);
+    }
 }

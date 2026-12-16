@@ -10693,10 +10693,11 @@ def noise_figure_y_factor_spectrum(
         raise ValueError("cold_temperature must be positive")
     # Every bin at once by the scalar call's operations in its order, so the same doubles; the
     # ENR by Python's power, as there. A bin that fails any check goes to the loop below, which
-    # raises for the first such bin as the scalar call would. A hot power or ENR that is not
-    # finite needs no test here: it makes F not finite.
+    # raises for the first such bin as the scalar call would. A hot power that is not finite needs
+    # no test here, as it makes F not finite; an ENR of -inf dB is 0 and can give a finite F, so
+    # the ENR is tested (ADR 0890).
     with np.errstate(invalid="ignore"):
-        ok = bool(np.all((cold > 0) & (hot > cold)))
+        ok = bool(np.all((cold > 0) & (hot > cold) & np.isfinite(e)))
     if ok:
         try:
             enr = (

@@ -3229,7 +3229,9 @@ Decided in [ADR 0105](adr/0105-noise-figure-y-factor.md). Python:
   cold_temperature=290.0)`, [ADR 0794](adr/0794-noise-figure-spectrum.md)): the Y-factor formula
   above in every bin of two power spectra taken with the source hot and cold. `hot_psd` and
   `cold_psd` 1-D, the same length `≥ 1`; `enr_db` one value for every bin or one per bin (an ENR
-  table already interpolated to the bins). Each bin follows the scalar call's rules, and any bin
+  table already interpolated to the bins). Each bin follows the scalar call's rules (an `enr_db`
+  of -inf too, though its ENR of 0 could give a finite F,
+  [ADR 0890](adr/0890-noise-figure-spectrum-enr-minus-inf.md)), and any bin
   that breaks them is `invalid_argument` naming the bin and the spectrum (`bin 1: hot_psd must
   be greater than cold_psd`; C# names the parameter once); the values equal the scalar call's in
   each bin. Result (`NoiseFigureSpectrum`): arrays `y_factor`, `noise_factor`, `noise_figure_db`,
