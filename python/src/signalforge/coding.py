@@ -228,3 +228,35 @@ def depuncture(llrs: ArrayLike, pattern: ArrayLike, length: int) -> NDArray[np.f
     out = np.zeros(n)
     out[keep] = a
     return out
+
+
+def _blocks(values: ArrayLike, rows: int, columns: int) -> tuple[NDArray[Any], int, int]:
+    a = np.asarray(values)
+    if a.ndim != 1:
+        raise ValueError("values must be one-dimensional")
+    r = _count(rows, "rows")
+    if r < 1:
+        raise ValueError("rows must be at least 1")
+    c = _count(columns, "columns")
+    if c < 1:
+        raise ValueError("columns must be at least 1")
+    if a.size % (r * c):
+        raise ValueError("values must be a whole number of blocks of rows * columns")
+    return a, r, c
+
+
+def block_interleave(values: ArrayLike, rows: int, columns: int) -> NDArray[Any]:
+    """Block interleaving (conventions: Block interleaving; ADR 0911): each block of
+    ``rows * columns`` values is written into a ``rows`` x ``columns`` array row by row and read
+    out column by column, ``out[c * rows + r] = in[r * columns + c]`` within the block. The length
+    must be a whole number of blocks; any 1-D array, its dtype kept."""
+    a, r, c = _blocks(values, rows, columns)
+    return a.reshape(-1, r, c).transpose(0, 2, 1).flatten()
+
+
+def block_deinterleave(values: ArrayLike, rows: int, columns: int) -> NDArray[Any]:
+    """The inverse of :func:`block_interleave` with the same ``rows`` and ``columns``
+    (conventions: Block interleaving; ADR 0911), which is :func:`block_interleave` with the two
+    swapped."""
+    a, r, c = _blocks(values, rows, columns)
+    return a.reshape(-1, c, r).transpose(0, 2, 1).flatten()

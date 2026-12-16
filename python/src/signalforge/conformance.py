@@ -70,6 +70,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "viterbi_decode_soft": coding.viterbi_decode_soft,
     "puncture": coding.puncture,
     "depuncture": coding.depuncture,
+    "block_interleave": coding.block_interleave,
+    "block_deinterleave": coding.block_deinterleave,
     "multitone": waveforms.multitone,
     "newman_phases": waveforms.newman_phases,
     "chirp": waveforms.chirp,

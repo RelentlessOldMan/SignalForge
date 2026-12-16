@@ -7714,6 +7714,14 @@ Updated with every chunk of work. Dates are absolute.
   the K = 7 (171, 133) code punctured to rate 2/3 and 3/4 decoding noiselessly. Mutants 16 of 17
   (one equivalent: slicing the kept bits to the input's length). Python 19578 passed, 2 skipped; .NET 15964 passed; conformance 10820/10820 in both. Version
   2026.12.16.19.
+- **Block interleaving, `block_interleave` and `block_deinterleave` (ADR 0911), in coding /
+  Coding:** each block of `R·C` values written row by row into an `R × C` array and read column
+  by column; the deinterleaver takes the same `R` and `C`; a whole number of blocks; any 1-D
+  array, its dtype kept (C# generic). New stdlib generator `interleave.py`, 30 cases. Tests of the
+  inverse, the transpose identity, burst spreading and element types. Mutants 13 of 13, after
+  adding a length that is a multiple of `R` but not of a block, and a test that the output is a
+  copy (`ravel` would return a view for one row or column). Python 19640 passed, 2 skipped; .NET 16006 passed; conformance 10850/10850 in both. Version
+  2026.12.16.20.
 
 ## Not built
 

@@ -296,4 +296,62 @@ public static class Coding
         }
         return output;
     }
+
+    private static int BlockSize<T>(ReadOnlySpan<T> values, int rows, int columns)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        long size = (long)rows * columns;
+        if (values.Length % size != 0)
+            throw new ArgumentException("values must be a whole number of blocks of rows * columns", nameof(values));
+        return (int)Math.Min(size, int.MaxValue);
+    }
+
+    /// <summary>Block interleaving (conventions: Block interleaving; ADR 0911): each block of
+    /// rows × columns values is written into a rows × columns array row by row and read out column by
+    /// column, out[c·rows + r] = in[r·columns + c] within the block.</summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="values">The values, a whole number of blocks.</param>
+    /// <param name="rows">The number of rows, at least 1.</param>
+    /// <param name="columns">The number of columns, at least 1.</param>
+    /// <returns>The interleaved values.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static T[] BlockInterleave<T>(ReadOnlySpan<T> values, int rows, int columns)
+    {
+        int size = BlockSize(values, rows, columns);
+        var output = new T[values.Length];
+        for (int b = 0; b < values.Length; b += size)
+        {
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < columns; c++)
+                    output[b + (c * rows) + r] = values[b + (r * columns) + c];
+            }
+        }
+        return output;
+    }
+
+    /// <summary>The inverse of <see cref="BlockInterleave{T}"/> with the same rows and columns
+    /// (conventions: Block interleaving; ADR 0911), which is <see cref="BlockInterleave{T}"/> with the
+    /// two swapped.</summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="values">The interleaved values, a whole number of blocks.</param>
+    /// <param name="rows">The number of rows, at least 1.</param>
+    /// <param name="columns">The number of columns, at least 1.</param>
+    /// <returns>The values in their original order.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static T[] BlockDeinterleave<T>(ReadOnlySpan<T> values, int rows, int columns)
+    {
+        int size = BlockSize(values, rows, columns);
+        var output = new T[values.Length];
+        for (int b = 0; b < values.Length; b += size)
+        {
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < columns; c++)
+                    output[b + (r * columns) + c] = values[b + (c * rows) + r];
+            }
+        }
+        return output;
+    }
 }

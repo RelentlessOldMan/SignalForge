@@ -6106,6 +6106,15 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   the number of kept positions among the first `length`. Values are placed, not checked.
   **(implemented)**
 
+## Block interleaving
+
+- `block_interleave(values, rows, columns)` writes each block of `R·C` values into an `R × C`
+  array row by row and reads it column by column: `out[c·R + r] = in[r·C + c]`
+  ([ADR 0911](adr/0911-block-interleaving.md)). The length must be a whole number of blocks; `R`
+  and `C` are at least 1. Any 1-D array; the element type is kept. **(implemented)**
+- `block_deinterleave(values, rows, columns)` undoes it with the **same** `R` and `C`; it equals
+  `block_interleave` with the two swapped. **(implemented)**
+
 ## Random numbers
 
 - Every random function takes an explicit seed or generator. Nothing reads global random state.

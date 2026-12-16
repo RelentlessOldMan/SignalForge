@@ -25,6 +25,8 @@ from .channel import (
     saleh_amplifier,
 )
 from .coding import (
+    block_deinterleave,
+    block_interleave,
     convolutional_encode,
     crc,
     depuncture,
@@ -943,7 +945,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.19"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.20"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1114,6 +1116,8 @@ __all__ = [
     "biweight_midcorrelation",
     "blackman_tukey_psd",
     "blit",
+    "block_deinterleave",
+    "block_interleave",
     "block_leq",
     "blomqvist_beta",
     "bonachela_entropy",
