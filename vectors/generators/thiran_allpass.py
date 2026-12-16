@@ -60,6 +60,10 @@ err("below_limit", "delay must be greater than order - 1", delay=0.5, order=2)
 err("order_zero", "order must be at least 1", delay=0.5, order=0)
 err("nan_delay", "delay must be finite", delay="nan", order=2)
 err("inf_delay", "delay must be finite", delay="inf", order=2)
+# ADR 0875: at a subnormal D the ratio (D - 1)/D overflowed and a_1 came back infinite
+err("delay_subnormal", "a_1 = -(D - 1)/(D + 1) is about 1, but (D - 1)/D = -2e323 at D = 5e-324 "
+    "is past the doubles", delay=5e-324, order=1)
+err("delay_tiny", "(D - 1)/D = -1e310 at D = 1e-310 is past the doubles", delay=1e-310, order=1)
 
 doc = {
     "schema": 1,

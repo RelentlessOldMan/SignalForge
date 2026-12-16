@@ -4,10 +4,10 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **More finite arguments that give NaN, inf or the wrong exception (leads from fuzzing
-   every all-scalar function after ADR 0868).** Each in both languages, with vectors:
-   - `thiran_allpass(5e-324, 1)` returns `[1, inf]`: `(D − 1)/D` overflows at a subnormal `D`.
-   Check C# for each: it may give NaN where Python raises.
+1. **Thiran pole on the unit circle (found fixing ADR 0875).** `thiran_allpass(D, 1)` at `D` up
+   to about `1e-17` returns `a_1 = 1.0` exactly: the pole rounds onto the unit circle, which the
+   IIR designs reject. Decide, for every order, whether a design whose poles round onto or outside
+   the circle is `invalid_argument`; in both languages, with vectors.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
@@ -7363,6 +7363,13 @@ Updated with every chunk of work. Dates are absolute.
   cases fail on the old code in both runners. Mutants 6 of 6.
   Python 19042 passed, 2 skipped; .NET 15477 passed; conformance 10536/10536 in both. Version
   2026.12.15.15.
+- **Thiran coefficient past the doubles rejected (ADR 0875)**, the fuzz lead from ADR 0874, in
+  both languages: `thiran_allpass(D, 1)` at `D` below about 5.6e-309 returned `a_1 = inf`, since
+  `(D − 1)/D` overflowed though the true `a_1` is about 1. A coefficient that is not finite is now
+  `invalid_argument` naming `delay`. Two new error cases fail on the old code in both runners.
+  New lead in Next: below about 1e-17 `a_1` rounds to 1, a pole on the unit circle. Mutants 5 of 5.
+  Python 19047 passed, 2 skipped; .NET 15482 passed; conformance 10538/10538 in both. Version
+  2026.12.15.16.
 
 ## Not built
 

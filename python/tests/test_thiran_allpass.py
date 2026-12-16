@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import signalforge as sf
 
@@ -25,3 +26,11 @@ def test_unit_magnitude_and_dc_group_delay() -> None:
 def test_stable() -> None:
     a = sf.thiran_allpass(3.3, 4)
     assert np.all(np.abs(np.roots(a)) < 1)
+
+
+@pytest.mark.parametrize("delay", [5e-324, 1e-310, 5e-309])
+def test_rejects_a_coefficient_past_the_doubles(delay: float) -> None:
+    # ADR 0875: (D - 1)/D overflowed and a_1 came back infinite
+    with pytest.raises(ValueError, match="delay"):
+        sf.thiran_allpass(delay, 1)
+    assert sf.thiran_allpass(6e-309, 1).tolist() == [1.0, 1.0]

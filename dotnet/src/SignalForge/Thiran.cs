@@ -25,6 +25,9 @@ public static partial class Dsp
                 v *= (double)(order - k + i) / i;
             for (int m = 0; m <= order; m++)
                 v *= (delay + (m - order)) / (delay + (k + m - order)); // integers first: D − N + N is D, not 0
+            // a ratio overflowed at a subnormal D (ADR 0875)
+            if (!double.IsFinite(v))
+                throw new ArgumentOutOfRangeException(nameof(delay), "delay is too close to order - 1: a coefficient is past the doubles");
             a[k] = v;
         }
         return a;

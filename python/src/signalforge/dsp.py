@@ -2963,6 +2963,8 @@ def thiran_allpass(delay: float, order: int) -> NDArray[np.float64]:
             v *= (n - k + i) / i
         for m in range(n + 1):
             v *= (d + (m - n)) / (d + (k + m - n))  # integers first: D - N + N is D, not 0
+        if not math.isfinite(v):  # a ratio overflowed at a subnormal D (ADR 0875)
+            raise ValueError("delay is too close to order - 1: a coefficient is past the doubles")
         a[k] = v
     return a
 

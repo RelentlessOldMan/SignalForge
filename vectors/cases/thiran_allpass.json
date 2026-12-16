@@ -14,6 +14,8 @@
     {"id": "thiran_allpass.below_limit", "op": "thiran_allpass", "args": {"delay": 0.5, "order": 2}, "error": "invalid_argument", "source": "delay must be greater than order - 1"},
     {"id": "thiran_allpass.order_zero", "op": "thiran_allpass", "args": {"delay": 0.5, "order": 0}, "error": "invalid_argument", "source": "order must be at least 1"},
     {"id": "thiran_allpass.nan_delay", "op": "thiran_allpass", "args": {"delay": "nan", "order": 2}, "error": "invalid_argument", "source": "delay must be finite"},
-    {"id": "thiran_allpass.inf_delay", "op": "thiran_allpass", "args": {"delay": "inf", "order": 2}, "error": "invalid_argument", "source": "delay must be finite"}
+    {"id": "thiran_allpass.inf_delay", "op": "thiran_allpass", "args": {"delay": "inf", "order": 2}, "error": "invalid_argument", "source": "delay must be finite"},
+    {"id": "thiran_allpass.delay_subnormal", "op": "thiran_allpass", "args": {"delay": 5e-324, "order": 1}, "error": "invalid_argument", "source": "a_1 = -(D - 1)/(D + 1) is about 1, but (D - 1)/D = -2e323 at D = 5e-324 is past the doubles"},
+    {"id": "thiran_allpass.delay_tiny", "op": "thiran_allpass", "args": {"delay": 1e-310, "order": 1}, "error": "invalid_argument", "source": "(D - 1)/D = -1e310 at D = 1e-310 is past the doubles"}
   ]
 }

@@ -4159,7 +4159,9 @@ and `SignalForge.IirFilter`.
   `Π_{i=1}^{k} (N − k + i)/i`, then the ratios in increasing `n`, each term `D` plus its integer
   part (`D + (n − N)`, `D + (k + n − N)`), so `D` is not lost. DC group delay exactly `D`,
   maximally flat; `D = N` gives `[1, 0, …, 0]`. Finite `D > N − 1` (stable), integer
-  `order ≥ 1`. **(implemented)**
+  `order ≥ 1`; a coefficient past the doubles (a ratio overflows at a subnormal `D`, order 1) is
+  `invalid_argument` naming `delay` ([ADR 0875](adr/0875-thiran-coefficient-overflow.md)).
+  **(implemented)**
 - **All-pass sections** (`allpass_first_order(cutoff, sample_rate)`,
   `allpass_second_order(center, bandwidth, sample_rate)`, [ADR 0033](adr/0033-allpass.md)): one
   section each, `|H| = 1` at every frequency, for phase equalization. With `t = tan(π·f/fs)` of

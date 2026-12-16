@@ -29,4 +29,14 @@ public class ThiranAllpassTests
         double delay = -(Response(a, 2 * h).Phase - Response(a, h).Phase) / h;
         Assert.Equal(d, delay, 1e-6);
     }
+    [Theory]
+    [InlineData(5e-324)]
+    [InlineData(1e-310)]
+    [InlineData(5e-309)]
+    public void RejectsACoefficientPastTheDoubles(double delay)
+    {
+        // ADR 0875: (D - 1)/D overflowed and a_1 came back infinite
+        Assert.Equal("delay", Assert.ThrowsAny<ArgumentException>(() => Dsp.ThiranAllpass(delay, 1)).ParamName);
+        Assert.Equal([1.0, 1.0], Dsp.ThiranAllpass(6e-309, 1));
+    }
 }
