@@ -7624,6 +7624,13 @@ Updated with every chunk of work. Dates are absolute.
   absolute tolerance that should scale with `1/fs`. Docs only.
   Python 19233 passed, 2 skipped; .NET 15667 passed; conformance 10643/10643 in both. Version
   2026.12.16.10.
+- **GMSK's `bt` too large is checked before the bits (ADR 0904), found by the extreme-scalar
+  fuzz.** Python checked `c = 2π·bt/√ln 2` finite only after reading the bits, so
+  `gmsk_modulate([], 4, 1e308)` gave no samples where C# rejected `bt`, and with a bad bit the
+  two named different arguments. Python now checks it with `bt`, as C# does. Two new vectors and
+  tests in each language; the Python ones fail on the old code. Mutants 3 of 3.
+  Python 19237 passed, 2 skipped; .NET 15670 passed; conformance 10645/10645 in both. Version
+  2026.12.16.11.
 
 ## Not built
 

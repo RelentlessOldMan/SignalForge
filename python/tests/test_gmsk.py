@@ -53,6 +53,8 @@ def test_by_hand() -> None:
         ([1], 4, math.inf, "bt"),
         ([1], 4, math.nan, "bt"),
         ([1], 4, 1e308, "bt"),
+        ([], 4, 1e308, "bt"),
+        ([2], 4, 1e308, "bt"),
         ([1], 4, True, "bt"),
         ([1], 0, 0.3, "samples_per_symbol"),
         ([1, 2], 4, 0.3, "bits"),

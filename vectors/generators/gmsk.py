@@ -170,6 +170,10 @@ for name, args, why in (
     ("bt_inf", {"bits": [1], "samples_per_symbol": 4, "bt": "inf"}, "bt must be finite"),
     ("bt_huge", {"bits": [1], "samples_per_symbol": 4, "bt": 1e308}, "c = 2 pi bt / sqrt(ln 2) must be finite"),
     ("bt_nan", {"bits": [1], "samples_per_symbol": 4, "bt": "nan"}, "bt must be finite"),
+    ("bt_huge_no_bits", {"bits": [], "samples_per_symbol": 4, "bt": 1e308},
+     "c must be finite, checked with bt before the bits, so no bits do not excuse it (ADR 0904)"),
+    ("bt_huge_bad_bit", {"bits": [2], "samples_per_symbol": 4, "bt": 1e308},
+     "c must be finite, checked with bt before the bits (ADR 0904)"),
     ("sps_zero", {"bits": [1], "samples_per_symbol": 0, "bt": 0.3}, "samples_per_symbol >= 1"),
     ("bit_two", {"bits": [1, 2], "samples_per_symbol": 4, "bt": 0.3}, "bits are 0 or 1"),
 ):

@@ -3499,8 +3499,9 @@ C#: `Measurements.AmAmPm`.
     That is `H(τ + ½) − H(τ − ½)` with `H(x) = x·Φ(cx) + ϕ(cx)/c`, rearranged so that nothing
     cancels at small `BT` or overflows at large `BT`.
   - As `BT` grows the pulse becomes MSK's ramp and the output `msk_modulate`'s. `sps ≥ 1`; `bt`
-    positive and finite with `c` finite (`bt` below about 1.3e307); bits 0 or 1; no bits give no
-    samples. At a `bt` below about 1e-309, `14/c` is infinite and the clamps to the signal set
+    positive and finite with `c` finite (`bt` below about 1.3e307), checked before the bits, so
+    even with no bits ([ADR 0904](adr/0904-gmsk-bt-checked-before-bits.md)); bits 0 or 1; no
+    bits give no samples. At a `bt` below about 1e-309, `14/c` is infinite and the clamps to the signal set
     the table's span ([ADR 0896](adr/0896-gmsk-subnormal-bt.md)).
   - `gfsk_modulate(bits, samples_per_symbol, bt, modulation_index)`
     ([ADR 0864](adr/0864-gfsk-modulator.md)): binary GFSK, the same with `φ = (π·h)·(S + Σ_k

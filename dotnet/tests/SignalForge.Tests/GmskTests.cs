@@ -86,6 +86,14 @@ public class GmskTests
     }
 
     [Fact]
+    public void BtTooLargeBeforeBits()
+    {
+        // ADR 0904: c = 2π·bt/√ln 2 past the doubles is checked with bt, before the bits
+        Assert.Equal("bt", Assert.ThrowsAny<ArgumentException>(() => Modulation.GmskModulate([], 4, 1e308)).ParamName);
+        Assert.Equal("bt", Assert.ThrowsAny<ArgumentException>(() => Modulation.GmskModulate([2], 4, 1e308)).ParamName);
+    }
+
+    [Fact]
     public void BadBit() =>
         Assert.Equal("bits", Assert.ThrowsAny<ArgumentException>(() => Modulation.GmskModulate([1, 2], 4, 0.3)).ParamName);
 
