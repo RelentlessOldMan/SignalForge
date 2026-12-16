@@ -150,6 +150,12 @@ public static class Conformance
                 ? []
                 : [$"threw {e.InnerException!.GetType().Name}: {e.InnerException.Message}"];
         }
+        // any other error fails this case, not the run (ADR 0898); a malformed case stays a bad case
+        catch (Exception e) when (e is not InvalidDataException)
+        {
+            canonical = null;
+            return [$"threw {e.GetType().Name}: {e.Message}"];
+        }
         if (wantError)
             return [$"expected error {err.GetString()}"];
         var msgs = new List<string>();

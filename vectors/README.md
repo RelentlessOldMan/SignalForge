@@ -74,4 +74,6 @@ expected values.
 `selftest/must_fail.json` holds deliberately wrong cases (a wrong value, a misspelled or missing
 argument, a type mismatch, ragged complex arrays, an unknown op, …). Both test suites run them and
 require every one to **fail**: a runner that passes any of them would also pass a broken vector.
+An error from the library that is not a bad argument fails its case without stopping the run (ADR
+0898).
 These are not conformance cases and the conformance report ignores them.

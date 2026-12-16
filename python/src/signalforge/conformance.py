@@ -1194,6 +1194,8 @@ def run_case(file: str, case: dict[str, Any]) -> CaseResult:
         if want_error == "invalid_argument":
             return CaseResult(file, cid, True, [])
         return CaseResult(file, cid, False, [f"raised ValueError: {e}"])
+    except Exception as e:  # any other error fails this case, not the run (ADR 0898)
+        return CaseResult(file, cid, False, [f"raised {type(e).__name__}: {e}"])
     if want_error:
         return CaseResult(file, cid, False, [f"expected error {want_error!r}"], encode(actual))
     if "expected" not in case:

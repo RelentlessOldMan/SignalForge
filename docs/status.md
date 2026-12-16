@@ -7575,8 +7575,14 @@ Updated with every chunk of work. Dates are absolute.
   2026.12.16.4.
   Next from the same fuzz: `gcc_phat` and
   `qpsk_frequency_offset` give correctly rounded overflow and underflow in Python at extreme
-  rates (compare C#). The Python conformance runner crashes on an exception that is not a
-  `ValueError` (consider reporting it as a failure).
+  rates (compare C#).
+- **The conformance runners report any library error as a failed case (ADR 0898).** An exception
+  other than a bad argument aborted the whole run in both languages, with no report written. It
+  now fails that case (`raised <type>`, `threw <type>`) and the run goes on; it never counts as
+  `invalid_argument`. A new selftest case (`read_wav` of a missing file) crashed both suites on
+  the old code. Mutants 4 of 4.
+  Python 19203 passed, 2 skipped; .NET 15637 passed; conformance 10619/10619 in both. Version
+  2026.12.16.5.
 
 ## Not built
 

@@ -298,6 +298,16 @@
         "flatness_db": -0.603383674829025
       },
       "source": "deliberately wrong"
+    },
+    {
+      "id": "library_error_not_an_argument",
+      "why": "the library raises an error that is not a bad argument (a file that does not exist); the runner reports the case as failed and goes on (ADR 0898)",
+      "op": "read_wav",
+      "args": {
+        "file": "no_such_file.wav"
+      },
+      "error": "invalid_argument",
+      "source": "deliberately wrong"
     }
   ]
 }
