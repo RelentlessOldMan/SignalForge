@@ -2115,7 +2115,9 @@ rule for code not written yet.
   10^(3/10)`, `b = fraction`: mid-band `f_m = 1000·G^(x/b)` (odd `b`) or `1000·G^((2x +
   1)/(2b))` (even `b`), edges `f_m·G^(∓1/(2b))`; rows `[lower, center, upper]` ascending for
   every integer `x` with `min ≤ f_m ≤ max` in floating point; none gives 0 rows. `fraction ≥ 1`
-  an integer, `0 < min ≤ max` finite. **(implemented)**
+  an integer, `0 < min ≤ max` finite. Below 2^-1012 the index bound takes `log10 f − 3`, and a
+  centre `1000·10^e` with `e ≤ −300` is `10^(3 + e)`
+  ([ADR 0894](adr/0894-octave-bands-below-the-normal-doubles.md)). **(implemented)**
 
 ## Spectra
 

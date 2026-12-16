@@ -7542,6 +7542,18 @@ Updated with every chunk of work. Dates are absolute.
   code in both languages. Mutants 4 of 4.
   Python 19178 passed, 2 skipped; .NET 15612 passed; conformance 10607/10607 in both. Version
   2026.12.16.0.
+- **Fractional-octave bands below the normal doubles (ADR 0894)**, found by the extreme-scalar
+  fuzz. Below about 2^-1012, `f/1000` and `10^e` were subnormal: for a minimum of 1e-320 both
+  languages gave centres off by up to 7%, and for 2.2e-321, where `f/1000` rounds to 0, Python
+  raised `math domain error` and C# returned no bands. Below 2^-1012 the index bound is now
+  `log10 f − 3`, and a centre with `e ≤ −300` is `10^(3 + e)`. Two new vectors and a test in each
+  language fail on the old code in both languages. Mutants 4 of 4.
+  Python 19181 passed, 2 skipped; .NET 15615 passed; conformance 10609/10609 in both. Version
+  2026.12.16.1.
+  Next from the same fuzz: `gmsk_modulate` and `gfsk_modulate` raise `OverflowError` in Python
+  at a bt below about 1e-309; Python's `qpsk_carrier_tracking` raises a math domain error at
+  `ki` 1e308; check `gcc_phat` at a sample rate of 5e-324 and `qpsk_frequency_offset` at a
+  symbol rate of 1e308.
 
 ## Not built
 

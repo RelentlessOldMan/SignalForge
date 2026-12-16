@@ -210,18 +210,25 @@ public static class Units
         if (!(double.IsFinite(minFrequency) && double.IsFinite(maxFrequency) && minFrequency > 0 && minFrequency <= maxFrequency))
             throw new ArgumentException("need 0 < minFrequency <= maxFrequency, both finite", nameof(maxFrequency));
         double shift = fraction % 2 == 0 ? 0.5 : 0.0;
-        long first = (long)Math.Floor(fraction * 10.0 / 3 * Math.Log10(minFrequency / 1000) - shift) - 1;
-        long last = (long)Math.Ceiling(fraction * 10.0 / 3 * Math.Log10(maxFrequency / 1000) - shift) + 1;
+        // below 2^-1012, log10 f - 3 and one power of 10: f / 1000 and a subnormal power of 10 lose
+        // the low frequencies (ADR 0894)
+        long first = (long)Math.Floor(fraction * 10.0 / 3 * LogKilo(minFrequency) - shift) - 1;
+        long last = (long)Math.Ceiling(fraction * 10.0 / 3 * LogKilo(maxFrequency) - shift) + 1;
         double half = Math.Pow(10, 3.0 / (20.0 * fraction));
         var rows = new List<double[]>();
         for (long x = first; x <= last; x++)
         {
-            double center = 1000 * Math.Pow(10, 3 * (x + shift) / (10.0 * fraction));
+            double e = 3 * (x + shift) / (10.0 * fraction);
+            double center = e > -300 ? 1000 * Math.Pow(10, e) : Math.Pow(10, 3 + e);
             if (minFrequency <= center && center <= maxFrequency)
                 rows.Add([center / half, center, center * half]);
         }
         return [.. rows];
     }
+
+    // log10(f / 1000), and below 2^-1012 log10 f - 3 (ADR 0894)
+    private static double LogKilo(double f) =>
+        f >= Math.ScaleB(1.0, -1012) ? Math.Log10(f / 1000) : Math.Log10(f) - 3;
 
     internal const double WeightF1 = 20.598997, WeightF2 = 107.65265, WeightF3 = 737.86223, WeightF4 = 12194.217;
 

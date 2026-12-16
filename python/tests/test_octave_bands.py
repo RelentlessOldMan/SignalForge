@@ -18,3 +18,14 @@ def test_bands_tile_without_gaps_and_contain_1khz_exactly() -> None:
 
 def test_an_empty_range_gives_no_rows() -> None:
     assert sf.octave_bands(1, 1100.0, 1900.0).shape == (0, 3)
+
+
+def test_bands_below_the_normal_doubles() -> None:
+    # ADR 0894: min_frequency / 1000 underflowed to 0 and the call raised
+    rows = sf.octave_bands(1, 1e-320, 2e-300)
+    assert rows.shape == (68, 3)
+    assert rows[26, 1] == pytest.approx(1e-312, rel=1e-12, abs=0)
+    assert rows[0, 1] == pytest.approx(10**-319.8, rel=1e-3, abs=0)
+    # min_frequency / 1000 rounds to 0
+    rows = sf.octave_bands(1, 2.2e-321, 1e-320)
+    assert rows[:, 1] == pytest.approx([10**-320.4, 10**-320.1], rel=1e-2, abs=0)

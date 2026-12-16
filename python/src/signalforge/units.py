@@ -251,6 +251,10 @@ def c_weighting(frequency: ArrayLike) -> NDArray[np.float64] | float:
     return _out(_c_raw(_finite_non_negative(frequency, "frequency")) - _C1000)
 
 
+def _log_kilo(f: float) -> float:  # log10(f / 1000), and below 2^-1012 log10 f - 3 (ADR 0894)
+    return math.log10(f / 1000) if f >= 2.0**-1012 else math.log10(f) - 3
+
+
 def octave_bands(fraction: int, min_frequency: float, max_frequency: float) -> NDArray[np.float64]:
     """IEC 61260-1 base-10 fractional-octave bands with mid-band frequencies in
     ``[min_frequency, max_frequency]``, as rows ``[lower, center, upper]`` (conventions:
@@ -263,11 +267,14 @@ def octave_bands(fraction: int, min_frequency: float, max_frequency: float) -> N
     if not (math.isfinite(lo) and math.isfinite(hi) and 0 < lo <= hi):
         raise ValueError("need 0 < min_frequency <= max_frequency, both finite")
     shift = 0.5 if b % 2 == 0 else 0.0
-    first = math.floor(b * 10 / 3 * math.log10(lo / 1000) - shift) - 1
-    last = math.ceil(b * 10 / 3 * math.log10(hi / 1000) - shift) + 1
+    # below 2^-1012, log10 f - 3 and one power of 10: f / 1000 and a subnormal power of 10 lose
+    # the low frequencies (ADR 0894)
+    first = math.floor(b * 10 / 3 * _log_kilo(lo) - shift) - 1
+    last = math.ceil(b * 10 / 3 * _log_kilo(hi) - shift) + 1
     rows = []
     for x in range(first, last + 1):
-        center = 1000 * 10 ** (3 * (x + shift) / (10 * b))
+        e = 3 * (x + shift) / (10 * b)
+        center = 1000 * 10**e if e > -300 else 10 ** (3 + e)
         if lo <= center <= hi:
             half = 10 ** (3 / (20 * b))
             rows.append([center / half, center, center * half])

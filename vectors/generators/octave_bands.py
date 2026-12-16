@@ -60,6 +60,12 @@ case("thirds", 3, 100.0, 1000.0, "thirds, 1000 G^(x/3): x = -10 .. 0, the last e
 case("halves", 2, 500.0, 2000.0, "even b = 2: 1000 G^((2x + 1)/4), none at 1000")
 case("sixths", 6, 900.0, 1200.0, "even b = 6: 1000 G^((2x + 1)/12)")
 case("single", 3, 1000.0, 1000.0, "min = max = 1000 = G^0: the one band, edges 1000 G^(-+1/6)")
+case("subnormal", 1, 1e-320, 2e-300, "octaves, 1000 G^x: x = -1076 .. -1009, the lowest below "
+     "the normal doubles (ADR 0894)")
+cases[-1]["tol"] = {"abs": 1e-322, "rel": 1e-12}
+case("kilo_underflow", 1, 2.2e-321, 1e-320, "octaves, 1000 G^x: x = -1078, -1077; min / 1000 "
+     "rounds to 0 (ADR 0894)")
+cases[-1]["tol"] = {"abs": 1e-322, "rel": 1e-12}
 
 
 def err(cid, change, why):
