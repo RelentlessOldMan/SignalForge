@@ -20,4 +20,13 @@ public class RenyiEntropyTests
     [Fact]
     public void RejectsANegativeOrder() =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.RenyiEntropy([0.0, 1.0], -1));
+    [Theory]
+    [InlineData(4000.0)]
+    [InlineData(1e308)]
+    public void LargeAlpha(double alpha)
+    {
+        // ADR 0891: the sum of the shares' powers underflowed to 0 and the entropy came back infinite
+        double want = alpha / (alpha - 1) * Math.Log(4.0 / 3.0);
+        Assert.Equal(want, Measurements.RenyiEntropy([0.0, 0.0, 0.0, 1.0], alpha, 2), 14);
+    }
 }

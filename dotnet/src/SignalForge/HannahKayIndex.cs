@@ -41,6 +41,16 @@ public static partial class Measurements
         }
         foreach (double v in samples)
             acc += Math.Pow(v / total, alpha);
+        if (acc < Math.ScaleB(1.0, -968))
+        {
+            // underflowed at a large alpha: scale by the largest share (ADR 0891)
+            double m = 0, t = 0;
+            foreach (double v in samples)
+                m = Math.Max(m, v / total);
+            foreach (double v in samples)
+                t += Math.Pow(v / total / m, alpha);
+            return Math.Exp((Math.Log(m) * (alpha / (1.0 - alpha))) + (Math.Log(t) / (1.0 - alpha)));
+        }
         return Math.Pow(acc, 1.0 / (1.0 - alpha));
     }
 }

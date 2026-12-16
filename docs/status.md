@@ -7518,6 +7518,14 @@ Updated with every chunk of work. Dates are absolute.
   already. Mutants 2 of 2.
   Python 19162 passed, 2 skipped; .NET 15596 passed; conformance 10597/10597 in both. Version
   2026.12.15.31.
+- **The Hannah–Kay index and Rényi entropy at a large order (ADR 0891)**, found by a new
+  cross-language differential fuzz that sets scalar arguments to extremes such as 1e308 and
+  5e-324. `Σ p^α` underflowed to 0, from about `α = 800`. Python then raised `math domain error`
+  and C# returned infinity. Where the sum is below 2^-968, both functions now factor out the
+  largest share, as the Hill number does (ADR 0877); every other input is unchanged. Six new
+  vectors and a test in each language fail on the old code in both languages. Mutants 8 of 8.
+  Python 19171 passed, 2 skipped; .NET 15605 passed; conformance 10603/10603 in both. Version
+  2026.12.15.32.
 
 ## Not built
 

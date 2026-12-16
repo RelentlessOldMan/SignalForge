@@ -47,3 +47,11 @@ def test_matches_the_power_sums_and_herfindahl() -> None:
 def test_rejects_bad_arguments(bad: list[float], alpha: float) -> None:
     with pytest.raises(ValueError):
         sf.hannah_kay_index(bad, alpha)
+
+
+def test_large_alpha() -> None:
+    # ADR 0891: the sum of the shares' powers underflowed to 0 and the call raised
+    x = [4.0, 1.0, 3.0, 2.0]
+    assert sf.hannah_kay_index(x, 1e308) == pytest.approx(2.5, rel=1e-15, abs=0)
+    want = 0.4 ** (-2000 / 1999)
+    assert sf.hannah_kay_index(x, 2000.0) == pytest.approx(want, rel=1e-13, abs=0)

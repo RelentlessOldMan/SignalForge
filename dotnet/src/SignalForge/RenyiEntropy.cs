@@ -45,6 +45,21 @@ public static partial class Measurements
             return Math.Log(occupied);
         if (alpha == 1)
             return shannon;
+        if (power < Math.ScaleB(1.0, -968))
+        {
+            // underflowed at a large alpha: scale by the largest share (ADR 0891)
+            long top = 0;
+            foreach (long c in counts)
+                top = Math.Max(top, c);
+            double t = 0;
+            foreach (long c in counts)
+            {
+                if (c > 0)
+                    t += Math.Pow((double)c / top, alpha);
+            }
+            double lm = Math.Log((double)top / samples.Length);
+            return (lm * (alpha / (1 - alpha))) + (Math.Log(t) / (1 - alpha));
+        }
         return Math.Log(power) / (1 - alpha);
     }
 

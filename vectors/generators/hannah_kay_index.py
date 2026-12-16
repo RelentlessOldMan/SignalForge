@@ -75,6 +75,20 @@ add(
     2.0,
     "values whose sum overflows a double: the result is that of the values scaled down",
 )
+# ADR 0891: at a large alpha the sum of the shares' powers underflows the doubles
+add("ramp_2000", [4.0, 1.0, 3.0, 2.0], 2000.0, "(sum s^2000)^(-1/1999), shares 4, 1, 3, 2 tenths")
+add("tie_2000", [2.0, 2.0, 1.0], 2000.0, "(sum s^2000)^(-1/1999), shares 2, 2, 1 fifths")
+cases.append(
+    {
+        "id": "hannah_kay_index.ramp_alpha_huge",
+        "op": "hannah_kay_index",
+        "args": {"samples": [4.0, 1.0, 3.0, 2.0], "alpha": 1e308},
+        "expected": 2.5,
+        "tol": TOL,
+        "source": "(0.4^a (1 + (3/4)^a + ...))^(1/(1 - a)) = 0.4^(-1 - 1/(a - 1)) (1 + ...)^(...): "
+        "1/0.4 = 2.5 to within 1e-307 at a = 1e308",
+    }
+)
 
 
 def err(cid, why, **args):

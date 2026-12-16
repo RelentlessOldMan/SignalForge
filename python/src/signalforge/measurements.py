@@ -1536,7 +1536,12 @@ def renyi_entropy(samples: ArrayLike, alpha: float, bins: int = 16) -> float:
         return math.log(p.shape[0])
     if a == 1:
         return float(-np.sum(p * np.log(p)))
-    return math.log(float(np.sum(p**a))) / (1 - a)
+    acc = float(np.sum(p**a))
+    if acc < 2.0**-968:  # underflowed at a large alpha: scale by the largest share (ADR 0891)
+        m = float(np.max(p))
+        t = float(np.sum((p / m) ** a))
+        return math.log(m) * (a / (1 - a)) + math.log(t) / (1 - a)
+    return math.log(acc) / (1 - a)
 
 
 def largest_lyapunov(
@@ -6603,6 +6608,10 @@ def hannah_kay_index(samples: ArrayLike, alpha: float) -> float:
         share = share[share > 0]
         return math.exp(-_ordered_sum(share * np.log(share)))
     acc = _ordered_sum(_pow(share, a))
+    if acc < 2.0**-968:  # underflowed at a large alpha: scale by the largest share (ADR 0891)
+        m = float(np.max(share))
+        t = _ordered_sum(_pow(share / m, a))
+        return math.exp(math.log(m) * (a / (1.0 - a)) + math.log(t) / (1.0 - a))
     return math.pow(acc, 1.0 / (1.0 - a))
 
 

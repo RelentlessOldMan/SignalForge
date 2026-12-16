@@ -60,6 +60,19 @@ noise = [rng.randint(-60, 60) / 16 for _ in range(300)]
 for a in [0.0, 0.25, 1.0, 3.5]:
     add(f"noise_alpha_{a:g}", noise, a, 16,
         f"300 random sixteenths from random.Random(353), the default 16 bins, order {a:g}")
+# ADR 0891: at a large alpha the sum of the shares' powers underflows the doubles. Shares 3/4 and
+# 1/4: ln((3/4)^a (1 + 3^-a)) / (1 - a) = (a ln(3/4) + ln(1 + 3^-a)) / (1 - a)
+cases.append({"id": "renyi_entropy.halves_alpha_4000", "op": "renyi_entropy",
+              "args": {"samples": [0.0, 0.0, 1.0, 1.0], "alpha": 4000.0, "bins": 2},
+              "expected": math.log(2), "tol": TOL,
+              "source": "two shares of 1/2: ln 2 at every order"})
+for cid, a in (("collision_alpha_4000", 4000.0), ("collision_alpha_huge", 1e308)):
+    v = (a / (a - 1)) * math.log(4 / 3) + math.log1p(3.0**-a) / (1 - a)
+    cases.append({"id": f"renyi_entropy.{cid}", "op": "renyi_entropy",
+                  "args": {"samples": [0.0, 0.0, 0.0, 1.0], "alpha": a, "bins": 2},
+                  "expected": v, "tol": TOL,
+                  "source": f"shares 3/4 and 1/4 at order {a:g}: (a/(a - 1)) ln(4/3) + "
+                  "ln(1 + 3^-a)/(1 - a), by hand"})
 
 
 def err(cid, why, **args):

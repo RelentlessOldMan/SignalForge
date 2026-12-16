@@ -445,7 +445,9 @@ rule for code not written yet.
 - **Rényi entropy** ([ADR 0353](adr/0353-renyi-entropy.md); `renyi_entropy(samples, alpha,
   bins=16)`, C# `Measurements.RenyiEntropy`): the samples binned as for auto mutual
   information; over the occupied bins, `ln K` at `α = 0`, `−Σ p ln p` at `α = 1`,
-  `ln(Σ p^α)/(1 − α)` otherwise, in nats. Real, finite, not all equal; `α` finite, `≥ 0`;
+  `ln(Σ p^α)/(1 − α)` otherwise, in nats; where `Σ p^α < 2^-968`, `ln m · α/(1 − α) +
+  ln(Σ (p/m)^α)/(1 − α)`, `m` the largest share ([ADR 0891](adr/0891-power-sums-at-a-large-order.md)).
+  Real, finite, not all equal; `α` finite, `≥ 0`;
   `2 ≤ bins ≤ 4096`. **(implemented)**
 - **Largest Lyapunov exponent** ([ADR 0354](adr/0354-largest-lyapunov.md);
   `largest_lyapunov(samples, m, steps, delay=1, theiler=0)`, C# `Measurements.LargestLyapunov`):
@@ -1338,7 +1340,9 @@ rule for code not written yet.
 - **Hannah–Kay index** ([ADR 0527](adr/0527-hannah-kay-index.md);
   `hannah_kay_index(samples, alpha)`, C# `Measurements.HannahKayIndex`): the numbers
   equivalent `(Σᵢ sᵢ^α)^(1/(1 − α))`, `exp(−Σᵢ sᵢ ln sᵢ)` at `α = 1` exactly, `0·ln 0 = 0`;
-  shares over the total added in record order, the platform `pow`. Records as for the Gini
+  shares over the total added in record order, the platform `pow`; where `Σᵢ sᵢ^α < 2^-968`,
+  `exp(ln m · α/(1 − α) + ln(Σᵢ (sᵢ/m)^α)/(1 − α))`, `m` the largest share
+  ([ADR 0891](adr/0891-power-sums-at-a-large-order.md)). Records as for the Gini
   coefficient; `α` finite, above 0. **(implemented)**
 - **Pielou's evenness** ([ADR 0528](adr/0528-pielou-evenness.md);
   `pielou_evenness(samples)`, C# `Measurements.PielouEvenness`): `−Σᵢ sᵢ ln sᵢ / ln n`,

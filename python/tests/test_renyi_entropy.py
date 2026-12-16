@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pytest
 
@@ -22,3 +24,11 @@ def test_is_continuous_at_one() -> None:
 def test_rejects_a_negative_order() -> None:
     with pytest.raises(ValueError):
         sf.renyi_entropy([0.0, 1.0], -1.0)
+
+
+@pytest.mark.parametrize("alpha", [4000.0, 1e308])
+def test_large_alpha(alpha: float) -> None:
+    # ADR 0891: the sum of the shares' powers underflowed to 0 and the call raised
+    want = alpha / (alpha - 1) * math.log(4 / 3)
+    got = sf.renyi_entropy([0.0, 0.0, 0.0, 1.0], alpha, bins=2)
+    assert got == pytest.approx(want, rel=1e-14, abs=0)
