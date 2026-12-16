@@ -7819,6 +7819,15 @@ Updated with every chunk of work. Dates are absolute.
   `asin(ω/(A·kp))`, the integrator removes it, the lock π away); mutants 11 of 11.
   Python 20153 passed, 2 skipped; .NET 16395 passed; conformance 11104/11104 in both. Version
   2026.12.16.32.
+- **Mueller and Müller timing recovery** ([ADR 0924](adr/0924-mueller-muller-timing.md)):
+  `mueller_muller_timing` in `sync` / `Sync`, Gardner's loop with the decision-directed detector
+  `Re{conj(d_k)·z_(k−1) − conj(d_(k−1))·z_k}`, `d = sgn(re) + j·sgn(im)`, positive when late;
+  the two share one private loop. The stdlib generator works two cases by hand on the sample grid
+  and runs the recurrence on sinc-shaped bursts, 16 cases; tests in both languages (the sign
+  when early and late, the closed loop finds a 2.3-sample delay on shaped BPSK and QPSK, only one
+  point per symbol is read); mutants 14 of 14.
+  Python 20184 passed, 2 skipped; .NET 16420 passed; conformance 11120/11120 in both. Version
+  2026.12.16.33.
 
 ## Not built
 

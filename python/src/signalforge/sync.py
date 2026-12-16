@@ -247,6 +247,37 @@ def gardner_timing(
 ) -> TimingRecovery:
     """Gardner timing recovery: a PI loop on the step between symbols, reading between samples
     by the fractional-delay kernel (conventions: Synchronization, Tracking loops)."""
+    return _timing_loop(samples, samples_per_symbol, kp, ki, start, half_width, False)
+
+
+def mueller_muller_timing(
+    samples: ArrayLike,
+    samples_per_symbol: int,
+    kp: float,
+    ki: float,
+    *,
+    start: float = 0.0,
+    half_width: int = 8,
+) -> TimingRecovery:
+    """Mueller and Muller timing recovery: the Gardner loop with the decision-directed detector
+    ``Re{conj(d_k) z_(k-1) - conj(d_(k-1)) z_k}``, ``d = sgn(re) + j sgn(im)``, one sample per
+    symbol read (conventions: Synchronization, Tracking loops; ADR 0924)."""
+    return _timing_loop(samples, samples_per_symbol, kp, ki, start, half_width, True)
+
+
+def _sgn(x: float) -> float:
+    return 1.0 if x >= 0 else -1.0
+
+
+def _timing_loop(
+    samples: ArrayLike,
+    samples_per_symbol: int,
+    kp: float,
+    ki: float,
+    start: float,
+    half_width: int,
+    mueller_muller: bool,
+) -> TimingRecovery:
     sps = count(samples_per_symbol, "samples_per_symbol")
     if sps < 2:
         raise ValueError("samples_per_symbol must be at least 2")
@@ -272,7 +303,11 @@ def gardner_timing(
     while tau <= len(ys) - 1:
         z = _interpolate(ys, tau, h)
         e = 0.0
-        if symbols:
+        if symbols and mueller_muller:
+            q = symbols[-1]
+            e = _sgn(z.real) * q.real + _sgn(z.imag) * q.imag
+            e -= _sgn(q.real) * z.real + _sgn(q.imag) * z.imag
+        elif symbols:
             mid = _interpolate(ys, (positions[-1] + tau) / 2, h)
             delta = z - symbols[-1]
             e = mid.real * delta.real + mid.imag * delta.imag

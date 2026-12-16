@@ -5332,6 +5332,16 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     and `≥ 0`, `half_width` an integer `≥ 1`. In the linear model (`e = Kd·(τ − t)`) a clock
     whose symbols arrive every `sps·(1 + δ)` samples leaves a lag of `−sps·δ/(kp·Kd)` with
     `ki = 0`, and none with `ki > 0`. **(implemented)**
+  - `mueller_muller_timing(samples, samples_per_symbol, kp, ki, *, start=0.0, half_width=8)`
+    (C# `Sync.MuellerMullerTiming`, [ADR 0924](adr/0924-mueller-muller-timing.md)): the Gardner
+    recurrence above, arguments, checks and result alike, with the decision-directed detector of
+    Mueller and Müller in place of Gardner's: `eₖ = 0` for `k = 0`, otherwise
+    `eₖ = Re{conj(dₖ)·zₖ₋₁ − conj(dₖ₋₁)·zₖ}` computed as
+    `(dₖ.re·zₖ₋₁.re + dₖ.im·zₖ₋₁.im) − (dₖ₋₁.re·zₖ.re + dₖ₋₁.im·zₖ.im)`, with
+    `d = sgn(z.re) + j·sgn(z.im)` and `sgn(x) = +1` for `x ≥ 0`, else `−1`. Only `z(τₖ)` is read,
+    no midpoint. For a pulse `p` symmetric about 0 and crossing zero at `±T` it averages
+    `p(δ − T) − p(δ + T)` per unit symbol part, positive when sampling late (`δ > 0`) as Gardner's
+    is; the decision suits BPSK and QPSK. **(implemented)**
   - `qpsk_carrier_tracking(symbols, kp, ki, *, phase=0.0)`: a decision-directed phase-locked loop
     on QPSK symbols `z` (finite, the constellation at odd multiples of π/4). With `φ₀ = phase` and
     `v = 0`, for each `k`: `c = cos φₖ`, `s = sin φₖ`, the corrected symbol `rₖ = zₖ·e^(−jφₖ)`

@@ -134,7 +134,25 @@ public static class Sync
     /// <param name="ki">Integral gain, finite, not negative.</param>
     /// <param name="start">Position of the first symbol in samples, finite, not negative.</param>
     /// <param name="halfWidth">Half the interpolator's length, at least 1.</param>
-    public static TimingRecovery GardnerTiming(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start = 0, int halfWidth = 8)
+    public static TimingRecovery GardnerTiming(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start = 0, int halfWidth = 8) =>
+        TimingLoop(samples, samplesPerSymbol, kp, ki, start, halfWidth, false);
+
+    /// <summary>Mueller and Muller timing recovery: the Gardner loop with the decision-directed
+    /// detector <c>Re{conj(d_k)·z_(k−1) − conj(d_(k−1))·z_k}</c>, <c>d = sgn(re) + j·sgn(im)</c>,
+    /// one sample per symbol read (conventions: Synchronization, Tracking loops; ADR 0924).</summary>
+    /// <param name="samples">Matched-filter output, all finite.</param>
+    /// <param name="samplesPerSymbol">Nominal samples per symbol, at least 2.</param>
+    /// <param name="kp">Proportional gain, finite, not negative.</param>
+    /// <param name="ki">Integral gain, finite, not negative.</param>
+    /// <param name="start">Position of the first symbol in samples, finite, not negative.</param>
+    /// <param name="halfWidth">Half the interpolator's length, at least 1.</param>
+    public static TimingRecovery MuellerMullerTiming(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start = 0, int halfWidth = 8) =>
+        TimingLoop(samples, samplesPerSymbol, kp, ki, start, halfWidth, true);
+
+    private static double Sgn(double x) => x >= 0 ? 1 : -1;
+
+    private static TimingRecovery TimingLoop(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start, int halfWidth,
+        bool muellerMuller)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerSymbol, 2);
         foreach (Complex y in samples)
@@ -152,7 +170,13 @@ public static class Sync
         {
             Complex z = Channel.Interpolate(samples, tau, halfWidth);
             double e = 0;
-            if (symbols.Count > 0)
+            if (symbols.Count > 0 && muellerMuller)
+            {
+                Complex q = symbols[^1];
+                e = Sgn(z.Real) * q.Real + Sgn(z.Imaginary) * q.Imaginary;
+                e -= Sgn(q.Real) * z.Real + Sgn(q.Imaginary) * z.Imaginary;
+            }
+            else if (symbols.Count > 0)
             {
                 Complex mid = Channel.Interpolate(samples, (positions[^1] + tau) / 2, halfWidth);
                 Complex delta = z - symbols[^1];

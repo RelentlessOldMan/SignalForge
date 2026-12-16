@@ -892,6 +892,7 @@ from .sync import (
     dfe_least_squares,
     gardner_timing,
     lms_equalizer,
+    mueller_muller_timing,
     pi_loop_gains,
     power_frequency_offset,
     psk8_block_phases,
@@ -964,7 +965,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.32"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.33"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1560,6 +1561,7 @@ __all__ = [
     "mtie",
     "mu_law_compress",
     "mu_law_expand",
+    "mueller_muller_timing",
     "multipath",
     "multiscale_entropy",
     "multitap_delay",
