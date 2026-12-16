@@ -7,6 +7,7 @@ input, and each sum is bit for bit the left-to-right sum the C# library takes.""
 
 from __future__ import annotations
 
+import decimal
 import math
 import sys
 import warnings
@@ -306,23 +307,21 @@ def test_hannah_kay_powers_match_a_math_pow_loop(x: list[float], a: float) -> No
 
 
 @pytest.mark.parametrize("name", ["mcintosh_dominance", "mcintosh_evenness"])
-def test_overflow_is_as_quiet_as_a_loop(name: str) -> None:
-    # the samples are not scaled, so a square or the total overflows to inf, as a float loop
-    # gives it, without a NumPy warning
+def test_overflow_is_quiet_and_scaled(name: str) -> None:
+    # a square and the total overflow; the sums are taken again scaled (ADR 0879), without a
+    # NumPy warning, and the value is the true one
     x = [1e200, 1.5e308, 1.5e308]
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         r = getattr(sf, name)(x)
-    total = sq = 0.0
-    for v in x:
-        total += v
-        sq += v * v
-    n = len(x)
-    rest = (
-        total - math.sqrt(total) if name == "mcintosh_dominance" else total - total / math.sqrt(n)
-    )
-    expected = (total - math.sqrt(sq)) / rest
-    assert r == expected or (math.isnan(r) and math.isnan(expected))
+    with decimal.localcontext() as ctx:
+        ctx.prec = 50
+        d = [decimal.Decimal(v) for v in x]
+        total = sum(d, decimal.Decimal(0))
+        length = sum((v * v for v in d), decimal.Decimal(0)).sqrt()
+        rest = total - (total.sqrt() if name == "mcintosh_dominance" else total / ctx.sqrt(3))
+        expected = float((total - length) / rest)
+    assert r == pytest.approx(expected, rel=1e-14, abs=0)
 
 
 def test_bonachela_matches_a_left_to_right_loop_past_one_block() -> None:

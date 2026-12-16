@@ -4,14 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the array fuzz (ADRs 0877, 0878): records of extreme finite values.** Each in both
-   languages, with vectors; check C# for each:
-   - `mcintosh_dominance`, `mcintosh_evenness` and `hurlbert_pie` give NaN on counts near the
-     largest double, though their values fit.
-   - `power_stats` of all zeros gives `papr_db` NaN (0/0); the convention does not say. Decide.
-   Not leads: results that are truly past the doubles (`fft`, `teager_energy`, the Hjorth
-   activity or Burg's error power of ±1e308 samples).
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7398,6 +7391,19 @@ Updated with every chunk of work. Dates are absolute.
   unchanged bit for bit. Three new cases fail on the old code in both runners. Mutants 7 of 7.
   Python 19076 passed, 2 skipped; .NET 15511 passed; conformance 10555/10555 in both. Version
   2026.12.15.19.
+- **McIntosh dominance, McIntosh evenness and Hurlbert's PIE on extreme values (ADR 0879)**, in
+  both languages, a fuzz lead from ADR 0877 that was worse than the fuzz showed: values of 1e160
+  gave `−∞` (the squares overflow), 1e-200 gave an evenness of 2.37 (the squares underflow to 0),
+  and totals past the doubles gave NaN. When the total or the sum of squares is not finite (or,
+  for the evenness, the sum of squares is below the smallest normal double), the sums are taken
+  again of `x 2^−e`, `2^e` just above the largest value, an exact scaling; every other record is
+  unchanged bit for bit. Nine new cases fail on the old code in both runners; the Python test that pinned the
+  old quiet NaN now checks the true value. The last fuzz lead, `power_stats` of all
+  zeros, was already pinned (PAPR NaN) by a vector; the convention now says so. Mutants 8 of 12; four equivalent:
+  dropping the total check (a total past the doubles takes the squares past them too), scaling by
+  `2^(e−1)` (exact as well) and dropping the PIE's `N/(N − 1)` (1 to the last bit there).
+  Python 19096 passed, 2 skipped; .NET 15531 passed; conformance 10564/10564 in both. Version
+  2026.12.15.20.
 
 ## Not built
 

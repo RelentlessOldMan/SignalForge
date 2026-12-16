@@ -67,6 +67,12 @@ rng = random.Random(540)
 x = [rng.randint(0, 64) / 8 for _ in range(30)]
 add("random", x, "30 values k/8, k from random.Random(540).randint(0, 64)")
 
+# ADR 0879: totals or squares past the doubles, or squares in the subnormals
+add("huge", [1e160, 1e160, 3e160], "the squares, 1.1e321, are past the doubles; the value fits")
+add("largest", [1.7976931348623157e308] * 16, "the total is past the doubles: every value equal, 1")
+add("tiny", [1e-200, 1e-200, 3e-200], "the squares underflow to 0: as [1, 1, 3]")
+add("subnormal_squares", [1e-160, 2e-160], "the sum of squares, 5e-320, is subnormal")
+
 
 def err(cid, why, **args):
     base = {"samples": [1.0, 2.0, 3.0]}

@@ -17,4 +17,20 @@ public class McIntoshEvennessTests
     [Fact]
     public void RejectsOneValue() =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.McIntoshEvenness([5.0]));
+    [Theory]
+    [InlineData(1e-300)]
+    [InlineData(1e-200)]
+    [InlineData(1e-160)]
+    [InlineData(1e160)]
+    [InlineData(1e300)]
+    public void IsScaleFree(double scale)
+    {
+        // ADR 0879: the squares overflowed to infinity or underflowed to 0
+        double want = (5 - Math.Sqrt(11)) / (5 - (5 / Math.Sqrt(3)));
+        Assert.Equal(want, Measurements.McIntoshEvenness([scale, scale, 3 * scale]), 14);
+    }
+
+    [Fact]
+    public void ATotalPastTheDoubles() =>
+        Assert.Equal(1.0, Measurements.McIntoshEvenness(Enumerable.Repeat(double.MaxValue, 16).ToArray()), 14);
 }

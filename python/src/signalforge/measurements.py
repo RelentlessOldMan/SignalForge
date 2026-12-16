@@ -6934,6 +6934,14 @@ def sheldon_evenness(samples: ArrayLike) -> float:
     return math.exp(-acc) / n
 
 
+def _scaled_sums(x: NDArray[np.float64]) -> tuple[int, float, float]:
+    """``e``, the total and the sum of squares of ``x 2^-e``, ``2^e`` the power of 2 just above the
+    largest value: neither can overflow or lose the squares to underflow (ADR 0879)."""
+    e = math.frexp(float(np.max(x)))[1]
+    y = np.ldexp(x, -e)
+    return e, _ordered_sum(y.copy()), _ordered_sum(y * y)
+
+
 def mcintosh_dominance(samples: ArrayLike) -> float:
     """The McIntosh dominance of a record of values at least 0 totalling more than 1: the
     total less the Euclidean length over the total less its square root; 0 when one value
@@ -6954,8 +6962,11 @@ def mcintosh_dominance(samples: ArrayLike) -> float:
     total = _ordered_sum(x.copy())
     if not total > 1:
         raise ValueError("samples must total more than 1")
-    with np.errstate(over="ignore"):  # inf, as a loop gives it
+    with np.errstate(over="ignore"):  # inf: scaled below
         sq = _ordered_sum(x * x)
+    if not (math.isfinite(total) and math.isfinite(sq)):  # past the doubles (ADR 0879)
+        e, t, q = _scaled_sums(x)
+        return (t - math.sqrt(q)) / (t - math.sqrt(math.ldexp(t, -e)))
     return (total - math.sqrt(sq)) / (total - math.sqrt(total))
 
 
@@ -6979,8 +6990,10 @@ def mcintosh_evenness(samples: ArrayLike) -> float:
     total = _ordered_sum(x.copy())
     if not total > 0:
         raise ValueError("samples must not all be 0")
-    with np.errstate(over="ignore"):  # inf, as a loop gives it
+    with np.errstate(over="ignore"):  # inf: scaled below
         sq = _ordered_sum(x * x)
+    if not (math.isfinite(sq) and sq >= sys.float_info.min):  # past the doubles or subnormal
+        _, total, sq = _scaled_sums(x)  # (ADR 0879)
     return (total - math.sqrt(sq)) / (total - total / math.sqrt(n))
 
 
@@ -7188,6 +7201,10 @@ def hurlbert_pie(samples: ArrayLike) -> float:
     total = _ordered_sum(x.copy())
     if not total > 1:
         raise ValueError("samples must total more than 1")
+    if not math.isfinite(total):  # past the doubles: shares of x 2^-e (ADR 0879)
+        e, t, _ = _scaled_sums(x)
+        share = np.ldexp(x, -e) / t
+        return t / (t - math.ldexp(1.0, -e)) * (1.0 - _ordered_sum(share * share))
     share = x / total
     acc = _ordered_sum(share * share)
     return total / (total - 1.0) * (1.0 - acc)

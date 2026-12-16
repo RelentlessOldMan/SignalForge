@@ -16,4 +16,8 @@ public class HurlbertPieTests
     [Fact]
     public void RejectsTotalOfOne() =>
         Assert.ThrowsAny<ArgumentException>(() => Measurements.HurlbertPie([0.5, 0.5]));
+    // ADR 0879: the total overflowed to infinity, and the PIE came back NaN
+    [Fact]
+    public void ATotalPastTheDoubles() =>
+        Assert.Equal(0.9375, Measurements.HurlbertPie(Enumerable.Repeat(double.MaxValue, 16).ToArray()), 14);
 }

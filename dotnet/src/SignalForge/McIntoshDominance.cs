@@ -27,6 +27,33 @@ public static partial class Measurements
         double sq = 0;
         foreach (double v in samples)
             sq += v * v;
+        if (!double.IsFinite(total) || !double.IsFinite(sq))
+        {
+            // past the doubles: sums of x 2^-e (ADR 0879)
+            (int e, double t, double q) = ScaledSums(samples);
+            return (t - Math.Sqrt(q)) / (t - Math.Sqrt(Math.ScaleB(t, -e)));
+        }
         return (total - Math.Sqrt(sq)) / (total - Math.Sqrt(total));
+    }
+
+    /// <summary>
+    /// <c>e</c>, the total and the sum of squares of <c>x 2^-e</c>, <c>2^e</c> the power of 2 just
+    /// above the largest value: neither can overflow or lose the squares to underflow (ADR 0879).
+    /// </summary>
+    internal static (int E, double Total, double Squares) ScaledSums(ReadOnlySpan<double> samples)
+    {
+        double top = 0;
+        foreach (double v in samples)
+            top = Math.Max(top, v);
+        int e = Math.ILogB(top) + 1;
+        double total = 0, sq = 0;
+        foreach (double v in samples)
+            total += Math.ScaleB(v, -e);
+        foreach (double v in samples)
+        {
+            double y = Math.ScaleB(v, -e);
+            sq += y * y;
+        }
+        return (e, total, sq);
     }
 }

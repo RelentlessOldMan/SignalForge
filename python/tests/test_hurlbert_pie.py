@@ -29,3 +29,8 @@ def test_matches_drawing_without_replacement() -> None:
 def test_rejects_bad_records(bad: list[float]) -> None:
     with pytest.raises(ValueError):
         sf.hurlbert_pie(bad)
+
+
+def test_a_total_past_the_doubles() -> None:
+    # ADR 0879: the total overflowed to inf, and the PIE came back NaN
+    assert sf.hurlbert_pie([1.7976931348623157e308] * 16) == pytest.approx(0.9375, rel=1e-14, abs=0)

@@ -28,3 +28,18 @@ def test_matches_the_euclidean_length() -> None:
 def test_rejects_bad_records(bad: list[float]) -> None:
     with pytest.raises(ValueError):
         sf.mcintosh_evenness(bad)
+
+
+@pytest.mark.parametrize("scale", [1e-300, 1e-200, 1e-160, 1e160, 1e300])
+def test_is_scale_free(scale: float) -> None:
+    # ADR 0879: the squares overflowed to inf or underflowed to 0
+    want = (5 - math.sqrt(11)) / (5 - 5 / math.sqrt(3))
+    assert sf.mcintosh_evenness(np.array([1.0, 1.0, 3.0]) * scale) == pytest.approx(
+        want, rel=1e-14, abs=0
+    )
+
+
+def test_a_total_past_the_doubles() -> None:
+    assert sf.mcintosh_evenness([1.7976931348623157e308] * 16) == pytest.approx(
+        1.0, rel=1e-14, abs=0
+    )

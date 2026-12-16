@@ -30,3 +30,17 @@ def test_matches_the_euclidean_length() -> None:
 def test_rejects_bad_records(bad: list[float]) -> None:
     with pytest.raises(ValueError):
         sf.mcintosh_dominance(bad)
+
+
+@pytest.mark.parametrize("scale", [1e150, 1e200, 1e300])
+def test_scale_past_the_squares(scale: float) -> None:
+    # ADR 0879: the squares overflowed to inf
+    x = np.array([1.0, 1.0, 3.0]) * scale
+    want = (5 - math.sqrt(11)) / (5 - math.sqrt(5 / scale))
+    assert sf.mcintosh_dominance(x) == pytest.approx(want, rel=1e-14, abs=0)
+
+
+def test_a_total_past_the_doubles() -> None:
+    assert sf.mcintosh_dominance([1.7976931348623157e308] * 16) == pytest.approx(
+        0.75, rel=1e-14, abs=0
+    )

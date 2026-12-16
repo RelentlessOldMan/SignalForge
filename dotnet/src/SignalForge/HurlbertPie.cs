@@ -24,12 +24,18 @@ public static partial class Measurements
         }
         if (!(total > 1))
             throw new ArgumentException("samples must total more than 1", nameof(samples));
+        int e = 0;
+        if (!double.IsFinite(total))
+        {
+            // past the doubles: shares of x 2^-e (ADR 0879)
+            (e, total, _) = ScaledSums(samples);
+        }
         double acc = 0;
         foreach (double v in samples)
         {
-            double share = v / total;
+            double share = Math.ScaleB(v, -e) / total;
             acc += share * share;
         }
-        return total / (total - 1.0) * (1.0 - acc);
+        return total / (total - Math.ScaleB(1.0, -e)) * (1.0 - acc);
     }
 }

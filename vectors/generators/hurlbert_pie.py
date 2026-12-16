@@ -44,6 +44,10 @@ rng = random.Random(548)
 x = [rng.randint(0, 64) / 8 for _ in range(30)]
 add("random", x, "30 values k/8, k from random.Random(548).randint(0, 64)")
 
+# ADR 0879: totals or squares past the doubles, or squares in the subnormals
+add("largest", [1.7976931348623157e308] * 16, "the total is past the doubles: N/(N - 1)(1 - 1/16), 15/16 to rounding")
+add("total_overflows", [1e308, 0.5e308, 1.5e308], "the total 3e308 is past the doubles")
+
 
 def err(cid, why, **args):
     base = {"samples": [1.0, 2.0, 3.0]}

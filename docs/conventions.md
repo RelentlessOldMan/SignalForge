@@ -200,7 +200,8 @@ rule for code not written yet.
 - **RMS** is `sqrt(mean |x|²)`. **Peak power** is `max |x|²`; **peak amplitude** is `max |x|`.
   **(implemented)**
 - **PAPR** is `10·log10(peak power / mean power)` in dB. A constant-envelope signal (complex tone,
-  ±1 square) has 0 dB; a real sine has 3.0103 dB. **(implemented)**
+  ±1 square) has 0 dB; a real sine has 3.0103 dB. All zeros have no PAPR: it is NaN, and the
+  other statistics are 0 (vector `power_stats.all_zero`). **(implemented)**
 - **Power statistics** (`power_stats`, C# `Measurements.PowerStats`) first multiply the samples
   by `2^−e`, both parts, with `2^e ≤` the largest part `< 2^(e + 1)`; PAPR and peak index come
   from the scaled samples, RMS, peak amplitude and DC times `2^e`, powers times `2^(2e)`: `+∞`
@@ -1390,11 +1391,16 @@ rule for code not written yet.
 - **McIntosh dominance** ([ADR 0539](adr/0539-mcintosh-dominance.md);
   `mcintosh_dominance(samples)`, C# `Measurements.McIntoshDominance`):
   `(N − U)/(N − √N)`, `N = Σᵢ xᵢ`, `U = √(Σᵢ xᵢ²)`, both sums in record order; depends on
-  the scale of the values. Real, finite, every value at least 0, `N > 1`. **(implemented)**
+  the scale of the values. When `N` or `Σ xᵢ²` is not finite, both sums are taken of `xᵢ 2^−e`,
+  `2^e` the power of 2 just above the largest value, and the result is
+  `(N′ − U′)/(N′ − √(N′ 2^−e))` ([ADR 0879](adr/0879-mcintosh-scaled-sums.md)). Real, finite, every value at least 0, `N > 1`.
+  **(implemented)**
 - **McIntosh evenness** ([ADR 0540](adr/0540-mcintosh-evenness.md);
   `mcintosh_evenness(samples)`, C# `Measurements.McIntoshEvenness`):
   `(N − U)/(N − N/√n)`, `N = Σᵢ xᵢ`, `U = √(Σᵢ xᵢ²)`, both sums in record order, `n` the
-  record length. At least 2 values, every value at least 0, not all 0. **(implemented)**
+  record length. When `Σ xᵢ²` is not finite or below the smallest normal double, both sums are
+  taken of `xᵢ 2^−e`, `2^e` the power of 2 just above the largest value ([ADR 0879](adr/0879-mcintosh-scaled-sums.md)). At least 2
+  values, every value at least 0, not all 0. **(implemented)**
 - **Menhinick's index** ([ADR 0541](adr/0541-menhinick-index.md);
   `menhinick_index(samples)`, C# `Measurements.MenhinickIndex`): `k/√N`, `k` the count of
   values above 0, `N = Σᵢ xᵢ` in record order. Records as for the Gini coefficient.
@@ -1426,8 +1432,9 @@ rule for code not written yet.
   the index. Records as for the index, at least 2 values above 0. **(implemented)**
 - **Hurlbert's PIE** ([ADR 0548](adr/0548-hurlbert-pie.md);
   `hurlbert_pie(samples)`, C# `Measurements.HurlbertPie`): `N/(N − 1) · (1 − Σᵢ sᵢ²)`,
-  `sᵢ = xᵢ/N`, sums in record order. Real, finite, every value at least 0, `N > 1`.
-  **(implemented)**
+  `sᵢ = xᵢ/N`, sums in record order. When `N` is not finite, `N′` and the shares come from
+  `xᵢ 2^−e`, `2^e` the power of 2 just above the largest value, and the factor is
+  `N′/(N′ − 2^−e)` ([ADR 0879](adr/0879-mcintosh-scaled-sums.md)). Real, finite, every value at least 0, `N > 1`. **(implemented)**
 - **Strong's dominance** ([ADR 0549](adr/0549-strong-dominance.md);
   `strong_dominance(samples)`, C# `Measurements.StrongDominance`): `maxᵢ (bᵢ/N − i/k)`,
   `i = 1 … k`, `bᵢ` the running sum of the positive values largest first, the maximum
