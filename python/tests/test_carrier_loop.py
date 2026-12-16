@@ -4,6 +4,7 @@ Synchronization, Tracking loops)."""
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 import pytest
@@ -86,3 +87,23 @@ def test_full_link_after_timing_recovery() -> None:
 def test_bad_arguments_raise(call: object) -> None:
     with pytest.raises(ValueError):
         call()  # type: ignore[operator]
+
+
+@pytest.mark.parametrize(
+    "op",
+    [
+        sf.qpsk_carrier_tracking,
+        sf.psk8_carrier_tracking,
+        sf.psk16_carrier_tracking,
+        sf.qam16_carrier_tracking,
+        sf.qam64_carrier_tracking,
+        sf.qam256_carrier_tracking,
+    ],
+)
+def test_phase_past_the_doubles(op: Callable[..., sf.CarrierRecovery]) -> None:
+    # ADR 0895: cos of an infinite phase raised a math domain error, and an 8-PSK or 16-PSK
+    # decision of NaN could not become an index; the loop now carries NaN on, as C# does
+    r = op(np.full(5, 16 * np.exp(0.15j)), 1e308, 1e308)
+    assert math.isinf(r.phases[1])
+    assert np.isnan(r.phases[2:]).all()
+    assert np.isnan(r.symbols[1:]).all() and np.isnan(r.errors[1:]).all()

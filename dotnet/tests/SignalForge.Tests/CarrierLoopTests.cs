@@ -98,4 +98,26 @@ public class CarrierLoopTests
         Assert.ThrowsAny<ArgumentException>(() => Sync.QpskCarrierTracking(one, 0.1, 0, double.NaN));
         Assert.ThrowsAny<ArgumentException>(() => Sync.QpskCarrierTracking([new Complex(1, double.PositiveInfinity)], 0.1, 0));
     }
+    public static TheoryData<string> Trackers => ["qpsk", "psk8", "psk16", "qam16", "qam64", "qam256"];
+
+    [Theory]
+    [MemberData(nameof(Trackers))]
+    public void PhasePastTheDoubles(string name)
+    {
+        // ADR 0895: once the phase overflows, cos and sin are NaN and the loop carries NaN on
+        Complex[] z = [.. Enumerable.Repeat(Complex.FromPolarCoordinates(16, 0.15), 5)];
+        CarrierRecovery r = name switch
+        {
+            "qpsk" => Sync.QpskCarrierTracking(z, 1e308, 1e308),
+            "psk8" => Sync.Psk8CarrierTracking(z, 1e308, 1e308),
+            "psk16" => Sync.Psk16CarrierTracking(z, 1e308, 1e308),
+            "qam16" => Sync.Qam16CarrierTracking(z, 1e308, 1e308),
+            "qam64" => Sync.Qam64CarrierTracking(z, 1e308, 1e308),
+            _ => Sync.Qam256CarrierTracking(z, 1e308, 1e308),
+        };
+        Assert.True(double.IsInfinity(r.Phases[1]));
+        Assert.All(r.Phases.Skip(2), p => Assert.True(double.IsNaN(p)));
+        Assert.All(r.Symbols.Skip(1), s => Assert.True(double.IsNaN(s.Real) && double.IsNaN(s.Imaginary)));
+        Assert.All(r.Errors.Skip(1), e => Assert.True(double.IsNaN(e)));
+    }
 }

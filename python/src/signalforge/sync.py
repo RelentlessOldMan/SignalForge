@@ -323,8 +323,11 @@ def _carrier_loop(
     errors: list[float] = []
     v = 0.0
     for x in z.tolist():
-        c = math.cos(phi)
-        s = math.sin(phi)
+        try:
+            c = math.cos(phi)
+            s = math.sin(phi)
+        except ValueError:  # the phase past the doubles: NaN, as in C# (ADR 0895)
+            c = s = math.nan
         re = x.real * c + x.imag * s
         im = x.imag * c - x.real * s
         dre, dim = decide(re, im)
@@ -351,7 +354,10 @@ _PSK8_POINTS = [(1.0, 0.0), (_C8, _C8), (0.0, 1.0), (-_C8, _C8),
 
 
 def _psk8_decision(re: float, im: float) -> tuple[float, float]:
-    return _PSK8_POINTS[math.floor(math.atan2(im, re) / (math.pi / 4) + 0.5) % 8]
+    a = math.atan2(im, re)
+    if a != a:  # NaN after the phase left the doubles: any point, as e is NaN (ADR 0895)
+        return _PSK8_POINTS[0]
+    return _PSK8_POINTS[math.floor(a / (math.pi / 4) + 0.5) % 8]
 
 
 # cos and sin of p*pi/8 from square roots, so both languages use the same numbers
@@ -367,7 +373,10 @@ _PSK16_POINTS = (
 
 
 def _psk16_decision(re: float, im: float) -> tuple[float, float]:
-    return _PSK16_POINTS[math.floor(math.atan2(im, re) / (math.pi / 8) + 0.5) % 16]
+    a = math.atan2(im, re)
+    if a != a:  # NaN after the phase left the doubles: any point, as e is NaN (ADR 0895)
+        return _PSK16_POINTS[0]
+    return _PSK16_POINTS[math.floor(a / (math.pi / 8) + 0.5) % 16]
 
 
 def _qam16_level(v: float) -> float:

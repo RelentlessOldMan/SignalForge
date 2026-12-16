@@ -233,6 +233,25 @@ for op in ("psk8_carrier_tracking", "qam16_carrier_tracking", "qam64_carrier_tra
         base = {"symbols": C(P8[:2]), "kp": 0.1, "ki": 0.01}
         cases.append({"id": f"{op}.{name}", "op": op, "args": base | args,
                       "error": "invalid_argument", "source": why})
+# ADR 0895: a phase past the doubles. With kp = ki = 1e308 and |e| above 0.9, the first step
+# overflows; cos and sin of +-inf are NaN, so every later symbol and error is NaN and the
+# phase after that NaN too
+for op, z0, e0, why in (
+    ("qpsk_carrier_tracking", 16, -16.0, "decides 1 + j, so e = -16"),
+    ("psk8_carrier_tracking", cmath.rect(8, 0.3), 8 * math.sin(0.3), "decides 1, so e = 8 sin 0.3"),
+    ("qam16_carrier_tracking", 16, -16 / math.sqrt(10), "decides (3 + j)/sqrt10"),
+    ("qam64_carrier_tracking", 16, -16 / math.sqrt(42), "decides (7 + j)/sqrt42"),
+    ("qam256_carrier_tracking", 16, -16 / math.sqrt(170), "decides (15 + j)/sqrt170"),
+):
+    z0 = complex(z0)
+    big = "inf" if e0 > 0 else "-inf"
+    cases.append({"id": f"{op}.phase_past_the_doubles", "op": op,
+                  "args": {"symbols": C([z0, 1, 1]), "kp": 1e308, "ki": 1e308},
+                  "expected": {"symbols": {"re": [z0.real, "nan", "nan"], "im": [z0.imag, "nan", "nan"]},
+                               "phases": [0.0, big, "nan"], "errors": [e0, "nan", "nan"]},
+                  "tol": {"abs": 1e-14, "rel": 1e-14},
+                  "source": f"by hand: the first symbol {why}; phi = 2e308 e overflows to {big}, "
+                  "cos and sin of it are NaN, then phi = inf + NaN is NaN (ADR 0895)"})
 
 doc = {
     "schema": 1,

@@ -5267,7 +5267,10 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     magnitude `A` it is exactly `√2·A·sin(θ − φ)`, so a carrier advancing `ω` per symbol leaves
     `θ − φ = asin(ω/(√2·A·kp))` with `ki = 0` (if that is below π/4), and none with `ki > 0`.
     The loop locks to the nearest multiple of π/2 to its start; resolving that is the
-    caller's. **(implemented)**
+    caller's. A phase that overflows to ±∞ gives `cos` and `sin` NaN, so every later symbol,
+    error and phase is NaN; the loop does not raise, and a NaN angle in a PSK decision picks the
+    first point ([ADR 0895](adr/0895-carrier-loop-phase-past-the-doubles.md)). This holds for
+    every carrier loop below. **(implemented)**
   - `psk8_carrier_tracking` and `qam16_carrier_tracking` (same arguments and result,
     [ADR 0048](adr/0048-psk8-qam16-carrier-loops.md)): the same recurrence with another
     decision `d`, the detector still `eₖ = d.re·r.im − d.im·r.re`. 8-PSK: `p = ⌊atan2(r.im,

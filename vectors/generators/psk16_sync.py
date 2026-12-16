@@ -163,6 +163,15 @@ for name, args, why in (("negative_ki", {"ki": -0.1}, "ki must not be negative")
     base = {"symbols": C(SYMS[:2]), "kp": 0.1, "ki": 0.01}
     cases.append({"id": f"{OP}.{name}", "op": OP, "args": base | args,
                   "error": "invalid_argument", "source": why})
+# ADR 0895: a phase past the doubles, as in carrier_loop.json
+z0 = cmath.rect(8, 0.15)
+cases.append({"id": f"{OP}.phase_past_the_doubles", "op": OP,
+              "args": {"symbols": C([z0, 1, 1]), "kp": 1e308, "ki": 1e308},
+              "expected": {"symbols": {"re": [z0.real, "nan", "nan"], "im": [z0.imag, "nan", "nan"]},
+                           "phases": [0.0, "inf", "nan"], "errors": [8 * math.sin(0.15), "nan", "nan"]},
+              "tol": {"abs": 1e-14, "rel": 1e-14},
+              "source": "by hand: 8 e^(0.15j) decides 1, so e = 8 sin 0.15; phi = 2e308 e overflows "
+              "to inf, cos and sin of it are NaN, then phi = inf + NaN is NaN (ADR 0895)"})
 
 doc = {
     "schema": 1,

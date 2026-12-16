@@ -7550,10 +7550,18 @@ Updated with every chunk of work. Dates are absolute.
   language fail on the old code in both languages. Mutants 4 of 4.
   Python 19181 passed, 2 skipped; .NET 15615 passed; conformance 10609/10609 in both. Version
   2026.12.16.1.
+- **A carrier loop whose phase leaves the doubles (ADR 0895)**, in Python, found by the
+  extreme-scalar fuzz. At gains near 1e308 one step overflows the phase to ±∞. C# carried NaN on
+  through every later symbol, error and phase. Python raised `math domain error` from `math.cos`,
+  and the 8-PSK and 16-PSK decisions could not index a NaN angle. Python now does what C# does,
+  in all six loops. Six new vectors (by hand) and a test in each language; the vectors fail on
+  the old code in Python. Mutants 4 of 4.
+  Python 19193 passed, 2 skipped; .NET 15627 passed; conformance 10615/10615 in both. Version
+  2026.12.16.2.
   Next from the same fuzz: `gmsk_modulate` and `gfsk_modulate` raise `OverflowError` in Python
-  at a bt below about 1e-309; Python's `qpsk_carrier_tracking` raises a math domain error at
-  `ki` 1e308; check `gcc_phat` at a sample rate of 5e-324 and `qpsk_frequency_offset` at a
-  symbol rate of 1e308.
+  at a bt below about 1e-309; check `gcc_phat` at a sample rate of 5e-324,
+  `qpsk_frequency_offset` at a symbol rate of 1e308, and the equalizers' phase loop (`theta`)
+  at huge gains.
 
 ## Not built
 
