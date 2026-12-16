@@ -7601,6 +7601,14 @@ Updated with every chunk of work. Dates are absolute.
   12 of 12.
   Python 19227 passed, 2 skipped; .NET 15661 passed; conformance 10639/10639 in both. Version
   2026.12.16.7.
+- **The ENBW in Hz with the rate's exponent split off (ADR 0901).** Welch's PSD and the
+  spectrogram took `enbw_bins·fs` before dividing by `n`, so at `fs = 3·2^1022` with a Hann window
+  `enbw_hz` was `+∞` where the true value is `9·2^1019`, in both languages; it now uses ADR 0900's
+  split. Python's STFT centers past the doubles are `+∞` without NumPy's warning, as in C#. Three
+  new vectors (by hand); the two ENBW ones and a test in each language fail on the old code in
+  both. Mutants 3 of 3.
+  Python 19231 passed, 2 skipped; .NET 15665 passed; conformance 10642/10642 in both. Version
+  2026.12.16.8.
 
 ## Not built
 

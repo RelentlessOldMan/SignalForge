@@ -78,4 +78,15 @@ public class SpectralRateExponentTests
                 Assert.Equal(Math.ScaleB(ar[i], ke - kf), got[i], Math.ScaleB(ar[i], ke - kf) * 1e-12);
         }
     }
+
+    [Fact]
+    public void EnbwAndStftTimes()
+    {
+        // ADR 0901: EnbwBins·fs overflowed first; the periodic Hann window of 4 has EnbwBins 3/2
+        double fs = 3 * Math.ScaleB(1.0, 1022), enbw = 9 * Math.ScaleB(1.0, 1019);
+        Assert.Equal(enbw, Spectral.WelchPsd([0.0, 0, 0, 0], fs, 4, 0, WindowType.Hann).EnbwHz);
+        Assert.Equal(enbw, Spectral.Spectrogram([0.0, 0, 0, 0], fs, 4, 0, WindowType.Hann).EnbwHz);
+        var s = Spectral.Stft([1.0, 2, 3, 4], Math.ScaleB(1.0, -1040), 2, 0, WindowType.Rectangular);
+        Assert.Equal([double.PositiveInfinity, double.PositiveInfinity], s.Times);
+    }
 }

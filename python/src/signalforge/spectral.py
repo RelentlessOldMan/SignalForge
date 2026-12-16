@@ -331,6 +331,14 @@ def _rate_split(sample_rate: float) -> tuple[float, int]:
     return math.ldexp(sample_rate, -k), k
 
 
+def _enbw_hz(w: NDArray[np.float64], sample_rate: float, n: int) -> float:
+    """``enbw_bins fs / n`` with the rate's exponent split off, so ``enbw_bins fs`` cannot leave
+    the doubles first (ADR 0901)."""
+    fm, k = _rate_split(sample_rate)
+    with np.errstate(over="ignore"):  # an ENBW past the largest double is +inf
+        return float(np.ldexp(window_stats(w).enbw_bins * fm / n, k))
+
+
 def _past_200_scaled(samples: ArrayLike) -> tuple[NDArray[Any], int]:
     """The samples times ``2^-e`` and ``e``, the exponent of their largest part when it is past
     +-200, else 0, so no squared sample leaves the doubles (ADR 0683)."""
@@ -776,7 +784,7 @@ def welch_psd(
         num_segments=g.count,
         one_sided=g.one_sided,
         bin_width=sample_rate / g.nfft,
-        enbw_hz=window_stats(g.w).enbw_bins * sample_rate / g.n,
+        enbw_hz=_enbw_hz(g.w, sample_rate, g.n),
         nfft=g.nfft,
     )
 
@@ -1491,7 +1499,7 @@ def spectrogram(
         num_segments=g.count,
         one_sided=g.one_sided,
         bin_width=sample_rate / g.nfft,
-        enbw_hz=window_stats(g.w).enbw_bins * sample_rate / g.n,
+        enbw_hz=_enbw_hz(g.w, sample_rate, g.n),
         nfft=g.nfft,
     )
 
@@ -1510,12 +1518,14 @@ def stft(
     if nperseg is None:
         raise ValueError("nperseg is required")
     g = _segments(samples, sample_rate, nperseg, noverlap, window, False, beta, "none", nfft)
+    with np.errstate(over="ignore"):  # a center past the doubles is +inf (ADR 0901)
+        times = (np.arange(g.count, dtype=np.float64) * g.step + g.n / 2) / sample_rate
     rows = np.empty((g.count, g.nfft), dtype=np.complex128)
     for s in range(g.count):
         rows[s] = g.spectrum(s)
     return Stft(
         frequencies=fft_frequencies(g.nfft, sample_rate),
-        times=(np.arange(g.count, dtype=np.float64) * g.step + g.n / 2) / sample_rate,
+        times=times,
         values=rows,
         sample_rate=float(sample_rate),
         nperseg=g.n,

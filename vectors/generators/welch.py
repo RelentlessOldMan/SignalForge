@@ -311,6 +311,28 @@ cases += [
      "tol": TOL, "source": "by hand: x = [2^500, 2^500, 0, 0], rectangular, one segment: |X|^2 = 2^1000 [4, 2, 0], scale 1/(4 fs) = 2^-1024 at fs 2^1022, bin 1 doubled: [2^-22, 2^-22, 0]; 4 fs itself is past the doubles (ADR 0899); the time (n/2)/fs = 2^-1021"},
 ]  # fmt: skip
 
+# ADR 0901: an ENBW in Hz whose enbw_bins * fs leaves the doubles though enbw_bins * fs / n does
+# not; the periodic Hann window of 4 is [0, 1/2, 1, 1/2], sum 2, sum of squares 3/2, so
+# enbw_bins = 4 (3/2) / 2^2 = 3/2, and at fs = 3 2^1022 the ENBW is (3/2) fs / 4 = 9 2^1019
+_fs = 3 * 2.0**1022
+_h = {"nperseg": 4, "noverlap": 0, "window": "hann"}
+cases += [
+    {"id": "welch_psd.enbw_huge", "op": "welch_psd",
+     "args": {"samples": [0.0, 0.0, 0.0, 0.0], "sample_rate": _fs, **_h},
+     "expected": {"frequencies": [0.0, _fs / 4, _fs / 2], "psd": [0.0, 0.0, 0.0],
+                  "bin_width": _fs / 4, "enbw_hz": 9 * 2.0**1019, "num_segments": 1},
+     "tol": TOL, "source": "by hand: zero samples, a zero density; the periodic Hann window of 4 "
+     "has enbw_bins 4 (3/2) / 2^2 = 3/2, so the ENBW is (3/2) (3 2^1022) / 4 = 9 2^1019, "
+     "though (3/2) fs is past the doubles (ADR 0901)"},
+    {"id": "spectrogram.enbw_huge", "op": "spectrogram",
+     "args": {"samples": [0.0, 0.0, 0.0, 0.0], "sample_rate": _fs, **_h},
+     "expected": {"psd": [[0.0, 0.0, 0.0]], "times": [2 / _fs], "bin_width": _fs / 4,
+                  "enbw_hz": 9 * 2.0**1019},
+     "tol": TOL, "source": "by hand: zero samples, a zero density; the periodic Hann window of 4 "
+     "has enbw_bins 4 (3/2) / 2^2 = 3/2, so the ENBW is (3/2) (3 2^1022) / 4 = 9 2^1019, "
+     "though (3/2) fs is past the doubles (ADR 0901); the one center is at 2/fs"},
+]
+
 doc = {
     "schema": 1,
     "suite": "welch",

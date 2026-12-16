@@ -525,7 +525,7 @@ public static partial class Spectral
             scale = g.Scale / MedianBias(g.Count);
         }
         return new SpectralDensity(g.Frequencies(oneSided), PowerRescaled(g.Fold(acc, scale, oneSided), e, g.ScaleExp), sampleRate,
-            g.N, g.Count, oneSided, sampleRate / g.Nfft, WindowStats(g.W).EnbwBins * sampleRate / g.N, g.Nfft);
+            g.N, g.Count, oneSided, sampleRate / g.Nfft, EnbwHz(g.W, sampleRate, g.N), g.Nfft);
     }
 
     /// <summary>
@@ -562,7 +562,7 @@ public static partial class Spectral
             times[s] = (s * (double)g.Step + g.N / 2.0) / sampleRate;
         }
         return new Spectrogram(g.Frequencies(oneSided), times, rows, sampleRate, g.N, g.Count, oneSided,
-            sampleRate / g.Nfft, WindowStats(g.W).EnbwBins * sampleRate / g.N, g.Nfft);
+            sampleRate / g.Nfft, EnbwHz(g.W, sampleRate, g.N), g.Nfft);
     }
 
     /// <summary>
@@ -1486,6 +1486,14 @@ public static partial class Spectral
         if (Math.Abs(k) <= 200)
             k = 0;
         return Math.ScaleB(sampleRate, -k);
+    }
+
+    // EnbwBins·fs/n with the rate's exponent split off, so EnbwBins·fs cannot leave the doubles
+    // first (ADR 0901).
+    private static double EnbwHz(double[] w, double sampleRate, int n)
+    {
+        double fm = RateSplit(sampleRate, out int k);
+        return Math.ScaleB(WindowStats(w).EnbwBins * fm / n, k);
     }
 
     /// <summary><paramref name="power"/> times 2^(2e + shift), exactly, ∞ past the doubles: the

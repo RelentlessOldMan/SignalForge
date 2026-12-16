@@ -119,6 +119,13 @@ cases = [
     istft_case("istft.modified_rows", [[1 + 2j, -1j, 0.5, 2 - 1j, 0j],
                                        [0.25j, 1.0, -2 + 1j, 0j, 1 - 1j],
                                        [-1 + 0j, 3j, 0.5 + 0.5j, -0.75, 2 + 0j]], 4, noverlap=1),
+    {"id": "stft.rate_tiny", "op": "stft",
+     "args": {"samples": [1.0, 2.0, 3.0, 4.0], "sample_rate": 2.0**-1040, "nperseg": 2,
+              "noverlap": 0, "window": "rectangular"},
+     "expected": {"values": [cplx(r) for r in hand_rows], "frequencies": [0.0, -(2.0**-1041)],
+                  "times": ["inf", "inf"]},
+     "tol": TOL, "source": "stft.rows_by_hand at fs 2^-1040: the same rows, bins at 0 and -fs/2; "
+     "the centers 1/fs and 3/fs are past the doubles, +inf (ADR 0901)"},
     err("stft.nfft_below_nperseg", "stft",
         {"samples": [1.0, 2.0, 3.0], "sample_rate": 1.0, "nperseg": 2, "nfft": 1},
         "conventions: nfft is at least nperseg"),

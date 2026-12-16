@@ -68,3 +68,13 @@ def test_estimators() -> None:
     for ke, kf in ((-1000, -1060), (1000, 1012)):
         got = sf.ar_psd([1.0, -0.6], math.ldexp(0.7, ke), math.ldexp(3.0, kf), 8).psd
         assert got.tolist() == pytest.approx(np.ldexp(base, ke - kf).tolist(), rel=1e-12, abs=0)
+
+
+def test_enbw_and_stft_times() -> None:
+    # ADR 0901: enbw_bins * fs overflowed first; an STFT center past the doubles warned in Python
+    fs = 3 * 2.0**1022
+    r = sf.welch_psd([0.0] * 4, fs, nperseg=4, noverlap=0, window="hann")
+    assert r.enbw_hz == 9 * 2.0**1019
+    assert sf.spectrogram([0.0] * 4, fs, 4, noverlap=0, window="hann").enbw_hz == 9 * 2.0**1019
+    s = sf.stft([1.0, 2.0, 3.0, 4.0], 2.0**-1040, 2, noverlap=0, window="rectangular")
+    assert s.times.tolist() == [math.inf, math.inf]
