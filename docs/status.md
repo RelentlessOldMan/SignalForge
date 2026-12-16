@@ -7682,6 +7682,19 @@ Updated with every chunk of work. Dates are absolute.
   Python 19421 passed, 2 skipped; .NET 15823 passed; conformance 10736/10736 in both. Version
   2026.12.16.16.
 
+- **Soft-decision Viterbi decoding, `viterbi_decode_soft` (ADR 0908):** from LLRs, positive for
+  bit 0 as the demappers give them; the branch cost is the discrepancy, `|L|` summed over code
+  bits that disagree with the sign, so the least-cost path maximizes the correlation; doubles,
+  +infinity for unreachable states, ADR 0907's tie rule; non-finite LLRs refused. The two
+  decoders now share one trellis. Vectors by exact brute force over all messages (21 new cases,
+  one where soft and hard answers differ, one scaled by 2^40). Tests: LLRs of ±1 give the hard
+  decoder's answer, ties included; scaling by powers of 2 changes nothing; weak wrong signs that
+  beat hard decisions; `bpsk_demap_llr` into the decoder at K = 7. Mutants 15 of 18 (three
+  equivalent: the hard bit of an LLR of 0, whose cost is 0 either way, in both languages, and a
+  rounded-up step count after the remainder check).
+  Python 19460 passed, 2 skipped; .NET 15858 passed; conformance 10757/10757 in both. Version
+  2026.12.16.17.
+
 ## Not built
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to

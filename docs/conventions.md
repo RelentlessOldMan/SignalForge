@@ -6062,6 +6062,14 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   the path ends in state 0 and the `K − 1` tail bits are dropped, otherwise it ends in the state of
   least metric, the lowest-numbered on a tie. The received length must be a multiple of `n`, and,
   terminated, at least `(K − 1)·n`; checked after the encoder's checks. **(implemented)**
+- `viterbi_decode_soft(llrs, constraint_length, generators, *, terminate=True)`, C#
+  `Coding.ViterbiDecodeSoft` ([ADR 0908](adr/0908-soft-viterbi.md)): soft decision from LLRs,
+  positive for bit 0 as the demappers give them. The branch cost is the sum of `|L|` over the code
+  bits that disagree with the hard decision on `L` (bit 1 where `L < 0`), added in the order of
+  the generators from 0, in doubles; unreachable states start at +∞. The least-cost path maximizes
+  `Σ (1 − 2c)·L`. Paths, ties and the length rules as `viterbi_decode`, with `llrs` in place of
+  `bits`; the LLRs finite and checked first. With LLRs of `±1` the result is `viterbi_decode`'s.
+  **(implemented)**
 
 - `zadoff_chu(root, length, *, q=0)`, C# `Waveforms.ZadoffChu` ([ADR 0905](adr/0905-zadoff-chu.md)):
   `x[n] = exp(−jπ·u·n·(n + c_f + 2q)/N)`, `c_f = N mod 2`, `n = 0 … N − 1`, complex. For odd `N`

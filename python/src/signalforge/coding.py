@@ -3,15 +3,17 @@ Convolutional codes)."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count as _count
+from ._checks import reals
 from .modulation import _bits
 
-__all__ = ["convolutional_encode", "crc", "viterbi_decode"]
+__all__ = ["convolutional_encode", "crc", "viterbi_decode", "viterbi_decode_soft"]
 
 
 def _below(value: int, width: int, what: str) -> int:
@@ -103,33 +105,32 @@ def convolutional_encode(
     return out.reshape(-1)
 
 
-def viterbi_decode(
-    bits: ArrayLike, constraint_length: int, generators: Sequence[int], *, terminate: bool = True
-) -> NDArray[np.uint8]:
-    """Hard-decision Viterbi decoding of :func:`convolutional_encode`'s code: the message whose
-    code word is at the least Hamming distance from ``bits`` (conventions: Convolutional codes;
-    ADR 0907). The path starts in state 0, and ends there with ``terminate`` (whose ``K - 1`` tail
-    bits are dropped). Ties keep the predecessor state with the 0 low bit, and an unterminated
-    end the lowest state."""
-    b, k, gens = _code(bits, constraint_length, generators)
-    n = len(gens)
-    if b.size % n:
-        raise ValueError("bits must be a whole number of groups of len(generators)")
-    steps = b.size // n
+def _length(size: int, k: int, n: int, terminate: bool, what: str) -> int:
+    if size % n:
+        raise ValueError(f"{what} must be a whole number of groups of len(generators)")
+    steps = size // n
     if terminate and steps < k - 1:
-        raise ValueError("bits must hold at least the K - 1 tail groups when terminated")
+        raise ValueError(f"{what} must hold at least the K - 1 tail groups when terminated")
+    return steps
+
+
+def _trellis(
+    k: int,
+    steps: int,
+    branch: Callable[[int], NDArray[Any]],
+    inf: Any,
+    terminate: bool,
+) -> NDArray[np.uint8]:
+    """The Viterbi search: ``branch(t)`` is the cost of every register value at step ``t``."""
     ns = 1 << (k - 1)
-    table = _outputs(k, gens).astype(np.int64)
     s = np.arange(ns)
     s0 = (s << 1) & (ns - 1)  # predecessor with low bit 0; s0 | 1 is the other
     r0 = ((s >> (k - 2)) << (k - 1)) | s0  # the register entering s from s0
-    inf = np.int64(1) << 40
-    metric = np.full(ns, inf, dtype=np.int64)
+    metric = np.full(ns, inf)
     metric[0] = 0
     choice = np.empty((steps, ns), dtype=np.bool_)
-    y = b.reshape(steps, n).astype(np.int64)
     for t in range(steps):
-        dist = np.abs(table - y[t]).sum(axis=1)
+        dist = branch(t)
         m0 = metric[s0] + dist[r0]
         m1 = metric[s0 | 1] + dist[r0 | 1]
         choice[t] = m1 < m0
@@ -140,3 +141,51 @@ def viterbi_decode(
         out[t] = state >> (k - 2)
         state = int(s0[state] | choice[t, state])
     return out[: steps - (k - 1)] if terminate else out
+
+
+def viterbi_decode(
+    bits: ArrayLike, constraint_length: int, generators: Sequence[int], *, terminate: bool = True
+) -> NDArray[np.uint8]:
+    """Hard-decision Viterbi decoding of :func:`convolutional_encode`'s code: the message whose
+    code word is at the least Hamming distance from ``bits`` (conventions: Convolutional codes;
+    ADR 0907). The path starts in state 0, and ends there with ``terminate`` (whose ``K - 1`` tail
+    bits are dropped). Ties keep the predecessor state with the 0 low bit, and an unterminated
+    end the lowest state."""
+    b, k, gens = _code(bits, constraint_length, generators)
+    n = len(gens)
+    steps = _length(b.size, k, n, terminate, "bits")
+    table = _outputs(k, gens).astype(np.int64)
+    y = b.reshape(steps, n).astype(np.int64)
+    return _trellis(
+        k, steps, lambda t: np.abs(table - y[t]).sum(axis=1), np.int64(1) << 40, terminate
+    )
+
+
+def viterbi_decode_soft(
+    llrs: ArrayLike, constraint_length: int, generators: Sequence[int], *, terminate: bool = True
+) -> NDArray[np.uint8]:
+    """Soft-decision Viterbi decoding of :func:`convolutional_encode`'s code from LLRs, positive
+    for bit 0 as the demappers give them (conventions: Convolutional codes; ADR 0908). The branch
+    cost is the sum of ``|L|`` over the code bits that disagree with the sign of ``L``, added in
+    the order of ``generators``; the least-cost path maximizes the correlation of the code word,
+    mapped ``1 - 2c``, with the LLRs. Paths and ties as :func:`viterbi_decode`."""
+    a = reals(llrs, "llrs")
+    if a.ndim != 1:
+        raise ValueError("llrs must be one-dimensional")
+    if not np.isfinite(a).all():
+        raise ValueError("llrs must be finite")
+    _, k, gens = _code([], constraint_length, generators)
+    n = len(gens)
+    steps = _length(a.size, k, n, terminate, "llrs")
+    table = _outputs(k, gens)
+    y = a.reshape(steps, n)
+    hard = (y < 0).astype(np.uint8)
+    mag = np.abs(y)
+
+    def branch(t: int) -> NDArray[np.float64]:
+        d = np.zeros(1 << k)
+        for j in range(n):
+            d = d + np.where(table[:, j] != hard[t, j], mag[t, j], 0.0)
+        return d
+
+    return _trellis(k, steps, branch, np.inf, terminate)

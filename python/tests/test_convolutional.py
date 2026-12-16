@@ -125,3 +125,84 @@ def test_bad_received_length() -> None:
     with pytest.raises(ValueError, match=r"^bits"):
         sf.viterbi_decode([0] * 8, 3, [7, 5, 3])
     assert sf.viterbi_decode([0, 1, 1, 0], 3, [7, 5], terminate=False).size == 2
+
+
+def test_soft_with_unit_llrs_is_hard() -> None:
+    # LLRs of 1 - 2b make each branch cost the Hamming distance, so the two decoders agree,
+    # ties included
+    rng = np.random.default_rng(8)
+    for k, gens in ((3, [7, 5]), (4, [0o13, 0o15, 0o17]), (5, [0o23, 0o35])):
+        for size in (0, 4, 10, 40):
+            y = rng.integers(0, 2, len(gens) * (size + k - 1))
+            for term in (True, False):
+                soft = sf.viterbi_decode_soft(1.0 - 2.0 * y, k, gens, terminate=term)
+                assert soft.tolist() == sf.viterbi_decode(y, k, gens, terminate=term).tolist()
+
+
+def test_soft_maximum_likelihood_by_brute_force() -> None:
+    # the decoded message maximizes the correlation of 1 - 2c with the LLRs
+    rng = np.random.default_rng(9)
+    msgs = [np.array(m) for m in itertools.product([0, 1], repeat=6)]
+    for _ in range(30):
+        y = rng.normal(0.0, 2.0, 2 * (6 + 2))
+        got = sf.viterbi_decode_soft(y, 3, [7, 5])
+        corr = [
+            float(((1.0 - 2.0 * sf.convolutional_encode(m, 3, [7, 5])) * y).sum()) for m in msgs
+        ]
+        mine = float(((1.0 - 2.0 * sf.convolutional_encode(got, 3, [7, 5])) * y).sum())
+        assert mine == pytest.approx(max(corr), abs=1e-12)
+
+
+def test_soft_scale_invariant() -> None:
+    # scaling every LLR by a power of 2 scales every cost exactly, so the decisions stay the same,
+    # also when the costs are far above any starting value but infinity
+    rng = np.random.default_rng(12)
+    for term in (True, False):
+        y = rng.normal(0.0, 2.0, 2 * 30)
+        want = sf.viterbi_decode_soft(y, 4, [0o13, 0o17], terminate=term).tolist()
+        for e in (-40, 30, 900):
+            got = sf.viterbi_decode_soft(np.ldexp(y, e), 4, [0o13, 0o17], terminate=term)
+            assert got.tolist() == want
+
+
+def test_soft_corrects_what_hard_cannot() -> None:
+    # three wrong signs in a (7, 5) block are too many for hard decisions; when they are weak and
+    # the rest confident, soft decoding still finds the message
+    m = [1, 0, 1, 1, 0, 0, 1, 0]
+    c = sf.convolutional_encode(m, 3, [7, 5])
+    y = 4.0 * (1.0 - 2.0 * c)
+    y[[0, 1, 2]] *= -0.1
+    assert sf.viterbi_decode([1 if v < 0 else 0 for v in y], 3, [7, 5]).tolist() != m
+    assert sf.viterbi_decode_soft(y, 3, [7, 5]).tolist() == m
+
+
+def test_soft_with_bpsk_demapper() -> None:
+    # bpsk_demap_llr's LLRs, positive for 0, feed the decoder directly
+    rng = np.random.default_rng(10)
+    m = rng.integers(0, 2, 300)
+    s = sf.bpsk_map(sf.convolutional_encode(m, 7, NASA))
+    y = s + rng.normal(0.0, 0.5, s.size)
+    assert sf.viterbi_decode_soft(sf.bpsk_demap_llr(y, 0.5), 7, NASA).tolist() == m.tolist()
+
+
+@pytest.mark.parametrize(
+    ("kw", "what"),
+    [
+        ({"llrs": [1.0, np.nan, 1.0, 1.0], "constraint_length": 3, "generators": [7, 5]}, "llrs"),
+        ({"llrs": [-np.inf, 1.0, 1.0, 1.0], "constraint_length": 3, "generators": [7, 5]}, "llrs"),
+        ({"llrs": [[1.0, 1.0], [1.0, 1.0]], "constraint_length": 3, "generators": [7, 5]}, "llrs"),
+        ({"llrs": [1j, 1.0], "constraint_length": 3, "generators": [7, 5]}, "llrs"),
+        ({"llrs": ["a", 1.0], "constraint_length": 3, "generators": [7, 5]}, "llrs"),
+        ({"llrs": [1.0, 1.0], "constraint_length": 1, "generators": [1]}, "constraint_length"),
+        ({"llrs": [1.0, 1.0], "constraint_length": 17, "generators": [1]}, "constraint_length"),
+        ({"llrs": [1.0, 1.0], "constraint_length": 3, "generators": []}, "generators"),
+        ({"llrs": [1.0, 1.0], "constraint_length": 3, "generators": [7, 8]}, "generators"),
+        ({"llrs": [1.0, 1.0], "constraint_length": 3, "generators": [7, 0]}, "generators"),
+        ({"llrs": [1.0] * 5, "constraint_length": 3, "generators": [7, 5]}, "llrs"),
+        ({"llrs": [1.0] * 2, "constraint_length": 3, "generators": [7, 5]}, "llrs"),
+        ({"llrs": [np.nan], "constraint_length": 1, "generators": [1]}, "llrs"),
+    ],
+)
+def test_soft_bad_arguments(kw: dict[str, object], what: str) -> None:
+    with pytest.raises(ValueError, match=f"^{what}"):
+        sf.viterbi_decode_soft(**kw)  # type: ignore[arg-type]

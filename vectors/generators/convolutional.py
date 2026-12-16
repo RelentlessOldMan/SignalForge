@@ -9,6 +9,10 @@ library. It does not import NumPy or SignalForge.
 - viterbi_decode: hard decision. Expected values come from a brute-force search over every
   possible message (2^L of them, L <= 12), which keeps only cases whose message at the least
   Hamming distance from the received bits is unique, so the decoder's tie rule never decides.
+- viterbi_decode_soft: soft decision from LLRs, positive for bit 0 (ADR 0908). Expected values
+  come from the same brute force, maximizing the correlation sum (1 - 2c) L in exact fractions
+  (every LLR is a multiple of 1/4), again keeping only unique best messages. It never forms the
+  decoder's discrepancy metric.
 
 The (7, 5) code of K = 3 is checked against the textbook example: 1011 terminated encodes to
 11 10 00 01 01 11.
@@ -19,6 +23,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 
 import itertools
 import json
+from fractions import Fraction
 import pathlib
 import random
 import sys
@@ -286,11 +291,186 @@ err(
     "terminated: one group is shorter than the K - 1 = 2 tail groups",
 )
 
+
+def ml_soft(llrs, k, gens, length, terminate=True):
+    """The message maximizing sum (1 - 2c) L, exactly; None unless it is unique."""
+    q = [Fraction(v) for v in llrs]
+    scored = sorted(
+        (
+            -sum((1 - 2 * c) * v for c, v in zip(encode(m, k, gens, terminate), q, strict=True)),
+            list(m),
+        )
+        for m in itertools.product([0, 1], repeat=length)
+    )
+    if len(scored) > 1 and scored[0][0] == scored[1][0]:
+        return None
+    return scored[0][1]
+
+
+def noisy(c, rng, scale=2.0, spread=12):
+    """LLRs around scale (1 - 2c), each moved by a multiple of 1/4 in -spread/4 .. spread/4."""
+    return [scale * (1 - 2 * b) + rng.randint(-spread, spread) / 4 for b in c]
+
+
+def soft_case(cid, llrs, k, gens, length, source, terminate=True):
+    want = ml_soft(llrs, k, gens, length, terminate)
+    assert want is not None, cid
+    a = {"llrs": llrs, "constraint_length": k, "generators": gens}
+    if not terminate:
+        a["terminate"] = False
+    cases.append(
+        {
+            "id": f"viterbi_decode_soft.{cid}",
+            "op": "viterbi_decode_soft",
+            "args": a,
+            "expected": want,
+            "tol": {"abs": 0, "rel": 0},
+            "source": source,
+        }
+    )
+    return want
+
+
+srng = random.Random(908)
+m = [1, 0, 1, 1, 0, 0, 1]
+soft_case(
+    "clean_7_5",
+    [3.0 * (1 - 2 * b) for b in encode(m, 3, [7, 5])],
+    3,
+    [7, 5],
+    7,
+    "brute force over all 2^7 messages: LLRs of 3 (1 - 2c) for a clean code word",
+)
+for i in range(3):
+    c = encode([srng.randrange(2) for _ in range(7)], 3, [7, 5])
+    while True:
+        y = noisy(c, srng)
+        if ml_soft(y, 3, [7, 5], 7) is not None:
+            break
+    soft_case(
+        f"noisy_7_5_{i}",
+        y,
+        3,
+        [7, 5],
+        7,
+        "brute force over all 2^7 messages, exact correlation: LLRs 2 (1 - 2c) "
+        "plus quarters in -3 .. 3",
+    )
+
+# a case where the soft decision differs from hard decisions on the LLRs' signs: two small
+# LLRs of the wrong sign outweighed by the confident ones
+while True:
+    c = encode([srng.randrange(2) for _ in range(6)], 3, [7, 5])
+    y = noisy(c, srng, scale=1.0, spread=10)
+    s = ml_soft(y, 3, [7, 5], 6)
+    h = ml([1 if v < 0 else 0 for v in y], 3, [7, 5], 6)
+    if s is not None and h is not None and s != h:
+        break
+soft_case(
+    "soft_beats_hard_7_5",
+    y,
+    3,
+    [7, 5],
+    6,
+    "brute force over all 2^6 messages: the soft answer differs from the hard-decision one",
+)
+c = encode([srng.randrange(2) for _ in range(5)], 3, [7, 5], terminate=False)
+while True:
+    y = noisy(c, srng)
+    if ml_soft(y, 3, [7, 5], 5, terminate=False) is not None:
+        break
+soft_case(
+    "unterminated_7_5",
+    y,
+    3,
+    [7, 5],
+    5,
+    "brute force over all 2^5 messages, no tail",
+    terminate=False,
+)
+c = encode([srng.randrange(2) for _ in range(10)], 7, [0o171, 0o133])
+while True:
+    y = noisy(c, srng, spread=14)
+    if ml_soft(y, 7, [0o171, 0o133], 10) is not None:
+        break
+soft_case(
+    "nasa_k7",
+    y,
+    7,
+    [0o171, 0o133],
+    10,
+    "brute force over all 2^10 messages with the K = 7 (171, 133) code",
+)
+c = encode([srng.randrange(2) for _ in range(6)], 4, [0o13, 0o15, 0o17])
+while True:
+    y = noisy(c, srng)
+    if ml_soft(y, 4, [0o13, 0o15, 0o17], 6) is not None:
+        break
+soft_case(
+    "rate_third_k4",
+    y,
+    4,
+    [0o13, 0o15, 0o17],
+    6,
+    "brute force over all 2^6 messages, rate 1/3",
+)
+y = [3.0 * (1 - 2 * b) for b in encode([1, 1, 0, 1], 3, [7, 5])]
+y[1], y[6] = 0.0, -0.0
+c = encode([srng.randrange(2) for _ in range(7)], 3, [7, 5], terminate=False)
+while True:
+    ys = noisy(c, srng, spread=16)
+    if ml_soft(ys, 3, [7, 5], 7, terminate=False) is not None:
+        break
+soft_case(
+    "unterminated_scaled_2_40",
+    [v * 2.0**40 for v in ys],
+    3,
+    [7, 5],
+    7,
+    "brute force over all 2^7 messages, no tail, the LLRs times 2^40: path costs far above 1",
+    terminate=False,
+)
+soft_case(
+    "zero_llrs",
+    y,
+    3,
+    [7, 5],
+    4,
+    "brute force: two LLRs of 0 (one of them -0) add nothing to any path",
+)
+soft_case(
+    "huge_llrs",
+    [1e300 * (1 - 2 * b) for b in encode([0, 1, 1], 3, [7, 5])],
+    3,
+    [7, 5],
+    3,
+    "brute force: LLRs of 1e300 (1 - 2c); the decoder's costs stay finite",
+)
+soft_case("empty", [1.0, -0.5, 0.25, 2.0], 3, [7, 5], 0, "brute force: the tail alone")
+
+base = {"llrs": [1.0, -1.0], "constraint_length": 3, "generators": [7, 5]}
+for cid, change, source in (
+    ("llr_nan", {"llrs": [1.0, "nan", 1.0, 1.0]}, "an LLR must be finite"),
+    ("llr_inf", {"llrs": ["-inf", 1.0, 1.0, 1.0]}, "an LLR must be finite"),
+    ("constraint_length_one", {"constraint_length": 1, "generators": [1]}, "K must be at least 2"),
+    ("constraint_length_17", {"constraint_length": 17}, "K above 16 is refused"),
+    ("no_generators", {"generators": []}, "there must be at least one generator"),
+    ("generator_too_wide", {"generators": [7, 8]}, "a generator must be below 2^K"),
+    ("odd_length", {"llrs": [1.0, -1.0, 1.0, 1.0, 1.0]}, "a whole number of n-value groups"),
+    ("shorter_than_tail", {}, "terminated: one group is shorter than the two tail groups"),
+    (
+        "llrs_before_constraint_length",
+        {"llrs": ["nan"], "constraint_length": 1},
+        "both bad: llrs first",
+    ),
+):
+    err("viterbi_decode_soft", cid, {**base, **change}, source)
+
 doc = {
     "schema": 1,
     "suite": "convolutional",
-    "description": "Rate 1/n convolutional codes and hard-decision Viterbi decoding (conventions: "
-    "Convolutional codes; ADR 0907).",
+    "description": "Rate 1/n convolutional codes and hard- and soft-decision Viterbi decoding "
+    "(conventions: Convolutional codes; ADRs 0907, 0908).",
     "cases": cases,
 }
 out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "convolutional.json"

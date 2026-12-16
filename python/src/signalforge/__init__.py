@@ -24,7 +24,7 @@ from .channel import (
     rician_fading,
     saleh_amplifier,
 )
-from .coding import convolutional_encode, crc, viterbi_decode
+from .coding import convolutional_encode, crc, viterbi_decode, viterbi_decode_soft
 from .core import Signal
 from .dsp import (
     ArOrderSelection,
@@ -934,7 +934,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.16"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.17"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1816,6 +1816,7 @@ __all__ = [
     "variance_dissimilarity",
     "vibrato",
     "viterbi_decode",
+    "viterbi_decode_soft",
     "vocoder",
     "von_neumann_ratio",
     "vrms_to_dbm",

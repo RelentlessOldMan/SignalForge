@@ -109,4 +109,75 @@ public class ConvolutionalTests
         Assert.Equal("bits", Assert.ThrowsAny<ArgumentException>(() => Coding.ViterbiDecode(new byte[8], 3, [7, 5, 3])).ParamName);
         Assert.Equal(2, Coding.ViterbiDecode([0, 1, 1, 0], 3, [7, 5], terminate: false).Length);
     }
+
+    [Fact]
+    public void SoftWithUnitLlrsIsHard()
+    {
+        // LLRs of 1 - 2b make each branch cost the Hamming distance, so the two decoders agree, ties included
+        var rng = new Random(8);
+        foreach (var (k, gens) in new[] { (3, new[] { 7, 5 }), (4, new[] { 11, 13, 15 }), (5, new[] { 19, 29 }) })
+            foreach (int size in new[] { 0, 4, 10, 40 })
+            {
+                byte[] y = RandomBits(rng, gens.Length * (size + k - 1));
+                double[] llrs = [.. y.Select(b => 1.0 - (2.0 * b))];
+                foreach (bool term in new[] { true, false })
+                    Assert.Equal(Coding.ViterbiDecode(y, k, gens, term), Coding.ViterbiDecodeSoft(llrs, k, gens, term));
+            }
+    }
+
+    [Fact]
+    public void SoftScaleInvariant()
+    {
+        // scaling every LLR by a power of 2 scales every cost exactly, so the decisions stay the same,
+        // also when the costs are far above any starting value but infinity
+        var rng = new Random(12);
+        foreach (bool term in new[] { true, false })
+        {
+            double[] y = [.. Enumerable.Range(0, 60).Select(_ => (rng.NextDouble() * 6) - 3)];
+            byte[] want = Coding.ViterbiDecodeSoft(y, 4, [11, 15], term);
+            foreach (int e in new[] { -40, 30, 900 })
+                Assert.Equal(want, Coding.ViterbiDecodeSoft([.. y.Select(v => Math.ScaleB(v, e))], 4, [11, 15], term));
+        }
+    }
+
+    [Fact]
+    public void SoftCorrectsWhatHardCannot()
+    {
+        // three weak wrong signs in a (7, 5) block are too many for hard decisions, not for soft ones
+        byte[] m = [1, 0, 1, 1, 0, 0, 1, 0];
+        double[] y = [.. Coding.ConvolutionalEncode(m, 3, [7, 5]).Select(b => 4.0 * (1.0 - (2.0 * b)))];
+        for (int i = 0; i < 3; i++)
+            y[i] *= -0.1;
+        Assert.NotEqual(m, Coding.ViterbiDecode([.. y.Select(v => (byte)(v < 0 ? 1 : 0))], 3, [7, 5]));
+        Assert.Equal(m, Coding.ViterbiDecodeSoft(y, 3, [7, 5]));
+    }
+
+    [Fact]
+    public void SoftZeroLlrsAddNothing()
+    {
+        byte[] m = [1, 1, 0, 1];
+        double[] y = [.. Coding.ConvolutionalEncode(m, 3, [7, 5]).Select(b => 3.0 * (1.0 - (2.0 * b)))];
+        y[1] = 0.0;
+        y[6] = -0.0;
+        Assert.Equal(m, Coding.ViterbiDecodeSoft(y, 3, [7, 5]));
+    }
+
+    public static TheoryData<double[], int, int[], string> SoftBad => new()
+    {
+        { [1.0, double.NaN, 1.0, 1.0], 3, [7, 5], "llrs" },
+        { [double.NegativeInfinity, 1.0, 1.0, 1.0], 3, [7, 5], "llrs" },
+        { [1.0, 1.0], 1, [1], "constraintLength" },
+        { [1.0, 1.0], 17, [1], "constraintLength" },
+        { [1.0, 1.0], 3, [], "generators" },
+        { [1.0, 1.0], 3, [7, 8], "generators" },
+        { [1.0, 1.0], 3, [7, 0], "generators" },
+        { [1.0, 1.0, 1.0, 1.0, 1.0], 3, [7, 5], "llrs" },
+        { [1.0, 1.0], 3, [7, 5], "llrs" },
+        { [double.NaN], 1, [1], "llrs" },
+    };
+
+    [Theory]
+    [MemberData(nameof(SoftBad))]
+    public void SoftBadArguments(double[] llrs, int k, int[] gens, string name) =>
+        Assert.Equal(name, Assert.ThrowsAny<ArgumentException>(() => Coding.ViterbiDecodeSoft(llrs, k, gens)).ParamName);
 }

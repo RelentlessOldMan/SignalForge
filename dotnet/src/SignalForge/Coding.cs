@@ -111,52 +111,37 @@ public static class Coding
         return output;
     }
 
-    /// <summary>Hard-decision Viterbi decoding of <see cref="ConvolutionalEncode"/>'s code: the message
-    /// whose code word is at the least Hamming distance from <paramref name="bits"/> (conventions:
-    /// Convolutional codes; ADR 0907). Ties keep the predecessor state with the 0 low bit, and an
-    /// unterminated end the lowest state.</summary>
-    /// <param name="bits">The received bits 0 or 1, a whole number of n-bit groups.</param>
-    /// <param name="constraintLength">The constraint length K, in 2 … 16.</param>
-    /// <param name="generators">The n generators, as for <see cref="ConvolutionalEncode"/>.</param>
-    /// <param name="terminate">The path ends in state 0 and the K − 1 tail bits are dropped.</param>
-    /// <returns>The decoded message.</returns>
-    /// <exception cref="ArgumentException">An argument is out of range.</exception>
-    public static byte[] ViterbiDecode(ReadOnlySpan<byte> bits, int constraintLength, ReadOnlySpan<int> generators,
-        bool terminate = true)
+    private static int Steps(int length, int k, int n, bool terminate, string paramName)
     {
-        CheckCode(bits, constraintLength, generators);
-        int k = constraintLength, n = generators.Length;
-        if (bits.Length % n != 0)
-            throw new ArgumentException("bits must be a whole number of groups of generators.Length", nameof(bits));
-        int steps = bits.Length / n;
+        if (length % n != 0)
+            throw new ArgumentException($"{paramName} must be a whole number of groups of generators.Length", paramName);
+        int steps = length / n;
         if (terminate && steps < k - 1)
-            throw new ArgumentException("bits must hold at least the K - 1 tail groups when terminated", nameof(bits));
+            throw new ArgumentException($"{paramName} must hold at least the K - 1 tail groups when terminated", paramName);
+        return steps;
+    }
+
+    // the Viterbi search: branch(t, dist) fills the cost of every register value at step t
+    private static byte[] Trellis(int k, int steps, Action<int, double[]> branch, bool terminate)
+    {
         int ns = 1 << (k - 1);
-        byte[,] table = Outputs(k, generators);
-        const long Inf = 1L << 40;
-        var metric = new long[ns];
-        var next = new long[ns];
-        Array.Fill(metric, Inf);
+        var metric = new double[ns];
+        var next = new double[ns];
+        Array.Fill(metric, double.PositiveInfinity);
         metric[0] = 0;
-        var dist = new long[1 << k];
+        var dist = new double[1 << k];
         var choice = new bool[steps, ns];
         for (int t = 0; t < steps; t++)
         {
-            for (int r = 0; r < 1 << k; r++)
-            {
-                long d = 0;
-                for (int j = 0; j < n; j++)
-                    d += table[r, j] ^ bits[(t * n) + j];
-                dist[r] = d;
-            }
+            branch(t, dist);
             for (int s = 0; s < ns; s++)
             {
                 // predecessors s0 (low bit 0) and s0 | 1, through registers r0 and r0 | 1
                 int s0 = (s << 1) & (ns - 1);
                 int r0 = ((s >> (k - 2)) << (k - 1)) | s0;
-                long m0 = metric[s0] + dist[r0], m1 = metric[s0 | 1] + dist[r0 | 1];
+                double m0 = metric[s0] + dist[r0], m1 = metric[s0 | 1] + dist[r0 | 1];
                 choice[t, s] = m1 < m0;
-                next[s] = Math.Min(Math.Min(m0, m1), Inf);
+                next[s] = m1 < m0 ? m1 : m0;
             }
             (metric, next) = (next, metric);
         }
@@ -176,5 +161,74 @@ public static class Coding
             state = ((state << 1) & (ns - 1)) | (choice[t, state] ? 1 : 0);
         }
         return terminate ? output[..(steps - (k - 1))] : output;
+    }
+
+    /// <summary>Hard-decision Viterbi decoding of <see cref="ConvolutionalEncode"/>'s code: the message
+    /// whose code word is at the least Hamming distance from <paramref name="bits"/> (conventions:
+    /// Convolutional codes; ADR 0907). Ties keep the predecessor state with the 0 low bit, and an
+    /// unterminated end the lowest state.</summary>
+    /// <param name="bits">The received bits 0 or 1, a whole number of n-bit groups.</param>
+    /// <param name="constraintLength">The constraint length K, in 2 … 16.</param>
+    /// <param name="generators">The n generators, as for <see cref="ConvolutionalEncode"/>.</param>
+    /// <param name="terminate">The path ends in state 0 and the K − 1 tail bits are dropped.</param>
+    /// <returns>The decoded message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] ViterbiDecode(ReadOnlySpan<byte> bits, int constraintLength, ReadOnlySpan<int> generators,
+        bool terminate = true)
+    {
+        CheckCode(bits, constraintLength, generators);
+        int k = constraintLength, n = generators.Length;
+        int steps = Steps(bits.Length, k, n, terminate, nameof(bits));
+        byte[,] table = Outputs(k, generators);
+        byte[] y = bits.ToArray();
+        return Trellis(k, steps, (t, dist) =>
+        {
+            for (int r = 0; r < dist.Length; r++)
+            {
+                int d = 0;
+                for (int j = 0; j < n; j++)
+                    d += table[r, j] ^ y[(t * n) + j];
+                dist[r] = d;
+            }
+        }, terminate);
+    }
+
+    /// <summary>Soft-decision Viterbi decoding of <see cref="ConvolutionalEncode"/>'s code from LLRs,
+    /// positive for bit 0 as the demappers give them (conventions: Convolutional codes; ADR 0908). The
+    /// branch cost is the sum of |L| over the code bits that disagree with the sign of L, added in the
+    /// order of the generators; the least-cost path maximizes the correlation of the code word, mapped
+    /// 1 − 2c, with the LLRs. Paths and ties as <see cref="ViterbiDecode"/>.</summary>
+    /// <param name="llrs">The received LLRs, finite, a whole number of n-value groups.</param>
+    /// <param name="constraintLength">The constraint length K, in 2 … 16.</param>
+    /// <param name="generators">The n generators, as for <see cref="ConvolutionalEncode"/>.</param>
+    /// <param name="terminate">The path ends in state 0 and the K − 1 tail bits are dropped.</param>
+    /// <returns>The decoded message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] ViterbiDecodeSoft(ReadOnlySpan<double> llrs, int constraintLength, ReadOnlySpan<int> generators,
+        bool terminate = true)
+    {
+        foreach (double v in llrs)
+        {
+            if (!double.IsFinite(v))
+                throw new ArgumentException("llrs must be finite", nameof(llrs));
+        }
+        CheckCode([], constraintLength, generators);
+        int k = constraintLength, n = generators.Length;
+        int steps = Steps(llrs.Length, k, n, terminate, nameof(llrs));
+        byte[,] table = Outputs(k, generators);
+        double[] y = llrs.ToArray();
+        return Trellis(k, steps, (t, dist) =>
+        {
+            for (int r = 0; r < dist.Length; r++)
+            {
+                double d = 0;
+                for (int j = 0; j < n; j++)
+                {
+                    double v = y[(t * n) + j];
+                    d += table[r, j] != (v < 0 ? 1 : 0) ? Math.Abs(v) : 0.0;
+                }
+                dist[r] = d;
+            }
+        }, terminate);
     }
 }

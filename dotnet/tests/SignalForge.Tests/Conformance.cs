@@ -264,6 +264,8 @@ public static class Conformance
                 a.Flag("terminate", true)), t => Coding.ConvolutionalEncode(t.Item1, t.Item2, t.Item3, t.Item4)),
             "viterbi_decode" => Bind((Bits(a.Get("bits")), a.I("constraint_length"), Ints(a.Get("generators")),
                 a.Flag("terminate", true)), t => Coding.ViterbiDecode(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "viterbi_decode_soft" => Bind((Reals(a.Get("llrs")), a.I("constraint_length"), Ints(a.Get("generators")),
+                a.Flag("terminate", true)), t => Coding.ViterbiDecodeSoft(t.Item1, t.Item2, t.Item3, t.Item4)),
             "zadoff_chu" => Bind((a.I("root"), a.I("length"), a.Has("q") ? a.I("q") : 0),
                 t => Waveforms.ZadoffChu(t.Item1, t.Item2, t.Item3)),
             "multitone" => Multitone(a),
