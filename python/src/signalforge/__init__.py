@@ -66,6 +66,7 @@ from .dsp import (
     allpass_comb,
     allpass_first_order,
     allpass_second_order,
+    ambiguity_function,
     ar_order_selection,
     ar_spectral_flatness,
     arcsine_to_reflection,
@@ -952,7 +953,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.24"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.25"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1076,6 +1077,7 @@ __all__ = [
     "am_demodulate",
     "am_depth",
     "am_modulate",
+    "ambiguity_function",
     "amp_to_db",
     "analytic_signal",
     "anderberg_d",

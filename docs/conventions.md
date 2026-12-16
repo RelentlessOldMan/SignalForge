@@ -3638,6 +3638,15 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   complex. Both 1-D, finite, not empty. The products run on `x/2^sx` and `y/2^sy`, each its
   largest part's exponent when that passes ±250, exactly, and each lag is scaled back by
   `2^(sx + sy)` ([ADR 0832](adr/0832-cross-correlation-on-scaled-samples.md)). **(implemented)**
+- **Ambiguity function** (`ambiguity_function(samples, frequencies)`, C# `Dsp.AmbiguityFunction`,
+  [ADR 0916](adr/0916-ambiguity-function.md)): the narrowband discrete ambiguity function,
+  `A[f, k] = Σ_n x[n+k]·exp(j2πf(n+k))·conj x[n]`, Doppler `f` in cycles per sample applied to the
+  delayed copy, lags `k = −(N−1) … N−1` with lag 0 at column `N − 1`. Row `d` is
+  `cross_correlation(x·exp(j2πf_d n), x)`, so the phase starts at sample 0 of the signal and each
+  row follows that function's exact scaling. The phase `f·n` is reduced to `[0, 1)` turns before
+  the angle is formed. Unscaled (the peak `|A[0, 0]|` is the energy); always complex, shape
+  `(len frequencies, 2N − 1)` (C# jagged rows). Samples 1-D, finite, not empty, checked first;
+  frequencies 1-D, real, finite, not empty. **(implemented)**
 - **Linear prediction** (`levinson(r, order)`, C# `Dsp.Levinson`,
   [ADR 0149](adr/0149-levinson-durbin.md)): Levinson-Durbin on an autocorrelation `r` (lags
   `0 … order` used). The prediction-error filter `a`, `a[0] = 1`, `order + 1` taps,

@@ -7749,6 +7749,14 @@ Updated with every chunk of work. Dates are absolute.
   commutator, 31 cases, DVB's B = 12, M = 17 among them; tests in both languages; mutants 15 of 15.
   Python 19845 passed, 2 skipped; .NET 16176 passed; conformance 10953/10953 in both. Version
   2026.12.16.24.
+- **Ambiguity function** ([ADR 0916](adr/0916-ambiguity-function.md)): `ambiguity_function` in
+  `dsp` / `Dsp`, the narrowband delay-Doppler response, each row the `cross_correlation` of the
+  Doppler-shifted signal with the signal, lags `−(N−1) … N−1`, Doppler in cycles per sample with
+  the phase reduced to turns first; the stdlib generator checks a constant pulse against the
+  closed form and a Barker 13 code and a complex signal against direct sums, 9 cases; tests in
+  both languages; mutants 17 of 17.
+  Python 19870 passed, 2 skipped; .NET 16197 passed; conformance 10962/10962 in both. Version
+  2026.12.16.25.
 
 ## Not built
 

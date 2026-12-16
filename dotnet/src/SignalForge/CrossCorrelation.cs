@@ -47,6 +47,64 @@ public static partial class Dsp
         return r;
     }
 
+    /// <summary>The narrowband ambiguity function, one row per Doppler frequency f in cycles per
+    /// sample and one column per lag <c>−(N−1) … N−1</c>, lag 0 at column <c>N − 1</c> (conventions:
+    /// Ambiguity function; ADR 0916): <c>A[f, k] = Σ x[n+k]·exp(j2πf(n+k))·conj(x[n])</c>, the
+    /// <see cref="CrossCorrelation(ReadOnlySpan{Complex}, ReadOnlySpan{Complex})"/> of the
+    /// Doppler-shifted signal with the signal, unscaled.</summary>
+    /// <param name="samples">The samples, finite, not empty.</param>
+    /// <param name="frequencies">The Doppler frequencies in cycles per sample, finite, not
+    /// empty.</param>
+    /// <returns>One row of <c>2N − 1</c> values per frequency.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static Complex[][] AmbiguityFunction(ReadOnlySpan<Complex> samples, ReadOnlySpan<double> frequencies)
+    {
+        if (samples.IsEmpty)
+            throw new ArgumentException("samples must not be empty", nameof(samples));
+        foreach (Complex v in samples)
+        {
+            if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
+                throw new ArgumentException("samples must be finite", nameof(samples));
+        }
+        if (frequencies.IsEmpty)
+            throw new ArgumentException("frequencies must not be empty", nameof(frequencies));
+        foreach (double f in frequencies)
+        {
+            if (!double.IsFinite(f))
+                throw new ArgumentException("frequencies must be finite", nameof(frequencies));
+        }
+        var rows = new Complex[frequencies.Length][];
+        var shifted = new Complex[samples.Length];
+        for (int row = 0; row < rows.Length; row++)
+        {
+            for (int n = 0; n < samples.Length; n++)
+            {
+                // the phase in turns, reduced to [0, 1) before the angle is formed
+                double turns = frequencies[row] * n;
+                turns -= Math.Floor(turns);
+                double angle = 2 * Math.PI * turns;
+                shifted[n] = samples[n] * new Complex(Math.Cos(angle), Math.Sin(angle));
+            }
+            rows[row] = CrossCorrelation(shifted, samples);
+        }
+        return rows;
+    }
+
+    /// <summary>The ambiguity function of real samples; see
+    /// <see cref="AmbiguityFunction(ReadOnlySpan{Complex}, ReadOnlySpan{double})"/>.</summary>
+    /// <param name="samples">The samples, finite, not empty.</param>
+    /// <param name="frequencies">The Doppler frequencies in cycles per sample, finite, not
+    /// empty.</param>
+    /// <returns>One row of <c>2N − 1</c> values per frequency.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static Complex[][] AmbiguityFunction(ReadOnlySpan<double> samples, ReadOnlySpan<double> frequencies)
+    {
+        var z = new Complex[samples.Length];
+        for (int i = 0; i < z.Length; i++)
+            z[i] = samples[i];
+        return AmbiguityFunction(z, frequencies);
+    }
+
     /// <summary><c>r[k] = Σ x[n+k]·conj(y[n])</c> for lags <c>−(M−1) … N−1</c>, lag 0 at index
     /// <c>M − 1</c>, unscaled (conventions: Cross-correlation; ADR 0190).</summary>
     /// <param name="x">Complex samples, finite, not empty.</param>

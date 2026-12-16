@@ -1003,6 +1003,7 @@ public static class Conformance
                 t => Spectral.AcprRrc(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7)),
             "convolve" => Convolve(a),
             "autocorrelation" => Autocorrelation(a),
+            "ambiguity_function" => Bind((Complexes(a.Get("samples")), Reals(a.Get("frequencies"))), t => Dsp.AmbiguityFunction(t.Item1, t.Item2)),
             "cross_correlation" => a.Get("x") is Complex[] || a.Get("y") is Complex[]? Bind((Complexes(a.Get("x")), Complexes(a.Get("y"))), t => Dsp.CrossCorrelation(t.Item1, t.Item2))
                 : Bind((Reals(a.Get("x")), Reals(a.Get("y"))), t => Dsp.CrossCorrelation(t.Item1, t.Item2)),
             "levinson" => a.Get("r") is Complex[]? Bind((Complexes(a.Get("r")), a.I("order")), t => Dsp.Levinson(t.Item1, t.Item2))

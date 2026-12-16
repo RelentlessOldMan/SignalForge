@@ -606,6 +606,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "convolve": dsp.convolve,
     "autocorrelation": dsp.autocorrelation,
     "cross_correlation": dsp.cross_correlation,
+    "ambiguity_function": dsp.ambiguity_function,
     "levinson": dsp.levinson,
     "burg": dsp.burg,
     "ar_order_selection": dsp.ar_order_selection,

@@ -56,6 +56,27 @@ def cross_correlation(x: ArrayLike, y: ArrayLike) -> NDArray[np.complex128] | ND
     return np.asarray(r, dtype=np.float64)
 
 
+def ambiguity_function(samples: ArrayLike, frequencies: ArrayLike) -> NDArray[np.complex128]:
+    """The narrowband ambiguity function, one row per Doppler frequency ``f`` in cycles per sample
+    and one column per lag ``-(N-1) ... N-1``, lag 0 at column ``N - 1`` (conventions: Ambiguity
+    function; ADR 0916): ``A[f, k] = sum x[n+k] exp(j 2 pi f (n+k)) conj(x[n])``, the
+    :func:`cross_correlation` of the Doppler-shifted signal with the signal, unscaled."""
+    x = _vector(samples, "samples")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    f = _vector(frequencies, "frequencies")
+    if np.iscomplexobj(f) or not np.all(np.isfinite(f)):
+        raise ValueError("frequencies must be real and finite")
+    n = np.arange(x.size)
+    out = np.empty((f.size, 2 * x.size - 1), dtype=np.complex128)
+    for row, fd in enumerate(f):
+        # the phase in turns, reduced to [0, 1) before the angle is formed
+        turns = fd * n
+        turns -= np.floor(turns)
+        out[row] = cross_correlation(x * np.exp(2j * np.pi * turns), x)
+    return out
+
+
 def autocorrelation(
     samples: ArrayLike, max_lag: int | None = None, *, scaling: str = "biased"
 ) -> NDArray[np.complex128] | NDArray[np.float64]:
