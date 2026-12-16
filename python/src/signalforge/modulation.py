@@ -887,6 +887,41 @@ def fm_demodulate(samples: ArrayLike, deviation: float, sample_rate: float) -> N
     return out
 
 
+def fm_pll_demodulate(
+    samples: ArrayLike, deviation: float, sample_rate: float, kp: float, ki: float
+) -> NDArray[np.float64]:
+    """PLL FM demodulator: a second-order phase-locked loop whose frequency word, over ``2*pi``
+    and ``deviation/sample_rate``, is the message (conventions: Analog modulation; ADR 0926)."""
+    r = _cycles_per_sample(deviation, sample_rate)
+    y = _received(samples)
+    gains = []
+    for value, what in ((kp, "kp"), (ki, "ki")):
+        g = real(value, what)
+        if g < 0:
+            raise ValueError(f"{what} must not be negative")
+        gains.append(g)
+    a, b = gains
+    i, q = _unit_scaled(y)
+    out = np.empty(y.size)
+    phi = v = 0.0
+    for n, (yi, yq, nonzero) in enumerate(
+        zip(i.tolist(), q.tolist(), (y != 0).tolist(), strict=True)
+    ):
+        e = 0.0
+        if nonzero:
+            c, s = math.cos(phi), math.sin(phi)
+            e = math.atan2((yq * c - yi * s) + 0.0, yi * c + yq * s)
+        v += b * e
+        w = a * e + v
+        x = w / (2.0 * math.pi) / r
+        if not math.isfinite(x):
+            raise ValueError("the demodulated message is past the doubles")
+        out[n] = x
+        phi += w
+        phi -= math.tau * round(phi / math.tau)
+    return out
+
+
 def pm_modulate(message: ArrayLike, deviation: float) -> NDArray[np.complex128]:
     """PM of unit amplitude, ``e^{j k x[n]}``, ``k`` in radians per unit (conventions: Analog
     modulation; ADR 0764)."""

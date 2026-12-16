@@ -497,6 +497,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "am_demodulate": modulation.am_demodulate,
     "fm_modulate": modulation.fm_modulate,
     "fm_demodulate": modulation.fm_demodulate,
+    "fm_pll_demodulate": modulation.fm_pll_demodulate,
     "pm_modulate": modulation.pm_modulate,
     "pm_demodulate": modulation.pm_demodulate,
     "ssb_modulate": modulation.ssb_modulate,

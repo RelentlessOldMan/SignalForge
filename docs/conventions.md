@@ -3627,6 +3627,18 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     `im = Q_n·I_{n−1} − I_n·Q_{n−1}`, then `θ = atan2(im + 0, re)`; `θ = 0` where either sample
     is 0. So `fm_demodulate` of `fm_modulate` returns the message (to rounding) while
     `|x[n]·r| < 1/2`. **(implemented)**
+  - `fm_pll_demodulate(samples, deviation, sample_rate, kp, ki)`
+    ([ADR 0926](adr/0926-fm-pll-demodulator.md)): a second-order phase-locked loop whose
+    frequency word is the message. `φ = v = 0` at the start; for each sample, scaled by a power
+    of 2 as above to `(I, Q)`, `e = atan2((Q·cos φ − I·sin φ) + 0, I·cos φ + Q·sin φ)` (the
+    sample turned back by `φ`), `e = 0` for a sample of 0 (turning 0 back can give `−0` parts,
+    whose angle would be π); then `v ← v + ki·e`, `w = kp·e + v`, `x̂[n] = (w/(2π))/r`,
+    `φ ← φ + w`, then `φ ← φ − τ·round(φ/τ)` (`τ = 2π` rounded, `round` half to even), which
+    keeps `φ` in `[−π, π]`. `kp` and `ki` finite and not negative. The detector's slope is 1, so
+    `pi_loop_gains(bandwidth, damping, 1)` gives the gains. With `kp = 1`, `ki = 0` the output is
+    `fm_demodulate`'s (to rounding); with `ki > 0` a carrier offset of `ω` radians per sample
+    leaves a constant `ω/(2π·r)` added to the message and no phase error. A message value past
+    the doubles is `invalid_argument`. **(implemented)**
 - **PM**:
   - `pm_modulate(message, deviation)`: `k` (`deviation`) in radians per unit of message,
     `y[n] = e^{j·k·x[n]}`; `k·x[n]` must be finite.

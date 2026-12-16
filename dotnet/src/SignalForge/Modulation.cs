@@ -1234,6 +1234,44 @@ public static class Modulation
         return x;
     }
 
+    /// <summary>PLL FM demodulator: a second-order phase-locked loop whose frequency word, over 2π and
+    /// <c>deviation/sampleRate</c>, is the message (conventions: Analog modulation; ADR 0926).</summary>
+    /// <param name="samples">The samples, finite; may be empty.</param>
+    /// <param name="deviation">The frequency deviation in Hz per unit of message, positive and finite.</param>
+    /// <param name="sampleRate">The sample rate in Hz, positive and finite.</param>
+    /// <param name="kp">The proportional gain on the phase error, finite, not negative.</param>
+    /// <param name="ki">The integral gain on the phase error, finite, not negative.</param>
+    /// <returns>The message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a result is past the doubles.</exception>
+    public static double[] FmPllDemodulate(ReadOnlySpan<Complex> samples, double deviation, double sampleRate,
+        double kp, double ki)
+    {
+        double r = CyclesPerSample(deviation, sampleRate);
+        CheckFinite(samples, nameof(samples));
+        if (!(kp >= 0 && double.IsFinite(kp)))
+            throw new ArgumentOutOfRangeException(nameof(kp), kp, "must be finite and not negative");
+        if (!(ki >= 0 && double.IsFinite(ki)))
+            throw new ArgumentOutOfRangeException(nameof(ki), ki, "must be finite and not negative");
+        var x = new double[samples.Length];
+        double phi = 0, v = 0;
+        for (int n = 0; n < x.Length; n++)
+        {
+            double e = 0;
+            if (samples[n] != Complex.Zero)
+            {
+                (double i, double q) = UnitScaled(samples[n]);
+                (double c, double s) = (Math.Cos(phi), Math.Sin(phi));
+                e = Math.Atan2(((q * c) - (i * s)) + 0.0, (i * c) + (q * s));
+            }
+            v += ki * e;
+            double w = (kp * e) + v;
+            x[n] = FiniteResult(w / (2.0 * Math.PI) / r, "the demodulated message");
+            phi += w;
+            phi -= Math.Tau * Math.Round(phi / Math.Tau);
+        }
+        return x;
+    }
+
     /// <summary>PM of unit amplitude, <c>e^{j·k·x[n]}</c>, <c>k</c> in radians per unit (conventions: Analog
     /// modulation; ADR 0764).</summary>
     /// <param name="message">The message, real and finite; may be empty.</param>

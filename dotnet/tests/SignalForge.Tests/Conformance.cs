@@ -763,6 +763,7 @@ public static class Conformance
             "am_demodulate" => Bind((Complexes(a.Get("samples")), a.D("modulation_index")), t => Modulation.AmDemodulate(t.Item1, t.Item2)),
             "fm_modulate" => Bind((Reals(a.Get("message")), a.D("deviation"), a.D("sample_rate")), t => Modulation.FmModulate(t.Item1, t.Item2, t.Item3)),
             "fm_demodulate" => Bind((Complexes(a.Get("samples")), a.D("deviation"), a.D("sample_rate")), t => Modulation.FmDemodulate(t.Item1, t.Item2, t.Item3)),
+            "fm_pll_demodulate" => Bind((Complexes(a.Get("samples")), a.D("deviation"), a.D("sample_rate"), a.D("kp"), a.D("ki")), t => Modulation.FmPllDemodulate(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "pm_modulate" => Bind((Reals(a.Get("message")), a.D("deviation")), t => Modulation.PmModulate(t.Item1, t.Item2)),
             "pm_demodulate" => Bind((Complexes(a.Get("samples")), a.D("deviation")), t => Modulation.PmDemodulate(t.Item1, t.Item2)),
             "am_depth" => Bind(Complexes(a.Get("samples")), x => Modulation.AmDepth(x)),
