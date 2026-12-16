@@ -7616,6 +7616,14 @@ Updated with every chunk of work. Dates are absolute.
   new vector (by hand) and a test in each language fail on the old code in both. Mutants 5 of 5.
   Python 19233 passed, 2 skipped; .NET 15667 passed; conformance 10643/10643 in both. Version
   2026.12.16.9.
+- **Extreme scalars whose results rounding alone decides are not specified (ADR 0903).** This is
+  the rest of the extreme-scalar fuzz round's findings: phases near `1e300` rad (`gfsk_modulate`,
+  `modified_rapp_amplifier`), gains past the doubles giving `∞ − ∞` (`color_noise`), an
+  ill-conditioned fit (`exponential_amplitudes`), and rounding noise over a tiny rate
+  (`gcc_phat`, `cross_spectral_density`, `multitaper_line_removal`), where the fuzz kept an
+  absolute tolerance that should scale with `1/fs`. Docs only.
+  Python 19233 passed, 2 skipped; .NET 15667 passed; conformance 10643/10643 in both. Version
+  2026.12.16.10.
 
 ## Not built
 
