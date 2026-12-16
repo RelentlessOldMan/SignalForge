@@ -36,6 +36,11 @@ public sealed record DfeEqualization(Complex[] Symbols, Complex[] Errors, Comple
 /// <param name="FeedbackTaps">The feedback taps, on the references one, two, … symbols back.</param>
 public sealed record DfeTaps(Complex[] Taps, Complex[] FeedbackTaps);
 
+/// <summary>What an AGC gave (conventions: Synchronization, Automatic gain control).</summary>
+/// <param name="Samples">The scaled samples.</param>
+/// <param name="Gains">The gain used for each sample.</param>
+public sealed record GainControl(Complex[] Samples, double[] Gains);
+
 /// <summary>Synchronization: block estimators of symbol timing, QPSK carrier frequency and phase,
 /// and tracking loops. Definitions in docs/conventions.md (Synchronization).</summary>
 public static class Sync
@@ -59,6 +64,66 @@ public static class Sync
         if (!double.IsFinite(kp) || !double.IsFinite(ki))
             throw new ArgumentException("the gains are past the doubles");
         return (kp, ki);
+    }
+
+    /// <summary>Feedback automatic gain control (conventions: Synchronization, Automatic gain
+    /// control; ADR 0922): <c>y[n] = g[n]·x[n]</c>, then <c>g[n+1] = g[n] + rate·(reference − |y[n]|)</c>,
+    /// held at 0 or above and at <paramref name="maxGain"/> or below when given; <c>g[0] = gain</c>.</summary>
+    /// <param name="samples">The samples, all finite.</param>
+    /// <param name="rate">The step on the error, finite, not negative.</param>
+    /// <param name="reference">The magnitude to settle on, finite, not negative.</param>
+    /// <param name="gain">The first gain, finite, not negative, at most <paramref name="maxGain"/>.</param>
+    /// <param name="maxGain">The upper limit on the gain, positive and finite; none when null.</param>
+    /// <returns>The scaled samples and the gain used for each.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static GainControl Agc(ReadOnlySpan<Complex> samples, double rate, double reference = 1, double gain = 1,
+        double? maxGain = null)
+    {
+        foreach (Complex v in samples)
+        {
+            if (!double.IsFinite(v.Real) || !double.IsFinite(v.Imaginary))
+                throw new ArgumentException("must be finite", nameof(samples));
+        }
+        NotNegativeFinite(rate, nameof(rate));
+        NotNegativeFinite(reference, nameof(reference));
+        NotNegativeFinite(gain, nameof(gain));
+        if (maxGain is double top)
+        {
+            Check.PositiveFinite(top, nameof(maxGain));
+            if (gain > top)
+                throw new ArgumentOutOfRangeException(nameof(gain), gain, "must not exceed maxGain");
+        }
+        var output = new Complex[samples.Length];
+        var gains = new double[samples.Length];
+        double g = gain;
+        for (int n = 0; n < samples.Length; n++)
+        {
+            var z = new Complex(g * samples[n].Real, g * samples[n].Imaginary);
+            output[n] = z;
+            gains[n] = g;
+            g = Math.Max(g + rate * (reference - double.Hypot(z.Real, z.Imaginary)), 0);
+            if (maxGain is double limit)
+                g = Math.Min(g, limit);
+        }
+        return new GainControl(output, gains);
+    }
+
+    /// <summary>Feedback automatic gain control of real samples; see
+    /// <see cref="Agc(ReadOnlySpan{Complex}, double, double, double, double?)"/>.</summary>
+    /// <param name="samples">The samples, all finite.</param>
+    /// <param name="rate">The step on the error, finite, not negative.</param>
+    /// <param name="reference">The magnitude to settle on, finite, not negative.</param>
+    /// <param name="gain">The first gain, finite, not negative, at most <paramref name="maxGain"/>.</param>
+    /// <param name="maxGain">The upper limit on the gain, positive and finite; none when null.</param>
+    /// <returns>The scaled samples and the gain used for each.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static GainControl Agc(ReadOnlySpan<double> samples, double rate, double reference = 1, double gain = 1,
+        double? maxGain = null)
+    {
+        var z = new Complex[samples.Length];
+        for (int n = 0; n < z.Length; n++)
+            z[n] = samples[n];
+        return Agc(z, rate, reference, gain, maxGain);
     }
 
     /// <summary>Gardner timing recovery: a PI loop on the step between symbols, reading between

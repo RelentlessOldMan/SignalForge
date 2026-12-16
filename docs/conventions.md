@@ -5381,6 +5381,18 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     so both languages use the same numbers. Slope `Kd = |z|`, exactly `|z|·sin(θ − φ)`
     noise-free. The proportional lag is `asin(ω/(A·kp))` (below π/16), and the loop locks to a
     multiple of π/8. **(implemented)**
+- **Automatic gain control** ([ADR 0922](adr/0922-agc.md); `agc(samples, rate, *, reference=1.0,
+  gain=1.0, max_gain=None)`, C# `Sync.Agc`, real and complex samples): a feedback loop on the
+  magnitude, one update per sample. With `g[0] = gain`, `y[n] = g[n]·x[n]` (each part times
+  `g[n]`), then `g[n+1] = g[n] + rate·(reference − |y[n]|)` with `|y|` by `hypot`, raised to 0 if
+  below and lowered to `max_gain` if above (no upper limit when `max_gain` is None). Returns
+  `GainControl(samples, gains)`: the `y[n]` (complex, real input included) and the `g[n]` used
+  for each. A constant envelope `a` with the limits not reached gives
+  `g[n] = R/a + (g₀ − R/a)(1 − rate·a)ⁿ`, so the loop settles for `0 < rate·a < 2` and
+  overshoots past `rate·a = 1`. `rate`, `reference` and `gain` finite and not negative,
+  `max_gain` positive and finite and at least `gain`; checked in the order samples, rate,
+  reference, gain, max_gain. Empty samples give empty results. Products past the doubles overflow
+  as the doubles do. **(implemented)**
 - **LMS equalizer** (`lms_equalizer(samples, training, num_taps, step, *, samples_per_symbol=1,
   center=None, decision=None, initial_taps=None)`, [ADR 0066](adr/0066-lms-equalizer.md)): normalized LMS, taps
   fractionally spaced by `sps = samples_per_symbol`. `x` the samples (finite, at least one),

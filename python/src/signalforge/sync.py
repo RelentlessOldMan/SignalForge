@@ -290,6 +290,57 @@ def gardner_timing(
 
 
 @dataclass(frozen=True)
+class GainControl:
+    """What an AGC gave: the scaled samples and the gain used for each."""
+
+    samples: NDArray[np.complex128]
+    gains: NDArray[np.float64]
+
+
+def agc(
+    samples: ArrayLike,
+    rate: float,
+    *,
+    reference: float = 1.0,
+    gain: float = 1.0,
+    max_gain: float | None = None,
+) -> GainControl:
+    """Feedback automatic gain control (conventions: Synchronization, Automatic gain control;
+    ADR 0922): ``y[n] = g[n] x[n]``, then ``g[n+1] = g[n] + rate (reference - |y[n]|)``, held
+    at 0 or above and at ``max_gain`` or below when given; ``g[0] = gain``."""
+    y = np.asarray(samples)
+    if y.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    y = sample_values(y, "samples").astype(np.complex128)
+    if not np.all(np.isfinite(y)):
+        raise ValueError("samples must be finite")
+    mu = real(rate, "rate")
+    if mu < 0:
+        raise ValueError("rate must not be negative")
+    ref = real(reference, "reference")
+    if ref < 0:
+        raise ValueError("reference must not be negative")
+    g = real(gain, "gain")
+    if g < 0:
+        raise ValueError("gain must not be negative")
+    top = None if max_gain is None else real(max_gain, "max_gain")
+    if top is not None and top <= 0:
+        raise ValueError("max_gain must be positive")
+    if top is not None and g > top:
+        raise ValueError("gain must not exceed max_gain")
+    out = np.empty(y.size, dtype=np.complex128)
+    gains = np.empty(y.size)
+    for n, v in enumerate(y.tolist()):
+        z = complex(g * v.real, g * v.imag)
+        out[n] = z
+        gains[n] = g
+        g = max(g + mu * (ref - math.hypot(z.real, z.imag)), 0.0)
+        if top is not None:
+            g = min(g, top)
+    return GainControl(out, gains)
+
+
+@dataclass(frozen=True)
 class CarrierRecovery:
     """What a carrier loop gave: the corrected symbols, the phase used for each, the detector
     output."""

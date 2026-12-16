@@ -7803,6 +7803,14 @@ Updated with every chunk of work. Dates are absolute.
   0.2 cycles per sample apart); mutants 14 of 14.
   Python 20074 passed, 2 skipped; .NET 16344 passed; conformance 11067/11067 in both. Version
   2026.12.16.30.
+- **Automatic gain control** ([ADR 0922](adr/0922-agc.md)): `agc` in `sync` / `Sync`, the
+  feedback loop `y = g·x`, `g ← g + rate·(reference − |y|)`, held at 0 and above and at
+  `max_gain` and below when given, returning `GainControl(samples, gains)`. The stdlib generator
+  checks constant envelopes against the closed form `g[n] = R/a + (g₀ − R/a)(1 − rate·a)ⁿ`, small
+  cases by hand and runs the recursion for the rest, 23 cases; tests in both languages (the loop
+  settles on the reference, the limits hold); mutants 21 of 21.
+  Python 20123 passed, 2 skipped; .NET 16373 passed; conformance 11090/11090 in both. Version
+  2026.12.16.31.
 
 ## Not built
 

@@ -883,7 +883,9 @@ from .sync import (
     DfeEqualization,
     DfeTaps,
     Equalization,
+    GainControl,
     TimingRecovery,
+    agc,
     cma_equalizer,
     dfe_equalizer,
     dfe_least_squares,
@@ -961,7 +963,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.30"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.31"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -999,6 +1001,7 @@ __all__ = [
     "ExtendedHammingDecoding",
     "FirFilter",
     "GainCompression",
+    "GainControl",
     "GccPhat",
     "HarmonicCentroid",
     "HarmonicFTest",
@@ -1077,6 +1080,7 @@ __all__ = [
     "acpr",
     "acpr_rrc",
     "adsr",
+    "agc",
     "aggregated_variance",
     "alatalo_evenness",
     "allan_deviation",
