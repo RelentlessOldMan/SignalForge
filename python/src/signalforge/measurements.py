@@ -7748,7 +7748,12 @@ def hill_number(samples: ArrayLike, order: float) -> float:
         return math.exp(math.log1p(s) / (1.0 - q))
     m = float(np.max(shares))
     t = _ordered_sum(_pow(shares / m, q))
-    return math.exp((q * math.log(m) + math.log(t)) / (1.0 - q))
+    lm = math.log(m)
+    if math.isinf(q * lm):  # q ln m overflowed at a huge q: split it (ADR 0877)
+        v = lm * (q / (1.0 - q)) + math.log(t) / (1.0 - q)
+    else:
+        v = (q * lm + math.log(t)) / (1.0 - q)
+    return math.exp(v)
 
 
 def hill_evenness(samples: ArrayLike, order: float) -> float:
@@ -7837,7 +7842,12 @@ def renyi_diversity(samples: ArrayLike, order: float) -> float:
         return math.log1p(s) / (1.0 - q)
     m = float(np.max(shares))
     t = _ordered_sum(_pow(shares / m, q))
-    return (q * math.log(m) + math.log(t)) / (1.0 - q)
+    lm = math.log(m)
+    if math.isinf(q * lm):  # q ln m overflowed at a huge q: split it (ADR 0877)
+        v = lm * (q / (1.0 - q)) + math.log(t) / (1.0 - q)
+    else:
+        v = (q * lm + math.log(t)) / (1.0 - q)
+    return v
 
 
 def renyi_evenness(samples: ArrayLike, order: float) -> float:

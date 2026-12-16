@@ -34,8 +34,10 @@ def add(cid, x, q, why):
     elif q == 1:
         v = -sum(p * p.ln() for p in shares)
     else:
-        s = sum(((qq * p.ln()).exp() for p in shares), D(0))
-        v = s.ln() / (1 - qq)
+        # (p/m)^q, m the largest share, so the sum does not underflow at a huge q (ADR 0877)
+        m = max(shares)
+        s = sum(((qq * (p / m).ln()).exp() for p in shares), D(0))
+        v = (qq * m.ln() + s.ln()) / (1 - qq)
     cases.append(
         {
             "id": f"renyi_diversity.{cid}",
@@ -77,6 +79,12 @@ add("below_one", [2.0, 0.5, 3.25, 1.0], 0.9, "q = 0.9")
 add("edge", [2.0, 0.5, 3.25, 1.0], 1.5, "q = 1.5: the max form")
 add("large", [2.0, 0.5, 3.25, 1.0, 0.0], 250.0, "q = 250: near 1/max p = 6.75/3.25")
 add("small_order", [2.0, 0.5, 3.25, 1.0], 0.1, "q = 0.1")
+# ADR 0877: q ln(max p) overflowed at a huge q, and the result came back infinite
+assert near(add("huge_order_even", [1.0] * 16, 1e308, "16 equal shares: 16 at any order"), (D(16)).ln())
+assert near(add("huge_order", [float(v) for v in range(1, 17)], 1e308, "values 1 to 16, q = 1e308: "
+                 "1/max p = 136/16 to far below an ulp"), (D("8.5")).ln())
+add("largest_order", [2.0, 0.5, 3.25, 1.0, 0.0], 1.7976931348623157e308, "the largest double q: "
+    "1/max p = 6.75/3.25 (q ln max p stays finite here)")
 rng = random.Random(566)
 x = [round(rng.uniform(0, 5), 3) for _ in range(30)]
 add("random", x, 2.5, "30 values from random.Random(566).uniform(0, 5), 3 places, q = 2.5")

@@ -1501,8 +1501,9 @@ rule for code not written yet.
 - **Hill number** ([ADR 0563](adr/0563-hill-number.md); `hill_number(samples, order)`,
   C# `Measurements.HillNumber`): `pᵢ = xᵢ/S` over values above 0; the count at `q = 0`,
   `exp(−Σ pᵢ ln pᵢ)` at `q = 1`, `exp(log1p(Σ pᵢ·expm1((q − 1) ln pᵢ))/(1 − q))` when
-  `|q − 1| < 1/2`, else `exp((q ln m + ln Σ (pᵢ/m)^q)/(1 − q))`, `m = max pᵢ`; sums in record
-  order. The values are first multiplied by the power of 2 that brings the largest into
+  `|q − 1| < 1/2`, else `exp((q ln m + ln Σ (pᵢ/m)^q)/(1 − q))`, `m = max pᵢ`, or, when
+  `q ln m` overflows (`q` near the largest double), `exp(ln m·(q/(1 − q)) + ln Σ (pᵢ/m)^q/(1 − q))`,
+  which tends to `1/m` ([ADR 0877](adr/0877-hill-huge-order.md)); sums in record order. The values are first multiplied by the power of 2 that brings the largest into
   `[1, 2)`, so `S` stays finite and the shares are unchanged
   ([ADR 0688](adr/0688-diversity-scaled.md)). Records as for the Gini coefficient; `order`
   finite, at least 0. **(implemented)**
@@ -1521,7 +1522,8 @@ rule for code not written yet.
   `renyi_diversity(samples, order)`, C# `Measurements.RenyiDiversity`): nats; the Hill
   number's forms without the outer `exp`: `ln K` at `q = 0`, `−Σ pᵢ ln pᵢ` at `q = 1`,
   `log1p(Σ pᵢ·expm1((q − 1) ln pᵢ))/(1 − q)` when `|q − 1| < 1/2`, else
-  `(q ln m + ln Σ (pᵢ/m)^q)/(1 − q)`; `S` as for the Hill number
+  `(q ln m + ln Σ (pᵢ/m)^q)/(1 − q)`, split as for the Hill number when `q ln m` overflows
+  ([ADR 0877](adr/0877-hill-huge-order.md)); `S` as for the Hill number
   ([ADR 0688](adr/0688-diversity-scaled.md)). Arguments as for the Hill number.
   **(implemented)**
 - **Rényi evenness** ([ADR 0567](adr/0567-renyi-evenness.md);

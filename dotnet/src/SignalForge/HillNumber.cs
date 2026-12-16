@@ -57,6 +57,11 @@ public static partial class Measurements
         double t = 0;
         foreach (double p in shares)
             t += Math.Pow(p / m, q);
-        return Math.Exp(((q * Math.Log(m)) + Math.Log(t)) / (1.0 - q));
+        double lm = Math.Log(m);
+        // q ln m overflowed at a huge q: split it (ADR 0877)
+        double r = double.IsInfinity(q * lm)
+            ? (lm * (q / (1.0 - q))) + (Math.Log(t) / (1.0 - q))
+            : ((q * lm) + Math.Log(t)) / (1.0 - q);
+        return Math.Exp(r);
     }
 }

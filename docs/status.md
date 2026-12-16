@@ -4,7 +4,16 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Leads from the array fuzz (ADR 0877): records of extreme finite values.** Each in both
+   languages, with vectors; check C# for each:
+   - `moving_average` of values near the largest double gives `∞` though every mean fits (the
+     running sum overflows).
+   - `mcintosh_dominance`, `mcintosh_evenness` and `hurlbert_pie` give NaN on counts near the
+     largest double, though their values fit.
+   - `power_stats` of all zeros gives `papr_db` NaN (0/0); the convention does not say. Decide.
+   Not leads: results that are truly past the doubles (`fft`, `teager_energy`, the Hjorth
+   activity or Burg's error power of ±1e308 samples).
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7375,6 +7384,15 @@ Updated with every chunk of work. Dates are absolute.
   both runners; three new stable cases near the circle. Mutants 5 of 5.
   Python 19064 passed, 2 skipped; .NET 15499 passed; conformance 10546/10546 in both. Version
   2026.12.15.17.
+- **Hill number and Rényi diversity at a huge order (ADR 0877)**, in both languages, found by a
+  new fuzz of the functions that take a record with extreme finite values: above `q = 3/2` they
+  formed `q ln m`, which overflowed near the largest double, so 16 equal shares gave `∞` (true: 16)
+  and Hill evenness, Rényi evenness and Sharma–Mittal gave `∞` or NaN. When `q ln m` is infinite
+  it is now split as `ln m·(q/(1 − q)) + ln Σ (pᵢ/m)^q/(1 − q)`; other orders unchanged. Four new
+  cases fail on the old code in both runners. Mutants 4 of 4; dropping
+  `ln Σ/(1 − q)` or using `−ln m` is equivalent there (`q > 1e307`, `q/(1 − q)` rounds to −1).
+  Python 19072 passed, 2 skipped; .NET 15507 passed; conformance 10552/10552 in both. Version
+  2026.12.15.18.
 
 ## Not built
 

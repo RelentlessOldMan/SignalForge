@@ -49,3 +49,13 @@ def test_falls_with_order() -> None:
 def test_rejects_bad_arguments(bad: list[float], q: float) -> None:
     with pytest.raises(ValueError):
         sf.hill_number(bad, q)
+
+
+@pytest.mark.parametrize("q", [1e308, 1.7976931348623157e308])
+def test_a_huge_order_is_one_over_the_largest_share(q: float) -> None:
+    # ADR 0877: q ln(max p) overflowed and the result came back infinite
+    assert sf.hill_number([1.0] * 16, q) == pytest.approx(16.0, rel=1e-15, abs=0)
+    assert sf.hill_number(np.arange(1.0, 17.0), q) == pytest.approx(8.5, rel=1e-15, abs=0)
+    assert sf.renyi_diversity(np.arange(1.0, 17.0), q) == pytest.approx(
+        math.log(8.5), rel=1e-15, abs=0
+    )
