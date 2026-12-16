@@ -709,6 +709,7 @@ from .modulation import (
     fm_modulate,
     fm_pll_demodulate,
     fm_preemphasis,
+    fm_stereo_composite,
     fsk_demod_noncoherent,
     fsk_modulate,
     gfsk_modulate,
@@ -969,7 +970,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.36"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.37"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1357,6 +1358,7 @@ __all__ = [
     "fm_modulate",
     "fm_pll_demodulate",
     "fm_preemphasis",
+    "fm_stereo_composite",
     "fm_tone",
     "forbes_coefficient",
     "fossum_coefficient",

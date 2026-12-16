@@ -963,6 +963,40 @@ def fm_preemphasis(
     return out
 
 
+def _channel(x: ArrayLike, what: str) -> NDArray[np.float64]:
+    v = reals(x, what)
+    if v.ndim != 1:
+        raise ValueError(f"{what} must be one-dimensional")
+    if not np.isfinite(v).all():
+        raise ValueError(f"{what} must be finite")
+    return v
+
+
+def fm_stereo_composite(
+    left: ArrayLike,
+    right: ArrayLike,
+    pilot_frequency: float,
+    sample_rate: float,
+    pilot_level: float,
+) -> NDArray[np.float64]:
+    """The FM stereo multiplex ``(1 - p)(M + S sin 2theta) + p sin theta``, ``M = L/2 + R/2``,
+    ``S = L/2 - R/2``, ``theta = 2 pi u``, ``u`` the pilot's cycles ``nu*n`` less
+    ``round(nu*n)``, ``nu = fmod(pilot_frequency, sample_rate)/sample_rate`` (conventions:
+    Analog modulation; ADR 0928)."""
+    lt, rt = _channel(left, "left"), _channel(right, "right")
+    if lt.size != rt.size:
+        raise ValueError("left and right must be the same length")
+    fp, fs = _scale(pilot_frequency, "pilot_frequency"), _scale(sample_rate, "sample_rate")
+    p = real(pilot_level, "pilot_level")
+    if not 0 <= p < 1:
+        raise ValueError("pilot_level must be in [0, 1)")
+    k = np.arange(lt.size) * (math.fmod(fp, fs) / fs)
+    theta = (2.0 * math.pi) * (k - np.round(k))
+    mid, side = 0.5 * lt + 0.5 * rt, 0.5 * lt - 0.5 * rt
+    out: NDArray[np.float64] = (1.0 - p) * (mid + side * np.sin(2.0 * theta)) + p * np.sin(theta)
+    return out
+
+
 def pm_modulate(message: ArrayLike, deviation: float) -> NDArray[np.complex128]:
     """PM of unit amplitude, ``e^{j k x[n]}``, ``k`` in radians per unit (conventions: Analog
     modulation; ADR 0764)."""

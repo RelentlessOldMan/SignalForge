@@ -1315,6 +1315,46 @@ public static class Modulation
         return y;
     }
 
+    /// <summary>The FM stereo multiplex <c>(1 − p)(M + S·sin 2θ) + p·sin θ</c>, <c>M = L/2 + R/2</c>,
+    /// <c>S = L/2 − R/2</c>, <c>θ = 2π·u</c>, <c>u</c> the pilot's cycles <c>ν·n</c> less <c>round(ν·n)</c>,
+    /// <c>ν = fmod(pilotFrequency, sampleRate)/sampleRate</c> (conventions: Analog modulation; ADR 0928).</summary>
+    /// <param name="left">The left channel, real and finite; may be empty.</param>
+    /// <param name="right">The right channel, the same length, real and finite.</param>
+    /// <param name="pilotFrequency">The pilot frequency in Hz (19 kHz in broadcast), positive and finite; the
+    /// subcarrier is at twice it.</param>
+    /// <param name="sampleRate">The sample rate in Hz, positive and finite.</param>
+    /// <param name="pilotLevel">The pilot's share of the peak, in [0, 1).</param>
+    /// <returns>The composite baseband.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[] FmStereoComposite(ReadOnlySpan<double> left, ReadOnlySpan<double> right, double pilotFrequency, double sampleRate, double pilotLevel)
+    {
+        CheckChannel(left, nameof(left));
+        CheckChannel(right, nameof(right));
+        if (left.Length != right.Length)
+            throw new ArgumentException("left and right must be the same length", nameof(right));
+        double fp = PositiveScale(pilotFrequency, nameof(pilotFrequency));
+        double fs = PositiveScale(sampleRate, nameof(sampleRate));
+        if (!(pilotLevel >= 0 && pilotLevel < 1))
+            throw new ArgumentOutOfRangeException(nameof(pilotLevel), pilotLevel, "pilotLevel must be in [0, 1)");
+        double nu = fp % fs / fs;
+        var y = new double[left.Length];
+        for (int n = 0; n < y.Length; n++)
+        {
+            double k = n * nu;
+            double theta = 2 * Math.PI * (k - Math.Round(k));
+            double mid = (0.5 * left[n]) + (0.5 * right[n]), side = (0.5 * left[n]) - (0.5 * right[n]);
+            y[n] = ((1 - pilotLevel) * (mid + (side * Math.Sin(2 * theta)))) + (pilotLevel * Math.Sin(theta));
+        }
+        return y;
+    }
+
+    private static void CheckChannel(ReadOnlySpan<double> x, string paramName)
+    {
+        foreach (double v in x)
+            if (!double.IsFinite(v))
+                throw new ArgumentException($"{paramName} must be finite", paramName);
+    }
+
     // a = e^−T and c = 1 − a, T = 1/(timeConstant·sampleRate)
     private static (double A, double C) Emphasis(double timeConstant, double sampleRate)
     {

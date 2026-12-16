@@ -3648,6 +3648,14 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     rounding), and the de-emphasis gain is `|c/(1 − a·e^{−jω})|`, close to the analog
     `1/|1 + j2πfτ|` when `f` is well below the sample rate. A pre-emphasized value past the
     doubles is `invalid_argument`. **(implemented)**
+  - `fm_stereo_composite(left, right, pilot_frequency, sample_rate, pilot_level)`
+    ([ADR 0928](adr/0928-fm-stereo-composite.md)): the stereo multiplex
+    `y[n] = (1 − p)·(M[n] + S[n]·sin 2θ) + p·sin θ` with `M = 0.5·L + 0.5·R`,
+    `S = 0.5·L − 0.5·R` (halved first, so nothing overflows), `ν = fmod(pilot_frequency,
+    sample_rate)/sample_rate`, `k = n·ν`, `θ = 2π·(k − round(k))` (`round` half to even): the
+    pilot and the suppressed subcarrier at twice it both start at phase 0 and cross zero together,
+    as receivers that double the pilot expect. `left` and `right` the same length, real and
+    finite; `p` in `[0, 1)`. With `|L|, |R| ≤ 1` the peak is at most 1. **(implemented)**
 - **PM**:
   - `pm_modulate(message, deviation)`: `k` (`deviation`) in radians per unit of message,
     `y[n] = e^{j·k·x[n]}`; `k·x[n]` must be finite.
