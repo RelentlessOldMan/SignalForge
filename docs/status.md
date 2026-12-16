@@ -7669,6 +7669,19 @@ Updated with every chunk of work. Dates are absolute.
   Python 19354 passed, 2 skipped; .NET 15771 passed; conformance 10700/10700 in both. Version
   2026.12.16.15.
 
+- **Convolutional codes and Viterbi decoding, `convolutional_encode` and `viterbi_decode`
+  (ADR 0907), a new slice in `coding` / `Coding`:** rate 1/n feedforward codes, `2 <= K <= 16`,
+  generators in the octal notation (bit `K - 1 - d` taps `d` steps back), outputs interleaved,
+  terminated with `K - 1` zeros by default; hard-decision Viterbi with full traceback and a fixed
+  tie rule (the predecessor with the 0 low bit; unterminated, the lowest state). New stdlib
+  generator `convolutional.py`: GF(2) convolution, checked against the textbook (7, 5) example,
+  and decoding by brute force over all `2^L` messages, keeping only unique nearest messages; 36
+  cases. Tests of linearity, the impulse response, every 2-error pattern for (7, 5), spread errors
+  for the K = 7 (171, 133) code, maximum likelihood by brute force, ties in the trellis and at the
+  end. Mutants 32 of 32 (after a tie inside the trellis and an odd length past the tail for four).
+  Python 19421 passed, 2 skipped; .NET 15823 passed; conformance 10736/10736 in both. Version
+  2026.12.16.16.
+
 ## Not built
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to

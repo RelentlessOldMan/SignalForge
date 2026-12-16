@@ -1,6 +1,9 @@
-"""Channel coding: error-detecting codes (conventions: CRCs)."""
+"""Channel coding: error-detecting codes and convolutional codes (conventions: CRCs,
+Convolutional codes)."""
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -8,7 +11,7 @@ from numpy.typing import ArrayLike, NDArray
 from ._checks import count as _count
 from .modulation import _bits
 
-__all__ = ["crc"]
+__all__ = ["convolutional_encode", "crc", "viterbi_decode"]
 
 
 def _below(value: int, width: int, what: str) -> int:
@@ -53,3 +56,87 @@ def crc(
         reg = int(format(reg, f"0{w}b")[::-1], 2)
     reg ^= x
     return np.array([(reg >> (top - i)) & 1 for i in range(w)], dtype=np.uint8)
+
+
+def _code(
+    bits: ArrayLike, constraint_length: int, generators: Sequence[int]
+) -> tuple[NDArray[np.uint8], int, list[int]]:
+    b = _bits(bits)
+    k = _count(constraint_length, "constraint_length")
+    if not 2 <= k <= 16:
+        raise ValueError("constraint_length must be in 2 .. 16")
+    if isinstance(generators, str | bytes) or not isinstance(generators, Sequence | np.ndarray):
+        raise ValueError("generators must be a sequence of integers")
+    gens = [_count(g, "generators") for g in generators]
+    if not gens:
+        raise ValueError("generators must not be empty")
+    if any(not 0 < g < 1 << k for g in gens):
+        raise ValueError("generators must each be in 1 .. 2^constraint_length - 1")
+    return b, k, gens
+
+
+def _outputs(k: int, gens: list[int]) -> NDArray[np.uint8]:
+    """The n code bits of every register value r = (input << (K - 1)) | state."""
+    r = np.arange(1 << k)
+    return np.array(
+        [[bin(int(v) & g).count("1") & 1 for g in gens] for v in r], dtype=np.uint8
+    ).reshape(1 << k, len(gens))
+
+
+def convolutional_encode(
+    bits: ArrayLike, constraint_length: int, generators: Sequence[int], *, terminate: bool = True
+) -> NDArray[np.uint8]:
+    """A rate 1/n feedforward convolutional code (conventions: Convolutional codes; ADR 0907).
+    Generator ``g``'s bit ``K - 1 - d`` taps the input ``d`` steps back; the ``n`` code bits of
+    each input bit come out in the order of ``generators``. With ``terminate``, ``K - 1`` zeros
+    follow the message, returning the encoder to state 0."""
+    b, k, gens = _code(bits, constraint_length, generators)
+    if terminate:
+        b = np.concatenate([b, np.zeros(k - 1, dtype=np.uint8)])
+    table = _outputs(k, gens)
+    out = np.empty((b.size, len(gens)), dtype=np.uint8)
+    state = 0
+    for t, bit in enumerate(b.tolist()):
+        r = (bit << (k - 1)) | state
+        out[t] = table[r]
+        state = r >> 1
+    return out.reshape(-1)
+
+
+def viterbi_decode(
+    bits: ArrayLike, constraint_length: int, generators: Sequence[int], *, terminate: bool = True
+) -> NDArray[np.uint8]:
+    """Hard-decision Viterbi decoding of :func:`convolutional_encode`'s code: the message whose
+    code word is at the least Hamming distance from ``bits`` (conventions: Convolutional codes;
+    ADR 0907). The path starts in state 0, and ends there with ``terminate`` (whose ``K - 1`` tail
+    bits are dropped). Ties keep the predecessor state with the 0 low bit, and an unterminated
+    end the lowest state."""
+    b, k, gens = _code(bits, constraint_length, generators)
+    n = len(gens)
+    if b.size % n:
+        raise ValueError("bits must be a whole number of groups of len(generators)")
+    steps = b.size // n
+    if terminate and steps < k - 1:
+        raise ValueError("bits must hold at least the K - 1 tail groups when terminated")
+    ns = 1 << (k - 1)
+    table = _outputs(k, gens).astype(np.int64)
+    s = np.arange(ns)
+    s0 = (s << 1) & (ns - 1)  # predecessor with low bit 0; s0 | 1 is the other
+    r0 = ((s >> (k - 2)) << (k - 1)) | s0  # the register entering s from s0
+    inf = np.int64(1) << 40
+    metric = np.full(ns, inf, dtype=np.int64)
+    metric[0] = 0
+    choice = np.empty((steps, ns), dtype=np.bool_)
+    y = b.reshape(steps, n).astype(np.int64)
+    for t in range(steps):
+        dist = np.abs(table - y[t]).sum(axis=1)
+        m0 = metric[s0] + dist[r0]
+        m1 = metric[s0 | 1] + dist[r0 | 1]
+        choice[t] = m1 < m0
+        metric = np.minimum(np.where(choice[t], m1, m0), inf)
+    state = 0 if terminate else int(np.argmin(metric))
+    out = np.empty(steps, dtype=np.uint8)
+    for t in range(steps - 1, -1, -1):
+        out[t] = state >> (k - 2)
+        state = int(s0[state] | choice[t, state])
+    return out[: steps - (k - 1)] if terminate else out

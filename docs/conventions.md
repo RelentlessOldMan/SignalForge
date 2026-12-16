@@ -6045,6 +6045,24 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   width, poly, init, xor_out, `reflect_in`. With `init` and `xor_out` 0 and no reflection, the
   message followed by its CRC has CRC 0. **(implemented)**
 
+## Convolutional codes
+
+- `convolutional_encode(bits, constraint_length, generators, *, terminate=True)`, C#
+  `Coding.ConvolutionalEncode` ([ADR 0907](adr/0907-convolutional-viterbi.md)): a rate 1/n
+  feedforward code of constraint length `K`. Generator `g`'s bit `K − 1 − d` taps the input `d`
+  steps back, so code stream `j` is `c_j[t] = XOR_d m[t − d]·g_j[K − 1 − d]` (inputs before the
+  start are 0), and the octal notation reads the same (`[0o171, 0o133]` is the K = 7 NASA code).
+  The output interleaves the streams, `c_0[0], c_1[0], …, c_0[1], …`, as `uint8` / `byte`. With
+  `terminate`, `K − 1` zeros follow the message. `2 ≤ K ≤ 16`; at least one generator, each in
+  `1 … 2^K − 1`; checked in the order bits, constraint_length, generators. **(implemented)**
+- `viterbi_decode(bits, constraint_length, generators, *, terminate=True)`, C#
+  `Coding.ViterbiDecode`: hard decision, the message whose code word is at the least Hamming
+  distance from `bits`. The state is the last `K − 1` inputs, newest in its top bit; the path
+  starts in state 0. Ties: at a state, the predecessor whose low bit is 0 wins; with `terminate`
+  the path ends in state 0 and the `K − 1` tail bits are dropped, otherwise it ends in the state of
+  least metric, the lowest-numbered on a tie. The received length must be a multiple of `n`, and,
+  terminated, at least `(K − 1)·n`; checked after the encoder's checks. **(implemented)**
+
 - `zadoff_chu(root, length, *, q=0)`, C# `Waveforms.ZadoffChu` ([ADR 0905](adr/0905-zadoff-chu.md)):
   `x[n] = exp(−jπ·u·n·(n + c_f + 2q)/N)`, `c_f = N mod 2`, `n = 0 … N − 1`, complex. For odd `N`
   and `q = 0`, the formula of 3GPP TS 36.211 (the LTE primary synchronization sequence is the

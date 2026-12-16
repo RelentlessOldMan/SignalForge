@@ -63,6 +63,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "prbs": waveforms.prbs,
     "zadoff_chu": waveforms.zadoff_chu,
     "crc": coding.crc,
+    "convolutional_encode": coding.convolutional_encode,
+    "viterbi_decode": coding.viterbi_decode,
     "multitone": waveforms.multitone,
     "newman_phases": waveforms.newman_phases,
     "chirp": waveforms.chirp,
