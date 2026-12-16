@@ -157,3 +157,17 @@ def test_adaptive_noise_level_and_one_taper() -> None:
         sf.multitaper_psd(x[:300], 1.0, 3.0, num_tapers=1, adaptive=True).psd, one.psd
     )
     np.testing.assert_array_equal(sf.multitaper_psd(np.zeros(9), 1.0, 2.0, adaptive=True).psd, 0)
+
+
+@pytest.mark.parametrize(("n", "nw"), [(32, 2.0), (24, 1.5), (20, 1.5)])
+def test_sign_where_the_sum_is_rounding(n: int, nw: float) -> None:
+    # ADR 0886: the sum of a high-order taper is a rounding residue, and its sign was arbitrary
+    mid = (n - 1) / 2
+    for k, v in enumerate(sf.dpss_tapers(n, nw, n).tapers):
+        w = np.ones(n) if k % 2 == 0 else mid - np.arange(n)
+        s = math.fsum(w * v)
+        if abs(s) <= 1e-12 * math.fsum(np.abs(w * v)):
+            half = v[: (n + 1) // 2]
+            assert half[np.argmax(np.abs(half))] > 0, k
+        else:
+            assert s > 0, k

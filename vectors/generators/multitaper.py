@@ -76,7 +76,10 @@ def dpss(n, nw, k=None):
         v = vecs[i]
         norm = math.sqrt(math.fsum(x * x for x in v))
         v = [x / norm for x in v]
-        sign = math.fsum(v) if j % 2 == 0 else math.fsum((mid - m) * x for m, x in enumerate(v))
+        wt = [1.0 if j % 2 == 0 else mid - m for m in range(n)]
+        sign = math.fsum(a * x for a, x in zip(wt, v))
+        if abs(sign) <= 1e-12 * math.fsum(abs(a * x) for a, x in zip(wt, v)):
+            sign = max(v[: (n + 1) // 2], key=abs)  # the sum is a rounding residue (ADR 0886)
         if sign < 0:
             v = [-x for x in v]
         av = [math.fsum(a[r][m] * v[m] for m in range(n)) for r in range(n)]
@@ -354,6 +357,9 @@ cases = [
     taper_case("multitaper.dpss_64_nw_4_seven", 64, 4.0, 7),
     taper_case("multitaper.dpss_33_odd_three", 33, 3.0, 3),
     taper_case("multitaper.dpss_20_nw_1_5_all", 20, 1.5, 20),
+    taper_case("multitaper.dpss_32_nw_2_all", 32, 2.0, 32, src="Jacobi eigenvectors of the "
+               "tridiagonal matrix, with the sign rule; the sums of tapers 18 to 31 are below "
+               "1e-12 of their scale, so the first half's largest value is positive (ADR 0886)"),
     psd_case("multitaper.real_one_sided", ramp, 1000.0, 3.0),
     psd_case("multitaper.real_two_sided", ramp, 1000.0, 2.5, one_sided=False),
     psd_case("multitaper.real_padded_odd", ramp[:21], 2.0, 2.0, num_tapers=2, nfft=32),

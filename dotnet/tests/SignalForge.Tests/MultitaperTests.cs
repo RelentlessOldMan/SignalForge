@@ -223,4 +223,39 @@ public sealed class MultitaperTests
         Assert.ThrowsAny<ArgumentException>(() => Spectral.MultitaperPsd(x, 0.0, 2.0));
         Assert.ThrowsAny<ArgumentException>(() => Spectral.MultitaperPsd(x, 1.0, 8.0));
     }
+    [Theory]
+    [InlineData(32, 2.0)]
+    [InlineData(24, 1.5)]
+    [InlineData(20, 1.5)]
+    public void SignWhereTheSumIsRounding(int n, double nw)
+    {
+        // ADR 0886: the sum of a high-order taper is a rounding residue, and its sign was arbitrary
+        double mid = (n - 1) / 2.0;
+        double[][] tapers = Spectral.DpssTapers(n, nw, n).Tapers;
+        for (int k = 0; k < n; k++)
+        {
+            double[] v = tapers[k];
+            double s = 0, size = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (k % 2 == 0 ? 1.0 : mid - i) * v[i];
+                s += t;
+                size += Math.Abs(t);
+            }
+            if (Math.Abs(s) <= 1e-12 * size)
+            {
+                double peak = 0;
+                for (int i = 0; i < (n + 1) / 2; i++)
+                {
+                    if (Math.Abs(v[i]) > Math.Abs(peak))
+                        peak = v[i];
+                }
+                Assert.True(peak > 0, $"taper {k}");
+            }
+            else
+            {
+                Assert.True(s > 0, $"taper {k}");
+            }
+        }
+    }
 }

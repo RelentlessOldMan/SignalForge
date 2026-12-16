@@ -1100,9 +1100,23 @@ public static partial class Spectral
             for (int i = 0; i < n; i++)
                 v[i] /= norm;
         }
-        double sign = 0;
+        double sign = 0, size = 0;
         for (int i = 0; i < n; i++)
-            sign += k % 2 == 0 ? v[i] : (mid - i) * v[i];
+        {
+            double t = (k % 2 == 0 ? 1.0 : mid - i) * v[i];
+            sign += t;
+            size += Math.Abs(t);
+        }
+        if (Math.Abs(sign) <= 1e-12 * size)
+        {
+            // the sum is a rounding residue: the sign of the first half's largest value (ADR 0886)
+            sign = 0;
+            for (int i = 0; i < (n + 1) / 2; i++)
+            {
+                if (Math.Abs(v[i]) > Math.Abs(sign))
+                    sign = v[i];
+            }
+        }
         if (sign < 0)
         {
             for (int i = 0; i < n; i++)

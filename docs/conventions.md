@@ -2513,7 +2513,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     `T[n−1][n] = T[n][n−1] = n·(N − n)/2` for `n = 1 … N − 1`.
   - Taper `k = 0 … K − 1` is the eigenvector of `T` for its `(k + 1)`-th largest eigenvalue, with
     `Σ_n v_k[n]² = 1` and the sign that makes `Σ_n v_k[n] > 0` for even `k` and
-    `Σ_n ((N − 1)/2 − n)·v_k[n] > 0` for odd `k`. Each value is accurate to about `1e-12`; how it
+    `Σ_n ((N − 1)/2 − n)·v_k[n] > 0` for odd `k`; where that sum is at most `1e-12` times the sum
+    of its terms' absolute values (a rounding residue), the sign that makes the largest-magnitude
+    value of `v_k[0 … ⌈N/2⌉ − 1]` positive, the first on a tie
+    ([ADR 0886](adr/0886-dpss-sign-rounding.md)). Each value is accurate to about `1e-12`; how it
     is computed is not part of the convention.
   - `tapers` has `K` rows of `N` values (Python a 2-D array, C# an array of rows).
   - Concentration `λ_k = Σ_n Σ_m v[n]·A[n][m]·v[m]`, `A[n][m] = sin(2πW(n − m))/(π(n − m))`,

@@ -7463,6 +7463,17 @@ Updated with every chunk of work. Dates are absolute.
   family divides by the largest value first and agreed with its scaled records. Mutants 6 of 6.
   Python 19137 passed, 2 skipped; .NET 15571 passed; conformance 10583/10583 in both. Version
   2026.12.15.26.
+- **DPSS taper signs where the sign sum is rounding (ADR 0886)**, in both languages, found by a
+  new cross-language differential fuzz (every vector case with its float arguments perturbed,
+  Python's result checked by the C# runner; 31726 of 31749 agreed, the rest random streams,
+  ill-conditioned designs the conventions leave unspecified, and this): the sums that fix a
+  taper's sign fall below rounding for high orders, and Python, C# and the generator chose
+  different signs. Where the sum is at most 1e-12 of its terms' absolute sum, the largest value
+  of the first half is made positive; every other taper keeps its sign. The vectors
+  `dpss_20_nw_1_5_all` (tapers 16 and 18 change sign) and new `dpss_32_nw_2_all` fail on the old
+  code in both runners, as does a sign test in each language. Mutants 8 of 8.
+  Python 19141 passed, 2 skipped; .NET 15575 passed; conformance 10584/10584 in both. Version
+  2026.12.15.27.
 
 ## Not built
 

@@ -862,7 +862,10 @@ def _inverse_iteration(
             v = [a - dot * b for a, b in zip(v, u, strict=True)]
         norm = math.sqrt(sum(x * x for x in v))
         v = [x / norm for x in v]
-    sign = sum(v) if k % 2 == 0 else sum((mid - i) * x for i, x in enumerate(v))
+    wt = [1.0 if k % 2 == 0 else mid - i for i in range(n)]
+    sign = sum(a * x for a, x in zip(wt, v, strict=True))
+    if abs(sign) <= 1e-12 * sum(abs(a * x) for a, x in zip(wt, v, strict=True)):
+        sign = max(v[: (n + 1) // 2], key=abs)  # the sum is a rounding residue (ADR 0886)
     return [-x for x in v] if sign < 0 else v
 
 
