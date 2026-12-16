@@ -190,7 +190,7 @@ public static partial class Spectral
         int m = sxy.Length, last = g.Nfft % 2 == 0 ? m - 1 : m;
         var csd = new Complex[m];
         for (int k = 0; k < m; k++)
-            csd[k] = ScaleB(sxy[k] * scale * (oneSided && k >= 1 && k < last ? 2.0 : 1.0), ex + ey);
+            csd[k] = ScaleB(sxy[k] * scale * (oneSided && k >= 1 && k < last ? 2.0 : 1.0), ex + ey + g.ScaleExp);
         return new CrossSpectralDensity(g.Frequencies(oneSided), csd, g.Count);
     }
 
@@ -295,8 +295,8 @@ public static partial class Spectral
             double num = sxy[k].Real * sxy[k].Real + sxy[k].Imaginary * sxy[k].Imaginary;
             double gamma = d > 0 ? Math.Min(1.0, num / d) : 0.0;
             double c = gamma * pyy;
-            coherent[k] = Math.ScaleB(c, 2 * ey);
-            noncoherent[k] = Math.ScaleB(pyy - c, 2 * ey);
+            coherent[k] = Math.ScaleB(c, 2 * ey + g.ScaleExp);
+            noncoherent[k] = Math.ScaleB(pyy - c, 2 * ey + g.ScaleExp);
         }
         return new CoherentOutputPower(g.Frequencies(oneSided), coherent, noncoherent, g.Count);
     }

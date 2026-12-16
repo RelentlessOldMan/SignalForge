@@ -128,6 +128,20 @@ scaled("three_segments_tiny", "three_segments", -300, -300, {"coherent": -600, "
        "three_segments times 2^-300: Sxx Syy is below the doubles, but gamma^2 does not change and "
        "Pyy is times 2^-600: [1/4, 1/36] * 2^-600 coherent, [0, 2/9] * 2^-600 noncoherent")
 
+# ADR 0899: a sample rate whose 1/(fs sum w^2) leaves the doubles
+for _cid, _x, _fs, _f, _e, _why in (
+    ("rate_tiny", [2.0**-100, 2.0**-100, 0.0, 0.0], 2.0**-1040, [0.0, 2.0**-1042, 2.0**-1041],
+     {"coherent": [2.0**840, 2.0**840, 0.0], "noncoherent": [0.0, 0.0, 0.0]},
+     "x = [2^-100, 2^-100, 0, 0], rectangular, one segment: |X|^2 = 2^-200 [4, 2, 0], scale 1/(4 fs) = 2^1038 at fs 2^-1040, bin 1 doubled: [2^840, 2^840, 0]; 1/(4 fs) itself is past the doubles (ADR 0899) with y = x; gamma^2 = 1, all coherent"),
+    ("rate_huge", [2.0**500, 2.0**500, 0.0, 0.0], 2.0**1022, [0.0, 2.0**1020, 2.0**1021],
+     {"coherent": [2.0**-22, 2.0**-22, 0.0], "noncoherent": [0.0, 0.0, 0.0]},
+     "x = [2^500, 2^500, 0, 0], rectangular, one segment: |X|^2 = 2^1000 [4, 2, 0], scale 1/(4 fs) = 2^-1024 at fs 2^1022, bin 1 doubled: [2^-22, 2^-22, 0]; 4 fs itself is past the doubles (ADR 0899) with y = x; gamma^2 = 1, all coherent"),
+):
+    cases.append({"id": f"coherent_output_power.{_cid}", "op": "coherent_output_power",
+                  "args": {"x": _x, "y": _x, "sample_rate": _fs, **{"nperseg": 4, "noverlap": 0, "window": "rectangular"}},
+                  "expected": {"frequencies": _f, **_e, "num_segments": 1},
+                  "tol": TOL, "source": "by hand: " + _why})
+
 doc = {
     "schema": 1,
     "suite": "coherent_output_power",

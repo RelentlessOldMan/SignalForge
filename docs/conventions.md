@@ -2191,6 +2191,11 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     doubles (with no warning in Python) and 0 below them, so tiny samples with a tiny `fs` keep
     a density in range ([ADR 0683](adr/0683-welch-multitaper-scaled.md)). The same holds for
     the spectrogram.
+  - When the sample rate's binary exponent `k` (`fs = m·2^k`, `0.5 ≤ m < 1`) is past `±200`, the
+    scale is `1/(m·Σw²)` and the result is multiplied by `2^−k` in the same final step, so
+    `1/(fs·Σw²)` itself never leaves the doubles; a spectrogram time past them is `+∞`. The
+    same holds for the cross-spectral density and the coherent output power
+    ([ADR 0899](adr/0899-welch-scale-exponent.md)).
   **(implemented)**
 - **Coherence** ([ADR 0192](adr/0192-coherence.md); `coherence(x, y, sample_rate, *,
   nperseg=None, noverlap=None, window="hann", beta=None, detrend="none", nfft=None)`, C#

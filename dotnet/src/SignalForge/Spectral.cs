@@ -524,7 +524,7 @@ public static partial class Spectral
             }
             scale = g.Scale / MedianBias(g.Count);
         }
-        return new SpectralDensity(g.Frequencies(oneSided), PowerRescaled(g.Fold(acc, scale, oneSided), e), sampleRate,
+        return new SpectralDensity(g.Frequencies(oneSided), PowerRescaled(g.Fold(acc, scale, oneSided), e, g.ScaleExp), sampleRate,
             g.N, g.Count, oneSided, sampleRate / g.Nfft, WindowStats(g.W).EnbwBins * sampleRate / g.N, g.Nfft);
     }
 
@@ -558,7 +558,7 @@ public static partial class Spectral
         {
             var p = new double[g.Nfft];
             g.AddPower(z, s, buf, p);
-            rows[s] = PowerRescaled(g.Fold(p, g.Scale, oneSided), e);
+            rows[s] = PowerRescaled(g.Fold(p, g.Scale, oneSided), e, g.ScaleExp);
             times[s] = (s * (double)g.Step + g.N / 2.0) / sampleRate;
         }
         return new Spectrogram(g.Frequencies(oneSided), times, rows, sampleRate, g.N, g.Count, oneSided,
@@ -1204,8 +1204,12 @@ public static partial class Spectral
         double[] w = Window(window, n, false, beta, nameof(window));
         if (w.All(v => v == 0))
             throw new ArgumentException($"{window} window of length {n} is all zeros", nameof(window));
-        return new Segments(n, step, (x.Length - n) / step + 1, w, sampleRate, 1.0 / (sampleRate * w.Sum(v => v * v)),
-            detrend, m);
+        // a rate past 2^±200 is split off as 2^k, so 1/(fs·Σw²) stays in the doubles (ADR 0899)
+        int k = Math.ILogB(sampleRate) + 1;
+        if (Math.Abs(k) <= 200)
+            k = 0;
+        return new Segments(n, step, (x.Length - n) / step + 1, w, sampleRate,
+            1.0 / (Math.ScaleB(sampleRate, -k) * w.Sum(v => v * v)), detrend, m, -k);
     }
 
     /// <summary>
@@ -1477,10 +1481,10 @@ public static partial class Spectral
 
     /// <summary><paramref name="power"/> times 2^(2e), exactly, ∞ past the doubles: the power
     /// normalization of values that were divided by 2^e (ADR 0650).</summary>
-    private static double[] PowerRescaled(double[] power, int e)
+    private static double[] PowerRescaled(double[] power, int e, int shift = 0)
     {
         for (int i = 0; i < power.Length; i++)
-            power[i] = Math.ScaleB(power[i], 2 * e);
+            power[i] = Math.ScaleB(power[i], 2 * e + shift);
         return power;
     }
 
@@ -1773,9 +1777,10 @@ public static partial class Spectral
         return k % 2 == 0 ? b + 1.0 / k : b;
     }
 
-    /// <summary>Welch's segmentation: length, step, count, window, the scale 1/(fs·Σw²), detrending.</summary>
+    /// <summary>Welch's segmentation: length, step, count, window, the scale 1/(fs·Σw²) as
+    /// Scale·2^ScaleExp (ADR 0899), detrending.</summary>
     private sealed record Segments(int N, int Step, int Count, double[] W, double SampleRate, double Scale,
-        Detrend Detrend, int Nfft)
+        Detrend Detrend, int Nfft, int ScaleExp = 0)
     {
         /// <summary>Fills <paramref name="buf"/> with FFT(w·detrended segment s) at length Nfft, in FFT order.</summary>
         public void Spectrum(ReadOnlySpan<Complex> x, int s, Complex[] buf)

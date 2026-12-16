@@ -288,6 +288,29 @@ cases += [
     scaled("spectrogram.rows_tiny", by_id["spectrogram.rows_by_hand"], -560, -1000),
 ]
 
+# ADR 0899: a sample rate whose 1/(fs sum w^2) leaves the doubles
+_r = {"nperseg": 4, "noverlap": 0, "window": "rectangular"}
+cases += [
+    {"id": "welch_psd.rate_tiny", "op": "welch_psd",
+     "args": {"samples": [2.0**-100, 2.0**-100, 0.0, 0.0], "sample_rate": 2.0**-1040, **_r},
+     "expected": {"frequencies": [0.0, 2.0**-1042, 2.0**-1041], "psd": [2.0**840, 2.0**840, 0.0],
+                  "bin_width": 2.0**-1042, "enbw_hz": 2.0**-1042, "num_segments": 1},
+     "tol": TOL, "source": "by hand: x = [2^-100, 2^-100, 0, 0], rectangular, one segment: |X|^2 = 2^-200 [4, 2, 0], scale 1/(4 fs) = 2^1038 at fs 2^-1040, bin 1 doubled: [2^840, 2^840, 0]; 1/(4 fs) itself is past the doubles (ADR 0899)"},
+    {"id": "welch_psd.rate_huge", "op": "welch_psd",
+     "args": {"samples": [2.0**500, 2.0**500, 0.0, 0.0], "sample_rate": 2.0**1022, **_r},
+     "expected": {"frequencies": [0.0, 2.0**1020, 2.0**1021], "psd": [2.0**-22, 2.0**-22, 0.0],
+                  "bin_width": 2.0**1020, "enbw_hz": 2.0**1020, "num_segments": 1},
+     "tol": TOL, "source": "by hand: x = [2^500, 2^500, 0, 0], rectangular, one segment: |X|^2 = 2^1000 [4, 2, 0], scale 1/(4 fs) = 2^-1024 at fs 2^1022, bin 1 doubled: [2^-22, 2^-22, 0]; 4 fs itself is past the doubles (ADR 0899)"},
+    {"id": "spectrogram.rate_tiny", "op": "spectrogram",
+     "args": {"samples": [2.0**-100, 2.0**-100, 0.0, 0.0], "sample_rate": 2.0**-1040, **_r},
+     "expected": {"psd": [[2.0**840, 2.0**840, 0.0]], "times": ["inf"]},
+     "tol": TOL, "source": "by hand: x = [2^-100, 2^-100, 0, 0], rectangular, one segment: |X|^2 = 2^-200 [4, 2, 0], scale 1/(4 fs) = 2^1038 at fs 2^-1040, bin 1 doubled: [2^840, 2^840, 0]; 1/(4 fs) itself is past the doubles (ADR 0899); the time (n/2)/fs = 2^1041 is past the doubles"},
+    {"id": "spectrogram.rate_huge", "op": "spectrogram",
+     "args": {"samples": [2.0**500, 2.0**500, 0.0, 0.0], "sample_rate": 2.0**1022, **_r},
+     "expected": {"psd": [[2.0**-22, 2.0**-22, 0.0]], "times": [2.0**-1021]},
+     "tol": TOL, "source": "by hand: x = [2^500, 2^500, 0, 0], rectangular, one segment: |X|^2 = 2^1000 [4, 2, 0], scale 1/(4 fs) = 2^-1024 at fs 2^1022, bin 1 doubled: [2^-22, 2^-22, 0]; 4 fs itself is past the doubles (ADR 0899); the time (n/2)/fs = 2^-1021"},
+]  # fmt: skip
+
 doc = {
     "schema": 1,
     "suite": "welch",

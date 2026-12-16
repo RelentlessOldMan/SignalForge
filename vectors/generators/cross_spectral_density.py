@@ -154,6 +154,20 @@ scaled("fir_impulse_apart", "fir_impulse", -600, 300, {"csd": -300},
        "fir_impulse with x times 2^-600 and y times 2^300: Pxy is proportional to both, so it is "
        "times 2^-300")
 
+# ADR 0899: a sample rate whose 1/(fs sum w^2) leaves the doubles
+for _cid, _x, _fs, _f, _e, _why in (
+    ("rate_tiny", [2.0**-100, 2.0**-100, 0.0, 0.0], 2.0**-1040, [0.0, 2.0**-1042, 2.0**-1041],
+     {"csd": {"re": [2.0**840, 2.0**840, 0.0], "im": [0.0, 0.0, 0.0]}},
+     "x = [2^-100, 2^-100, 0, 0], rectangular, one segment: |X|^2 = 2^-200 [4, 2, 0], scale 1/(4 fs) = 2^1038 at fs 2^-1040, bin 1 doubled: [2^840, 2^840, 0]; 1/(4 fs) itself is past the doubles (ADR 0899) with y = x"),
+    ("rate_huge", [2.0**500, 2.0**500, 0.0, 0.0], 2.0**1022, [0.0, 2.0**1020, 2.0**1021],
+     {"csd": {"re": [2.0**-22, 2.0**-22, 0.0], "im": [0.0, 0.0, 0.0]}},
+     "x = [2^500, 2^500, 0, 0], rectangular, one segment: |X|^2 = 2^1000 [4, 2, 0], scale 1/(4 fs) = 2^-1024 at fs 2^1022, bin 1 doubled: [2^-22, 2^-22, 0]; 4 fs itself is past the doubles (ADR 0899) with y = x"),
+):
+    cases.append({"id": f"cross_spectral_density.{_cid}", "op": "cross_spectral_density",
+                  "args": {"x": _x, "y": _x, "sample_rate": _fs, **{"nperseg": 4, "noverlap": 0, "window": "rectangular"}},
+                  "expected": {"frequencies": _f, **_e, "num_segments": 1},
+                  "tol": TOL, "source": "by hand: " + _why})
+
 doc = {
     "schema": 1,
     "suite": "cross_spectral_density",

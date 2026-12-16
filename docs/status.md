@@ -7573,9 +7573,8 @@ Updated with every chunk of work. Dates are absolute.
   vectors (by hand) and a test in each language fail on the old code in Python. Mutants 2 of 2.
   Python 19202 passed, 2 skipped; .NET 15636 passed; conformance 10619/10619 in both. Version
   2026.12.16.4.
-  Next from the same fuzz: `gcc_phat` and
-  `qpsk_frequency_offset` give correctly rounded overflow and underflow in Python at extreme
-  rates (compare C#).
+  From the same fuzz, `gcc_phat` and `qpsk_frequency_offset` at extreme rates were compared with
+  C# since: they agree (the peak differs only by FFT rounding).
 - **The conformance runners report any library error as a failed case (ADR 0898).** An exception
   other than a bad argument aborted the whole run in both languages, with no report written. It
   now fails that case (`raised <type>`, `threw <type>`) and the run goes on; it never counts as
@@ -7583,6 +7582,15 @@ Updated with every chunk of work. Dates are absolute.
   the old code. Mutants 4 of 4.
   Python 19203 passed, 2 skipped; .NET 15637 passed; conformance 10619/10619 in both. Version
   2026.12.16.5.
+- **Welch's scale with the sample rate's exponent split off (ADR 0899)**, found by the
+  extreme-scalar fuzz. `1/(fs·Σw²)` was one double: at `fs = 2^−1040` it overflowed to `+∞`, so
+  every bin of `welch_psd`, `spectrogram`, `cross_spectral_density` and `coherent_output_power`
+  was `+∞` and a zero bin NaN (with a warning in Python); at `fs = 2^1022` it was 0, and so was
+  every bin. Past `±200` the rate's exponent is now split off and restored in the final exact
+  scaling; a spectrogram time past the doubles is `+∞` with no warning. Eight new vectors (by
+  hand) and a test in each language fail on the old code in both. Mutants 9 of 9.
+  Python 19214 passed, 2 skipped; .NET 15648 passed; conformance 10627/10627 in both. Version
+  2026.12.16.6.
 
 ## Not built
 

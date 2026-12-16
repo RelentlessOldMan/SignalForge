@@ -192,6 +192,7 @@ class _Segments:
     one_sided: bool
     detrend: str
     nfft: int
+    scale_exp: int = 0  # the scale is ``scale * 2^scale_exp`` (ADR 0899)
 
     def power(self, s: int) -> NDArray[np.float64]:
         """``|FFT(w*detrended segment s)|^2``, unscaled, in FFT order."""
@@ -256,8 +257,13 @@ def _segments(
     if m < n:
         raise ValueError("nfft must be at least nperseg")
     w = _window_for_psd(window, n, beta)
-    scale = 1.0 / (sample_rate * float(np.sum(w * w)))
-    return _Segments(x, n, step, (x.size - n) // step + 1, w, scale, bool(one_sided), detrend, m)
+    # a rate past 2^+-200 is split off as 2^k, so 1/(fs sum w^2) stays in the doubles (ADR 0899)
+    k = math.frexp(sample_rate)[1]
+    k = k if abs(k) > 200 else 0
+    scale = 1.0 / (math.ldexp(sample_rate, -k) * float(np.sum(w * w)))
+    return _Segments(
+        x, n, step, (x.size - n) // step + 1, w, scale, bool(one_sided), detrend, m, -k
+    )
 
 
 @dataclass(frozen=True)
@@ -399,7 +405,7 @@ def cross_spectral_density(
     if g.one_sided:
         m = csd.size
         csd[1 : m - 1 if g.nfft % 2 == 0 else m] *= 2.0
-    csd = _parts_ldexp(csd, ex + ey)
+    csd = _parts_ldexp(csd, ex + ey + g.scale_exp)
     return CrossSpectralDensity(g.frequencies(float(sample_rate)), csd, g.count)
 
 
@@ -693,8 +699,8 @@ def coherent_output_power(
     pos = d > 0
     gamma[pos] = np.minimum(1.0, (sxy.real[pos] ** 2 + sxy.imag[pos] ** 2) / d[pos])
     coherent = gamma * pyy
-    noncoherent = _parts_ldexp(pyy - coherent, 2 * ey)
-    coherent = _parts_ldexp(coherent, 2 * ey)
+    noncoherent = _parts_ldexp(pyy - coherent, 2 * ey + g.scale_exp)
+    coherent = _parts_ldexp(coherent, 2 * ey + g.scale_exp)
     return CoherentOutputPower(g.frequencies(float(sample_rate)), coherent, noncoherent, g.count)
 
 
@@ -756,7 +762,7 @@ def welch_psd(
         psd = np.asarray(g.fold(two_sided), dtype=np.float64)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
-        psd=_power_rescaled(psd, e),
+        psd=_power_rescaled(psd, e, g.scale_exp),
         sample_rate=float(sample_rate),
         nperseg=g.n,
         num_segments=g.count,
@@ -1459,10 +1465,12 @@ def spectrogram(
     g = _segments(x, sample_rate, nperseg, noverlap, window, one_sided, beta, detrend, nfft)
     with np.errstate(over="ignore"):  # a density past the doubles is +inf (ADR 0683)
         rows = [g.fold(g.power(s) * g.scale) for s in range(g.count)]
+        # a time past the doubles is +inf (ADR 0899)
+        times = (np.arange(g.count, dtype=np.float64) * g.step + g.n / 2) / sample_rate
     return Spectrogram(
         frequencies=g.frequencies(sample_rate),
-        times=(np.arange(g.count, dtype=np.float64) * g.step + g.n / 2) / sample_rate,
-        psd=_power_rescaled(np.asarray(rows, dtype=np.float64), e),
+        times=times,
+        psd=_power_rescaled(np.asarray(rows, dtype=np.float64), e, g.scale_exp),
         sample_rate=float(sample_rate),
         nperseg=g.n,
         num_segments=g.count,
@@ -1566,11 +1574,12 @@ def _largest_exponent(a: NDArray[np.float64]) -> int:
     return math.frexp(top)[1] - 1 if 0 < top < math.inf else 0
 
 
-def _power_rescaled(out: NDArray[np.float64], e: int) -> NDArray[np.float64]:
-    """``out`` times ``2**(2e)``, exactly, ``inf`` past the doubles: the power normalization
-    of values that were divided by ``2**e`` (ADR 0650)."""
+def _power_rescaled(out: NDArray[np.float64], e: int, shift: int = 0) -> NDArray[np.float64]:
+    """``out`` times ``2**(2e + shift)``, exactly, ``inf`` past the doubles: the power
+    normalization of values that were divided by ``2**e`` (ADR 0650), and a scale's split-off
+    power of 2 (ADR 0899)."""
     with np.errstate(over="ignore"):
-        back: NDArray[np.float64] = np.ldexp(out, 2 * e)
+        back: NDArray[np.float64] = np.ldexp(out, 2 * e + shift)
     return back
 
 
