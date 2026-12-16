@@ -822,6 +822,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "agc": sync.agc,
     "gardner_timing": sync.gardner_timing,
     "pi_loop_gains": sync.pi_loop_gains,
+    "bpsk_carrier_tracking": sync.bpsk_carrier_tracking,
     "qpsk_carrier_tracking": sync.qpsk_carrier_tracking,
     "psk8_carrier_tracking": sync.psk8_carrier_tracking,
     "psk16_carrier_tracking": sync.psk16_carrier_tracking,

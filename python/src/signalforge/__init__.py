@@ -886,6 +886,7 @@ from .sync import (
     GainControl,
     TimingRecovery,
     agc,
+    bpsk_carrier_tracking,
     cma_equalizer,
     dfe_equalizer,
     dfe_least_squares,
@@ -963,7 +964,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.31"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.32"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1146,6 +1147,7 @@ __all__ = [
     "blomqvist_beta",
     "bonachela_entropy",
     "bonferroni_index",
+    "bpsk_carrier_tracking",
     "bpsk_demap_hard",
     "bpsk_demap_llr",
     "bpsk_map",

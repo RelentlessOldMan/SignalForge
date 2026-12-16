@@ -5348,6 +5348,13 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     error and phase is NaN; the loop does not raise, and a NaN angle in a PSK decision picks the
     first point ([ADR 0895](adr/0895-carrier-loop-phase-past-the-doubles.md)). This holds for
     every carrier loop below. **(implemented)**
+  - `bpsk_carrier_tracking` (same arguments and result, C# `Sync.BpskCarrierTracking`,
+    [ADR 0923](adr/0923-bpsk-carrier-loop.md)): the same recurrence with the decision
+    `d = sgn(r.re)` (`+1` at 0, imaginary part 0), so `eₖ = sgn(r.re)·r.im`. Near lock the
+    slope is `Kd = |z|`; for noise-free BPSK symbols of magnitude `A` the detector is exactly
+    `A·sin(θ − φ)` while `|θ − φ| < π/2`, so a carrier advancing `ω` per symbol leaves
+    `θ − φ = asin(ω/(A·kp))` with `ki = 0`, and none with `ki > 0`. The loop locks to the
+    nearest multiple of π to its start. **(implemented)**
   - `psk8_carrier_tracking` and `qam16_carrier_tracking` (same arguments and result,
     [ADR 0048](adr/0048-psk8-qam16-carrier-loops.md)): the same recurrence with another
     decision `d`, the detector still `eₖ = d.re·r.im − d.im·r.re`. 8-PSK: `p = ⌊atan2(r.im,

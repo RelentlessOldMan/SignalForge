@@ -7811,6 +7811,14 @@ Updated with every chunk of work. Dates are absolute.
   settles on the reference, the limits hold); mutants 21 of 21.
   Python 20123 passed, 2 skipped; .NET 16373 passed; conformance 11090/11090 in both. Version
   2026.12.16.31.
+- **BPSK carrier loop** ([ADR 0923](adr/0923-bpsk-carrier-loop.md)): `bpsk_carrier_tracking` in
+  `sync` / `Sync`, the shared carrier-loop recurrence with the decision `sgn(r.re)`, so
+  `e = sgn(r.re)·r.im`, slope `|z|`, locking to a multiple of π. The stdlib generator works one
+  and two symbols by hand, checks a static rotation against `φ ← φ + kp·A·sin(θ − φ)` and runs
+  the recurrence for the rest, 14 cases; tests in both languages (the proportional lag
+  `asin(ω/(A·kp))`, the integrator removes it, the lock π away); mutants 11 of 11.
+  Python 20153 passed, 2 skipped; .NET 16395 passed; conformance 11104/11104 in both. Version
+  2026.12.16.32.
 
 ## Not built
 

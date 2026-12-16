@@ -395,6 +395,10 @@ def _carrier_loop(
     )
 
 
+def _bpsk_decision(re: float, im: float) -> tuple[float, float]:
+    return (1.0 if re >= 0 else -1.0, 0.0)
+
+
 def _qpsk_decision(re: float, im: float) -> tuple[float, float]:
     return (1.0 if re >= 0 else -1.0, 1.0 if im >= 0 else -1.0)
 
@@ -471,6 +475,15 @@ def _qam256_level(v: float) -> float:
 
 def _qam256_decision(re: float, im: float) -> tuple[float, float]:
     return (_qam256_level(re), _qam256_level(im))
+
+
+def bpsk_carrier_tracking(
+    symbols: ArrayLike, kp: float, ki: float, *, phase: float = 0.0
+) -> CarrierRecovery:
+    """Decision-directed BPSK carrier loop: the QPSK loop's recurrence with the decision
+    ``sgn(r.re)``, so ``e = sgn(r.re) r.im`` (conventions: Synchronization, Tracking loops;
+    ADR 0923)."""
+    return _carrier_loop(symbols, kp, ki, phase, _bpsk_decision)
 
 
 def qpsk_carrier_tracking(

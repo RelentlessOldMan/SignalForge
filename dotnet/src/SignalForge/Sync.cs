@@ -168,6 +168,16 @@ public static class Sync
         return new TimingRecovery([.. symbols], [.. positions], [.. errors]);
     }
 
+    /// <summary>Decision-directed BPSK carrier loop: the QPSK loop's recurrence with the decision
+    /// <c>sgn(r.re)</c>, so <c>e = sgn(r.re)·r.im</c> (conventions: Synchronization, Tracking loops;
+    /// ADR 0923).</summary>
+    /// <param name="symbols">BPSK symbols, all finite.</param>
+    /// <param name="kp">Proportional gain, finite, not negative.</param>
+    /// <param name="ki">Integral gain, finite, not negative.</param>
+    /// <param name="phase">Phase removed from the first symbol, in radians, finite.</param>
+    public static CarrierRecovery BpskCarrierTracking(ReadOnlySpan<Complex> symbols, double kp, double ki, double phase = 0) =>
+        CarrierLoop(symbols, kp, ki, phase, static (re, im) => (re >= 0 ? 1 : -1, 0));
+
     /// <summary>Decision-directed QPSK carrier loop: a PI loop on the phase, one update per symbol
     /// (conventions: Synchronization, Tracking loops).</summary>
     /// <param name="symbols">QPSK symbols, all finite.</param>
