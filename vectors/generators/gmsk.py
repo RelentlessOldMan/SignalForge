@@ -191,6 +191,13 @@ for name, bits, sps, bt in (
     assert demod_margin(x, sps) > 0.01
     add(f"gmsk_demodulate.{name}", "gmsk_demodulate", {"samples": cx(x), "samples_per_symbol": sps},
         bits, SRC_D)
+# ADR 0880: the products of samples near 2^600 overflow and near 2^-600 underflow; scaling by a
+# power of 2 is exact, so the bits are the same
+x = modulate(bits_of(21, 24), 4, "0.3")
+for name, k in (("huge", 600), ("tiny", -600)):
+    add(f"gmsk_demodulate.{name}", "gmsk_demodulate",
+        {"samples": cx([v * 2.0**k for v in x]), "samples_per_symbol": 4}, bits_of(21, 24),
+        f"the bt_0.3 waveform times 2^{k}, exactly: the same bits")
 r = math.sqrt(0.5)
 add("gmsk_demodulate.by_hand", "gmsk_demodulate",
     {"samples": cx([1, 1j, 1j, 1, -1, complex(r, -r), 1, 1]), "samples_per_symbol": 2},

@@ -190,4 +190,19 @@ public class GmskTests
         Assert.Equal("modulationIndex", Assert.ThrowsAny<ArgumentException>(() => Modulation.GfskModulate(ones, 4, 0.5, 1e307)).ParamName);
         Assert.All(Modulation.GfskModulate(ones.AsSpan(0, 4), 4, 0.5, 1e307), z => Assert.True(double.IsFinite(z.Real)));
     }
+    [Theory]
+    [InlineData(-1000)]
+    [InlineData(-600)]
+    [InlineData(600)]
+    [InlineData(1000)]
+    public void DemodulateAnyScale(int k)
+    {
+        // ADR 0880: the products overflowed to inf - inf or underflowed to 0
+        double r = Math.Sqrt(0.5), s = Math.ScaleB(1.0, k);
+        Complex[] x = [1, Complex.ImaginaryOne, Complex.ImaginaryOne, 1, -1, new(r, -r), 1, 1];
+        Assert.Equal([1, 0, 1, 0], Modulation.GmskDemodulate([.. x.Select(v => v * s)], 2));
+        Assert.Equal([1], Modulation.GmskDemodulate([s, new Complex(s, Math.ScaleB(1.0, -k))], 2));
+        // Im((1 + 2i) conj(1 + i)) = 2 - 1: both terms overflow, or both underflow
+        Assert.Equal([1], Modulation.GmskDemodulate([new Complex(s, s), new Complex(s, 2 * s)], 2));
+    }
 }

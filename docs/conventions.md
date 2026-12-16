@@ -3474,7 +3474,12 @@ C#: `Measurements.AmAmPm`.
     one-symbol differential detection, the samples starting on a symbol. For each symbol `k` of
     `N = len/sps`, with `u = x[(k + 1)·sps − 1]` (its last sample) and `v = x[k·sps]` (its
     first), `Im(u·conj(v)) = Im u·Re v − Re u·Im v`, evaluated in that order; bit `k` is 1 when it
-    is positive, else 0 (a tie, as for zero samples, is 0). No phase reference or gain is needed;
+    is positive, else 0 (a tie, as for zero samples, is 0). The sign is decided without overflow
+    or underflow ([ADR 0880](adr/0880-gmsk-detector-scale.md)): each part is split as `frexp`
+    does, `m·2^e` with `1/2 ≤ |m| < 1` (0 as `(0, 0)`); with `p = m_a·m_d` (`Im u`, `Re v`) and
+    `q = m_b·m_c` (`Re u`, `Im v`), the decision is the sign of `p·2^((e_a + e_d) − (e_b + e_c)) − q`,
+    or of `p` when `q` is 0 (the exponent difference could then underflow `p` to 0), so the bits
+    do not depend on the level. No phase reference or gain is needed;
     it reads `msk_modulate`'s output and GFSK at `h < 1` too. `sps ≥ 2`; the sample count must be a multiple of
     `sps`; samples must be finite.
   **(implemented)**

@@ -139,3 +139,14 @@ def test_gfsk_phase_overflow_rejected() -> None:
     with pytest.raises(ValueError, match="modulation_index"):
         gfsk_modulate([1] * 8, 4, 0.5, 1e307)
     assert np.isfinite(gfsk_modulate([1] * 4, 4, 0.5, 1e307)).all()
+
+
+@pytest.mark.parametrize("k", [-1000, -600, 600, 1000])
+def test_demodulate_any_scale(k: int) -> None:
+    # ADR 0880: the products overflowed to inf - inf or underflowed to 0
+    r = math.sqrt(0.5)
+    x = np.array([1, 1j, 1j, 1, -1, complex(r, -r), 1, 1]) * 2.0**k
+    assert gmsk_demodulate(x, 2).tolist() == [1, 0, 1, 0]
+    assert gmsk_demodulate([2.0**k, complex(2.0**k, 2.0**-k)], 2).tolist() == [1]
+    # Im((1 + 2i) conj(1 + i)) = 2 - 1: both terms overflow, or both underflow
+    assert gmsk_demodulate(np.array([1 + 1j, 1 + 2j]) * 2.0**k, 2).tolist() == [1]

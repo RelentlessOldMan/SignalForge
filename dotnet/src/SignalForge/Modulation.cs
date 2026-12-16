@@ -917,10 +917,26 @@ public static class Modulation
         for (int k = 0; k < bits.Length; k++)
         {
             Complex last = samples[(k + 1) * sps - 1], first = samples[k * sps];
-            double im = last.Imaginary * first.Real - last.Real * first.Imaginary;
+            // the sign of Im u Re v - Re u Im v from mantissas and exponents, so neither product
+            // overflows or underflows (ADR 0880)
+            (double ma, int ea) = Frexp(last.Imaginary);
+            (double md, int ed) = Frexp(first.Real);
+            (double mb, int eb) = Frexp(last.Real);
+            (double mc, int ec) = Frexp(first.Imaginary);
+            double p = ma * md, q = mb * mc;
+            double im = q == 0 ? p : Math.ScaleB(p, (ea + ed) - (eb + ec)) - q;
             bits[k] = im > 0 ? (byte)1 : (byte)0;
         }
         return bits;
+    }
+
+    // v = m 2^e, 1/2 <= |m| < 1, as C's frexp; 0 gives (0, 0)
+    private static (double M, int E) Frexp(double v)
+    {
+        if (v == 0)
+            return (v, 0);
+        int e = Math.ILogB(v) + 1;
+        return (Math.ScaleB(v, -e), e);
     }
 
     private static double GmskPulse(double tau, double c)

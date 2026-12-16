@@ -7404,6 +7404,19 @@ Updated with every chunk of work. Dates are absolute.
   `2^(e−1)` (exact as well) and dropping the PIE's `N/(N − 1)` (1 to the last bit there).
   Python 19096 passed, 2 skipped; .NET 15531 passed; conformance 10564/10564 in both. Version
   2026.12.15.20.
+- **GMSK detector at any level (ADR 0880)**, in both languages, the one real hit of a new fuzz
+  that checks every function on its input times `2^k` (`k = ±400, ±600, ±1000`) against each
+  output's degree learned at `k = 1, 2`: `gmsk_demodulate` gave every bit 0 for samples near
+  `2^600` (`∞ − ∞` is NaN) and near `2^−600` (both products underflow to a tie). The sign of
+  `Im u·Re v − Re u·Im v` is now decided from the parts' mantissas and exponents; inputs that
+  never overflowed or underflowed decide the same bits. Two new cases fail on the old code in both
+  runners. The fuzz's other hits are not scale-free by design (absolute thresholds, fixed
+  constellations, absolute phase); `minimum_phase` agreed to 3e-14 of its largest tap. Mutants 8 of 10; two equivalent:
+  one exponent off by 1 in the C# `frexp` (every exponent moves, the difference does not) and
+  dropping its zero guard (a zero mantissa stays 0 whatever the exponent); a third survivor
+  showed a branch for `p = 0` was dead, and it is gone.
+  Python 19102 passed, 2 skipped; .NET 15537 passed; conformance 10566/10566 in both. Version
+  2026.12.15.21.
 
 ## Not built
 

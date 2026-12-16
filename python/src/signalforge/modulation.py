@@ -629,7 +629,15 @@ def gmsk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.u
         raise ValueError("samples must be finite")
     k = np.arange(x.size // sps)
     last, first = x[(k + 1) * sps - 1], x[k * sps]
-    im = last.imag * first.real - last.real * first.imag
+    # the sign of Im u Re v - Re u Im v from mantissas and exponents, so neither product
+    # overflows or underflows (ADR 0880)
+    ma, ea = np.frexp(last.imag)
+    md, ed = np.frexp(first.real)
+    mb, eb = np.frexp(last.real)
+    mc, ec = np.frexp(first.imag)
+    p, q = ma * md, mb * mc
+    with np.errstate(over="ignore", under="ignore"):
+        im = np.where(q == 0, p, np.ldexp(p, (ea + ed) - (eb + ec)) - q)
     out: NDArray[np.uint8] = (im > 0).astype(np.uint8)
     return out
 
