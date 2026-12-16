@@ -7639,6 +7639,15 @@ Updated with every chunk of work. Dates are absolute.
   branch on an exact 0 that one FFT gives as `1e−16` (`coherence`). Docs only.
   Python 19237 passed, 2 skipped; .NET 15670 passed; conformance 10645/10645 in both. Version
   2026.12.16.12.
+- **Fuzz rounds of short and degenerate arrays found no new bug.** Every array argument of six
+  cases of each op was cut to 0, 1, 2 and 3 values, then set to all zeros, all equal (1.5) and
+  alternating ±1, with Python's result taken as C#'s expected value, and Python run again with
+  warnings as errors (none). The disagreements were pairs the C# runner cannot type at the wrong
+  length (Python rejects them), rank-deficient subspace and Prony fits, the instantaneous
+  frequency where `z` is 0 (undefined by the conventions), random streams, and angles, logs and
+  exact-0 branches on rounding residues, now named in ADR 0903 (an FFT's DC bin of `[1, −1]`).
+  Docs only. Python 19237 passed, 2 skipped; .NET 15670 passed; conformance 10645/10645 in both. Version
+  2026.12.16.13.
 
 ## Not built
 

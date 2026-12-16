@@ -31,6 +31,12 @@ libraries miss:
   against a total of 48, so its angle is rounding noise; `coherence` with one segment of
   `[1, 1, 1]` has `Sxx = 0` at bin 1 exactly, which NumPy's FFT gives as 0 (NaN) and C#'s as
   about `1e−16` (coherence 1).
+- **The same, on degenerate data** (a third round: every array cut to 0–3 values, or set to all
+  zeros, all equal, or alternating ±1). `real_cepstrum` and `minimum_phase` of `[1, −1]` at an
+  `nfft` of 5, 6 or 65 have a DC bin that is 0 exactly; NumPy's FFT gives 0 (`invalid_argument`)
+  and C#'s a rounding residue (a result). Subspace methods and Prony's method on a constant or
+  alternating signal have rank below the number of signals; `timing_offset`, `gcc_phat` and the
+  phase noise measures take angles and logs of residues.
 
 ## Decision
 
