@@ -10,6 +10,7 @@ from .channel import (
     farrow_delay,
     farrow_resample,
     fractional_delay,
+    frequency_drift,
     frequency_offset,
     generalized_memory_polynomial,
     ghorbani_amplifier,
@@ -971,7 +972,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.38"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.39"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1366,6 +1367,7 @@ __all__ = [
     "fowlkes_mallows_index",
     "fractional_delay",
     "frequency_bias",
+    "frequency_drift",
     "frequency_offset",
     "frequency_shift",
     "fsk_ber_theory",

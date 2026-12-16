@@ -86,6 +86,42 @@ public static class Channel
         return y;
     }
 
+    /// <summary>A frequency that starts at <paramref name="offsetHz"/> and rises by
+    /// <paramref name="rateHzPerS"/> each second: x[n]·e^{j(2π(ν·n + h·n²) + φ)},
+    /// ν = fmod(Δf, fs)/fs, h = fmod(rate/fs/fs/2, 1), the cycles reduced to the nearest whole one
+    /// (conventions: Channel, Frequency drift; ADR 0930).</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="offsetHz">Frequency at the first sample in Hz, finite.</param>
+    /// <param name="rateHzPerS">Drift in Hz per second, finite, with rate/fs² finite.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="phase">Starting phase in radians, finite.</param>
+    /// <returns>The drifted samples.</returns>
+    public static Complex[] FrequencyDrift(ReadOnlySpan<Complex> samples, double offsetHz, double rateHzPerS,
+        double sampleRate, double phase = 0)
+    {
+        Check.PositiveFinite(sampleRate, nameof(sampleRate));
+        if (!double.IsFinite(offsetHz))
+            throw new ArgumentOutOfRangeException(nameof(offsetHz), offsetHz, "must be finite");
+        if (!double.IsFinite(phase))
+            throw new ArgumentOutOfRangeException(nameof(phase), phase, "must be finite");
+        if (!double.IsFinite(rateHzPerS))
+            throw new ArgumentOutOfRangeException(nameof(rateHzPerS), rateHzPerS, "must be finite");
+        double half = rateHzPerS / sampleRate / sampleRate / 2;
+        if (!double.IsFinite(half))
+            throw new ArgumentOutOfRangeException(nameof(rateHzPerS), rateHzPerS, "over the sample rate squared must be finite");
+        double nu = offsetHz % sampleRate / sampleRate;
+        // n² is a whole number, so only the fraction of h counts; n·n is exact below 2^26.5 samples
+        double h = half % 1;
+        var y = new Complex[samples.Length];
+        for (int i = 0; i < y.Length; i++)
+        {
+            double n = i;
+            double c = (nu * n) + (h * (n * n));
+            y[i] = samples[i] * Complex.FromPolarCoordinates(1, (2 * Math.PI * (c - Math.Round(c))) + phase);
+        }
+        return y;
+    }
+
     /// <summary>Wiener phase noise: x[n]·e^{jφ[n]}, φ[0] = 0, Gaussian increments of variance
     /// 2π·linewidth/fs (conventions: Channel, Phase noise).</summary>
     /// <param name="samples">Complex samples.</param>

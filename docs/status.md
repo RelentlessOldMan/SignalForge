@@ -7876,6 +7876,15 @@ Updated with every chunk of work. Dates are absolute.
   quarter turn, where the constant-modulus output does not); mutants 9 of 9.
   Python 20373 passed, 2 skipped; .NET 16577 passed; conformance 11218/11218 in both. Version
   2026.12.16.38.
+- **Frequency drift** ([ADR 0930](adr/0930-frequency-drift.md)): `frequency_drift` in
+  `channel` / `Channel`, `x[n]·e^{j(2π(ν·n + h·n²) + φ)}`, a frequency rising by a rate in Hz per
+  second, with `ν` and `h = rate/(2fs²)` reduced to their fractions and the cycles to the nearest
+  whole one. The stdlib generator works eighth-cycle offsets and rates by hand (falling, past
+  `2fs²`, `h = 2^45 + 1/8`, a huge offset) and evaluates the formula for a low-orbit Doppler
+  ramp, 20 cases; tests in both languages (rate 0 is the frequency offset, the frequency between
+  samples ramps, 100000-sample records stay exact); mutants 12 of 12.
+  Python 20406 passed, 2 skipped; .NET 16604 passed; conformance 11238/11238 in both. Version
+  2026.12.16.39.
 
 ## Not built
 

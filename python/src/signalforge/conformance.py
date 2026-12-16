@@ -803,6 +803,7 @@ OPS: dict[str, Callable[..., Any]] = {
         dsp.Resampler(up, down, taps), samples, chunks
     ),
     "frequency_offset": channel.frequency_offset,
+    "frequency_drift": channel.frequency_drift,
     "iq_imbalance": channel.iq_imbalance,
     "iq_image_rejection_db": channel.iq_image_rejection_db,
     "dc_offset": channel.dc_offset,

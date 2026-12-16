@@ -1369,6 +1369,8 @@ public static class Conformance
                 : Bind((Reals(a.Get("samples")), a.I("factor"), a.I("stages"), a.Has("delay") ? a.I("delay") : 1),
                     t => Dsp.CicDecimate(t.Item1, t.Item2, t.Item3, t.Item4)),
             "resample_taps" => Bind((a.I("up"), a.I("down")), t => Dsp.ResampleTaps(t.Item1, t.Item2)),
+            "frequency_drift" => Bind((Complexes(a.Get("samples")), a.D("offset_hz"), a.D("rate_hz_per_s"), a.D("sample_rate"), a.Opt("phase", 0)),
+                t => Channel.FrequencyDrift(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "frequency_offset" => Bind((Complexes(a.Get("samples")), a.D("offset_hz"), a.D("sample_rate"), a.Opt("phase", 0)),
                 t => Channel.FrequencyOffset(t.Item1, t.Item2, t.Item3, t.Item4)),
             "iq_imbalance" => Bind((Complexes(a.Get("samples")), a.D("gain_db"), a.D("phase")), t => Channel.IqImbalance(t.Item1, t.Item2, t.Item3)),

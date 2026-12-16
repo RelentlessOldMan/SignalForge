@@ -76,6 +76,39 @@ def frequency_offset(
     return np.asarray(x * np.exp(1j * arg), dtype=np.complex128)
 
 
+def frequency_drift(
+    samples: ArrayLike,
+    offset_hz: float,
+    rate_hz_per_s: float,
+    sample_rate: float,
+    phase: float = 0.0,
+) -> NDArray[np.complex128]:
+    """A frequency that starts at ``offset_hz`` and rises by ``rate_hz_per_s`` each second:
+    ``x[n] * exp(j*(2*pi*(nu*n + h*n^2) + phase))``, ``nu = fmod(offset_hz, fs)/fs``,
+    ``h = fmod(rate_hz_per_s/fs/fs/2, 1)``, the cycles reduced to the nearest whole one
+    (conventions: Channel, Frequency drift; ADR 0930)."""
+    x = np.asarray(samples)
+    x = sample_values(x, "samples")
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    if not 0 < sample_rate < math.inf:
+        raise ValueError("sample_rate must be positive and finite")
+    if not (math.isfinite(offset_hz) and math.isfinite(phase)):
+        raise ValueError("offset_hz and phase must be finite")
+    if not math.isfinite(rate_hz_per_s):
+        raise ValueError("rate_hz_per_s must be finite")
+    half = rate_hz_per_s / sample_rate / sample_rate / 2.0
+    if not math.isfinite(half):
+        raise ValueError("rate_hz_per_s/sample_rate^2 must be finite")
+    nu = math.fmod(offset_hz, sample_rate) / sample_rate
+    # n^2 is a whole number, so only the fraction of h counts; n*n is exact below 2^26.5 samples
+    h = math.fmod(half, 1.0)
+    n = np.arange(x.size, dtype=np.float64)
+    c = nu * n + h * (n * n)
+    arg = 2.0 * np.pi * (c - np.round(c)) + phase
+    return np.asarray(x * np.exp(1j * arg), dtype=np.complex128)
+
+
 def phase_noise(
     samples: ArrayLike,
     linewidth_hz: float,
