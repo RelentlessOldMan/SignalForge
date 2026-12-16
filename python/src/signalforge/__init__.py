@@ -846,6 +846,7 @@ from .spectral import (
     peak_widths,
     prony,
     psd_confidence_interval,
+    pseudo_wigner_ville,
     real_cepstrum,
     root_music_frequencies,
     signal_count_selection,
@@ -959,7 +960,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.28"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.29"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1640,6 +1641,7 @@ __all__ = [
     "prevalence_threshold",
     "prony",
     "psd_confidence_interval",
+    "pseudo_wigner_ville",
     "psk8_ber_theory",
     "psk8_block_phases",
     "psk8_carrier_tracking",

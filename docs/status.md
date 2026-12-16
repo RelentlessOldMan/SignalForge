@@ -7783,6 +7783,16 @@ Updated with every chunk of work. Dates are absolute.
   20 of 20 (an equivalent one, `(t + m) % m` for `((t % m) + m) % m`, led to the simpler form).
   Python 19989 passed, 2 skipped; .NET 16295 passed; conformance 11028/11028 in both. Version
   2026.12.16.28.
+- **Pseudo Wigner-Ville distribution** ([ADR 0920](adr/0920-pseudo-wigner-ville.md)):
+  `pseudo_wigner_ville` in `spectral` / `Spectral`, the Wigner-Ville kernel with lag `m` weighted
+  by `h[P + m]` from an odd-length lag window used as given, the lag also limited to `P`, the real
+  part taken; `wigner_ville` now shares its kernel. The stdlib generator checks an impulse and
+  tones under windows of ones against closed forms and the rest against direct sums, 19 cases;
+  tests in both languages (a window of ones gives `wigner_ville` bit for bit, a lag window removes
+  the cross term of two pulses); mutants 11 of 11 (two more, the window reversed in each language,
+  are equivalent: only its even part reaches the real part).
+  Python 20025 passed, 2 skipped; .NET 16318 passed; conformance 11047/11047 in both. Version
+  2026.12.16.29.
 
 ## Not built
 

@@ -2554,6 +2554,16 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   rather than a pseudo one) and unscaled: `Σ_k W[n, k] = M·|x[n]|²`. No scaling of the samples;
   products past the doubles overflow or underflow. The samples are checked before `nfft`.
   **(implemented)**
+- **Pseudo Wigner-Ville distribution** ([ADR 0920](adr/0920-pseudo-wigner-ville.md);
+  `pseudo_wigner_ville(samples, lag_window, nfft=None)`, C# `Spectral.PseudoWignerVille`, real and
+  complex samples): the Wigner-Ville kernel with lag `m` weighted by `h[P + m]`, `h` the
+  `lag_window`, real, finite, of odd length `2P + 1` (centre `h[P]` at lag 0), used as given (not
+  normalized); the lag is also limited to `P`, so `L = min(n, N − 1 − n, P, ⌊(M − 1)/2⌋)` and
+  `W[n, k] = Re Σ_{|m| ≤ L} h[P+m]·x[n+m]·conj(x[n−m])·e^{−2πi·k·m/M}`. The kernel is Hermitian
+  in `m`, so only the even part of `h` reaches the real part: a reversed window gives the same
+  result, and an odd window gives 0. A window of ones at least
+  `2⌊(M − 1)/2⌋ + 1` long gives `wigner_ville` exactly. Bins, shape and scaling as for
+  `wigner_ville`; checked in the order samples, lag window, `nfft`. **(implemented)**
 - **DPSS tapers** (`dpss_tapers(length, half_bandwidth, num_tapers=None)` → `TaperSet(tapers,
   concentrations)`, [ADR 0078](adr/0078-multitaper.md)): `N = length ≥ 1`, `NW = half_bandwidth`
   finite with `0 < NW < N/2`, `W = NW/N`; `K = num_tapers` with `1 ≤ K ≤ N`, default

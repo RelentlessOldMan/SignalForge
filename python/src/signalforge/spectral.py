@@ -1559,22 +1559,57 @@ def wigner_ville(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.floa
     ``W[n, k] = sum_{|m| <= L} x[n+m] conj(x[n-m]) exp(-j 2 pi k m / M)`` with
     ``L = min(n, N-1-n, (M-1)//2)``, real; bin ``k`` is at ``k/(2M)`` cycles per sample. Pass the
     analytic signal of real data to keep its negative frequencies out."""
+    z = _wigner_samples(samples)
+    return _wigner(z, _wigner_bins(nfft, z.size), None)
+
+
+def pseudo_wigner_ville(
+    samples: ArrayLike, lag_window: ArrayLike, nfft: int | None = None
+) -> NDArray[np.float64]:
+    """The pseudo Wigner-Ville distribution (conventions: Pseudo Wigner-Ville distribution;
+    ADR 0920): :func:`wigner_ville` with each lag ``m`` weighted by ``h[P + m]``, ``h`` the
+    ``lag_window`` of odd length ``2P + 1``, used as given, and the lag also limited to ``P``;
+    ``W[n, k] = Re sum h[P+m] x[n+m] conj(x[n-m]) exp(-j 2 pi k m / M)``."""
+    z = _wigner_samples(samples)
+    h = _vector(lag_window, "lag_window")
+    if h.size % 2 == 0:
+        raise ValueError("lag_window must have an odd length")
+    if np.iscomplexobj(h) or not np.all(np.isfinite(h)):
+        raise ValueError("lag_window must be real and finite")
+    return _wigner(z, _wigner_bins(nfft, z.size), np.asarray(h, dtype=np.float64))
+
+
+def _wigner_samples(samples: ArrayLike) -> NDArray[np.complex128]:
     x = _vector(samples, "samples")
     if x.size == 0:
         raise ValueError("samples must not be empty")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
-    m = x.size if nfft is None else count(nfft, "nfft")
+    return np.asarray(x, dtype=np.complex128)
+
+
+def _wigner_bins(nfft: int | None, size: int) -> int:
+    m = size if nfft is None else count(nfft, "nfft")
     if m < 1:
         raise ValueError("nfft must be at least 1")
-    z = np.asarray(x, dtype=np.complex128)
+    return m
+
+
+def _wigner(
+    z: NDArray[np.complex128], m: int, h: NDArray[np.float64] | None
+) -> NDArray[np.float64]:
+    """Rows ``Re FFT_M`` of ``h[P+m] z[n+m] conj(z[n-m])``, the lag limited by both ends, by ``P``
+    and by ``(M-1)//2``; no window when ``h`` is None."""
+    p = z.size if h is None else (h.size - 1) // 2
     out = np.empty((z.size, m))
     r = np.zeros(m, dtype=np.complex128)
     for n in range(z.size):
-        lim = min(n, z.size - 1 - n, (m - 1) // 2)
+        lim = min(n, z.size - 1 - n, p, (m - 1) // 2)
         t = np.arange(-lim, lim + 1)
         r[:] = 0
         r[t % m] = z[n + t] * np.conj(z[n - t])
+        if h is not None:
+            r[t % m] *= h[p + t]
         out[n] = np.fft.fft(r).real
     return out
 
