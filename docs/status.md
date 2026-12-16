@@ -4,10 +4,8 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the array fuzz (ADR 0877): records of extreme finite values.** Each in both
+1. **Leads from the array fuzz (ADRs 0877, 0878): records of extreme finite values.** Each in both
    languages, with vectors; check C# for each:
-   - `moving_average` of values near the largest double gives `∞` though every mean fits (the
-     running sum overflows).
    - `mcintosh_dominance`, `mcintosh_evenness` and `hurlbert_pie` give NaN on counts near the
      largest double, though their values fit.
    - `power_stats` of all zeros gives `papr_db` NaN (0/0); the convention does not say. Decide.
@@ -7393,6 +7391,13 @@ Updated with every chunk of work. Dates are absolute.
   `ln Σ/(1 − q)` or using `−ln m` is equivalent there (`q > 1e307`, `q/(1 − q)` rounds to −1).
   Python 19072 passed, 2 skipped; .NET 15507 passed; conformance 10552/10552 in both. Version
   2026.12.15.18.
+- **Moving average whose window sum overflows (ADR 0878)**, in both languages, the first fuzz lead
+  from ADR 0877: four copies of the largest double gave `∞` though every mean fits, and a complex
+  window gave `∞ + NaN·i`. A window whose direct sum is not finite is now summed again with each
+  sample times `2^−c` (`2^c ≥ N`), divided by `N`, then multiplied by `2^c`; every other window is
+  unchanged bit for bit. Three new cases fail on the old code in both runners. Mutants 7 of 7.
+  Python 19076 passed, 2 skipped; .NET 15511 passed; conformance 10555/10555 in both. Version
+  2026.12.15.19.
 
 ## Not built
 

@@ -6330,7 +6330,13 @@ def moving_average(samples: ArrayLike, length: int) -> NDArray[np.complex128] | 
     rows = max(1, (1 << 20) // m)
     for b in range(0, x.size, rows):
         w = np.lib.stride_tricks.sliding_window_view(a, m)[b : b + rows]
-        y[b : b + rows] = np.cumsum(w, axis=1)[:, -1] / m  # in order along each window
+        with np.errstate(over="ignore", invalid="ignore"):  # inf, NaN: rescaled below
+            y[b : b + rows] = np.cumsum(w, axis=1)[:, -1] / m  # in order along each window
+    bad = np.flatnonzero(~np.isfinite(y))
+    if bad.size:  # a window's sum overflowed: sum it again times 2^-c, 2^c >= m (ADR 0878)
+        c = (m - 1).bit_length()
+        for n in bad:
+            y[n] = np.cumsum(a[n : n + m] * 2.0**-c)[-1] / m * 2.0**c
     return y
 
 

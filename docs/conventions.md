@@ -4416,8 +4416,10 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   real or complex; output the same kind. **(implemented)**
 - **Moving average** (`moving_average(samples, length)`, C# `Dsp.MovingAverage`,
   [ADR 0241](adr/0241-moving-average.md)): `y[n] = (1/N) Σ_{k=n−N+1}^{n} x[k]`, `x` zero before
-  0 (from rest: always divided by `N`); summed directly, oldest first, then divided. Integer
-  `length ≥ 1`; samples finite, non-empty, real or complex; output the same kind.
+  0 (from rest: always divided by `N`); summed directly, oldest first, then divided. A window
+  whose sum overflows is summed again with each sample times `2^−c`, `2^c ≥ N` the least such,
+  then divided by `N` and multiplied by `2^c` ([ADR 0878](adr/0878-moving-average-overflow.md)).
+  Integer `length ≥ 1`; samples finite, non-empty, real or complex; output the same kind.
   **(implemented)**
 - **Slew-rate limiter** (`slew_limiter(samples, rise, fall)`, C# `Dsp.SlewLimiter`,
   [ADR 0242](adr/0242-slew-limiter.md)): `y[−1] = 0`, `d = x[n] − y[n−1]`;

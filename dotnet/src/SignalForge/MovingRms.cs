@@ -86,7 +86,20 @@ public static partial class Dsp
             Complex acc = samples[start];
             for (int k = start + 1; k <= n; k++)
                 acc += samples[k];
-            y[n] = acc / length;
+            if (double.IsFinite(acc.Real) && double.IsFinite(acc.Imaginary))
+            {
+                y[n] = acc / length;
+                continue;
+            }
+            // the sum overflowed: sum the window again times 2^-c, 2^c >= length (ADR 0878)
+            int c = 0;
+            while ((1L << c) < length)
+                c++;
+            double down = Math.ScaleB(1.0, -c);
+            acc = samples[start] * down;
+            for (int k = start + 1; k <= n; k++)
+                acc += samples[k] * down;
+            y[n] = acc / length * Math.ScaleB(1.0, c);
         }
         return y;
     }

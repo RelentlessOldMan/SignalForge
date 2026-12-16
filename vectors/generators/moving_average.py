@@ -42,6 +42,15 @@ y = add("length_one", [1.5, -2.0, 0.0], 1, "N = 1: x itself")
 assert y == [Fr(3, 2), -2, 0]
 add("long_window", [1.0, 2.0, 3.0], 8, "window longer than the input")
 add("complex", [3.0, 0.0, -1.0, 2.0], 2, "complex samples", im=[4.0, 1.0, 1.0, -2.0])
+# ADR 0878: a window whose sum overflows, though its mean fits
+y = add("sum_overflows", [1.5e308, 1.5e308, -1.5e308, 1e308], 3,
+        "1.5e308 + 1.5e308 is past the doubles: means 0.5e308, 1e308, 0.5e308, 1e308/3")
+assert y[1] == Fr(1e308)
+x = 1.7976931348623157e308
+y = add("largest", [x] * 5, 4, "the largest double, N = 4: x min(n + 1, 4)/4")
+assert y[4] == Fr(x)
+add("sum_overflows_complex", [1.5e308, 1.5e308, -1.0], 2, "real part past the doubles",
+    im=[1.0, -1.5e308, -1.5e308])
 
 
 def err(cid, why, **args):
