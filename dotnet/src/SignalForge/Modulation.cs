@@ -1272,6 +1272,61 @@ public static class Modulation
         return x;
     }
 
+    /// <summary>FM de-emphasis, the one-pole low-pass <c>y[n] = c·x[n] + a·y[n−1]</c> with <c>a = e^−T</c>,
+    /// <c>c = 1 − a</c>, <c>T = 1/(timeConstant·sampleRate)</c>, <c>y[−1] = 0</c> (conventions: Analog modulation;
+    /// ADR 0927).</summary>
+    /// <param name="message">The message, real and finite; may be empty.</param>
+    /// <param name="timeConstant">The time constant in seconds (75 µs or 50 µs in broadcast), positive and finite.</param>
+    /// <param name="sampleRate">The sample rate in Hz, positive and finite.</param>
+    /// <returns>The de-emphasized message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[] FmDeemphasis(ReadOnlySpan<double> message, double timeConstant, double sampleRate)
+    {
+        (double a, double c) = Emphasis(timeConstant, sampleRate);
+        CheckMessage(message);
+        var y = new double[message.Length];
+        double prev = 0;
+        for (int n = 0; n < y.Length; n++)
+        {
+            prev = (c * message[n]) + (a * prev);
+            y[n] = prev;
+        }
+        return y;
+    }
+
+    /// <summary>FM pre-emphasis, the inverse of <see cref="FmDeemphasis"/>: <c>y[n] = (x[n] − a·x[n−1])/c</c>,
+    /// <c>x[−1] = 0</c> (conventions: Analog modulation; ADR 0927).</summary>
+    /// <param name="message">The message, real and finite; may be empty.</param>
+    /// <param name="timeConstant">The time constant in seconds (75 µs or 50 µs in broadcast), positive and finite.</param>
+    /// <param name="sampleRate">The sample rate in Hz, positive and finite.</param>
+    /// <returns>The pre-emphasized message.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range, or a result is past the doubles.</exception>
+    public static double[] FmPreemphasis(ReadOnlySpan<double> message, double timeConstant, double sampleRate)
+    {
+        (double a, double c) = Emphasis(timeConstant, sampleRate);
+        CheckMessage(message);
+        var y = new double[message.Length];
+        double prev = 0;
+        for (int n = 0; n < y.Length; n++)
+        {
+            y[n] = FiniteResult((message[n] - (a * prev)) / c, "the pre-emphasized message");
+            prev = message[n];
+        }
+        return y;
+    }
+
+    // a = e^−T and c = 1 − a, T = 1/(timeConstant·sampleRate)
+    private static (double A, double C) Emphasis(double timeConstant, double sampleRate)
+    {
+        double p = PositiveScale(timeConstant, nameof(timeConstant)) * PositiveScale(sampleRate, nameof(sampleRate));
+        if (!double.IsFinite(p))
+            throw new ArgumentException("timeConstant*sampleRate must be finite", nameof(timeConstant));
+        if (p == 0)
+            throw new ArgumentException("timeConstant*sampleRate must be positive", nameof(timeConstant));
+        double t = 1 / p;
+        return (Math.Exp(-t), -Spectral.ExpM1(-t));
+    }
+
     /// <summary>PM of unit amplitude, <c>e^{j·k·x[n]}</c>, <c>k</c> in radians per unit (conventions: Analog
     /// modulation; ADR 0764).</summary>
     /// <param name="message">The message, real and finite; may be empty.</param>

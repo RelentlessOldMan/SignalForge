@@ -3639,6 +3639,15 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     `fm_demodulate`'s (to rounding); with `ki > 0` a carrier offset of `ω` radians per sample
     leaves a constant `ω/(2π·r)` added to the message and no phase error. A message value past
     the doubles is `invalid_argument`. **(implemented)**
+  - `fm_preemphasis(message, time_constant, sample_rate)` and `fm_deemphasis(...)`
+    ([ADR 0927](adr/0927-fm-emphasis.md)): with `p = time_constant·sample_rate` (positive and
+    finite after rounding), `T = 1/p`, `a = e^−T` and `c = −expm1(−T)` (`1 − a` without the
+    cancellation; when `T` passes the doubles, `a = 0` and `c = 1`), de-emphasis is the one-pole
+    low-pass `y[n] = c·x[n] + a·y[n−1]`, `y[−1] = 0`, of unit DC gain, and pre-emphasis its
+    exact inverse `y[n] = (x[n] − a·x[n−1])/c`, `x[−1] = 0`. So each undoes the other (to
+    rounding), and the de-emphasis gain is `|c/(1 − a·e^{−jω})|`, close to the analog
+    `1/|1 + j2πfτ|` when `f` is well below the sample rate. A pre-emphasized value past the
+    doubles is `invalid_argument`. **(implemented)**
 - **PM**:
   - `pm_modulate(message, deviation)`: `k` (`deviation`) in radians per unit of message,
     `y[n] = e^{j·k·x[n]}`; `k·x[n]` must be finite.

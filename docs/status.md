@@ -7848,6 +7848,15 @@ Updated with every chunk of work. Dates are absolute.
   the same to rounding.
   Python 20250 passed, 2 skipped; .NET 16479 passed; conformance 11153/11153 in both. Version
   2026.12.16.35.
+- **FM pre-emphasis and de-emphasis** ([ADR 0927](adr/0927-fm-emphasis.md)): `fm_preemphasis`
+  and `fm_deemphasis` in `modulation` / `Modulation`, the one-pole low-pass
+  `y[n] = c·x[n] + a·y[n−1]`, `a = e^{−1/(τ·fs)}`, `c = −expm1(−1/(τ·fs))`, and its exact
+  inverse, both from rest. The stdlib generator works steps, impulses and a negligible time
+  constant by hand, checks de-emphasis of a pre-emphasized message against the message and runs
+  the recurrences for 75 µs and 50 µs at 48 kHz, 23 cases; tests in both languages (each undoes
+  the other, the one-pole response, the precision of a long time constant); mutants 14 of 14.
+  Python 20298 passed, 2 skipped; .NET 16515 passed; conformance 11176/11176 in both. Version
+  2026.12.16.36.
 
 ## Not built
 
@@ -7881,7 +7890,7 @@ Updated with every chunk of work. Dates are absolute.
 
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
-beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, M-ary GFSK, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (pre-emphasis, carrier recovery for SSB)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
+beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, M-ary GFSK, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (carrier recovery for SSB)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, fractional delay, block fading, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) form and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
 NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads and writes,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.

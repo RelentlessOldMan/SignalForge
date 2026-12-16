@@ -922,6 +922,47 @@ def fm_pll_demodulate(
     return out
 
 
+def _emphasis(time_constant: float, sample_rate: float) -> tuple[float, float]:
+    # a = e^-T and c = 1 - a, T = 1/(time_constant*sample_rate)
+    p = _scale(time_constant, "time_constant") * _scale(sample_rate, "sample_rate")
+    if not math.isfinite(p):
+        raise ValueError("time_constant*sample_rate must be finite")
+    if p == 0:
+        raise ValueError("time_constant*sample_rate must be positive")
+    t = 1.0 / p
+    return math.exp(-t), -math.expm1(-t)
+
+
+def fm_deemphasis(
+    message: ArrayLike, time_constant: float, sample_rate: float
+) -> NDArray[np.float64]:
+    """FM de-emphasis, the one-pole low-pass ``y[n] = c x[n] + a y[n-1]`` with ``a = e^-T``,
+    ``c = 1 - a``, ``T = 1/(time_constant*sample_rate)``, ``y[-1] = 0`` (conventions: Analog
+    modulation; ADR 0927)."""
+    a, c = _emphasis(time_constant, sample_rate)
+    x = _message(message)
+    out = np.empty(x.size)
+    prev = 0.0
+    for n, v in enumerate(x.tolist()):
+        prev = c * v + a * prev
+        out[n] = prev
+    return out
+
+
+def fm_preemphasis(
+    message: ArrayLike, time_constant: float, sample_rate: float
+) -> NDArray[np.float64]:
+    """FM pre-emphasis, the inverse of ``fm_deemphasis``: ``y[n] = (x[n] - a x[n-1])/c``,
+    ``x[-1] = 0`` (conventions: Analog modulation; ADR 0927)."""
+    a, c = _emphasis(time_constant, sample_rate)
+    x = _message(message)
+    before = np.concatenate(([0.0], x[:-1]))
+    with np.errstate(over="ignore"):
+        out: NDArray[np.float64] = (x - a * before) / c
+    _finite_result(out, "the pre-emphasized message")
+    return out
+
+
 def pm_modulate(message: ArrayLike, deviation: float) -> NDArray[np.complex128]:
     """PM of unit amplitude, ``e^{j k x[n]}``, ``k`` in radians per unit (conventions: Analog
     modulation; ADR 0764)."""
