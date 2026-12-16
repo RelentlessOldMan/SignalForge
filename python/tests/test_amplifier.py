@@ -178,3 +178,14 @@ def test_memory_polynomial_takes_real_samples_and_rejects_bad_tables() -> None:
             memory_polynomial([1.0], bad)
     with pytest.raises(ValueError):
         memory_polynomial([[1.0]], [[1.0]])
+
+
+def test_subnormal_samples() -> None:
+    # ADR 0888: NumPy's complex x/r took 1/r, past the doubles for a subnormal r
+    x = np.array([3 - 4j, 2j, -5 + 0j])  # exact |x|
+    t = np.ldexp(x.real, -1070) + 1j * np.ldexp(x.imag, -1070)  # exact as subnormals
+    y = ghorbani_amplifier(t, 2.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+    assert np.array_equal(y, 2 * t)
+    y = rapp_amplifier(t, 1e300, 1e-30, 1.0)
+    want = 1e-30 * x / np.abs(x)
+    assert np.allclose(y, want, rtol=1e-14, atol=0)

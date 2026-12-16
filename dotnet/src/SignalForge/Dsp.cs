@@ -1485,8 +1485,9 @@ public static partial class Dsp
             size += Math.Abs(cn);
             top = Math.Max(top, Math.Abs(c[n]));
         }
-        // past the doubles: the same sums of c times 2^-m, 2^m above every |c_n|, exact (ADR 0883)
-        if (shift == 0 && !(Finite(p) && Finite(r) && double.IsFinite(size)))
+        // past the doubles, or so small that the products round in the subnormals: the same sums of
+        // c times 2^-m, 2^m above every |c_n|, exact (ADRs 0883, 0888)
+        if (shift == 0 && !(Finite(p) && Finite(r) && double.IsFinite(size) && size >= Math.ScaleB(1.0, -968)) && top > 0)
             return PolyDelay(c, nu, Math.ILogB(top) + 1);
         return Complex.Abs(p) <= 1e-10 * size ? double.NaN : (r / p).Real;
     }

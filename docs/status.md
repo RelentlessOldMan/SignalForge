@@ -7486,6 +7486,18 @@ Updated with every chunk of work. Dates are absolute.
   (another exact scale).
   Python 19149 passed, 2 skipped; .NET 15583 passed; conformance 10591/10591 in both. Version
   2026.12.15.28.
+- **Group delay and the amplifiers' unit phasor on subnormal input (ADR 0888)**, found by the
+  cross-language differential fuzz with data scaled by 2^-1060: NumPy's complex quotient takes a
+  reciprocal of the divisor, so Python's `fir_group_delay` and `sos_group_delay` gave infinite
+  delays for taps near 2^-1070 and `ghorbani_amplifier` and `rapp_amplifier` above the knee gave
+  NaN for subnormal samples. C# gave finite but wrong delays, because its products of subnormal
+  taps round to multiples of 2^-1074. Group delay now applies ADR 0883's exact rescale in both
+  languages when the taps' absolute sum is below 2^-968 as well; Python's amplifiers now divide
+  `x/r` part by part, as C# does. Four new vectors fail on the old code: all four in the Python
+  runner, and the FIR one in the C# runner. New tests in both languages fail likewise. Mutants
+  7 of 8; one is equivalent (all-zero taps give NaN either way).
+  Python 19155 passed, 2 skipped; .NET 15589 passed; conformance 10595/10595 in both. Version
+  2026.12.15.29.
 
 ## Not built
 

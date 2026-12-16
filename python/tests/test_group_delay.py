@@ -80,3 +80,15 @@ def test_taps_near_the_largest_double(k: int) -> None:
     big = s.copy()
     big[0, :3] *= 2.0**k
     assert sf.sos_group_delay(big, f, 1).tolist() == sf.sos_group_delay(s, f, 1).tolist()
+
+
+def test_subnormal_taps() -> None:
+    # ADR 0888: NumPy's complex quotient R/P took 1/P, past the doubles for a subnormal P
+    h = np.array([8.0, 4.0, 2.0, -1.0, 3.0])
+    f = np.array([0.0, 0.1, 0.3])
+    t = np.ldexp(h, -1070)  # exact: whole multiples of 2^-1074
+    assert sf.fir_group_delay(t, f, 1).tolist() == sf.fir_group_delay(h, f, 1).tolist()
+    s = np.array([[8.0, 4.0, 2.0, 1.0, -0.5, 0.0]])
+    st = s.copy()
+    st[0, :3] = np.ldexp(s[0, :3], -1070)
+    assert sf.sos_group_delay(st, f, 1).tolist() == sf.sos_group_delay(s, f, 1).tolist()

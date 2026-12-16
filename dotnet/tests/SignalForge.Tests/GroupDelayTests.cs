@@ -99,4 +99,16 @@ public class GroupDelayTests
         double[][] sb = [[big[0], big[1], big[2], 1, -0.5, 0]];
         Assert.Equal(Dsp.SosGroupDelay(s, f, 1), Dsp.SosGroupDelay(sb, f, 1));
     }
+    [Fact]
+    public void SubnormalTaps()
+    {
+        // ADR 0888: Python's complex quotient R/P took 1/P, past the doubles for a subnormal P
+        double[] h = [8, 4, 2, -1, 3];
+        double[] f = [0, 0.1, 0.3];
+        double[] t = [.. h.Select(v => Math.ScaleB(v, -1070))];
+        Assert.Equal(Dsp.FirGroupDelay(h, f, 1), Dsp.FirGroupDelay(t, f, 1));
+        double[][] s = [[8, 4, 2, 1, -0.5, 0]];
+        double[][] st = [[t[0], t[1], t[2], 1, -0.5, 0]];
+        Assert.Equal(Dsp.SosGroupDelay(s, f, 1), Dsp.SosGroupDelay(st, f, 1));
+    }
 }

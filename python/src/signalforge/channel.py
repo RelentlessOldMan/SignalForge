@@ -418,6 +418,12 @@ def iq_image_rejection_db(gain_db: float, phase: float) -> float:
     return math.inf if den <= 0 else 10.0 * math.log10(num / den)
 
 
+def _unit(x: NDArray[np.complex128], r: NDArray[np.float64]) -> NDArray[np.complex128]:
+    """``x/r`` by parts: NumPy's complex quotient takes ``1/r``, past the doubles for a subnormal
+    ``r`` (ADR 0888)."""
+    return np.asarray(x.real / r + 1j * (x.imag / r), dtype=np.complex128)
+
+
 def _envelope(samples: ArrayLike) -> NDArray[np.complex128]:
     x = np.asarray(samples)
     x = sample_values(x, "samples")
@@ -461,7 +467,7 @@ def rapp_amplifier(
     lo = u <= 1
     hi = ~lo
     y[lo] = x[lo] * (g / (1 + u[lo] ** (2 * p)) ** (1 / (2 * p)))
-    y[hi] = x[hi] / r[hi] * (a_sat / (1 + u[hi] ** (-2 * p)) ** (1 / (2 * p)))
+    y[hi] = _unit(x[hi], r[hi]) * (a_sat / (1 + u[hi] ** (-2 * p)) ** (1 / (2 * p)))
     return y
 
 
@@ -549,7 +555,7 @@ def ghorbani_amplifier(
     with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
         amp = _saturating(ro, a1, a2, a3) + a4 * ro
         phi = _saturating(ro, p1, p2, p3) + p4 * ro
-        y[on] = x[on] / ro * amp * np.exp(1j * phi)
+        y[on] = _unit(x[on], ro) * amp * np.exp(1j * phi)
     return y
 
 

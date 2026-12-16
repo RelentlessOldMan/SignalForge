@@ -251,6 +251,19 @@ cases = [
         2.0,
         "by hand: g = 1, A_sat = 0.2, p = 2",
     ),
+    {
+        **r_case(
+            "rapp_amplifier.subnormal_drive",
+            [(3 - 4j) * 2.0**-1070],
+            1e300,
+            1e-30,
+            1.0,
+            "by hand: r = 5 2^-1070, u = 1e330 r, about 4e8, above the knee: y = (x/r) A_sat "
+            "(1 + u^-2)^-1/2 = A_sat (0.6 - 0.8j) to rounding, though 1/r is past the doubles "
+            "(ADR 0888)",
+        ),
+        "tol": {"abs": 0, "rel": 1e-12},
+    },
     s_err(
         "saleh_amplifier.alpha_a_zero", 0.0, 1.0, 1.0, 1.0, "alpha_a must be positive"
     ),
@@ -337,6 +350,17 @@ cases = [
         "by hand: r^2 overflows; the limits are A = x1/x3 = 1.5, Phi = y1/y3 = 0.25",
         [1.5 * cmath.exp(0.25j), -1.5j * cmath.exp(0.25j)],
     ),
+    {
+        **g_case(
+            "ghorbani_amplifier.subnormal",
+            [(3 - 4j) * 2.0**-1070, -2 * 2.0**-1070 + 0j],
+            (2.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0),
+            "by hand: pure_gain's y = 2x on samples times 2^-1070, exact as subnormals; x/r is "
+            "(0.6 - 0.8j, -1) though 1/r is past the doubles (ADR 0888)",
+            [(6 - 8j) * 2.0**-1070, -4 * 2.0**-1070 + 0j],
+        ),
+        "tol": {"abs": 0, "rel": 1e-12},
+    },
     g_case("ghorbani_amplifier.empty", [], GH, "by hand: no samples in, none out"),
     {
         "id": "ghorbani_amplifier.nan_sample",

@@ -205,4 +205,19 @@ public class AmplifierTests
         Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, [[new Complex(double.NaN, 0)]]));
         Assert.ThrowsAny<ArgumentException>(() => Channel.MemoryPolynomial(x, null!));
     }
+    [Fact]
+    public void SubnormalSamples()
+    {
+        // ADR 0888: Python's complex x/r took 1/r, past the doubles for a subnormal r
+        Complex[] x = [new(3, -4), new(0, 2), new(-5, 0)];
+        Complex[] t = [.. x.Select(v => new Complex(Math.ScaleB(v.Real, -1070), Math.ScaleB(v.Imaginary, -1070)))];
+        Complex[] y = Channel.GhorbaniAmplifier(t, 2, 1, 0, 0, 0, 1, 0, 0);
+        Assert.Equal([.. t.Select(v => v * 2)], y);
+        y = Channel.RappAmplifier(t, 1e300, 1e-30, 1);
+        for (int i = 0; i < x.Length; i++)
+        {
+            Complex want = x[i] / Complex.Abs(x[i]) * 1e-30;
+            Assert.True(Complex.Abs(y[i] - want) <= 1e-14 * 1e-30, $"sample {i}");
+        }
+    }
 }

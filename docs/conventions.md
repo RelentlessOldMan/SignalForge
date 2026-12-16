@@ -3946,7 +3946,9 @@ Decided in [ADR 0010](adr/0010-fir-design-streaming.md). Python: `signalforge.ds
   `|P| ≤ 1e-10·Σ|c_n|` (a zero on or within rounding of the unit circle, where the phase jumps)
   the result is NaN. Where `P`, `R` or `Σ|c_n|` is past the doubles, all three are taken again of
   `c_n·2^(−m)`, `2^m` just above the largest `|c_n|`, an exact scaling that leaves `τ` and the
-  NaN test unchanged ([ADR 0883](adr/0883-group-delay-sums-overflow.md)). Arguments as for
+  NaN test unchanged ([ADR 0883](adr/0883-group-delay-sums-overflow.md)); so are they where
+  `Σ|c_n|` is below 2^-968, where the products round in the subnormals and `P` can be subnormal
+  ([ADR 0888](adr/0888-subnormal-divisors.md)). Arguments as for
   `fir_response`.
 - **Streaming filter** (`FirFilter(taps)`, method `process(chunk)`, `reset()`): causal direct
   form, `y[n] = Σₖ h[k]·x[n−k]` over the concatenation of every chunk since the start or the last
@@ -5127,7 +5129,8 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     For `r > 1` the fractions are computed as `x₁/(r^{−x₂} + x₃)` and `y₁/(r^{−y₂} + y₃)`.
     `x₁ > 0`, `x₂ > 0`, `y₂ > 0`, `x₃ ≥ 0`, `y₃ ≥ 0`, `x₄`, `y₁`, `y₄` any sign, all finite.
     Samples are not checked: a NaN sample comes out NaN, never the `r = 0` value 0.
-    **(implemented)**
+    Here and in Rapp, `x/r` is divided part by part, so a subnormal `r` gives the right phasor
+    ([ADR 0888](adr/0888-subnormal-divisors.md)). **(implemented)**
   - **Memory polynomial** (`memory_polynomial(samples, coefficients)`, C#
     `Channel.MemoryPolynomial`, [ADR 0647](adr/0647-memory-polynomial.md)): with `a[k][q]`
     the coefficient of order `k + 1` at delay `q`,

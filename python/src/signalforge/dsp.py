@@ -1383,7 +1383,8 @@ def _poly_delay(c: NDArray[np.float64], nu: NDArray[np.float64]) -> NDArray[np.f
         p = e @ c
         r = e @ (n * c)
         size = np.full(nu.size, np.sum(np.abs(c)))
-    bad = ~(np.isfinite(p) & np.isfinite(r) & np.isfinite(size))
+    # below 2^-968 a P that is not small can be subnormal, and NumPy's R/P takes 1/P (ADR 0888)
+    bad = ~(np.isfinite(p) & np.isfinite(r) & np.isfinite(size) & (size >= 2.0**-968))
     if bad.any():  # the same sums of c times 2^-m, 2^m above every |c_n|, exact (ADR 0883)
         c = np.ldexp(c, -np.frexp(np.max(np.abs(c)))[1])
         p[bad] = e[bad] @ c
