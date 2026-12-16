@@ -5342,6 +5342,14 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     no midpoint. For a pulse `p` symmetric about 0 and crossing zero at `±T` it averages
     `p(δ − T) − p(δ + T)` per unit symbol part, positive when sampling late (`δ > 0`) as Gardner's
     is; the decision suits BPSK and QPSK. **(implemented)**
+  - `early_late_timing(samples, samples_per_symbol, kp, ki, *, start=0.0, half_width=8)`
+    (C# `Sync.EarlyLateTiming`, [ADR 0925](adr/0925-early-late-timing.md)): the Gardner
+    recurrence again, with the early-late gate detector
+    `eₖ = Re{conj(zₖ)·(z(τₖ − sps/2) − z(τₖ + sps/2))}`, computed as `z.re·Δ.re + z.im·Δ.im`
+    with `Δ` early minus late, for every symbol including the first (no previous symbol is
+    needed). The early and late points are read by the same kernel, and are 0 where they fall
+    outside the samples; with an odd `sps` they fall between samples. Positive when sampling
+    late. **(implemented)**
   - `qpsk_carrier_tracking(symbols, kp, ki, *, phase=0.0)`: a decision-directed phase-locked loop
     on QPSK symbols `z` (finite, the constellation at odd multiples of π/4). With `φ₀ = phase` and
     `v = 0`, for each `k`: `c = cos φₖ`, `s = sin φₖ`, the corrected symbol `rₖ = zₖ·e^(−jφₖ)`

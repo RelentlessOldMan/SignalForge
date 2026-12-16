@@ -890,6 +890,7 @@ from .sync import (
     cma_equalizer,
     dfe_equalizer,
     dfe_least_squares,
+    early_late_timing,
     gardner_timing,
     lms_equalizer,
     mueller_muller_timing,
@@ -965,7 +966,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.33"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.34"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1296,6 +1297,7 @@ __all__ = [
     "dwt2_multilevel",
     "dwt_multilevel",
     "early_decay_time",
+    "early_late_timing",
     "eberhardt_index",
     "eigenvector_pseudospectrum",
     "elliptic_bandpass",

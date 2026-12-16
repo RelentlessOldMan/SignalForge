@@ -825,6 +825,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "bpsk_carrier_tracking": sync.bpsk_carrier_tracking,
     "qpsk_carrier_tracking": sync.qpsk_carrier_tracking,
     "mueller_muller_timing": sync.mueller_muller_timing,
+    "early_late_timing": sync.early_late_timing,
     "psk8_carrier_tracking": sync.psk8_carrier_tracking,
     "psk16_carrier_tracking": sync.psk16_carrier_tracking,
     "qam16_carrier_tracking": sync.qam16_carrier_tracking,

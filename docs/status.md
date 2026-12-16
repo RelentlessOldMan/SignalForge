@@ -7828,6 +7828,15 @@ Updated with every chunk of work. Dates are absolute.
   point per symbol is read); mutants 14 of 14.
   Python 20184 passed, 2 skipped; .NET 16420 passed; conformance 11120/11120 in both. Version
   2026.12.16.33.
+- **Early-late gate timing recovery** ([ADR 0925](adr/0925-early-late-timing.md)):
+  `early_late_timing` in `sync` / `Sync`, the shared timing loop with the detector
+  `Re{conj(z_k)·(z(τ_k − sps/2) − z(τ_k + sps/2))}` on every symbol, positive when late. The
+  stdlib generator works two cases by hand on the sample grid and runs the recurrence on
+  sinc-shaped bursts, 16 cases; tests in both languages (the sign when early and late, odd `sps`
+  against `fractional_delay`, the closed loop on shaped BPSK and QPSK, whose pattern-noise bias
+  grows with the loop bandwidth); mutants 12 of 12.
+  Python 20216 passed, 2 skipped; .NET 16446 passed; conformance 11136/11136 in both. Version
+  2026.12.16.34.
 
 ## Not built
 

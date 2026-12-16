@@ -247,7 +247,7 @@ def gardner_timing(
 ) -> TimingRecovery:
     """Gardner timing recovery: a PI loop on the step between symbols, reading between samples
     by the fractional-delay kernel (conventions: Synchronization, Tracking loops)."""
-    return _timing_loop(samples, samples_per_symbol, kp, ki, start, half_width, False)
+    return _timing_loop(samples, samples_per_symbol, kp, ki, start, half_width, "gardner")
 
 
 def mueller_muller_timing(
@@ -262,7 +262,22 @@ def mueller_muller_timing(
     """Mueller and Muller timing recovery: the Gardner loop with the decision-directed detector
     ``Re{conj(d_k) z_(k-1) - conj(d_(k-1)) z_k}``, ``d = sgn(re) + j sgn(im)``, one sample per
     symbol read (conventions: Synchronization, Tracking loops; ADR 0924)."""
-    return _timing_loop(samples, samples_per_symbol, kp, ki, start, half_width, True)
+    return _timing_loop(samples, samples_per_symbol, kp, ki, start, half_width, "mueller_muller")
+
+
+def early_late_timing(
+    samples: ArrayLike,
+    samples_per_symbol: int,
+    kp: float,
+    ki: float,
+    *,
+    start: float = 0.0,
+    half_width: int = 8,
+) -> TimingRecovery:
+    """Early-late gate timing recovery: the Gardner loop with the detector
+    ``Re{conj(z_k) (z(tau_k - sps/2) - z(tau_k + sps/2))}`` on every symbol (conventions:
+    Synchronization, Tracking loops; ADR 0925)."""
+    return _timing_loop(samples, samples_per_symbol, kp, ki, start, half_width, "early_late")
 
 
 def _sgn(x: float) -> float:
@@ -276,7 +291,7 @@ def _timing_loop(
     ki: float,
     start: float,
     half_width: int,
-    mueller_muller: bool,
+    detector: str,
 ) -> TimingRecovery:
     sps = count(samples_per_symbol, "samples_per_symbol")
     if sps < 2:
@@ -303,7 +318,10 @@ def _timing_loop(
     while tau <= len(ys) - 1:
         z = _interpolate(ys, tau, h)
         e = 0.0
-        if symbols and mueller_muller:
+        if detector == "early_late":
+            d = _interpolate(ys, tau - sps / 2, h) - _interpolate(ys, tau + sps / 2, h)
+            e = z.real * d.real + z.imag * d.imag
+        elif symbols and detector == "mueller_muller":
             q = symbols[-1]
             e = _sgn(z.real) * q.real + _sgn(z.imag) * q.imag
             e -= _sgn(q.real) * z.real + _sgn(q.imag) * z.imag

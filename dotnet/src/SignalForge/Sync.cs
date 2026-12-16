@@ -135,7 +135,7 @@ public static class Sync
     /// <param name="start">Position of the first symbol in samples, finite, not negative.</param>
     /// <param name="halfWidth">Half the interpolator's length, at least 1.</param>
     public static TimingRecovery GardnerTiming(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start = 0, int halfWidth = 8) =>
-        TimingLoop(samples, samplesPerSymbol, kp, ki, start, halfWidth, false);
+        TimingLoop(samples, samplesPerSymbol, kp, ki, start, halfWidth, TimingDetector.Gardner);
 
     /// <summary>Mueller and Muller timing recovery: the Gardner loop with the decision-directed
     /// detector <c>Re{conj(d_k)·z_(k−1) − conj(d_(k−1))·z_k}</c>, <c>d = sgn(re) + j·sgn(im)</c>,
@@ -147,12 +147,31 @@ public static class Sync
     /// <param name="start">Position of the first symbol in samples, finite, not negative.</param>
     /// <param name="halfWidth">Half the interpolator's length, at least 1.</param>
     public static TimingRecovery MuellerMullerTiming(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start = 0, int halfWidth = 8) =>
-        TimingLoop(samples, samplesPerSymbol, kp, ki, start, halfWidth, true);
+        TimingLoop(samples, samplesPerSymbol, kp, ki, start, halfWidth, TimingDetector.MuellerMuller);
+
+    /// <summary>Early-late gate timing recovery: the Gardner loop with the detector
+    /// <c>Re{conj(z_k)·(z(τ_k − sps/2) − z(τ_k + sps/2))}</c> on every symbol (conventions:
+    /// Synchronization, Tracking loops; ADR 0925).</summary>
+    /// <param name="samples">Matched-filter output, all finite.</param>
+    /// <param name="samplesPerSymbol">Nominal samples per symbol, at least 2.</param>
+    /// <param name="kp">Proportional gain, finite, not negative.</param>
+    /// <param name="ki">Integral gain, finite, not negative.</param>
+    /// <param name="start">Position of the first symbol in samples, finite, not negative.</param>
+    /// <param name="halfWidth">Half the interpolator's length, at least 1.</param>
+    public static TimingRecovery EarlyLateTiming(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start = 0, int halfWidth = 8) =>
+        TimingLoop(samples, samplesPerSymbol, kp, ki, start, halfWidth, TimingDetector.EarlyLate);
+
+    private enum TimingDetector
+    {
+        Gardner,
+        MuellerMuller,
+        EarlyLate,
+    }
 
     private static double Sgn(double x) => x >= 0 ? 1 : -1;
 
     private static TimingRecovery TimingLoop(ReadOnlySpan<Complex> samples, int samplesPerSymbol, double kp, double ki, double start, int halfWidth,
-        bool muellerMuller)
+        TimingDetector detector)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(samplesPerSymbol, 2);
         foreach (Complex y in samples)
@@ -170,7 +189,12 @@ public static class Sync
         {
             Complex z = Channel.Interpolate(samples, tau, halfWidth);
             double e = 0;
-            if (symbols.Count > 0 && muellerMuller)
+            if (detector == TimingDetector.EarlyLate)
+            {
+                Complex d = Channel.Interpolate(samples, tau - sps / 2, halfWidth) - Channel.Interpolate(samples, tau + sps / 2, halfWidth);
+                e = z.Real * d.Real + z.Imaginary * d.Imaginary;
+            }
+            else if (symbols.Count > 0 && detector == TimingDetector.MuellerMuller)
             {
                 Complex q = symbols[^1];
                 e = Sgn(z.Real) * q.Real + Sgn(z.Imaginary) * q.Imaginary;
