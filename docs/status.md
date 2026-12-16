@@ -7757,6 +7757,15 @@ Updated with every chunk of work. Dates are absolute.
   both languages; mutants 17 of 17.
   Python 19870 passed, 2 skipped; .NET 16197 passed; conformance 10962/10962 in both. Version
   2026.12.16.25.
+- **Extended Hamming codes** ([ADR 0917](adr/0917-extended-hamming.md)): `extended_hamming_encode`
+  and `extended_hamming_decode` in `coding` / `Coding`, SECDED: the Hamming block plus an overall
+  parity bit; decoding gives `ExtendedHammingDecoding(bits, status)`, status 0 clean, 1 corrected,
+  2 an even number of errors found with the data left as received. The stdlib generator decodes by
+  exhaustive nearest-codeword search, 23 cases; tests in both languages cover every single and
+  double error for r = 2, 3, 4; mutants 15 of 15 (a sixteenth, an extra copy of the input, is
+  equivalent because `_bits` already copies).
+  Python 19913 passed, 2 skipped; .NET 16239 passed; conformance 10985/10985 in both. Version
+  2026.12.16.26.
 
 ## Not built
 

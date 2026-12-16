@@ -4,6 +4,7 @@ Convolutional codes)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -304,14 +305,14 @@ def descramble(bits: ArrayLike, poly: int, *, seed: int = 0) -> NDArray[np.uint8
 
 
 def _hamming(
-    bits: ArrayLike, parity_bits: int, coded: bool
+    bits: ArrayLike, parity_bits: int, coded: bool, extended: bool = False
 ) -> tuple[NDArray[np.uint8], int, NDArray[np.uint8], NDArray[np.intp]]:
     b = _bits(bits)
     r = _count(parity_bits, "parity_bits")
     if not 2 <= r <= 16:
         raise ValueError("parity_bits must be in 2 .. 16")
     n = (1 << r) - 1
-    size = n if coded else n - r
+    size = n + extended if coded else n - r
     if b.size % size:
         raise ValueError(f"bits must be a whole number of blocks of {size}")
     position = np.arange(1, n + 1)
@@ -344,6 +345,44 @@ def hamming_decode(bits: ArrayLike, parity_bits: int) -> NDArray[np.uint8]:
     rows = np.flatnonzero(syndrome)
     words[rows, syndrome[rows] - 1] ^= 1
     return words[:, where].ravel()
+
+
+@dataclass(frozen=True, eq=False)
+class ExtendedHammingDecoding:
+    """The data bits of :func:`extended_hamming_decode` and each block's status (conventions:
+    Extended Hamming codes; ADR 0917): 0 no error found, 1 one error corrected, 2 an even number
+    of errors found and the block's data left as received."""
+
+    bits: NDArray[np.uint8]
+    status: NDArray[np.uint8]
+
+
+def extended_hamming_encode(bits: ArrayLike, parity_bits: int) -> NDArray[np.uint8]:
+    """The (2^r, 2^r - 1 - r) extended Hamming code, ``r = parity_bits`` in 2 .. 16 (conventions:
+    Extended Hamming codes; ADR 0917): each block is :func:`hamming_encode`'s block followed by one
+    bit that makes the XOR of all ``2^r`` bits zero. ``bits`` is a whole number of blocks of
+    ``2^r - 1 - r``."""
+    data, n, _, _ = _hamming(bits, parity_bits, False)
+    out = np.zeros((data.shape[0], n + 1), dtype=np.uint8)
+    out[:, :n] = hamming_encode(data.ravel(), parity_bits).reshape(-1, n)
+    out[:, n] = out[:, :n].sum(axis=1) % 2
+    return out.ravel()
+
+
+def extended_hamming_decode(bits: ArrayLike, parity_bits: int) -> ExtendedHammingDecoding:
+    """Single-error correction, double-error detection on :func:`extended_hamming_encode`'s
+    blocks (conventions: Extended Hamming codes; ADR 0917). With ``s`` the syndrome of the first
+    ``2^r - 1`` bits and ``p`` the XOR of all ``2^r``: ``p = 1`` flips position ``s`` (the overall
+    bit when ``s = 0``), status 1; ``p = 0``, ``s != 0`` changes nothing, status 2; otherwise
+    status 0."""
+    words, n, check, where = _hamming(bits, parity_bits, True, True)
+    bit = (words[:, :n].astype(np.int64) @ check.T.astype(np.int64)) % 2
+    syndrome = bit @ (1 << np.arange(check.shape[0]))
+    odd = words.sum(axis=1) % 2 == 1
+    rows = np.flatnonzero(odd & (syndrome > 0))
+    words[rows, syndrome[rows] - 1] ^= 1
+    status = np.where(odd, 1, np.where(syndrome > 0, 2, 0)).astype(np.uint8)
+    return ExtendedHammingDecoding(words[:, where].ravel(), status)
 
 
 def _commutate(values: ArrayLike, branches: int, delay: int, forward: bool) -> NDArray[Any]:

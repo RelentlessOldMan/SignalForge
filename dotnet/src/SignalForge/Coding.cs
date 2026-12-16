@@ -415,7 +415,7 @@ public static class Coding
         return output;
     }
 
-    private static int HammingBlock(ReadOnlySpan<byte> bits, int parityBits, bool coded)
+    private static int HammingBlock(ReadOnlySpan<byte> bits, int parityBits, bool coded, bool extended = false)
     {
         foreach (byte b in bits)
         {
@@ -425,7 +425,7 @@ public static class Coding
         if (parityBits < 2 || parityBits > 16)
             throw new ArgumentOutOfRangeException(nameof(parityBits), parityBits, "must be in 2 .. 16");
         int n = (1 << parityBits) - 1;
-        int size = coded ? n : n - parityBits;
+        int size = coded ? n + (extended ? 1 : 0) : n - parityBits;
         if (bits.Length % size != 0)
             throw new ArgumentException($"must be a whole number of blocks of {size}", nameof(bits));
         return n;
@@ -489,6 +489,73 @@ public static class Coding
             }
         }
         return output;
+    }
+
+    /// <summary>The (2ʳ, 2ʳ − 1 − r) extended Hamming code (conventions: Extended Hamming codes;
+    /// ADR 0917): each block is <see cref="HammingEncode"/>'s block followed by one bit that makes
+    /// the XOR of all 2ʳ bits zero.</summary>
+    /// <param name="bits">The data bits, 0 or 1, a whole number of blocks of 2ʳ − 1 − r.</param>
+    /// <param name="parityBits">r, in 2 … 16.</param>
+    /// <returns>The code bits, 2ʳ per block.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] ExtendedHammingEncode(ReadOnlySpan<byte> bits, int parityBits)
+    {
+        int n = HammingBlock(bits, parityBits, false);
+        byte[] inner = HammingEncode(bits, parityBits);
+        var output = new byte[inner.Length / n * (n + 1)];
+        for (int block = 0; block < inner.Length / n; block++)
+        {
+            int parity = 0;
+            for (int p = 0; p < n; p++)
+            {
+                output[(block * (n + 1)) + p] = inner[(block * n) + p];
+                parity ^= inner[(block * n) + p];
+            }
+            output[(block * (n + 1)) + n] = (byte)parity;
+        }
+        return output;
+    }
+
+    /// <summary>Single-error correction, double-error detection on
+    /// <see cref="ExtendedHammingEncode"/>'s blocks (conventions: Extended Hamming codes; ADR 0917).
+    /// With s the syndrome of the first 2ʳ − 1 bits and p the XOR of all 2ʳ: p = 1 flips position s
+    /// (the overall bit when s = 0), status 1; p = 0, s ≠ 0 changes nothing, status 2; otherwise
+    /// status 0.</summary>
+    /// <param name="bits">The code bits, 0 or 1, a whole number of blocks of 2ʳ.</param>
+    /// <param name="parityBits">r, in 2 … 16.</param>
+    /// <returns>The data bits, 2ʳ − 1 − r per block, and each block's status.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static ExtendedHammingDecoding ExtendedHammingDecode(ReadOnlySpan<byte> bits, int parityBits)
+    {
+        int n = HammingBlock(bits, parityBits, true, true);
+        int k = n - parityBits, blocks = bits.Length / (n + 1);
+        var output = new byte[blocks * k];
+        var status = new byte[blocks];
+        for (int block = 0, i = 0; block < blocks; block++)
+        {
+            int o = block * (n + 1), syndrome = 0, parity = bits[o + n];
+            for (int p = 1; p <= n; p++)
+            {
+                if (bits[o + p - 1] != 0)
+                {
+                    syndrome ^= p;
+                    parity ^= 1;
+                }
+            }
+            byte found = 0;
+            if (parity != 0)
+                found = 1;
+            else if (syndrome != 0)
+                found = 2;
+            status[block] = found;
+            int flip = parity != 0 ? syndrome : 0;
+            for (int p = 1; p <= n; p++)
+            {
+                if ((p & (p - 1)) != 0)
+                    output[i++] = (byte)(bits[o + p - 1] ^ (p == flip ? 1 : 0));
+            }
+        }
+        return new ExtendedHammingDecoding(output, status);
     }
 
     private static T[] Commutate<T>(ReadOnlySpan<T> values, int branches, int delay, bool forward)

@@ -25,6 +25,7 @@ from .channel import (
     saleh_amplifier,
 )
 from .coding import (
+    ExtendedHammingDecoding,
     block_deinterleave,
     block_interleave,
     convolutional_deinterleave,
@@ -33,6 +34,8 @@ from .coding import (
     crc,
     depuncture,
     descramble,
+    extended_hamming_decode,
+    extended_hamming_encode,
     hamming_decode,
     hamming_encode,
     puncture,
@@ -953,7 +956,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.25"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.26"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -988,6 +991,7 @@ __all__ = [
     "Equalization",
     "ErrorCount",
     "Evm",
+    "ExtendedHammingDecoding",
     "FirFilter",
     "GainCompression",
     "GccPhat",
@@ -1301,6 +1305,8 @@ __all__ = [
     "expand",
     "expander_gain",
     "exponential_amplitudes",
+    "extended_hamming_decode",
+    "extended_hamming_encode",
     "extremal_dependence_index",
     "extreme_dependency_score",
     "eyraud_coefficient",

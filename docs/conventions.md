@@ -6150,6 +6150,19 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
 - `hamming_decode(bits, parity_bits)` returns the data bits after flipping the position named by
   the syndrome (the XOR of the positions holding a 1; 0 for none). **(implemented)**
 
+## Extended Hamming codes
+
+- `extended_hamming_encode(bits, parity_bits)` is the (2ʳ, 2ʳ − 1 − r) extended Hamming code, `r`
+  in 2 … 16 ([ADR 0917](adr/0917-extended-hamming.md)): each block is `hamming_encode`'s block of
+  2ʳ − 1 bits followed by one overall parity bit that makes the XOR of all 2ʳ bits zero. (8, 4):
+  `p1 p2 d1 p4 d2 d3 d4 p0`. Minimum distance 4. Whole blocks only. **(implemented)**
+- `extended_hamming_decode(bits, parity_bits)` gives `ExtendedHammingDecoding(bits, status)`, one
+  status per block. With `s` the syndrome of the first 2ʳ − 1 bits and `p` the XOR of all 2ʳ:
+  `p = 1` flips position `s` (the overall bit itself when `s = 0`), status 1; `p = 0`, `s ≠ 0` is
+  an even number of errors, nothing is changed and the data are returned as received, status 2;
+  `p = 0`, `s = 0`, status 0. Three errors look like one and are miscorrected. Bits checked first,
+  then `parity_bits`, then the length. **(implemented)**
+
 ## Scramblers
 
 - `scramble(bits, poly, *, seed=0)` is the self-synchronizing (multiplicative) scrambler:
