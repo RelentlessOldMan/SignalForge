@@ -608,9 +608,13 @@ def _gaussian_fsk(
     c = 2 * math.pi * b / math.sqrt(math.log(2))
     if math.isinf(c):
         raise ValueError("bt is too large")
-    # offsets d = n - k*sps below lo give p = 0 and from hi on p = 1, with a sample to spare
-    lo = max(math.floor(-14 / c * sps) - 1, -(n_bits - 1) * sps)
-    hi = min(math.ceil((1 + 14 / c) * sps) + 1, total)
+    # offsets d = n - k*sps below lo give p = 0 and from hi on p = 1, with a sample to spare; at a
+    # subnormal c the span 14/c is past the doubles, and the clamp alone sets lo and hi (ADR 0896)
+    lo, hi = -(n_bits - 1) * sps, total
+    if -14 / c * sps > lo:
+        lo = max(math.floor(-14 / c * sps) - 1, lo)
+    if (1 + 14 / c) * sps < hi:
+        hi = min(math.ceil((1 + 14 / c) * sps) + 1, hi)
     table = np.array([_gmsk_pulse((2 * d - sps) / (2 * sps), c) for d in range(lo, hi)])
     u = np.zeros(total)
     u[::sps] = a

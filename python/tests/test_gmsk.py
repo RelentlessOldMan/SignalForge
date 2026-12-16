@@ -150,3 +150,13 @@ def test_demodulate_any_scale(k: int) -> None:
     assert gmsk_demodulate([2.0**k, complex(2.0**k, 2.0**-k)], 2).tolist() == [1]
     # Im((1 + 2i) conj(1 + i)) = 2 - 1: both terms overflow, or both underflow
     assert gmsk_demodulate(np.array([1 + 1j, 1 + 2j]) * 2.0**k, 2).tolist() == [1]
+
+
+@pytest.mark.parametrize("bt", [5e-324, 1e-310, 1e-300])
+def test_narrow_filter_is_flat(bt: float) -> None:
+    # ADR 0896: below bt 1e-309 the pulse's span 14/c overflowed (an OverflowError); every pulse is
+    # 1/2 to within c, so the phase is pi h sum(a)/2 at every sample
+    bits = [1, 0, 1, 1, 0, 1]
+    assert np.max(np.abs(gmsk_modulate(bits, 3, bt) - np.exp(0.5j * np.pi))) < 1e-12
+    want = np.exp(1j * np.pi * 0.32)
+    assert np.max(np.abs(gfsk_modulate(bits, 3, bt, 0.32) - want)) < 1e-12

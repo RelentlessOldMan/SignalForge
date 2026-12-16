@@ -205,4 +205,15 @@ public class GmskTests
         // Im((1 + 2i) conj(1 + i)) = 2 - 1: both terms overflow, or both underflow
         Assert.Equal([1], Modulation.GmskDemodulate([new Complex(s, s), new Complex(s, 2 * s)], 2));
     }
+    [Theory]
+    [InlineData(double.Epsilon)]
+    [InlineData(1e-310)]
+    [InlineData(1e-300)]
+    public void NarrowFilterIsFlat(double bt)
+    {
+        // ADR 0896: every pulse is 1/2 to within c, so the phase is pi h sum(a)/2 at every sample
+        byte[] bits = [1, 0, 1, 1, 0, 1];
+        Assert.All(Modulation.GmskModulate(bits, 3, bt), v => Assert.True((v - Complex.FromPolarCoordinates(1, Math.PI / 2)).Magnitude < 1e-12));
+        Assert.All(Modulation.GfskModulate(bits, 3, bt, 0.32), v => Assert.True((v - Complex.FromPolarCoordinates(1, Math.PI * 0.32)).Magnitude < 1e-12));
+    }
 }

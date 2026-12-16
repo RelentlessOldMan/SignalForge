@@ -153,6 +153,14 @@ for name, bits, sps, bt in (
 ):
     add(f"gmsk_modulate.{name}", "gmsk_modulate", {"bits": bits, "samples_per_symbol": sps, "bt": float(bt)},
         cx(modulate(bits, sps, bt)), SRC, TOL)
+# ADR 0896: at a subnormal bt the pulse's span 14/c overflowed the doubles. The closed form above
+# cancels two terms near 1/c there, so these are by hand: 2q is 1/2 to within c|tau| < 1e-321,
+# and the phase is pi h sum(a)/2 at every sample
+add("gmsk_modulate.bt_subnormal", "gmsk_modulate",
+    {"bits": [1, 0, 1, 1, 0], "samples_per_symbol": 2, "bt": 5e-324},
+    cx([complex(math.cos(math.pi / 4), math.sin(math.pi / 4))] * 10),
+    "by hand: c = 2 pi 2^-1074/sqrt(ln 2), 2q = 1/2 to within 1e-321, phase pi/2 (1 - 1 + 1 + 1 - 1)/2 "
+    "= pi/4 throughout (ADR 0896)", TOL)
 add("gmsk_modulate.empty", "gmsk_modulate", {"bits": [], "samples_per_symbol": 4, "bt": 0.3},
     {"re": [], "im": []}, "no bits give no samples")
 
@@ -231,6 +239,12 @@ for name, bits, sps, bt, h in (
         cx(modulate(bits, sps, bt, h)), SRC_F, TOL)
 # at h = 1/2 the phase is GMSK's: the same case as gmsk_modulate.bt_0.3
 assert cases[-5]["expected"] == next(c for c in cases if c["id"] == "gmsk_modulate.bt_0.3")["expected"]
+# ADR 0896: at a subnormal bt the pulse's span 14/c overflowed the doubles
+add("gfsk_modulate.bt_subnormal", "gfsk_modulate",
+    {"bits": [1, 1, 0, 1], "samples_per_symbol": 2, "bt": 5e-324, "modulation_index": 0.32},
+    cx([complex(math.cos(math.pi * 0.32), math.sin(math.pi * 0.32))] * 8),
+    "by hand: 2q = 1/2 to within c|tau| < 1e-321, so the phase is pi 0.32 (1 + 1 - 1 + 1)/2 "
+    "= 0.32 pi throughout (ADR 0896)", TOL)
 add("gfsk_modulate.empty", "gfsk_modulate",
     {"bits": [], "samples_per_symbol": 4, "bt": 0.5, "modulation_index": 0.32},
     {"re": [], "im": []}, "no bits give no samples")

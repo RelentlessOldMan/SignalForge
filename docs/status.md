@@ -7558,10 +7558,19 @@ Updated with every chunk of work. Dates are absolute.
   the old code in Python. Mutants 4 of 4.
   Python 19193 passed, 2 skipped; .NET 15627 passed; conformance 10615/10615 in both. Version
   2026.12.16.2.
-  Next from the same fuzz: `gmsk_modulate` and `gfsk_modulate` raise `OverflowError` in Python
-  at a bt below about 1e-309; check `gcc_phat` at a sample rate of 5e-324,
-  `qpsk_frequency_offset` at a symbol rate of 1e308, and the equalizers' phase loop (`theta`)
-  at huge gains.
+- **GMSK and GFSK at a subnormal BT (ADR 0896)**, in Python, found by the extreme-scalar fuzz.
+  Below a `bt` of about 1e-309 the pulse table's span `14/c` overflowed, and Python raised
+  `OverflowError` (the conformance runner itself crashed on it), where C#'s clamp gave the flat
+  phase `π·h·Σa/2`. Python now compares each bound with its clamp first. The generator's closed
+  form cancels at such a `c` and gave phase 0, so the two new vectors are by hand. They fail on
+  the old code in Python; tests in each language. Mutants 2 of 2.
+  Python 19198 passed, 2 skipped; .NET 15632 passed; conformance 10617/10617 in both. Version
+  2026.12.16.3.
+  Next from the same fuzz: Python's `dfe_equalizer` with `phase_loop_gains` near 1e308 raises
+  `math domain error` from `math.cos(theta)` (compare C#); `gcc_phat` and
+  `qpsk_frequency_offset` give correctly rounded overflow and underflow in Python at extreme
+  rates (compare C#). The Python conformance runner crashes on an exception that is not a
+  `ValueError` (consider reporting it as a failure).
 
 ## Not built
 
