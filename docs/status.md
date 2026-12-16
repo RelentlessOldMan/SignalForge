@@ -7631,6 +7631,14 @@ Updated with every chunk of work. Dates are absolute.
   tests in each language; the Python ones fail on the old code. Mutants 3 of 3.
   Python 19237 passed, 2 skipped; .NET 15670 passed; conformance 10645/10645 in both. Version
   2026.12.16.11.
+- **A fuzz round of the integer arguments found no new bug (ADR 0903 extended).** Every count in
+  six cases of each op was set to −1, 0, 1, 2, 3 and 4097, Python's result taken as C#'s
+  expected value. The disagreements were all ones the conventions leave open: subspace methods
+  with more signals than the data hold, ties, ill-conditioned fits, random streams, and two that
+  ADR 0903's rule now names: the angle of a sum that is 0 up to rounding (`timing_offset`) and a
+  branch on an exact 0 that one FFT gives as `1e−16` (`coherence`). Docs only.
+  Python 19237 passed, 2 skipped; .NET 15670 passed; conformance 10645/10645 in both. Version
+  2026.12.16.12.
 
 ## Not built
 

@@ -26,11 +26,18 @@ libraries miss:
   tolerance instead of scaling it by `1/fs`, so these are artifacts of the fuzz, not
   disagreements.
 
+- **A value that is 0 up to rounding** (a second fuzz round, of the integer arguments).
+  `timing_offset` at a `samples_per_symbol` that does not match the signal sums to `|S| ≈ 1e−14`
+  against a total of 48, so its angle is rounding noise; `coherence` with one segment of
+  `[1, 1, 1]` has `Sxx = 0` at bin 1 exactly, which NumPy's FFT gives as 0 (NaN) and C#'s as
+  about `1e−16` (coherence 1).
+
 ## Decision
 
 The general rule is written in the conventions (Arguments): where a result is decided by rounding
 alone (a phase whose magnitude is past `2^53` radians, a gain past the doubles combined with
-others into `∞ − ∞`), it is not specified beyond being what IEEE arithmetic gives in each
+others into `∞ − ∞`, the angle of a sum that is 0 up to rounding, or a branch on whether such a
+value is exactly 0), it is not specified beyond being what IEEE arithmetic gives in each
 language, and cross-language checks do not compare it. Nothing in the code changes.
 
 ## Consequences

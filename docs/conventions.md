@@ -48,8 +48,11 @@ rule for code not written yet.
   ([ADR 0838](adr/0838-errors-name-the-public-parameter.md)). **(implemented)**
 - A result that rounding alone decides is not specified beyond being what IEEE arithmetic gives in
   each language: a phase whose magnitude is past `2^53` radians (a modulation index or phase
-  scale near `1e300`), or gains past the doubles combined into `∞ − ∞` (`color_noise` at an
-  exponent near `−1e308`). Cross-language checks do not compare it
+  scale near `1e300`), gains past the doubles combined into `∞ − ∞` (`color_noise` at an
+  exponent near `−1e308`), the angle of a sum that is 0 up to rounding (`timing_offset` where
+  `|y|²` has no line at the symbol rate), or a branch on whether such a value is exactly 0 (a
+  `coherence` bin whose `Sxx` one FFT gives as 0 and another as `1e−16`, NaN against 1).
+  Cross-language checks do not compare it
   ([ADR 0903](adr/0903-ill-conditioned-extremes-not-specified.md)).
 
 ## Complex baseband
