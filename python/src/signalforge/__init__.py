@@ -851,6 +851,7 @@ from .spectral import (
     root_music_frequencies,
     signal_count_selection,
     sliding_dft,
+    smoothed_pseudo_wigner_ville,
     spectral_contrast,
     spectral_crest,
     spectral_decrease,
@@ -960,7 +961,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.29"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.30"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1775,6 +1776,7 @@ __all__ = [
     "sliding_dft",
     "slope_entropy",
     "smith_wilson_evenness",
+    "smoothed_pseudo_wigner_ville",
     "snht",
     "so_cfar",
     "soft_clip",

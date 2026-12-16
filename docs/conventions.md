@@ -2564,6 +2564,18 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   result, and an odd window gives 0. A window of ones at least
   `2⌊(M − 1)/2⌋ + 1` long gives `wigner_ville` exactly. Bins, shape and scaling as for
   `wigner_ville`; checked in the order samples, lag window, `nfft`. **(implemented)**
+- **Smoothed pseudo Wigner-Ville distribution**
+  ([ADR 0921](adr/0921-smoothed-pseudo-wigner-ville.md); `smoothed_pseudo_wigner_ville(samples,
+  lag_window, time_window, nfft=None)`, C# `Spectral.SmoothedPseudoWignerVille`, real and complex
+  samples): with `r[n′, m] = x[n′+m]·conj(x[n′−m])` for `|m| ≤ min(n′, N − 1 − n′, P, ⌊(M − 1)/2⌋)`
+  and 0 at other lags, each lag is smoothed along time by `g`, the `time_window`, real, finite, of
+  odd length `2Q + 1` (centre `g[Q]` at offset 0), and weighted by the lag window `h` as in the
+  pseudo form: `W[n, k] = Re Σ_m h[P+m] Σ_{|p| ≤ Q, 0 ≤ n+p < N} g[Q+p]·r[n+p, m]·e^{−2πi·k·m/M}`.
+  Rows past either end are left out, not padded; both windows are used as given (not
+  normalized), so a time window of `[1]` gives `pseudo_wigner_ville` exactly and a time window of
+  ones adds neighbouring rows. Only the even part of `h` reaches the real part; all of `g` does.
+  Bins, shape and scaling as for `wigner_ville`; checked in the order samples, lag window, time
+  window, `nfft`. **(implemented)**
 - **DPSS tapers** (`dpss_tapers(length, half_bandwidth, num_tapers=None)` → `TaperSet(tapers,
   concentrations)`, [ADR 0078](adr/0078-multitaper.md)): `N = length ≥ 1`, `NW = half_bandwidth`
   finite with `0 < NW < N/2`, `W = NW/N`; `K = num_tapers` with `1 ≤ K ≤ N`, default

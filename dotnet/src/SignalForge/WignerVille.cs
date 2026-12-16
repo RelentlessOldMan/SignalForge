@@ -17,7 +17,7 @@ public static partial class Spectral
     public static double[][] WignerVille(ReadOnlySpan<Complex> samples, int? nfft = null)
     {
         CheckWignerSamples(samples);
-        return Wigner(samples, WignerBins(nfft, samples.Length), null);
+        return Wigner(samples, WignerBins(nfft, samples.Length), null, null);
     }
 
     /// <summary>
@@ -35,14 +35,53 @@ public static partial class Spectral
         int? nfft = null)
     {
         CheckWignerSamples(samples);
-        if (lagWindow.Length % 2 == 0)
-            throw new ArgumentException("lag_window must have an odd length", nameof(lagWindow));
-        foreach (double v in lagWindow)
+        CheckWignerWindow(lagWindow, "lag_window", nameof(lagWindow));
+        return Wigner(samples, WignerBins(nfft, samples.Length), lagWindow.ToArray(), null);
+    }
+
+    /// <summary>
+    /// The smoothed pseudo Wigner–Ville distribution (conventions: Smoothed pseudo Wigner-Ville
+    /// distribution; ADR 0921): <see cref="PseudoWignerVille(ReadOnlySpan{Complex}, ReadOnlySpan{double}, int?)"/>
+    /// with each lag's products also smoothed along time by g, the time window of odd length
+    /// <c>2Q + 1</c>, used as given, the terms past either end left out:
+    /// <c>W[n, k] = Re Σ_m h[P+m] Σ_p g[Q+p]·x[n+p+m]·conj(x[n+p−m])·exp(−j2πkm/M)</c>.
+    /// </summary>
+    /// <param name="samples">The samples, finite, not empty.</param>
+    /// <param name="lagWindow">The lag window h, finite, of odd length.</param>
+    /// <param name="timeWindow">The time window g, finite, of odd length.</param>
+    /// <param name="nfft">M, the number of frequency bins, at least 1; the sample count when null.</param>
+    /// <returns>N rows of M values.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[][] SmoothedPseudoWignerVille(ReadOnlySpan<Complex> samples, ReadOnlySpan<double> lagWindow,
+        ReadOnlySpan<double> timeWindow, int? nfft = null)
+    {
+        CheckWignerSamples(samples);
+        CheckWignerWindow(lagWindow, "lag_window", nameof(lagWindow));
+        CheckWignerWindow(timeWindow, "time_window", nameof(timeWindow));
+        return Wigner(samples, WignerBins(nfft, samples.Length), lagWindow.ToArray(), timeWindow.ToArray());
+    }
+
+    /// <summary>The smoothed pseudo Wigner–Ville distribution of real samples; see
+    /// <see cref="SmoothedPseudoWignerVille(ReadOnlySpan{Complex}, ReadOnlySpan{double}, ReadOnlySpan{double}, int?)"/>.</summary>
+    /// <param name="samples">The samples, finite, not empty.</param>
+    /// <param name="lagWindow">The lag window h, finite, of odd length.</param>
+    /// <param name="timeWindow">The time window g, finite, of odd length.</param>
+    /// <param name="nfft">M, the number of frequency bins, at least 1; the sample count when null.</param>
+    /// <returns>N rows of M values.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static double[][] SmoothedPseudoWignerVille(ReadOnlySpan<double> samples, ReadOnlySpan<double> lagWindow,
+        ReadOnlySpan<double> timeWindow, int? nfft = null) =>
+        SmoothedPseudoWignerVille(ToComplex(samples), lagWindow, timeWindow, nfft);
+
+    private static void CheckWignerWindow(ReadOnlySpan<double> window, string name, string paramName)
+    {
+        if (window.Length % 2 == 0)
+            throw new ArgumentException($"{name} must have an odd length", paramName);
+        foreach (double v in window)
         {
             if (!double.IsFinite(v))
-                throw new ArgumentException("lag_window must be finite", nameof(lagWindow));
+                throw new ArgumentException($"{name} must be finite", paramName);
         }
-        return Wigner(samples, WignerBins(nfft, samples.Length), lagWindow.ToArray());
     }
 
     /// <summary>The pseudo Wigner–Ville distribution of real samples; see
@@ -76,28 +115,52 @@ public static partial class Spectral
     }
 
     // Rows Re FFT_M of h[P+m]·x[n+m]·conj(x[n−m]), the lag limited by both ends, by P and by
-    // ⌊(M−1)/2⌋; no window when h is null.
-    private static double[][] Wigner(ReadOnlySpan<Complex> samples, int m, double[]? h)
+    // ⌊(M−1)/2⌋, then smoothed along the rows by g; no window when one is null.
+    private static double[][] Wigner(ReadOnlySpan<Complex> samples, int m, double[]? h, double[]? g)
     {
         int count = samples.Length;
         int p = h is null ? count : (h.Length - 1) / 2;
-        var rows = new double[count][];
-        var r = new Complex[m];
+        var kernel = new Complex[count][];
         for (int n = 0; n < count; n++)
         {
             int lim = Math.Min(Math.Min(n, count - 1 - n), Math.Min(p, (m - 1) / 2));
-            Array.Clear(r);
+            var r = new Complex[m];
             for (int t = -lim; t <= lim; t++)
             {
                 Complex v = samples[n + t] * Complex.Conjugate(samples[n - t]);
                 r[(t + m) % m] = h is null ? v : h[p + t] * v;
             }
-            Complex[] spectrum = Fft(r);
+            kernel[n] = r;
+        }
+        if (g is not null)
+            kernel = SmoothRows(kernel, g, m);
+        var rows = new double[count][];
+        for (int n = 0; n < count; n++)
+        {
+            Complex[] spectrum = Fft(kernel[n]);
             rows[n] = new double[m];
             for (int k = 0; k < m; k++)
                 rows[n][k] = spectrum[k].Real;
         }
         return rows;
+    }
+
+    // s[n] = Σ_p g[Q+p]·r[n+p], the rows past either end left out.
+    private static Complex[][] SmoothRows(Complex[][] r, double[] g, int m)
+    {
+        int count = r.Length;
+        int q = (g.Length - 1) / 2;
+        var s = new Complex[count][];
+        for (int n = 0; n < count; n++)
+        {
+            s[n] = new Complex[m];
+            for (int i = Math.Max(-q, -n); i <= Math.Min(q, count - 1 - n); i++)
+            {
+                for (int k = 0; k < m; k++)
+                    s[n][k] += g[q + i] * r[n + i][k];
+            }
+        }
+        return s;
     }
 
     /// <summary>The Wigner–Ville distribution of real samples; see

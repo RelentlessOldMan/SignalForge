@@ -7793,6 +7793,16 @@ Updated with every chunk of work. Dates are absolute.
   are equivalent: only its even part reaches the real part).
   Python 20025 passed, 2 skipped; .NET 16318 passed; conformance 11047/11047 in both. Version
   2026.12.16.29.
+- **Smoothed pseudo Wigner-Ville distribution**
+  ([ADR 0921](adr/0921-smoothed-pseudo-wigner-ville.md)): `smoothed_pseudo_wigner_ville` in
+  `spectral` / `Spectral`, the pseudo form with each lag's products also smoothed along time by an
+  odd-length time window used as given, rows past the ends left out; the three Wigner-Ville forms
+  share one kernel. The stdlib generator checks an impulse against its closed form, two cases by
+  hand and the rest against direct double sums, 20 cases; tests in both languages (a time window
+  of `[1]` gives the pseudo form bit for bit, five equal weights cancel the cross term of two tones
+  0.2 cycles per sample apart); mutants 14 of 14.
+  Python 20074 passed, 2 skipped; .NET 16344 passed; conformance 11067/11067 in both. Version
+  2026.12.16.30.
 
 ## Not built
 

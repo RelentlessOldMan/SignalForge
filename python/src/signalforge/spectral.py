@@ -1571,12 +1571,31 @@ def pseudo_wigner_ville(
     ``lag_window`` of odd length ``2P + 1``, used as given, and the lag also limited to ``P``;
     ``W[n, k] = Re sum h[P+m] x[n+m] conj(x[n-m]) exp(-j 2 pi k m / M)``."""
     z = _wigner_samples(samples)
-    h = _vector(lag_window, "lag_window")
-    if h.size % 2 == 0:
-        raise ValueError("lag_window must have an odd length")
-    if np.iscomplexobj(h) or not np.all(np.isfinite(h)):
-        raise ValueError("lag_window must be real and finite")
-    return _wigner(z, _wigner_bins(nfft, z.size), np.asarray(h, dtype=np.float64))
+    h = _wigner_window(lag_window, "lag_window")
+    return _wigner(z, _wigner_bins(nfft, z.size), h)
+
+
+def smoothed_pseudo_wigner_ville(
+    samples: ArrayLike, lag_window: ArrayLike, time_window: ArrayLike, nfft: int | None = None
+) -> NDArray[np.float64]:
+    """The smoothed pseudo Wigner-Ville distribution (conventions: Smoothed pseudo Wigner-Ville
+    distribution; ADR 0921): :func:`pseudo_wigner_ville` with each lag's products also smoothed
+    along time by ``g``, the ``time_window`` of odd length ``2Q + 1``, used as given, the terms
+    past either end left out; ``W[n, k] = Re sum_m h[P+m] sum_p g[Q+p] x[n+p+m] conj(x[n+p-m])
+    exp(-j 2 pi k m / M)``."""
+    z = _wigner_samples(samples)
+    h = _wigner_window(lag_window, "lag_window")
+    g = _wigner_window(time_window, "time_window")
+    return _wigner(z, _wigner_bins(nfft, z.size), h, g)
+
+
+def _wigner_window(window: ArrayLike, name: str) -> NDArray[np.float64]:
+    w = _vector(window, name)
+    if w.size % 2 == 0:
+        raise ValueError(f"{name} must have an odd length")
+    if np.iscomplexobj(w) or not np.all(np.isfinite(w)):
+        raise ValueError(f"{name} must be real and finite")
+    return np.asarray(w, dtype=np.float64)
 
 
 def _wigner_samples(samples: ArrayLike) -> NDArray[np.complex128]:
@@ -1596,22 +1615,29 @@ def _wigner_bins(nfft: int | None, size: int) -> int:
 
 
 def _wigner(
-    z: NDArray[np.complex128], m: int, h: NDArray[np.float64] | None
+    z: NDArray[np.complex128],
+    m: int,
+    h: NDArray[np.float64] | None,
+    g: NDArray[np.float64] | None = None,
 ) -> NDArray[np.float64]:
     """Rows ``Re FFT_M`` of ``h[P+m] z[n+m] conj(z[n-m])``, the lag limited by both ends, by ``P``
-    and by ``(M-1)//2``; no window when ``h`` is None."""
+    and by ``(M-1)//2``, then smoothed along the rows by ``g``; no window when one is None."""
     p = z.size if h is None else (h.size - 1) // 2
-    out = np.empty((z.size, m))
-    r = np.zeros(m, dtype=np.complex128)
+    r = np.zeros((z.size, m), dtype=np.complex128)
     for n in range(z.size):
         lim = min(n, z.size - 1 - n, p, (m - 1) // 2)
         t = np.arange(-lim, lim + 1)
-        r[:] = 0
-        r[t % m] = z[n + t] * np.conj(z[n - t])
+        r[n, t % m] = z[n + t] * np.conj(z[n - t])
         if h is not None:
-            r[t % m] *= h[p + t]
-        out[n] = np.fft.fft(r).real
-    return out
+            r[n, t % m] *= h[p + t]
+    if g is not None:
+        q = (g.size - 1) // 2
+        s = np.zeros_like(r)
+        for i in range(max(-q, 1 - z.size), min(q, z.size - 1) + 1):
+            lo, hi = max(0, -i), min(z.size, z.size - i)
+            s[lo:hi] += g[q + i] * r[lo + i : hi + i]
+        r = s
+    return np.fft.fft(r, axis=1).real
 
 
 def stft(

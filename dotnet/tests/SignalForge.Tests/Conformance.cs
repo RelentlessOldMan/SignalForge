@@ -794,6 +794,7 @@ public static class Conformance
             "welch_psd" => Welch(a),
             "coherence" => CoherenceOp(a),
             "spectral_kurtosis" => SpectralKurtosisOp(a),
+            "smoothed_pseudo_wigner_ville" => Bind((Complexes(a.Get("samples")), Reals(a.Get("lag_window")), Reals(a.Get("time_window")), a.OptInt("nfft")), t => Spectral.SmoothedPseudoWignerVille(t.Item1, t.Item2, t.Item3, t.Item4)),
             "pseudo_wigner_ville" => Bind((Complexes(a.Get("samples")), Reals(a.Get("lag_window")), a.OptInt("nfft")), t => Spectral.PseudoWignerVille(t.Item1, t.Item2, t.Item3)),
             "wigner_ville" => Bind((Complexes(a.Get("samples")), a.OptInt("nfft")), t => Spectral.WignerVille(t.Item1, t.Item2)),
             "transfer_function" => TransferFunctionOp(a),

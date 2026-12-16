@@ -525,6 +525,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "spectral_kurtosis": spectral.spectral_kurtosis,
     "wigner_ville": spectral.wigner_ville,
     "pseudo_wigner_ville": spectral.pseudo_wigner_ville,
+    "smoothed_pseudo_wigner_ville": spectral.smoothed_pseudo_wigner_ville,
     "coherence_confidence_interval": spectral.coherence_confidence_interval,
     "welch_dof": spectral.welch_dof,
     "yule_walker_psd": spectral.yule_walker_psd,
