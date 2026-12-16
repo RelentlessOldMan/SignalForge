@@ -12,6 +12,7 @@ from numpy.typing import ArrayLike, NDArray
 from ._checks import count as _count
 from ._checks import reals
 from .modulation import _bits
+from .waveforms import _poly
 
 __all__ = ["convolutional_encode", "crc", "viterbi_decode", "viterbi_decode_soft"]
 
@@ -260,3 +261,43 @@ def block_deinterleave(values: ArrayLike, rows: int, columns: int) -> NDArray[An
     swapped."""
     a, r, c = _blocks(values, rows, columns)
     return a.reshape(-1, c, r).transpose(0, 2, 1).flatten()
+
+
+def _scrambler(bits: ArrayLike, poly: int, seed: int) -> tuple[NDArray[np.uint8], int, int, int]:
+    b = _bits(bits)
+    p = _poly(poly, "poly", 62)
+    m = p.bit_length() - 1
+    s = _count(seed, "seed")
+    if s >= 1 << m:
+        raise ValueError("seed must be in 0 .. 2^m - 1")
+    return b, p >> 1, (1 << m) - 1, s
+
+
+def scramble(bits: ArrayLike, poly: int, *, seed: int = 0) -> NDArray[np.uint8]:
+    """The self-synchronizing (multiplicative) scrambler of ``1 + sum g_i x^i`` of degree ``m``
+    (conventions: Scramblers; ADR 0912): ``y[t] = x[t] XOR (XOR over g_i = 1 of y[t - i])``.
+    ``poly`` holds ``g_i`` in bit ``i``, bit 0 set, ``1 <= m <= 62``. ``seed`` holds the ``m``
+    outputs before the stream, ``y[-m]`` in its most significant position, in
+    ``0 .. 2^m - 1``. An additive scrambler is ``bits ^ lfsr_sequence(...)``."""
+    b, taps, full, state = _scrambler(bits, poly, seed)
+    out = np.empty(b.size, dtype=np.uint8)
+    # state holds the last m outputs, y[t - i] in bit i - 1
+    for t in range(b.size):
+        y = int(b[t]) ^ (bin(state & taps).count("1") & 1)
+        out[t] = y
+        state = ((state << 1) | y) & full
+    return out
+
+
+def descramble(bits: ArrayLike, poly: int, *, seed: int = 0) -> NDArray[np.uint8]:
+    """The inverse of :func:`scramble` (conventions: Scramblers; ADR 0912):
+    ``x[t] = y[t] XOR (XOR over g_i = 1 of y[t - i])``, ``seed`` as for :func:`scramble`. The
+    output is right from bit ``m`` on whatever the seed, and one wrong input bit makes one wrong
+    output bit per term of the polynomial."""
+    b, taps, full, state = _scrambler(bits, poly, seed)
+    out = np.empty(b.size, dtype=np.uint8)
+    for t in range(b.size):
+        y = int(b[t])
+        out[t] = y ^ (bin(state & taps).count("1") & 1)
+        state = ((state << 1) | y) & full
+    return out

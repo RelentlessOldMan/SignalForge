@@ -354,4 +354,64 @@ public static class Coding
         }
         return output;
     }
+
+    private static (long Taps, long Full) Scrambler(ReadOnlySpan<byte> bits, long poly, long seed)
+    {
+        foreach (byte b in bits)
+        {
+            if (b > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+        }
+        int m = Waveforms.Degree(poly, nameof(poly), 62);
+        long full = (1L << m) - 1;
+        if (seed < 0 || seed > full)
+            throw new ArgumentOutOfRangeException(nameof(seed), seed, "must be in 0 .. 2^m - 1");
+        return (poly >> 1, full);
+    }
+
+    /// <summary>The self-synchronizing (multiplicative) scrambler of 1 + Σ gᵢxⁱ of degree m
+    /// (conventions: Scramblers; ADR 0912): y[t] = x[t] XOR (XOR over gᵢ = 1 of y[t − i]). An additive
+    /// scrambler is the bits XOR <see cref="Waveforms.LfsrSequence"/>.</summary>
+    /// <param name="bits">The bits, 0 or 1.</param>
+    /// <param name="poly">The polynomial, gᵢ in bit i, bit 0 set, degree 1 … 62.</param>
+    /// <param name="seed">The m outputs before the stream, y[−m] in the most significant position, in
+    /// 0 … 2ᵐ − 1.</param>
+    /// <returns>The scrambled bits.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] Scramble(ReadOnlySpan<byte> bits, long poly, long seed = 0)
+    {
+        var (taps, full) = Scrambler(bits, poly, seed);
+        long state = seed;
+        var output = new byte[bits.Length];
+        // state holds the last m outputs, y[t - i] in bit i - 1
+        for (int t = 0; t < bits.Length; t++)
+        {
+            int y = bits[t] ^ (System.Numerics.BitOperations.PopCount((ulong)(state & taps)) & 1);
+            output[t] = (byte)y;
+            state = ((state << 1) | (long)y) & full;
+        }
+        return output;
+    }
+
+    /// <summary>The inverse of <see cref="Scramble"/> (conventions: Scramblers; ADR 0912):
+    /// x[t] = y[t] XOR (XOR over gᵢ = 1 of y[t − i]). The output is right from bit m on whatever the
+    /// seed, and one wrong input bit makes one wrong output bit per term of the polynomial.</summary>
+    /// <param name="bits">The scrambled bits, 0 or 1.</param>
+    /// <param name="poly">The polynomial, as for <see cref="Scramble"/>.</param>
+    /// <param name="seed">The m scrambled bits before the stream, as for <see cref="Scramble"/>.</param>
+    /// <returns>The descrambled bits.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static byte[] Descramble(ReadOnlySpan<byte> bits, long poly, long seed = 0)
+    {
+        var (taps, full) = Scrambler(bits, poly, seed);
+        long state = seed;
+        var output = new byte[bits.Length];
+        for (int t = 0; t < bits.Length; t++)
+        {
+            int y = bits[t];
+            output[t] = (byte)(y ^ (System.Numerics.BitOperations.PopCount((ulong)(state & taps)) & 1));
+            state = ((state << 1) | (long)y) & full;
+        }
+        return output;
+    }
 }

@@ -249,7 +249,7 @@ public static class Waveforms
         return output;
     }
 
-    private static int Degree(long poly, string paramName, int top)
+    internal static int Degree(long poly, string paramName, int top)
     {
         if (poly < 0)
             throw new ArgumentOutOfRangeException(paramName, poly, "must not be negative");

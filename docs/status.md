@@ -7722,6 +7722,13 @@ Updated with every chunk of work. Dates are absolute.
   adding a length that is a multiple of `R` but not of a block, and a test that the output is a
   copy (`ravel` would return a view for one row or column). Python 19640 passed, 2 skipped; .NET 16006 passed; conformance 10850/10850 in both. Version
   2026.12.16.20.
+- **Self-synchronizing scramblers** ([ADR 0912](adr/0912-scramblers.md)): `scramble` and
+  `descramble` in `coding` / `Coding`, `y[t] = x[t] XOR (XOR of y[t − i] over the taps)`, the
+  polynomial and seed laid out as for `lfsr_sequence`, degree 1 to 62, seed 0 allowed. Scrambling
+  zeros continues the LFSR; the descrambler locks after `m` bits; one channel error makes one
+  error per polynomial term. A stdlib generator on a history list, 33 cases; tests in both languages; mutants 16 of 16.
+  Python 19704 passed, 2 skipped; .NET 16054 passed; conformance 10883/10883 in both. Version
+  2026.12.16.21.
 
 ## Not built
 

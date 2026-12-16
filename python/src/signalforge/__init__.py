@@ -30,7 +30,9 @@ from .coding import (
     convolutional_encode,
     crc,
     depuncture,
+    descramble,
     puncture,
+    scramble,
     viterbi_decode,
     viterbi_decode_soft,
 )
@@ -945,7 +947,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.20"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.21"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1245,6 +1247,7 @@ __all__ = [
     "delta",
     "dennis_coefficient",
     "depuncture",
+    "descramble",
     "detrended_fluctuation",
     "dfe_equalizer",
     "dfe_least_squares",
@@ -1730,6 +1733,7 @@ __all__ = [
     "schroeder_reverb",
     "schur",
     "scott_pi",
+    "scramble",
     "sens_slope",
     "sfdr",
     "shape_difference",

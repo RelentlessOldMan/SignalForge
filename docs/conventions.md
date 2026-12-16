@@ -6115,6 +6115,17 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
 - `block_deinterleave(values, rows, columns)` undoes it with the **same** `R` and `C`; it equals
   `block_interleave` with the two swapped. **(implemented)**
 
+## Scramblers
+
+- `scramble(bits, poly, *, seed=0)` is the self-synchronizing (multiplicative) scrambler:
+  `y[t] = x[t] XOR (XOR over gᵢ = 1, i ≥ 1 of y[t − i])` ([ADR 0912](adr/0912-scramblers.md)).
+  `poly` holds `gᵢ` in bit `i` as for `lfsr_sequence`, bit 0 set, degree `m` from 1 to 62.
+  `seed` holds `y[−m] … y[−1]`, `y[−m]` in its most significant bit, in `0 … 2ᵐ − 1`, default 0.
+  **(implemented)**
+- `descramble(bits, poly, *, seed=0)`: `x[t] = y[t] XOR (the same sum over its input)`. Right from
+  bit `m` on whatever the seed. An additive scrambler is `bits XOR lfsr_sequence(...)`.
+  **(implemented)**
+
 ## Random numbers
 
 - Every random function takes an explicit seed or generator. Nothing reads global random state.
