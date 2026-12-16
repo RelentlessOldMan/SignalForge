@@ -932,7 +932,12 @@ public static partial class Dsp
                 q += (test[i] * Complex.Conjugate(test[j]) * rij).Real;
             }
         }
-        return (q / testError) - Math.Log(referenceError / testError) - 1;
+        double ratio = referenceError / testError;
+        // past the doubles: a difference of logs (ADR 0892)
+        double lr = ratio >= Math.ScaleB(1.0, -1022) && ratio < double.PositiveInfinity
+            ? Math.Log(ratio)
+            : Math.Log(referenceError) - Math.Log(testError);
+        return (q / testError) - lr - 1;
     }
 
     /// <summary>The truncated cepstral distance between the real AR models <c>1/reference</c> and

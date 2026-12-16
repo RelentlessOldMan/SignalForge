@@ -121,6 +121,18 @@ add("order_two_vs_three", [1, Fr(7, 20), Fr(-3, 10)], Fr(1, 2), [1, Fr(1, 3), Fr
     Fr(3, 4), "orders 2 and 3 with the reference autocorrelation extended past its order")
 add("complex", [1, 0.3 + 0.4j], 1.5, [1, -0.2 + 0.1j, 0.25j], 1.0,
     "complex models; the closed form agrees with the integral")
+# ADR 0892: the ratio of the error powers underflows or overflows the doubles
+cases.append({"id": "itakura_saito.tiny_ratio", "op": "itakura_saito",
+              "args": {"reference": [1.0, -0.5], "reference_error": 2.0**-1000, "test": [1.0],
+                       "test_error": 2.0**100},
+              "expected": 1100 * math.log(2) - 1, "tol": TOL,
+              "source": "q = r0 = (4/3) 2^-1000; d = (4/3) 2^-1100 + 1100 ln 2 - 1, the first "
+              "term below 1e-330"})
+cases.append({"id": "itakura_saito.huge_ratio", "op": "itakura_saito",
+              "args": {"reference": [1.0], "reference_error": 1e308, "test": [1.0],
+                       "test_error": 5e-324},
+              "expected": "inf", "tol": TOL,
+              "source": "q = 1e308; d = 1e308/2^-1074 - ln(1e308/2^-1074) - 1, past the doubles"})
 
 
 def err(cid, why, **args):

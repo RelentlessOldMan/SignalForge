@@ -587,7 +587,10 @@ def itakura_saito(
         for j in range(at.size):
             rij = r[j - i] if j >= i else np.conj(r[i - j])
             q += float((at[i] * np.conj(at[j]) * rij).real)
-    return q / et - math.log(er / et) - 1.0
+    ratio = er / et
+    if not 2.0**-1022 <= ratio < math.inf:  # past the doubles: a difference of logs (ADR 0892)
+        return q / et - (math.log(er) - math.log(et)) - 1.0
+    return q / et - math.log(ratio) - 1.0
 
 
 def cepstral_distance(reference: ArrayLike, test: ArrayLike, num_coefficients: int) -> float:

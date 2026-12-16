@@ -7526,6 +7526,14 @@ Updated with every chunk of work. Dates are absolute.
   vectors and a test in each language fail on the old code in both languages. Mutants 8 of 8.
   Python 19171 passed, 2 skipped; .NET 15605 passed; conformance 10603/10603 in both. Version
   2026.12.15.32.
+- **The Itakura-Saito distance when the error powers' ratio leaves the doubles (ADR 0892)**,
+  found by the extreme-scalar fuzz. For error powers `2^-1000` and `2^100` the ratio underflowed
+  to 0, and Python raised `math domain error` while C# returned infinity; the distance is
+  `1100 ln 2 − 1`. For `1e308` and `2^-1074` both returned `∞ − ∞`, NaN, instead of infinity.
+  Outside the normal doubles, the logarithm of the ratio is now a difference of logarithms. Two
+  new vectors and a test in each language fail on the old code in both languages. Mutants 4 of 4.
+  Python 19174 passed, 2 skipped; .NET 15608 passed; conformance 10605/10605 in both. Version
+  2026.12.15.33.
 
 ## Not built
 

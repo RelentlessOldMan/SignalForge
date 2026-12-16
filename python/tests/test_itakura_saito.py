@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
+import pytest
 
 import signalforge as sf
 
@@ -22,3 +25,13 @@ def test_matches_the_sampled_spectra() -> None:
 def test_equal_models_are_zero_apart() -> None:
     a = sf.reflection_to_lpc([0.5, -0.3, 0.2])
     assert abs(sf.itakura_saito(a, 2.0, a, 2.0)) < 1e-14
+
+
+def test_error_ratio_past_the_doubles() -> None:
+    # ADR 0892: the ratio of the error powers underflowed to 0 (a math domain error) or
+    # overflowed to inf (inf - inf, NaN)
+    d = sf.itakura_saito([1.0, -0.5], 2.0**-1000, [1.0], 2.0**100)
+    assert d == pytest.approx(1100 * math.log(2) - 1, rel=1e-14, abs=0)
+    d = sf.itakura_saito([1.0], 5e-324, [1.0], 2.0)
+    assert d == pytest.approx(1075 * math.log(2) - 1, rel=1e-14, abs=0)
+    assert sf.itakura_saito([1.0], 1e308, [1.0], 5e-324) == math.inf

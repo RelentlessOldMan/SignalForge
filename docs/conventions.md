@@ -3696,8 +3696,10 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
   test_error)`, C# `Dsp.ItakuraSaito`, [ADR 0217](adr/0217-itakura-saito.md)):
   `mean (S_r/S_t − ln(S_r/S_t) − 1)` with `S = σ²/|A|²`, in closed form
   `q/σ_t² − ln(σ_r²/σ_t²) − 1`, `q = Σ_{i,j} a_t[i] conj a_t[j] r_r[j−i]`, `r_r` the reference
-  model autocorrelation, `r[−m] = conj r[m]`. Filters finite, `a[0] = 1`, order ≥ 0, minimum
-  phase; errors positive and finite. **(implemented)**
+  model autocorrelation, `r[−m] = conj r[m]`; where `σ_r²/σ_t²` is below 2^-1022 or infinite,
+  its logarithm is `ln σ_r² − ln σ_t²` ([ADR 0892](adr/0892-itakura-saito-error-ratio.md)).
+  Filters finite, `a[0] = 1`, order ≥ 0, minimum phase; errors positive and finite.
+  **(implemented)**
 - **Cepstral distance between AR models** (`cepstral_distance(reference, test, num_coefficients)`,
   C# `Dsp.CepstralDistance`, [ADR 0218](adr/0218-cepstral-distance.md)):
   `sqrt(Σ_{n=1}^{L} |c_r[n] − c_t[n]|²)` with the LPC cepstra of `1/A`; `c_0` left out, so gain

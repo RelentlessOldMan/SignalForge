@@ -38,4 +38,13 @@ public class ItakuraSaitoTests
         Assert.Equal("reference", Assert.ThrowsAny<ArgumentException>(() => Dsp.ItakuraSaito([1.0, 2.0], 1, [1.0, 0.5], 1)).ParamName);
         Assert.Equal("referenceError", Assert.ThrowsAny<ArgumentException>(() => Dsp.ItakuraSaito([1.0, 0.9], 1e308, [1.0, 0.5], 1)).ParamName);
     }
+    [Fact]
+    public void ErrorRatioPastTheDoubles()
+    {
+        // ADR 0892: the ratio of the error powers underflowed to 0 (an infinite distance) or
+        // overflowed to infinity (infinity minus infinity, NaN)
+        Assert.Equal((1100 * Math.Log(2)) - 1, Dsp.ItakuraSaito([1.0, -0.5], Math.ScaleB(1.0, -1000), [1.0], Math.ScaleB(1.0, 100)), 12);
+        Assert.Equal((1075 * Math.Log(2)) - 1, Dsp.ItakuraSaito([1.0], double.Epsilon, [1.0], 2.0), 12);
+        Assert.Equal(double.PositiveInfinity, Dsp.ItakuraSaito([1.0], 1e308, [1.0], double.Epsilon));
+    }
 }
