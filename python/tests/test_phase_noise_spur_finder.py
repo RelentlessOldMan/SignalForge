@@ -86,3 +86,16 @@ def test_band_too_near_the_carrier() -> None:
     x = _carrier_with_noise(50.0, 8)
     with pytest.raises(ValueError):
         phase_noise_spurs(x, FS, 100.0, 20_000.0, nperseg=4096)
+
+
+def test_threshold_past_the_doubles() -> None:
+    # ADR 0902: 10 ** (t / 10) raised OverflowError; with the ratio +inf, a group over a zero
+    # line (both edges below the floor) still stands above it, as at any finite threshold
+    x = _carrier_with_noise(50.0, 6)
+    r = phase_noise_spurs(x, FS, 3_000.0, 20_000.0, threshold_db=1e300)
+    assert r.offsets.size == 0 and r.levels_dbc.size == 0
+    n, fs = 1024, 1024.0
+    t = np.arange(n)
+    x = np.cos(2 * np.pi * 200 * t / n + 0.01 * np.sin(2 * np.pi * 40 * t / n))
+    r = phase_noise_spurs(x, fs, 20.0, 60.0, threshold_db=1e300)
+    np.testing.assert_allclose(r.offsets, [-40.0, 40.0], atol=1e-9)

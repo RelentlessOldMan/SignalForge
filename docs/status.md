@@ -7609,6 +7609,13 @@ Updated with every chunk of work. Dates are absolute.
   both. Mutants 3 of 3.
   Python 19231 passed, 2 skipped; .NET 15665 passed; conformance 10642/10642 in both. Version
   2026.12.16.8.
+- **A spur threshold whose ratio is past the doubles (ADR 0902), found by the extreme-scalar
+  fuzz.** At `threshold_db = 1e300`, Python's `phase_noise_spurs` raised `OverflowError` and C#
+  dropped every group over a zero line (`G > 0·∞ = NaN`), though such a group is found at any
+  finite threshold. Now the ratio is `+∞` in both languages and a zero line's test is `G > 0`. One
+  new vector (by hand) and a test in each language fail on the old code in both. Mutants 5 of 5.
+  Python 19233 passed, 2 skipped; .NET 15667 passed; conformance 10643/10643 in both. Version
+  2026.12.16.9.
 
 ## Not built
 

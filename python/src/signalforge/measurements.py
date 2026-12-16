@@ -10474,7 +10474,7 @@ def phase_noise_spurs(
     w, n = k.w, p.size
     if np.any(np.abs(bins - k.c) <= 2 * w + 1):
         raise ValueError("the band reaches within 2w + 1 bins of the carrier")
-    ratio = 10 ** (t / 10)
+    ratio = _from_db(t)  # +inf past the doubles (ADR 0902)
     offsets: list[float] = []
     levels: list[float] = []
     for j in bins.tolist():
@@ -10490,7 +10490,8 @@ def phase_noise_spurs(
         for i in range(a + 1, b):
             g += float(p[i])
         line = (2 * w + 1) * (float(p[a]) + float(p[b])) / 2
-        if g > line * ratio:
+        # a group over a zero line stands above any ratio, even +inf (ADR 0902)
+        if g > (line * ratio if line > 0 else 0.0):
             offsets.append(float(k.d.frequencies[j]) - k.fc)
             levels.append(10 * math.log10((g - line) / k.pc))
     return PhaseNoiseSpurs(

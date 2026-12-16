@@ -1345,7 +1345,8 @@ public static partial class Measurements
             for (int i = a + 1; i < b; i++)
                 g += p[i];
             double line = (2 * w + 1) * (p[a] + p[b]) / 2;
-            if (g > line * ratio)
+            // a group over a zero line stands above any ratio, even +∞ (ADR 0902)
+            if (g > (line > 0 ? line * ratio : 0.0))
             {
                 offsets.Add(k.D.Frequencies[j] - k.Fc);
                 levels.Add(10 * Math.Log10((g - line) / k.Pc));

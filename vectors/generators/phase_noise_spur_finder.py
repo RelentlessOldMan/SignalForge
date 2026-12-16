@@ -91,7 +91,12 @@ def find(s, kc, band, threshold_db):
         g = sum(p[a + 1:b])
         line = (2 * W + 1) * (p[a] + p[b]) / 2
         ratio_db = 10 * math.log10(g / line) if line > 0 else math.inf
-        if g > line * 10 ** (threshold_db / 10):
+        try:
+            factor = 10 ** (threshold_db / 10)
+        except OverflowError:
+            factor = math.inf  # a ratio past the doubles (ADR 0902)
+        # a group over a zero line stands above any ratio, even one past the doubles
+        if g > (line * factor if line > 0 else 0.0):
             # keep the vectors clear of the threshold: both languages must agree on the test
             assert ratio_db > threshold_db + 1, ratio_db
             found.append((i - ci, g - line))
@@ -132,6 +137,9 @@ case("real_spur_on_a_line_skirt", **REAL, band=(10.5, 50.5), threshold_db=10.0,
 case("threshold_drops_the_weaker_ratio", **REAL, band=(10.5, 50.5), threshold_db=32.0,
      why="by hand: as real_spur_on_a_line_skirt with a 32 dB threshold, which the spur's group "
      "over its line misses and the k = 1 line's passes")
+case("threshold_past_the_doubles", **REAL, band=(10.5, 50.5), threshold_db=1e300,
+     why="by hand: as real_spur_on_a_line_skirt with a 1e300 dB threshold, whose ratio is past "
+     "the doubles: no group stands that far above its line, so nothing is found (ADR 0902)")
 case("edge_past_the_spectrum_not_tested", n=1024, fs=1024.0, kc=470, km=1000, m=0.0,
      spurs=[(500, 0.001), (508, 0.01)], complex_=False, orders=[0], band=(25.5, 41.5),
      threshold_db=10.0,

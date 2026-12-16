@@ -84,4 +84,20 @@ public class PhaseNoiseSpurFinderTests
         Complex[] x = CarrierWithNoise(50.0, 7);
         Assert.ThrowsAny<ArgumentException>(() => Measurements.PhaseNoiseSpurs(x, Fs, lo, hi, nperseg: 4096));
     }
+
+    [Fact]
+    public void ThresholdPastTheDoubles()
+    {
+        // ADR 0902: with the ratio +inf, line·ratio was 0·∞ = NaN for a group over a zero line,
+        // which then failed the test; it stands above any ratio
+        Complex[] x = CarrierWithNoise(50.0, 6);
+        var r = Measurements.PhaseNoiseSpurs(x, Fs, 3_000.0, 20_000.0, thresholdDb: 1e300);
+        Assert.Empty(r.Offsets);
+        Assert.Empty(r.LevelsDbc);
+        double[] y = [.. Enumerable.Range(0, 1024).Select(t => Math.Cos(2 * Math.PI * 200 * t / 1024 + 0.01 * Math.Sin(2 * Math.PI * 40 * t / 1024)))];
+        var s = Measurements.PhaseNoiseSpurs(y, 1024.0, 20.0, 60.0, thresholdDb: 1e300);
+        Assert.Equal(2, s.Offsets.Length);
+        Assert.Equal(-40.0, s.Offsets[0], 1e-9);
+        Assert.Equal(40.0, s.Offsets[1], 1e-9);
+    }
 }

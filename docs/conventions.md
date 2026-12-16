@@ -3214,7 +3214,9 @@ Decided in [ADR 0116](adr/0116-phase-noise-spur-finder.md). Python:
   For band bin `j` with `a = j − w − 1 ≥ 0` and `b = j + w + 1` inside the spectrum (others are
   not tested): `G = Σ_{a<i<b} p_i`, `L = (2w + 1)(p_a + p_b)/2`. `j` is a spur when
   `p_j > p_i` for `j − w ≤ i < j`, `p_j ≥ p_i` for `j < i ≤ j + w`, and
-  `G > L·10^(threshold_db/10)`. **(implemented)**
+  `G > L·10^(threshold_db/10)`. The ratio is `+∞` past the doubles, and with `L = 0` the test
+  is `G > 0`, so a group over a zero line is a spur at any threshold
+  ([ADR 0902](adr/0902-spur-threshold-past-the-doubles.md)). **(implemented)**
 - **Result** (`PhaseNoiseSpurs`): `carrier_frequency`, `carrier_power`; `offsets`
   (`f_j − carrier_frequency`, signed, Hz) and `levels_dbc` (`10·log10((G − L)/carrier_power)`), in
   ascending `j`; empty when there are none. **(implemented)**
