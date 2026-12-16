@@ -249,6 +249,32 @@ public static class Waveforms
         return output;
     }
 
+    /// <summary>The Zadoff–Chu sequence exp(−jπ·u·n·(n + c_f + 2q)/N), c_f = N mod 2, for a root u in
+    /// 1 … N − 1 coprime to N (conventions: Zadoff–Chu sequences; ADR 0905).</summary>
+    /// <param name="root">The root u, in 1 … <paramref name="length"/> − 1 and coprime to it.</param>
+    /// <param name="length">The length N, in 2 … 2^30.</param>
+    /// <param name="q">Any integer; it enters as 2q mod 2N.</param>
+    /// <returns>The <paramref name="length"/> values, each of magnitude 1.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static Complex[] ZadoffChu(int root, int length, int q = 0)
+    {
+        if (length < 2 || length > (1 << 30))
+            throw new ArgumentOutOfRangeException(nameof(length), length, "must be in 2 .. 2^30");
+        if (root <= 0 || root >= length || BigInteger.GreatestCommonDivisor(root, length) != 1)
+            throw new ArgumentOutOfRangeException(nameof(root), root, "must be in 1 .. length - 1 and coprime to length");
+        long m = 2L * length;
+        long shift = ((q % length) + length) % length;
+        var x = new Complex[length];
+        for (int n = 0; n < length; n++)
+        {
+            // the phase index u·n·(n + c_f + 2q) mod 2N, exact in long since N ≤ 2^30
+            long k = (long)root * n % m * ((n + (length % 2) + (2 * shift)) % m) % m;
+            double theta = Math.PI * k / length;
+            x[n] = new Complex(Math.Cos(theta), -Math.Sin(theta));
+        }
+        return x;
+    }
+
     /// <summary>Attack-decay-sustain-release envelope in whole samples, let go at
     /// <paramref name="gate"/> (conventions: ADSR envelope; ADR 0303).</summary>
     /// <param name="numSamples">The length, at least 1.</param>

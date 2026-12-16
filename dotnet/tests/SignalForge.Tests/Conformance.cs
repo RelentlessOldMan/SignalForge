@@ -238,6 +238,8 @@ public static class Conformance
             "dbm_to_vrms" => Bind((a.D("dbm"), a.Opt("impedance", Units.DefaultImpedance)), t => Units.DbmToVrms(t.Item1, t.Item2)),
             "tone" => Tone(a),
             "prbs" => Prbs(a),
+            "zadoff_chu" => Bind((a.I("root"), a.I("length"), a.Has("q") ? a.I("q") : 0),
+                t => Waveforms.ZadoffChu(t.Item1, t.Item2, t.Item3)),
             "multitone" => Multitone(a),
             "newman_phases" => Bind(a.I("count"), Waveforms.NewmanPhases),
             "chirp" => Chirp(a),

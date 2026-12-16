@@ -7648,6 +7648,16 @@ Updated with every chunk of work. Dates are absolute.
   exact-0 branches on rounding residues, now named in ADR 0903 (an FFT's DC bin of `[1, −1]`).
   Docs only. Python 19237 passed, 2 skipped; .NET 15670 passed; conformance 10645/10645 in both. Version
   2026.12.16.13.
+- **Zadoff–Chu sequences, `zadoff_chu` (ADR 0905), a new slice in both languages:**
+  `exp(−jπ·u·n·(n + c_f + 2q)/N)` with the phase index exact in integers mod `2N`, so both
+  languages take cos and sin of the same double; the root in `1 … N − 1` and coprime to `N`,
+  `2 ≤ N ≤ 2^30`, any integer `q`. New stdlib generator `zadoff_chu.py` (exact phase index,
+  50-digit cos and sin; it checks constant amplitude, zero autocorrelation and LTE's PSS formula),
+  21 cases. Tests of the CAZAC property, prime-length cross-correlation `√N`, `q` as a cyclic
+  shift, and the LTE PSS. Mutants 16 of 18 (two equivalent: a root equal to `N` fails the
+  gcd test too). Also a fuzz round of string arguments (names swapped, cased, padded or
+  emptied) found no new bug. Python 19288 passed, 2 skipped; .NET 15713 passed; conformance 10666/10666 in both. Version
+  2026.12.16.14.
 
 ## Not built
 

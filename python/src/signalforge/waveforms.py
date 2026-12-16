@@ -681,3 +681,24 @@ def prbs(
     if invert:
         out ^= 1
     return out
+
+
+def zadoff_chu(root: int, length: int, *, q: int = 0) -> NDArray[np.complex128]:
+    """The Zadoff-Chu sequence ``exp(-j pi u n (n + c_f + 2q) / N)``, ``c_f = N mod 2``, for a
+    root ``u`` in ``1 .. N - 1`` coprime to ``N`` (conventions: Zadoff-Chu sequences; ADR 0905)."""
+    n = _integer(length, "length")
+    if not 2 <= n <= 2**30:
+        raise ValueError("length must be in 2 .. 2^30")
+    u = _integer(root, "root")
+    if not 0 < u < n or math.gcd(u, n) != 1:
+        raise ValueError("root must be in 1 .. length - 1 and coprime to length")
+    shift = _integer(q, "q") % n
+    m = 2 * n
+    i = np.arange(n, dtype=np.int64)
+    # the phase index u n (n + c_f + 2q) mod 2N, exact in int64 since N <= 2^30
+    k = (u * i % m) * ((i + n % 2 + 2 * shift) % m) % m
+    theta = math.pi * k / n
+    out = np.empty(n, dtype=np.complex128)
+    out.real = np.cos(theta)
+    out.imag = -np.sin(theta)
+    return out

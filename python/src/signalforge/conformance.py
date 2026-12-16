@@ -60,6 +60,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "dbm_to_vrms": units.dbm_to_vrms,
     "tone": waveforms.tone,
     "prbs": waveforms.prbs,
+    "zadoff_chu": waveforms.zadoff_chu,
     "multitone": waveforms.multitone,
     "newman_phases": waveforms.newman_phases,
     "chirp": waveforms.chirp,

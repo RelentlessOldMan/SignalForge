@@ -930,9 +930,10 @@ from .waveforms import (
     tone,
     triangle,
     wavetable,
+    zadoff_chu,
 )
 
-__version__ = "2026.12.16.13"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.14"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1844,6 +1845,7 @@ __all__ = [
     "yule_walker_psd",
     "yule_y",
     "yule_y_standard_error",
+    "zadoff_chu",
     "zenga_index",
     "zero_crossing_rate",
     "zero_phase_filter",

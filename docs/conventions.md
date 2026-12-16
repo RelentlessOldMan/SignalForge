@@ -6029,6 +6029,19 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   inversion or bit order; never assume two tools' PRBS outputs line up without checking.
   **(implemented)**
 
+## Zadoff–Chu sequences
+
+- `zadoff_chu(root, length, *, q=0)`, C# `Waveforms.ZadoffChu` ([ADR 0905](adr/0905-zadoff-chu.md)):
+  `x[n] = exp(−jπ·u·n·(n + c_f + 2q)/N)`, `c_f = N mod 2`, `n = 0 … N − 1`, complex. For odd `N`
+  and `q = 0`, the formula of 3GPP TS 36.211 (the LTE primary synchronization sequence is the
+  length-63 one less element 31). The phase index `k = u·n·(n + c_f + 2q) mod 2N` is exact in
+  integers and each sample is `cos(πk/N) − j·sin(πk/N)`. `2 ≤ N ≤ 2^30`; the root `u` in
+  `1 … N − 1` and coprime to `N`; `q` any integer, entering as `2q mod 2N`; checked in that order.
+  `|x[n]| = 1` and the cyclic autocorrelation is 0 at every nonzero lag; for prime `N`, the cyclic
+  cross-correlation of roots whose difference is coprime to `N` has magnitude `√N` at every lag;
+  for odd `N`, `q` shifts the sequence cyclically by `q` and multiplies it by
+  `exp(jπ·u·q(q + 1)/N)`. **(implemented)**
+
 ## Random numbers
 
 - Every random function takes an explicit seed or generator. Nothing reads global random state.
