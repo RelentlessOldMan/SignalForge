@@ -57,6 +57,13 @@ def err(cid, why, **args):
 err("order_zero", "order must be at least 1", delay=0.5, order=0)
 err("nan_delay", "delay must be finite", delay="nan", order=3)
 err("inf_delay", "delay must be finite", delay="inf", order=3)
+# ADR 0874: taps past the doubles came back infinite
+err("delay_huge", "h[4] = D(D-1)(D-2)(D-3)/24 at D = 1e308 is past the doubles", delay=1e308,
+    order=4)
+err("delay_far", "h[4] is about D^4/24 = 4e398 at D = 1e100: past the doubles", delay=1e100,
+    order=4)
+err("delay_far_negative", "h[1] = D(D-2)(D-3)/2 is about -5e308 at D = -1e103: past the "
+    "doubles", delay=-1e103, order=3)
 
 doc = {
     "schema": 1,

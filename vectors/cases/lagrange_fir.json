@@ -12,6 +12,9 @@
     {"id": "lagrange_fir.order_eight", "op": "lagrange_fir", "args": {"delay": 4.1, "order": 8}, "expected": [0.000343488234375, -0.003634327125, 0.0187773568125, -0.071695362375, 0.98581123265625, 0.087627665125, -0.0207539206875, 0.003884970375, -0.000361103015625], "tol": {"abs": 1e-14, "rel": 1e-13}, "source": "order 8, D = 4.1"},
     {"id": "lagrange_fir.order_zero", "op": "lagrange_fir", "args": {"delay": 0.5, "order": 0}, "error": "invalid_argument", "source": "order must be at least 1"},
     {"id": "lagrange_fir.nan_delay", "op": "lagrange_fir", "args": {"delay": "nan", "order": 3}, "error": "invalid_argument", "source": "delay must be finite"},
-    {"id": "lagrange_fir.inf_delay", "op": "lagrange_fir", "args": {"delay": "inf", "order": 3}, "error": "invalid_argument", "source": "delay must be finite"}
+    {"id": "lagrange_fir.inf_delay", "op": "lagrange_fir", "args": {"delay": "inf", "order": 3}, "error": "invalid_argument", "source": "delay must be finite"},
+    {"id": "lagrange_fir.delay_huge", "op": "lagrange_fir", "args": {"delay": 1e+308, "order": 4}, "error": "invalid_argument", "source": "h[4] = D(D-1)(D-2)(D-3)/24 at D = 1e308 is past the doubles"},
+    {"id": "lagrange_fir.delay_far", "op": "lagrange_fir", "args": {"delay": 1e+100, "order": 4}, "error": "invalid_argument", "source": "h[4] is about D^4/24 = 4e398 at D = 1e100: past the doubles"},
+    {"id": "lagrange_fir.delay_far_negative", "op": "lagrange_fir", "args": {"delay": -1e+103, "order": 3}, "error": "invalid_argument", "source": "h[1] = D(D-2)(D-3)/2 is about -5e308 at D = -1e103: past the doubles"}
   ]
 }

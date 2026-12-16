@@ -6,7 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **More finite arguments that give NaN, inf or the wrong exception (leads from fuzzing
    every all-scalar function after ADR 0868).** Each in both languages, with vectors:
-   - `lagrange_fir(1e308, 4)` returns infinite taps (`D^N` past the doubles);
    - `thiran_allpass(5e-324, 1)` returns `[1, inf]`: `(D − 1)/D` overflows at a subnormal `D`.
    Check C# for each: it may give NaN where Python raises.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
@@ -7358,6 +7357,12 @@ Updated with every chunk of work. Dates are absolute.
   4 of 4.
   Python 19035 passed, 2 skipped; .NET 15470 passed; conformance 10533/10533 in both. Version
   2026.12.15.14.
+- **Lagrange taps past the doubles rejected (ADR 0874)**, the fuzz lead from ADR 0873, in both
+  languages: `lagrange_fir` returned infinite taps at a delay far from 0 (`|D|^N/N!` past the
+  doubles). Any tap that is not finite is now `invalid_argument` naming `delay`. Three new error
+  cases fail on the old code in both runners. Mutants 6 of 6.
+  Python 19042 passed, 2 skipped; .NET 15477 passed; conformance 10536/10536 in both. Version
+  2026.12.15.15.
 
 ## Not built
 

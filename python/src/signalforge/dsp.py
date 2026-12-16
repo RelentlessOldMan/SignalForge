@@ -698,6 +698,8 @@ def lagrange_fir(delay: float, order: int) -> NDArray[np.float64]:
             if m != k:
                 v *= (d - m) / (k - m)
         h[k] = v
+    if not np.isfinite(h).all():  # they came back infinite (ADR 0874)
+        raise ValueError("delay is too far from 0 for this order: the taps are past the doubles")
     return h
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 import signalforge as sf
 
@@ -18,3 +19,11 @@ def test_delays_a_cubic_exactly() -> None:
 
 def test_flat_at_dc() -> None:
     assert abs(np.sum(sf.lagrange_fir(2.37, 6)) - 1.0) < 1e-13
+
+
+@pytest.mark.parametrize(("delay", "order"), [(1e308, 4), (1e100, 4), (-1e103, 3), (-1e200, 2)])
+def test_rejects_taps_past_the_doubles(delay: float, order: int) -> None:
+    # ADR 0874: the taps came back infinite
+    with pytest.raises(ValueError, match="delay"):
+        sf.lagrange_fir(delay, order)
+    assert np.isfinite(sf.lagrange_fir(1e76, 4)).all()

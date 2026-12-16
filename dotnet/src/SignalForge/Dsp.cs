@@ -1167,6 +1167,9 @@ public static partial class Dsp
                 if (m != k)
                     v *= (delay - m) / (k - m);
             }
+            // they came back infinite (ADR 0874)
+            if (!double.IsFinite(v))
+                throw new ArgumentException("delay is too far from 0 for this order: the taps are past the doubles", nameof(delay));
             h[k] = v;
         }
         return h;

@@ -18,4 +18,15 @@ public class LagrangeFirTests
             Assert.Equal(Math.Pow(d, q), moment, 1e-9);
         }
     }
+    [Theory]
+    [InlineData(1e308, 4)]
+    [InlineData(1e100, 4)]
+    [InlineData(-1e103, 3)]
+    [InlineData(-1e200, 2)]
+    public void RejectsTapsPastTheDoubles(double delay, int order)
+    {
+        // ADR 0874: the taps came back infinite
+        Assert.Equal("delay", Assert.ThrowsAny<ArgumentException>(() => Dsp.LagrangeFir(delay, order)).ParamName);
+        Assert.All(Dsp.LagrangeFir(1e76, 4), v => Assert.True(double.IsFinite(v)));
+    }
 }

@@ -3693,7 +3693,9 @@ Decided in [ADR 0007](adr/0007-pulse-shaping-channel-evm.md). Python: `signalfor
 - **Lagrange fractional-delay FIR** (`lagrange_fir(delay, order)`, C# `Dsp.LagrangeFir`,
   [ADR 0225](adr/0225-lagrange-fir.md)): `h[k] = Π_{m≠k} (D − m)/(k − m)`, `k, m = 0 … N`, product
   in increasing `m`; `D` from tap 0, `y[n] = Σ h[k] x[n−k] ≈ x[n − D]`; exact for polynomials of
-  degree `≤ N`. Finite `D` (best near `N/2`), integer `order ≥ 1`. **(implemented)**
+  degree `≤ N`. Finite `D` (best near `N/2`), integer `order ≥ 1`; a tap past the doubles (`D`
+  so far from 0 that `|D|^N/N!` overflows) is `invalid_argument` naming `delay`
+  ([ADR 0874](adr/0874-lagrange-tap-overflow.md)). **(implemented)**
 - **Upsampling** (`upsample(x, factor)`): each sample followed by `factor − 1` zeros, so the output
   has `len(x)·factor` samples and `y[i·factor] = x[i]`. `factor ≥ 1`. **(implemented)**
 - **RRC taps** (`rrc_taps(beta, samples_per_symbol, span_symbols)`): `N = span·sps + 1` taps at
