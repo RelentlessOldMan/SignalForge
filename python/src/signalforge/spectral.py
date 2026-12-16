@@ -257,10 +257,8 @@ def _segments(
     if m < n:
         raise ValueError("nfft must be at least nperseg")
     w = _window_for_psd(window, n, beta)
-    # a rate past 2^+-200 is split off as 2^k, so 1/(fs sum w^2) stays in the doubles (ADR 0899)
-    k = math.frexp(sample_rate)[1]
-    k = k if abs(k) > 200 else 0
-    scale = 1.0 / (math.ldexp(sample_rate, -k) * float(np.sum(w * w)))
+    fm, k = _rate_split(sample_rate)
+    scale = 1.0 / (fm * float(np.sum(w * w)))
     return _Segments(
         x, n, step, (x.size - n) // step + 1, w, scale, bool(one_sided), detrend, m, -k
     )
@@ -321,6 +319,16 @@ def _cross_segments(
         m = gx.nfft // 2 + 1
         return gx, sxy[:m], sxx[:m], syy[:m], ex, ey
     return gx, np.fft.fftshift(sxy), np.fft.fftshift(sxx), np.fft.fftshift(syy), ex, ey
+
+
+def _rate_split(sample_rate: float) -> tuple[float, int]:
+    """``(m, k)`` with ``sample_rate = m 2^k``, ``k`` the rate's binary exponent when it is past
+    +-200, else 0, so a density divided by ``m`` stays in the doubles and ``2^-k`` is applied in
+    the final exact scaling (ADR 0899, ADR 0900)."""
+    k = math.frexp(sample_rate)[1]
+    if abs(k) <= 200:
+        return float(sample_rate), 0
+    return math.ldexp(sample_rate, -k), k
 
 
 def _past_200_scaled(samples: ArrayLike) -> tuple[NDArray[Any], int]:
@@ -954,14 +962,15 @@ def multitaper_psd(
         if is_complex
         else np.ldexp(x, -shift)
     )
+    fm, kr = _rate_split(sample_rate)
     if adaptive:
         eigen = np.array([np.abs(np.fft.fft(v * xs, m)) ** 2 for v in tapers])
         lam = _concentrations(tapers, nw / n)
         noise = float(np.sum(np.abs(xs) ** 2)) / n
-        two = _power_rescaled(_adaptive(eigen, lam, noise) / sample_rate, shift)
+        two = _power_rescaled(_adaptive(eigen, lam, noise) / fm, shift, -kr)
     else:
-        eigen = np.array([np.abs(np.fft.fft(v * xs, m)) ** 2 / sample_rate for v in tapers])
-        two = _power_rescaled(np.sum(eigen, axis=0) / k, shift)
+        eigen = np.array([np.abs(np.fft.fft(v * xs, m)) ** 2 / fm for v in tapers])
+        two = _power_rescaled(np.sum(eigen, axis=0) / k, shift, -kr)
     g = _Segments(x, n, n, 1, tapers[0], 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
@@ -1035,8 +1044,9 @@ def yule_walker_psd(
     z, e = _unit_scaled(x)
     fit = levinson(autocorrelation(z, p), p)
     spectrum = np.fft.fft(fit.coefficients, m)
+    fm, kr = _rate_split(sample_rate)
     with np.errstate(over="ignore"):  # a density past the largest double is +inf
-        two = np.ldexp(fit.error / (sample_rate * (spectrum.real**2 + spectrum.imag**2)), 2 * e)
+        two = np.ldexp(fit.error / (fm * (spectrum.real**2 + spectrum.imag**2)), 2 * e - kr)
     g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
@@ -1085,8 +1095,9 @@ def burg_psd(
     z, e = _unit_scaled(x)
     fit = burg(z, p)
     spectrum = np.fft.fft(fit.coefficients, m)
+    fm, kr = _rate_split(sample_rate)
     with np.errstate(over="ignore"):  # a density past the largest double is +inf
-        two = np.ldexp(fit.error / (sample_rate * (spectrum.real**2 + spectrum.imag**2)), 2 * e)
+        two = np.ldexp(fit.error / (fm * (spectrum.real**2 + spectrum.imag**2)), 2 * e - kr)
     g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
@@ -1143,8 +1154,9 @@ def blackman_tukey_psd(
     v = np.zeros(m, dtype=np.complex128)
     v[: lag + 1] = w[lag:] * r
     v[m - lag :] = w[:lag] * np.conj(r[lag:0:-1])
+    fm, kr = _rate_split(sample_rate)
     with np.errstate(over="ignore"):  # a density past the largest double is +inf
-        two = np.ldexp(np.fft.fft(v).real / sample_rate, 2 * e)
+        two = np.ldexp(np.fft.fft(v).real / fm, 2 * e - kr)
     g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
@@ -1216,8 +1228,9 @@ def covariance_method_psd(
         den = spectrum.real**2 + spectrum.imag**2
     if np.any(den == 0):
         raise ValueError("the filter must not vanish on a frequency bin")
+    fm, kr = _rate_split(sample_rate)
     with np.errstate(over="ignore"):  # a density past the largest double is +inf
-        two = np.ldexp(energy / rows / (sample_rate * den), 2 * e)
+        two = np.ldexp(energy / rows / (fm * den), 2 * e - kr)
     g = _Segments(x, n, n, 1, np.ones(n), 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),
@@ -1266,7 +1279,9 @@ def ar_psd(
     den = spectrum.real**2 + spectrum.imag**2
     if np.any(den == 0):
         raise ValueError("the filter must not vanish on a frequency bin")
-    two = e / (sample_rate * den)
+    fm, kr = _rate_split(sample_rate)
+    with np.errstate(over="ignore"):  # a density past the largest double is +inf (ADR 0900)
+        two = np.ldexp(e / (fm * den), -kr)
     g = _Segments(np.zeros(m), m, m, 1, np.ones(m), 1.0, bool(one_sided), "none", m)
     return SpectralDensity(
         frequencies=g.frequencies(sample_rate),

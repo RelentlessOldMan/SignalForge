@@ -2195,7 +2195,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     scale is `1/(m·Σw²)` and the result is multiplied by `2^−k` in the same final step, so
     `1/(fs·Σw²)` itself never leaves the doubles; a spectrogram time past them is `+∞`. The
     same holds for the cross-spectral density and the coherent output power
-    ([ADR 0899](adr/0899-welch-scale-exponent.md)).
+    ([ADR 0899](adr/0899-welch-scale-exponent.md)), and for the multitaper, Yule-Walker, Burg,
+    Blackman-Tukey, covariance-method and AR model PSDs, which divide by `m` and multiply by
+    `2^−k` in their final exact scaling ([ADR 0900](adr/0900-psd-estimators-rate-exponent.md)).
   **(implemented)**
 - **Coherence** ([ADR 0192](adr/0192-coherence.md); `coherence(x, y, sample_rate, *,
   nperseg=None, noverlap=None, window="hann", beta=None, detrend="none", nfft=None)`, C#

@@ -69,8 +69,9 @@ public static partial class Spectral
         }
         Transform(buf);
         var two = new double[m];
+        double fm = RateSplit(sampleRate, out int rateExp);
         for (int i = 0; i < m; i++)
-            two[i] = Math.ScaleB(buf[i].Real / sampleRate, 2 * e);
+            two[i] = Math.ScaleB(buf[i].Real / fm, (2 * e) - rateExp);
         double sum = 0;
         foreach (double v in w)
             sum += v;

@@ -1,9 +1,11 @@
-"""A sample rate whose 1/(fs sum w^2) leaves the doubles (ADR 0899)."""
+"""A sample rate whose 1/(fs sum w^2), or 1/fs, leaves the doubles (ADR 0899, ADR 0900)."""
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 import signalforge as sf
 
@@ -40,3 +42,29 @@ def test_subnormal_rate() -> None:
     x = [2.0**-550, 2.0**-550, 0.0, 0.0]
     p = sf.welch_psd(x, 5e-324, nperseg=4, noverlap=0, window="rectangular").psd
     assert p.tolist() == pytest.approx([2.0**-26, 2.0**-26, 0.0], rel=1e-14, abs=0)
+
+
+def test_estimators() -> None:
+    # ADR 0900: each estimator divided the unit-scaled density by fs itself, +inf at a tiny rate
+    # (with a warning from multitaper) and subnormal at a huge one; the PSD is proportional to
+    # the samples squared over the rate, so scaling both by powers of 2 scales it exactly
+    x = [math.sin(0.7 * i) + 0.3 * math.cos(2.1 * i) for i in range(16)]
+    ests: list[Callable[[list[float], float], NDArray[np.float64]]] = [
+        lambda s, fs: sf.multitaper_psd(s, fs, 2.0).psd,
+        lambda s, fs: sf.multitaper_psd(s, fs, 2.0, adaptive=True).psd,
+        lambda s, fs: sf.yule_walker_psd(s, fs, 3).psd,
+        lambda s, fs: sf.burg_psd(s, fs, 3).psd,
+        lambda s, fs: sf.blackman_tukey_psd(s, fs, 4).psd,
+        lambda s, fs: sf.covariance_method_psd(s, fs, 3).psd,
+    ]
+    for est in ests:
+        base = est(x, 3.0)
+        for ks, kf in ((-540, -1060), (500, 1012)):
+            got = est([math.ldexp(v, ks) for v in x], math.ldexp(3.0, kf))
+            assert got.tolist() == pytest.approx(
+                np.ldexp(base, 2 * ks - kf).tolist(), rel=1e-12, abs=0
+            )
+    base = sf.ar_psd([1.0, -0.6], 0.7, 3.0, 8).psd
+    for ke, kf in ((-1000, -1060), (1000, 1012)):
+        got = sf.ar_psd([1.0, -0.6], math.ldexp(0.7, ke), math.ldexp(3.0, kf), 8).psd
+        assert got.tolist() == pytest.approx(np.ldexp(base, ke - kf).tolist(), rel=1e-12, abs=0)

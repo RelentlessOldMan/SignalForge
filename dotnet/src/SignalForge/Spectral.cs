@@ -744,7 +744,8 @@ public static partial class Spectral
             top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
         if (top > 0 && double.IsFinite(top))
             shift = Math.ILogB(top);
-        double rate = adaptive ? 1.0 : sampleRate;
+        double fm = RateSplit(sampleRate, out int rateExp);
+        double rate = adaptive ? 1.0 : fm;
         var buf = new Complex[m];
         var eigen = new double[k][];
         for (int j = 0; j < k; j++)
@@ -768,7 +769,7 @@ public static partial class Spectral
             }
             Adaptive(eigen, Concentrations(tapers, nw / n), power / n, two);
             for (int i = 0; i < m; i++)
-                two[i] = Math.ScaleB(two[i] / sampleRate, 2 * shift);
+                two[i] = Math.ScaleB(two[i] / fm, (2 * shift) - rateExp);
         }
         else
         {
@@ -777,7 +778,7 @@ public static partial class Spectral
                 double s = 0;
                 for (int j = 0; j < k; j++)
                     s += eigen[j][i];
-                two[i] = Math.ScaleB(s / k, 2 * shift);
+                two[i] = Math.ScaleB(s / k, (2 * shift) - rateExp);
             }
         }
         var g = new Segments(n, n, 1, tapers[0], sampleRate, 1.0, Detrend.None, m);
@@ -1204,12 +1205,9 @@ public static partial class Spectral
         double[] w = Window(window, n, false, beta, nameof(window));
         if (w.All(v => v == 0))
             throw new ArgumentException($"{window} window of length {n} is all zeros", nameof(window));
-        // a rate past 2^±200 is split off as 2^k, so 1/(fs·Σw²) stays in the doubles (ADR 0899)
-        int k = Math.ILogB(sampleRate) + 1;
-        if (Math.Abs(k) <= 200)
-            k = 0;
+        double fm = RateSplit(sampleRate, out int k);
         return new Segments(n, step, (x.Length - n) / step + 1, w, sampleRate,
-            1.0 / (Math.ScaleB(sampleRate, -k) * w.Sum(v => v * v)), detrend, m, -k);
+            1.0 / (fm * w.Sum(v => v * v)), detrend, m, -k);
     }
 
     /// <summary>
@@ -1479,8 +1477,20 @@ public static partial class Spectral
         return ScaleB(a, -e);
     }
 
-    /// <summary><paramref name="power"/> times 2^(2e), exactly, ∞ past the doubles: the power
-    /// normalization of values that were divided by 2^e (ADR 0650).</summary>
+    /// <summary>The sample rate as m·2^k, <paramref name="k"/> its binary exponent when past ±200,
+    /// else 0, so a density divided by m stays in the doubles and 2^−k is applied in the final exact
+    /// scaling (ADR 0899, ADR 0900).</summary>
+    private static double RateSplit(double sampleRate, out int k)
+    {
+        k = Math.ILogB(sampleRate) + 1;
+        if (Math.Abs(k) <= 200)
+            k = 0;
+        return Math.ScaleB(sampleRate, -k);
+    }
+
+    /// <summary><paramref name="power"/> times 2^(2e + shift), exactly, ∞ past the doubles: the
+    /// power normalization of values that were divided by 2^e (ADR 0650), and a scale's split-off
+    /// power of 2 (ADR 0899).</summary>
     private static double[] PowerRescaled(double[] power, int e, int shift = 0)
     {
         for (int i = 0; i < power.Length; i++)

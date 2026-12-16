@@ -7591,6 +7591,16 @@ Updated with every chunk of work. Dates are absolute.
   hand) and a test in each language fail on the old code in both. Mutants 9 of 9.
   Python 19214 passed, 2 skipped; .NET 15648 passed; conformance 10627/10627 in both. Version
   2026.12.16.6.
+- **The other PSD estimators split off the sample rate's exponent too (ADR 0900).** Multitaper,
+  Yule-Walker, Burg, Blackman-Tukey and covariance-method divided their unit-scaled density by
+  `fs` itself, so at a rate like `3·2^−1060` every bin was `+∞` (with a warning from multitaper in
+  Python), and `ar_psd`'s `fs·|A|²` lost bits in the subnormals. They now divide by the rate's
+  mantissa and restore `2^−k` in the final exact scaling, through one helper shared with Welch's
+  scale. Twelve new vectors (each estimator's first case with samples and rate scaled by powers
+  of 2); the six at a tiny rate and a test in each language fail on the old code in both. Mutants
+  12 of 12.
+  Python 19227 passed, 2 skipped; .NET 15661 passed; conformance 10639/10639 in both. Version
+  2026.12.16.7.
 
 ## Not built
 

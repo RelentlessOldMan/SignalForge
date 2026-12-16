@@ -167,6 +167,30 @@ err("empty", "samples must not be empty", **{**ok, "samples": [], "max_lag": 0})
 err("kaiser_no_beta", "kaiser needs beta", **{**ok, "window": "kaiser"})
 err("beta_not_kaiser", "beta applies to the kaiser window only", **{**ok, "beta": 2.0})
 
+# ADR 0900: a case above again with the rate past 2^+-200; the samples (or the error) and the
+# rate scaled by powers of 2, so the PSD is the base case's times a power of 2, exactly
+def _rate_scaled(base, cid, ks, kf):
+    c = json.loads(json.dumps(next(c for c in cases if c["id"] == base)))
+    a = c["args"]
+    if "samples" in a:
+        a["samples"] = [math.ldexp(v, ks) for v in a["samples"]]
+        kp, what = 2 * ks - kf, f"the samples times 2^{ks}"
+    else:
+        a["error"] = math.ldexp(a["error"], ks)
+        kp, what = ks - kf, f"the error times 2^{ks}"
+    a["sample_rate"] = math.ldexp(a["sample_rate"], kf)
+    c["id"] = base.split(".")[0] + "." + cid
+    c["expected"] = {"psd": [math.ldexp(v, kp) for v in c["expected"]["psd"]]}
+    c["tol"] = {"abs": math.ldexp(c["tol"]["abs"], kp), "rel": c["tol"]["rel"]}
+    c["source"] = (f"{base} with {what} and the rate times 2^{kf}: the PSD is proportional to "
+                   f"the {'samples squared' if 'samples' in a else 'error'} over the rate, so it "
+                   f"is {base}'s times 2^{kp}, exactly; 1/fs is past the doubles (ADR 0900)")
+    cases.append(c)
+
+
+_rate_scaled("blackman_tukey_psd.impulse_flat", "rate_tiny", -540, -1060)
+_rate_scaled("blackman_tukey_psd.impulse_flat", "rate_huge", 500, 1012)
+
 doc = {
     "schema": 1,
     "suite": "blackman_tukey_psd",

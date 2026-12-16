@@ -96,12 +96,13 @@ public static partial class Spectral
         Array.Copy(c, 0, buf, 1, p);
         Transform(buf);
         var two = new double[m];
+        double fm = RateSplit(sampleRate, out int rateExp);
         for (int i = 0; i < m; i++)
         {
             double den = (buf[i].Real * buf[i].Real) + (buf[i].Imaginary * buf[i].Imaginary);
             if (den == 0)
                 throw new ArgumentException("the filter must not vanish on a frequency bin", nameof(x));
-            two[i] = Math.ScaleB(energy / r / (sampleRate * den), 2 * e);
+            two[i] = Math.ScaleB(energy / r / (fm * den), (2 * e) - rateExp);
         }
         var g = new Segments(n, n, 1, [], sampleRate, 1.0, Detrend.None, m);
         return new SpectralDensity(g.Frequencies(oneSided), g.Fold(two, 1.0, oneSided), sampleRate,

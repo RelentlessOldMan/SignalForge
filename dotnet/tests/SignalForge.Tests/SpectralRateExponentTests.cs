@@ -44,4 +44,38 @@ public class SpectralRateExponentTests
         double a = Math.ScaleB(1.0, -550), v = Math.ScaleB(1.0, -26);
         Assert.Equal([v, v, 0.0], Spectral.WelchPsd([a, a, 0, 0], double.Epsilon, 4, 0, WindowType.Rectangular).Psd);
     }
+    [Fact]
+    public void Estimators()
+    {
+        // ADR 0900: each estimator divided the unit-scaled density by fs itself, infinity at a tiny
+        // rate and subnormal at a huge one; the PSD is proportional to the samples squared over the
+        // rate, so scaling both by powers of 2 scales it exactly
+        double[] x = [.. Enumerable.Range(0, 16).Select(i => Math.Sin(0.7 * i) + (0.3 * Math.Cos(2.1 * i)))];
+        Func<double[], double, double[]>[] ests =
+        [
+            (s, fs) => Spectral.MultitaperPsd(s, fs, 2.0).Psd,
+            (s, fs) => Spectral.MultitaperPsd(s, fs, 2.0, adaptive: true).Psd,
+            (s, fs) => Spectral.YuleWalkerPsd(s, fs, 3).Psd,
+            (s, fs) => Spectral.BurgPsd(s, fs, 3).Psd,
+            (s, fs) => Spectral.BlackmanTukeyPsd(s, fs, 4).Psd,
+            (s, fs) => Spectral.CovarianceMethodPsd(s, fs, 3).Psd,
+        ];
+        foreach (var est in ests)
+        {
+            double[] baseline = est(x, 3.0);
+            foreach (var (ks, kf) in new[] { (-540, -1060), (500, 1012) })
+            {
+                double[] got = est([.. x.Select(v => Math.ScaleB(v, ks))], Math.ScaleB(3.0, kf));
+                for (int i = 0; i < got.Length; i++)
+                    Assert.Equal(Math.ScaleB(baseline[i], (2 * ks) - kf), got[i], Math.ScaleB(baseline[i], (2 * ks) - kf) * 1e-12);
+            }
+        }
+        double[] ar = Spectral.ArPsd([1.0, -0.6], 0.7, 3.0, 8).Psd;
+        foreach (var (ke, kf) in new[] { (-1000, -1060), (1000, 1012) })
+        {
+            double[] got = Spectral.ArPsd([1.0, -0.6], Math.ScaleB(0.7, ke), Math.ScaleB(3.0, kf), 8).Psd;
+            for (int i = 0; i < got.Length; i++)
+                Assert.Equal(Math.ScaleB(ar[i], ke - kf), got[i], Math.ScaleB(ar[i], ke - kf) * 1e-12);
+        }
+    }
 }

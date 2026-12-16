@@ -51,8 +51,9 @@ public static partial class Spectral
         Array.Copy(fit.Coefficients, buf, order + 1);
         Transform(buf);
         var two = new double[m];
+        double fm = RateSplit(sampleRate, out int rateExp);
         for (int k = 0; k < m; k++)
-            two[k] = Math.ScaleB(fit.Error / (sampleRate * ((buf[k].Real * buf[k].Real) + (buf[k].Imaginary * buf[k].Imaginary))), 2 * e);
+            two[k] = Math.ScaleB(fit.Error / (fm * ((buf[k].Real * buf[k].Real) + (buf[k].Imaginary * buf[k].Imaginary))), (2 * e) - rateExp);
         var g = new Segments(n, n, 1, [], sampleRate, 1.0, Detrend.None, m);
         return new SpectralDensity(g.Frequencies(oneSided), g.Fold(two, 1.0, oneSided), sampleRate,
             n, 1, oneSided, sampleRate / m, sampleRate / n, m);
@@ -102,12 +103,13 @@ public static partial class Spectral
         Array.Copy(a, buf, a.Length);
         Transform(buf);
         var two = new double[nfft];
+        double fm = RateSplit(sampleRate, out int rateExp);
         for (int k = 0; k < nfft; k++)
         {
             double den = (buf[k].Real * buf[k].Real) + (buf[k].Imaginary * buf[k].Imaginary);
             if (den == 0)
                 throw new ArgumentException("the filter must not vanish on a frequency bin", nameof(a));
-            two[k] = error / (sampleRate * den);
+            two[k] = Math.ScaleB(error / (fm * den), -rateExp);
         }
         var g = new Segments(nfft, nfft, 1, [], sampleRate, 1.0, Detrend.None, nfft);
         return new SpectralDensity(g.Frequencies(oneSided), g.Fold(two, 1.0, oneSided), sampleRate,
@@ -161,8 +163,9 @@ public static partial class Spectral
         Array.Copy(fit.Coefficients, buf, order + 1);
         Transform(buf);
         var two = new double[m];
+        double fm = RateSplit(sampleRate, out int rateExp);
         for (int i = 0; i < m; i++)
-            two[i] = Math.ScaleB(fit.Error / (sampleRate * ((buf[i].Real * buf[i].Real) + (buf[i].Imaginary * buf[i].Imaginary))), 2 * e);
+            two[i] = Math.ScaleB(fit.Error / (fm * ((buf[i].Real * buf[i].Real) + (buf[i].Imaginary * buf[i].Imaginary))), (2 * e) - rateExp);
         var g = new Segments(n, n, 1, [], sampleRate, 1.0, Detrend.None, m);
         return new SpectralDensity(g.Frequencies(oneSided), g.Fold(two, 1.0, oneSided), sampleRate,
             n, 1, oneSided, sampleRate / m, sampleRate / n, m);
