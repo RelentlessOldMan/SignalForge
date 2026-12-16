@@ -7566,8 +7566,14 @@ Updated with every chunk of work. Dates are absolute.
   the old code in Python; tests in each language. Mutants 2 of 2.
   Python 19198 passed, 2 skipped; .NET 15632 passed; conformance 10617/10617 in both. Version
   2026.12.16.3.
-  Next from the same fuzz: Python's `dfe_equalizer` with `phase_loop_gains` near 1e308 raises
-  `math domain error` from `math.cos(theta)` (compare C#); `gcc_phat` and
+- **The equalizer's phase loop past the doubles (ADR 0897)**, in Python, found by the
+  extreme-scalar fuzz. With `phase_loop_gains` near 1e308, `θ` overflowed after one output, and
+  Python raised a math domain error from `math.cos` (and, with pilots, from `round(NaN)`), where
+  C# carried NaN on. Python now does what C# does, as for the carrier loops (ADR 0895). Two new
+  vectors (by hand) and a test in each language fail on the old code in Python. Mutants 2 of 2.
+  Python 19202 passed, 2 skipped; .NET 15636 passed; conformance 10619/10619 in both. Version
+  2026.12.16.4.
+  Next from the same fuzz: `gcc_phat` and
   `qpsk_frequency_offset` give correctly rounded overflow and underflow in Python at extreme
   rates (compare C#). The Python conformance runner crashes on an exception that is not a
   `ValueError` (consider reporting it as a failure).

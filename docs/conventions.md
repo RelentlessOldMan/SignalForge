@@ -5379,7 +5379,8 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   - with `q = d_n − f`, the phase error is `φ = atan2(Im c, Re c)` of `c = (v·r)·conj(q)`, or 0
     when `v` or `q` is 0; then `ν ← ν + ki·φ` and `θ ← θ + kp·φ + ν`.
   Without a reference there is no update and no loop step. With gains `[0, 0]` it is the
-  equalizer without the loop exactly.
+  equalizer without the loop exactly. When `θ` leaves the doubles `r` is NaN, and NaN is carried
+  on; so is a slip correction whose `k` is NaN ([ADR 0897](adr/0897-equalizer-phase-past-the-doubles.md)).
   With `pilot_interval = K ≥ 1` and `pilots` (both or neither; [ADR
   0075](adr/0075-pilot-slip-correction.md)), which need `phase_loop_gains` and `decision`: output
   `n ≥ T` is pilot `j = ⌊(n − T)/K⌋` when `(n − T) mod K = K − 1`, and `pilots` holds exactly

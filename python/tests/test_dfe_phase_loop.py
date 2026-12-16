@@ -124,3 +124,18 @@ def test_link_rejects(kw: dict[str, Any], match: str) -> None:
 def test_report_json_carries_the_gains() -> None:
     c = qpsk_link(_link(num_symbols=600, eb_n0_db=None)).to_dict()["config"]
     assert list(c["equalizer_loop_gains"]) == [0.02, 0.0001]
+
+
+@pytest.mark.parametrize("pilots", [False, True])
+def test_phase_past_the_doubles(pilots: bool) -> None:
+    # ADR 0897: at gains near 1e308 theta overflows after the first symbol; Python raised a math
+    # domain error from math.cos, and the pilot slip one from round(NaN), where C# carried NaN on
+    kw: dict[str, Any] = {"phase_loop_gains": (1e308, 1e308)}
+    training = [1, 1, 1]
+    if pilots:
+        kw |= {"decision": "qpsk", "pilots": [1, 1], "pilot_interval": 1, "slip_window": 1}
+        training = [1]
+    r = sf.dfe_equalizer([1j, 1, 1], training, 1, 0, 0.0, **kw)
+    assert r.symbols[0] == 1j and r.errors[0] == 1 - 1j
+    assert np.isnan(r.symbols[1:].real).all() and np.isnan(r.symbols[1:].imag).all()
+    assert np.isnan(r.errors[1:].real).all() and np.isnan(r.taps.real).all()

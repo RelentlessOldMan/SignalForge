@@ -399,6 +399,27 @@ add("rls_psk16_pilots", X, A[:20], 5, 1, 0.1, decision="psk16", phase_loop_gains
     pilots=[A[n] for n in range(24, 150, 5)], pilot_interval=5, forgetting=0.99, delta=0.1,
     tol={"abs": 1e-10, "rel": 0})
 
+# ADR 0897: at gains near 1e308 the loop's phase leaves the doubles after the first symbol; the
+# rotation is NaN from then on, as in the carrier loops (ADR 0895), so these are by hand
+NAN3 = {"re": [0.0, "nan", "nan"], "im": [1.0, "nan", "nan"]}
+NAN_OUT = {"symbols": NAN3, "errors": {"re": [1.0, "nan", "nan"], "im": [-1.0, "nan", "nan"]},
+           "taps": {"re": ["nan"], "im": ["nan"]}, "feedback_taps": {"re": [], "im": []}}
+PAST = ("by hand: output 0 is j against 1, so ph = pi/2 and theta = 1e308 pi/2 + 1e308 pi/2 "
+        "overflows; the rotation is then NaN, so outputs and errors 1 and 2 are NaN, and the tap, "
+        "1 + 0 NaN, is NaN (ADR 0897)")
+cases.append({"id": f"{OP}.phase_past_the_doubles", "op": OP,
+              "args": {"samples": C([1j, 1, 1]), "training": C([1, 1, 1]), "num_taps": 1,
+                       "num_feedback": 0, "step": 0.0, "phase_loop_gains": [1e308, 1e308]},
+              "expected": NAN_OUT, "tol": {"abs": 0, "rel": 0}, "source": PAST})
+cases.append({"id": f"{OP}.pilot_slip_past_the_doubles", "op": OP,
+              "args": {"samples": C([1j, 1, 1]), "training": C([1]), "num_taps": 1,
+                       "num_feedback": 0, "step": 0.0, "decision": "qpsk",
+                       "phase_loop_gains": [1e308, 1e308], "pilots": C([1, 1]),
+                       "pilot_interval": 1, "slip_window": 1},
+              "expected": NAN_OUT, "tol": {"abs": 0, "rel": 0},
+              "source": PAST.replace(" (ADR", "; every later output is a pilot, and its slip "
+                                     "correction round(NaN/sigma) sigma is NaN (ADR")})
+
 PILOT3 = {"phase_loop_gains": [0.1, 0.0], "pilot_interval": 1, "pilots": C([1, 1j, -1])}
 for name, args, why in (
     ("pilots_without_interval", PILOT3 | {"pilot_interval": None},

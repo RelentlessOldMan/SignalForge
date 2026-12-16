@@ -132,4 +132,20 @@ public sealed class DfePhaseLoopTests
             MultipathGains = null,
         }));
     }
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PhasePastTheDoubles(bool pilots)
+    {
+        // ADR 0897: at gains near 1e308 theta overflows after the first symbol, and NaN is carried on
+        DfeEqualization r = pilots
+            ? Sync.DfeEqualizer([Complex.ImaginaryOne, 1, 1], [1], 1, 0, 0, decision: "qpsk", phaseLoopGains: (1e308, 1e308),
+                pilots: [1, 1], pilotInterval: 1, slipWindow: 1)
+            : Sync.DfeEqualizer([Complex.ImaginaryOne, 1, 1], [1, 1, 1], 1, 0, 0, phaseLoopGains: (1e308, 1e308));
+        Assert.Equal(Complex.ImaginaryOne, r.Symbols[0]);
+        Assert.Equal(new Complex(1, -1), r.Errors[0]);
+        Assert.All(r.Symbols[1..], z => Assert.True(double.IsNaN(z.Real) && double.IsNaN(z.Imaginary)));
+        Assert.All(r.Errors[1..], z => Assert.True(double.IsNaN(z.Real)));
+        Assert.True(double.IsNaN(r.Taps[0].Real));
+    }
 }

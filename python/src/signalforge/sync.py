@@ -863,7 +863,10 @@ def _equalize(
         v = 0j
         for wi, ui in zip(w, u, strict=True):
             v += wi * ui
-        r = complex(math.cos(theta), -math.sin(theta))
+        try:
+            r = complex(math.cos(theta), -math.sin(theta))
+        except ValueError:  # theta past the doubles: NaN, as in C# (ADR 0897)
+            r = complex(math.nan, math.nan)
         y = v * r if loop else v
         for bj, pj in zip(fb, past, strict=True):
             y += bj * pj
@@ -932,7 +935,8 @@ def _equalize(
             s_p += y * g_p[(n - len(ts)) // k_p].conjugate()
             c_p += 1
             if c_p == window:
-                theta += round(math.atan2(s_p.imag, s_p.real) / sigma) * sigma
+                k = math.atan2(s_p.imag, s_p.real) / sigma
+                theta += round(k) * sigma if k == k else math.nan  # NaN carried on (ADR 0897)
                 s_p, c_p = 0j, 0
         if m:
             past = [d, *past[:-1]]
