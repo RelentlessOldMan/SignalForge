@@ -871,6 +871,7 @@ from .spectral import (
     tristimulus,
     welch_dof,
     welch_psd,
+    wigner_ville,
     window,
     window_stats,
     yule_walker_psd,
@@ -958,7 +959,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.27"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.28"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1875,6 +1876,7 @@ __all__ = [
     "whittaker_beta",
     "whittaker_eilers",
     "whittaker_eilers_cv",
+    "wigner_ville",
     "williams_beta",
     "wilson_shmida_beta",
     "window",

@@ -7774,6 +7774,15 @@ Updated with every chunk of work. Dates are absolute.
   Nyquist, a tone −1, impulsive noise large); mutants 18 of 18 (a nineteenth, `>= 0` for `> 0` in C#, is equivalent: 0/0 is NaN there too).
   Python 19954 passed, 2 skipped; .NET 16269 passed; conformance 11007/11007 in both. Version
   2026.12.16.27.
+- **Wigner-Ville distribution** ([ADR 0919](adr/0919-wigner-ville.md)): `wigner_ville` in
+  `spectral` / `Spectral`, `W[n, k] = Σ x[n+m]·conj(x[n−m])·e^{−2πikm/M}` over the lags both ends
+  and `⌊(M − 1)/2⌋` allow, real, bin `k` at `k/(2M)` cycles per sample, unwindowed and unscaled.
+  The stdlib generator checks an impulse and complex tones against closed forms (one row of
+  `|a|²`; the Dirichlet kernel) and the rest against direct sums, 21 cases; tests in both
+  languages (a chirp tracks its instantaneous frequency, the time marginal is `M·|x|²`); mutants
+  20 of 20 (an equivalent one, `(t + m) % m` for `((t % m) + m) % m`, led to the simpler form).
+  Python 19989 passed, 2 skipped; .NET 16295 passed; conformance 11028/11028 in both. Version
+  2026.12.16.28.
 
 ## Not built
 

@@ -794,6 +794,7 @@ public static class Conformance
             "welch_psd" => Welch(a),
             "coherence" => CoherenceOp(a),
             "spectral_kurtosis" => SpectralKurtosisOp(a),
+            "wigner_ville" => Bind((Complexes(a.Get("samples")), a.OptInt("nfft")), t => Spectral.WignerVille(t.Item1, t.Item2)),
             "transfer_function" => TransferFunctionOp(a),
             "coherent_output_power" => CoherenceOp(a, cop: true),
             "welch_dof" => Bind((a.I("nperseg"), a.I("noverlap"), a.I("num_segments"),

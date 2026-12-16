@@ -1553,6 +1553,32 @@ def spectrogram(
     )
 
 
+def wigner_ville(samples: ArrayLike, nfft: int | None = None) -> NDArray[np.float64]:
+    """The discrete Wigner-Ville distribution, one row per sample and ``nfft`` (default ``N``)
+    columns (conventions: Wigner-Ville distribution; ADR 0919):
+    ``W[n, k] = sum_{|m| <= L} x[n+m] conj(x[n-m]) exp(-j 2 pi k m / M)`` with
+    ``L = min(n, N-1-n, (M-1)//2)``, real; bin ``k`` is at ``k/(2M)`` cycles per sample. Pass the
+    analytic signal of real data to keep its negative frequencies out."""
+    x = _vector(samples, "samples")
+    if x.size == 0:
+        raise ValueError("samples must not be empty")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("samples must be finite")
+    m = x.size if nfft is None else count(nfft, "nfft")
+    if m < 1:
+        raise ValueError("nfft must be at least 1")
+    z = np.asarray(x, dtype=np.complex128)
+    out = np.empty((z.size, m))
+    r = np.zeros(m, dtype=np.complex128)
+    for n in range(z.size):
+        lim = min(n, z.size - 1 - n, (m - 1) // 2)
+        t = np.arange(-lim, lim + 1)
+        r[:] = 0
+        r[t % m] = z[n + t] * np.conj(z[n - t])
+        out[n] = np.fft.fft(r).real
+    return out
+
+
 def stft(
     samples: ArrayLike,
     sample_rate: float,

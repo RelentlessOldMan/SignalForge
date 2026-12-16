@@ -2541,6 +2541,19 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     recovers `stft`'s input only to the FFT's rounding divided by the weight. Real input comes
     back complex; take the real part.
   **(implemented)**
+- **Wigner-Ville distribution** ([ADR 0919](adr/0919-wigner-ville.md); `wigner_ville(samples,
+  nfft=None)`, C# `Spectral.WignerVille`, real and complex): for `N ≥ 1` finite samples and
+  `M = nfft` bins (default `N`, at least 1), `W[n, k] = Σ_{|m| ≤ L} x[n+m]·conj(x[n−m])·
+  e^{−2πi·k·m/M}` with `L = min(n, N − 1 − n, ⌊(M − 1)/2⌋)`: the lag runs as far as both ends of
+  the signal allow and never so far that `m` and `m − M` share a bin. `N` rows of `M` real
+  values (Python a 2-D float array, C# an array of rows); the kernel is Hermitian in `m`, so the
+  real part of its DFT is taken. Bin `k` is at `k/(2M)` cycles per sample (`k·fs/(2M)` Hz),
+  since the lag runs over `2m` samples: bins `0 … M − 1` cover `[0, 1/2)`, and a frequency `f`
+  appears at `2f` modulo 1, so real samples alias their negative frequencies onto the positive
+  ones; pass the `analytic_signal` of real data. Unwindowed (no lag window, the plain Wigner-Ville
+  rather than a pseudo one) and unscaled: `Σ_k W[n, k] = M·|x[n]|²`. No scaling of the samples;
+  products past the doubles overflow or underflow. The samples are checked before `nfft`.
+  **(implemented)**
 - **DPSS tapers** (`dpss_tapers(length, half_bandwidth, num_tapers=None)` → `TaperSet(tapers,
   concentrations)`, [ADR 0078](adr/0078-multitaper.md)): `N = length ≥ 1`, `NW = half_bandwidth`
   finite with `0 < NW < N/2`, `W = NW/N`; `K = num_tapers` with `1 ≤ K ≤ N`, default
