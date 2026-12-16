@@ -7498,6 +7498,17 @@ Updated with every chunk of work. Dates are absolute.
   7 of 8; one is equivalent (all-zero taps give NaN either way).
   Python 19155 passed, 2 skipped; .NET 15589 passed; conformance 10595/10595 in both. Version
   2026.12.15.29.
+- **A Welch median over a NaN segment (ADR 0889)**, in C#, found by a new cross-language
+  differential fuzz: it put NaN, inf or -inf into one element of each case's data, and the C#
+  runner checked Python's result. Of 18597 cases, 18531 agreed. The rest are inf·0 inside
+  FFTs and complex products, where IEEE arithmetic gives NaN in one language and inf in the
+  other; the NaN bit pattern each runner decodes from JSON, which the byte writers keep; and two
+  findings still to fix. `welch_psd` with `average="median"`
+  sorted each bin with the NaN first and took a finite middle value. A bin with a NaN is now
+  NaN, as NumPy's median is. A new vector and a test in each language fail on the old code in C#;
+  Python passed already. Mutants 2 of 2.
+  Python 19160 passed, 2 skipped; .NET 15594 passed; conformance 10596/10596 in both. Version
+  2026.12.15.30.
 
 ## Not built
 

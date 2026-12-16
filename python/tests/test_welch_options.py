@@ -106,3 +106,12 @@ def test_nfft_below_nperseg_raises() -> None:
         sf.welch_psd(np.ones(8), 1, nperseg=4, nfft=3)
     with pytest.raises(ValueError):
         sf.spectrogram(np.ones(8), 1, 4, nfft=3)
+
+
+@pytest.mark.parametrize("segments", [2, 3, 4, 5])
+def test_median_with_a_nan_segment_is_nan(segments: int) -> None:
+    # ADR 0889: C# sorted the NaN first and took a finite middle value
+    x = np.arange(1.0, 4 * segments + 1)
+    x[5] = np.nan
+    psd = sf.welch_psd(x, 1, nperseg=4, noverlap=0, average="median").psd
+    assert np.isnan(psd).all()

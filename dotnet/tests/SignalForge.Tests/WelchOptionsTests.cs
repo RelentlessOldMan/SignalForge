@@ -131,4 +131,17 @@ public class WelchOptionsTests
         Assert.ThrowsAny<ArgumentException>(() => Spectral.WelchPsd(x, 1, 2, nfft: 1));
         Assert.ThrowsAny<ArgumentException>(() => Spectral.Spectrogram(x, 1, 2, nfft: 1));
     }
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void MedianWithANanSegmentIsNan(int segments)
+    {
+        // ADR 0889: the sort put the NaN first and the middle value was finite
+        double[] x = [.. Enumerable.Range(1, 4 * segments).Select(v => (double)v)];
+        x[5] = double.NaN;
+        double[] psd = Spectral.WelchPsd(x, 1, nperseg: 4, noverlap: 0, average: WelchAverage.Median).Psd;
+        Assert.All(psd, v => Assert.True(double.IsNaN(v)));
+    }
 }

@@ -193,6 +193,10 @@ cases = [
     hand("welch_psd.median_of_two_is_the_mean", {"samples": [1.0, 1.0, 3.0, 3.0],
          "sample_rate": 1.0, "nperseg": 2, "average": "median", **rect}, [10, 0],
          "two segments: the median is the mean of 2 and 18, and b(2) = 1/2 + 1/2 = 1"),
+    hand("welch_psd.median_nan_segment", {"samples": [1.0, 1.0, 2.0, "nan", 5.0, 5.0, 3.0, 3.0,
+         4.0, 4.0], "sample_rate": 1.0, "nperseg": 2, "average": "median", **rect}, ["nan", "nan"],
+         "a NaN sample makes its segment's powers NaN, and a median over values with a NaN is NaN "
+         "(ADR 0889)"),
     hand("welch_psd.median_of_four", {"samples": [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 10.0, 10.0],
          "sample_rate": 1.0, "nperseg": 2, "average": "median", **rect}, [15.6, 0],
          "DC powers 2, 8, 18, 200: the median (8 + 18)/2 = 13 over b(4) = 1/3 + 1/4 + 1/4 = 5/6"),
@@ -246,6 +250,8 @@ cases = [
 for c in cases:
     if not c["source"].startswith("by hand"):
         continue
+    if "nan" in c["args"]["samples"]:
+        continue  # NaN propagates; there are no sums to compare
     a = c["args"]
     if c["op"] == "spectrogram":
         got = spectrogram(a["samples"], a["sample_rate"], a["nperseg"], a["noverlap"], a["window"])

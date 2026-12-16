@@ -516,7 +516,11 @@ public static partial class Spectral
                 for (int s = 0; s < g.Count; s++)
                     col[s] = rows[s][k];
                 Array.Sort(col);
-                acc[k] = g.Count % 2 == 1 ? col[mid] : (col[mid - 1] + col[mid]) / 2;
+                // the sort puts a NaN first; a median over values with a NaN is NaN, as NumPy's (ADR 0889)
+                if (double.IsNaN(col[0]))
+                    acc[k] = double.NaN;
+                else
+                    acc[k] = g.Count % 2 == 1 ? col[mid] : (col[mid - 1] + col[mid]) / 2;
             }
             scale = g.Scale / MedianBias(g.Count);
         }

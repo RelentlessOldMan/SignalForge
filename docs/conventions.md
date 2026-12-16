@@ -2162,7 +2162,8 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
     (Parseval at length `M`), equal to the signal's mean power for the rectangular window and for
     noise in expectation.
   - `average` is `"mean"` (the default) or `"median"`; anything else raises. The median is taken
-    per bin over the `K` segments (for even `K`, the mean of the two middle values), then divided
+    per bin over the `K` segments (for even `K`, the mean of the two middle values; NaN if any of
+    them is NaN, [ADR 0889](adr/0889-welch-median-nan.md)), then divided
     by `b(K)`, the expected median of `K` independent unit-mean exponential values, so that for
     Gaussian noise in non-overlapping segments it is unbiased like the mean:
     `b(K) = Σ_{i=m+1}^{K} 1/i` for odd `K = 2m+1`, and `b(K) = Σ_{i=m+1}^{K} 1/i + 1/K` for even
