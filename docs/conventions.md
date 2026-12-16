@@ -6122,6 +6122,15 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
 - `block_deinterleave(values, rows, columns)` undoes it with the **same** `R` and `C`; it equals
   `block_interleave` with the two swapped. **(implemented)**
 
+## Convolutional interleaving
+
+- `convolutional_interleave(values, branches, delay)` is Forney's interleaver
+  ([ADR 0915](adr/0915-convolutional-interleaving.md)): value `t` goes to branch `i = t mod B`, a
+  FIFO of `i·M` cells starting at zero, so `out[t] = in[t − i·M·B]`. Branch 0 passes straight
+  through. The length is unchanged; `B ≥ 1`, `M ≥ 0`; any 1-D array, dtype kept. **(implemented)**
+- `convolutional_deinterleave(values, branches, delay)` uses `(B − 1 − i)·M` cells with the
+  **same** `B` and `M`; the pair delays everything by `(B − 1)·M·B`. **(implemented)**
+
 ## Hamming codes
 
 - `hamming_encode(bits, parity_bits)` is the (2ʳ − 1, 2ʳ − 1 − r) Hamming code, `r` in 2 … 16, in

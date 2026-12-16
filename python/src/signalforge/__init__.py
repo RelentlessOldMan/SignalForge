@@ -27,7 +27,9 @@ from .channel import (
 from .coding import (
     block_deinterleave,
     block_interleave,
+    convolutional_deinterleave,
     convolutional_encode,
+    convolutional_interleave,
     crc,
     depuncture,
     descramble,
@@ -950,7 +952,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.23"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.24"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1210,7 +1212,9 @@ __all__ = [
     "compressor_gain",
     "concentration_ratio",
     "consonni_todeschini_coefficient",
+    "convolutional_deinterleave",
     "convolutional_encode",
+    "convolutional_interleave",
     "convolve",
     "correlation_eigenvalues",
     "correlation_sum",

@@ -344,3 +344,36 @@ def hamming_decode(bits: ArrayLike, parity_bits: int) -> NDArray[np.uint8]:
     rows = np.flatnonzero(syndrome)
     words[rows, syndrome[rows] - 1] ^= 1
     return words[:, where].ravel()
+
+
+def _commutate(values: ArrayLike, branches: int, delay: int, forward: bool) -> NDArray[Any]:
+    a = np.asarray(values)
+    if a.ndim != 1:
+        raise ValueError("values must be one-dimensional")
+    b = _count(branches, "branches")
+    if b < 1:
+        raise ValueError("branches must be at least 1")
+    m = _count(delay, "delay")
+    i = np.arange(a.size)
+    branch = i % b
+    # branch i holds i*M cells going in and (B - 1 - i)*M coming out; each cell is B values long
+    source = i - (branch if forward else b - 1 - branch) * m * b
+    out = np.zeros_like(a)
+    ok = source >= 0
+    out[ok] = a[source[ok]]
+    return out
+
+
+def convolutional_interleave(values: ArrayLike, branches: int, delay: int) -> NDArray[Any]:
+    """The Forney convolutional interleaver (conventions: Convolutional interleaving; ADR 0915):
+    value ``t`` goes to branch ``i = t mod B``, a FIFO of ``i*M`` cells starting at zero, so
+    ``out[t] = in[t - i*M*B]``, zero before the start. ``branches`` ``B`` at least 1, ``delay``
+    ``M`` at least 0. Any 1-D array; the dtype is kept and the length is unchanged."""
+    return _commutate(values, branches, delay, True)
+
+
+def convolutional_deinterleave(values: ArrayLike, branches: int, delay: int) -> NDArray[Any]:
+    """The inverse of :func:`convolutional_interleave` with the same ``B`` and ``M`` (conventions:
+    Convolutional interleaving; ADR 0915): branch ``i`` holds ``(B - 1 - i)*M`` cells. The pair
+    delays every value by ``(B - 1)*M*B``; append that many fill values to flush the tail."""
+    return _commutate(values, branches, delay, False)

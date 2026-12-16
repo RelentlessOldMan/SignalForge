@@ -73,6 +73,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "depuncture": coding.depuncture,
     "block_interleave": coding.block_interleave,
     "block_deinterleave": coding.block_deinterleave,
+    "convolutional_interleave": coding.convolutional_interleave,
+    "convolutional_deinterleave": coding.convolutional_deinterleave,
     "scramble": coding.scramble,
     "descramble": coding.descramble,
     "hamming_encode": coding.hamming_encode,

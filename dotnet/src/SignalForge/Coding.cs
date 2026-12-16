@@ -490,4 +490,46 @@ public static class Coding
         }
         return output;
     }
+
+    private static T[] Commutate<T>(ReadOnlySpan<T> values, int branches, int delay, bool forward)
+    {
+        if (branches < 1)
+            throw new ArgumentOutOfRangeException(nameof(branches), branches, "must be at least 1");
+        if (delay < 0)
+            throw new ArgumentOutOfRangeException(nameof(delay), delay, "must be at least 0");
+        var output = new T[values.Length];
+        for (int t = 0; t < values.Length; t++)
+        {
+            int branch = t % branches;
+            // branch i holds i·M cells going in and (B − 1 − i)·M coming out; each cell is B values long
+            long source = t - ((long)(forward ? branch : branches - 1 - branch) * delay * branches);
+            if (source >= 0)
+                output[t] = values[(int)source];
+        }
+        return output;
+    }
+
+    /// <summary>The Forney convolutional interleaver (conventions: Convolutional interleaving;
+    /// ADR 0915): value t goes to branch i = t mod B, a FIFO of i·M cells starting at default(T), so
+    /// out[t] = in[t − i·M·B], default(T) before the start.</summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="values">The values.</param>
+    /// <param name="branches">B, at least 1.</param>
+    /// <param name="delay">M, at least 0.</param>
+    /// <returns>A new array of the same length.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static T[] ConvolutionalInterleave<T>(ReadOnlySpan<T> values, int branches, int delay) =>
+        Commutate(values, branches, delay, true);
+
+    /// <summary>The inverse of <see cref="ConvolutionalInterleave"/> with the same B and M
+    /// (conventions: Convolutional interleaving; ADR 0915): branch i holds (B − 1 − i)·M cells. The
+    /// pair delays every value by (B − 1)·M·B; append that many fill values to flush the tail.</summary>
+    /// <typeparam name="T">The element type.</typeparam>
+    /// <param name="values">The values.</param>
+    /// <param name="branches">B, at least 1.</param>
+    /// <param name="delay">M, at least 0.</param>
+    /// <returns>A new array of the same length.</returns>
+    /// <exception cref="ArgumentException">An argument is out of range.</exception>
+    public static T[] ConvolutionalDeinterleave<T>(ReadOnlySpan<T> values, int branches, int delay) =>
+        Commutate(values, branches, delay, false);
 }

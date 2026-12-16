@@ -7742,6 +7742,13 @@ Updated with every chunk of work. Dates are absolute.
   in both languages; mutants 18 of 18 (a redundant copy found by a surviving mutant was removed).
   Python 19790 passed, 2 skipped; .NET 16132 passed; conformance 10922/10922 in both. Version
   2026.12.16.23.
+- **Convolutional interleaving** ([ADR 0915](adr/0915-convolutional-interleaving.md)):
+  `convolutional_interleave` and `convolutional_deinterleave` in `coding` / `Coding`, Forney's
+  B-branch interleaver with delay unit M, branch 0 straight through, cells starting at zero, the
+  length unchanged; the pair delays by `(B − 1)·M·B`. The stdlib generator simulates FIFOs and a
+  commutator, 31 cases, DVB's B = 12, M = 17 among them; tests in both languages; mutants 15 of 15.
+  Python 19845 passed, 2 skipped; .NET 16176 passed; conformance 10953/10953 in both. Version
+  2026.12.16.24.
 
 ## Not built
 
