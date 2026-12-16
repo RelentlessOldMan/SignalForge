@@ -920,6 +920,7 @@ from .waveforms import (
     bandlimited_sawtooth,
     bandlimited_square,
     bandlimited_triangle,
+    barker_code,
     blit,
     chirp,
     dpw_sawtooth,
@@ -947,7 +948,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.21"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.22"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1098,6 +1099,7 @@ __all__ = [
     "bandlimited_triangle",
     "bandwidth_expansion",
     "bark_to_hz",
+    "barker_code",
     "baroni_urbani_buser_coefficient",
     "baroni_urbani_buser_ii",
     "bartels_rank_test",

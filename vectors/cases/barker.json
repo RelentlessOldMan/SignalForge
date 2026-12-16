@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "suite": "barker",
+  "description": "Barker codes (conventions: Barker codes; ADR 0913).",
+  "cases": [
+    {"id": "barker_code.n2", "op": "barker_code", "args": {"length": 2}, "expected": [1, -1], "tol": {"abs": 0, "rel": 0}, "source": "Barker table; sidelobes at most 1 checked by brute force over all 2^2"},
+    {"id": "barker_code.n3", "op": "barker_code", "args": {"length": 3}, "expected": [1, 1, -1], "tol": {"abs": 0, "rel": 0}, "source": "Barker table; sidelobes at most 1 checked by brute force over all 2^3"},
+    {"id": "barker_code.n4", "op": "barker_code", "args": {"length": 4}, "expected": [1, 1, -1, 1], "tol": {"abs": 0, "rel": 0}, "source": "Barker table; sidelobes at most 1 checked by brute force over all 2^4"},
+    {"id": "barker_code.n5", "op": "barker_code", "args": {"length": 5}, "expected": [1, 1, 1, -1, 1], "tol": {"abs": 0, "rel": 0}, "source": "Barker table; sidelobes at most 1 checked by brute force over all 2^5"},
+    {"id": "barker_code.n7", "op": "barker_code", "args": {"length": 7}, "expected": [1, 1, 1, -1, -1, 1, -1], "tol": {"abs": 0, "rel": 0}, "source": "Barker table; sidelobes at most 1 checked by brute force over all 2^7"},
+    {"id": "barker_code.n11", "op": "barker_code", "args": {"length": 11}, "expected": [1, 1, 1, -1, -1, -1, 1, -1, -1, 1, -1], "tol": {"abs": 0, "rel": 0}, "source": "Barker table; sidelobes at most 1 checked by brute force over all 2^11"},
+    {"id": "barker_code.n13", "op": "barker_code", "args": {"length": 13}, "expected": [1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1], "tol": {"abs": 0, "rel": 0}, "source": "Barker table; sidelobes at most 1 checked by brute force over all 2^13"},
+    {"id": "barker_code.bad_0", "op": "barker_code", "args": {"length": 0}, "error": "invalid_argument", "source": "too short"},
+    {"id": "barker_code.bad_1", "op": "barker_code", "args": {"length": 1}, "error": "invalid_argument", "source": "too short"},
+    {"id": "barker_code.bad_6", "op": "barker_code", "args": {"length": 6}, "error": "invalid_argument", "source": "no sequence of this length has all sidelobes at most 1"},
+    {"id": "barker_code.bad_8", "op": "barker_code", "args": {"length": 8}, "error": "invalid_argument", "source": "no sequence of this length has all sidelobes at most 1"},
+    {"id": "barker_code.bad_9", "op": "barker_code", "args": {"length": 9}, "error": "invalid_argument", "source": "no sequence of this length has all sidelobes at most 1"},
+    {"id": "barker_code.bad_10", "op": "barker_code", "args": {"length": 10}, "error": "invalid_argument", "source": "no sequence of this length has all sidelobes at most 1"},
+    {"id": "barker_code.bad_12", "op": "barker_code", "args": {"length": 12}, "error": "invalid_argument", "source": "no sequence of this length has all sidelobes at most 1"},
+    {"id": "barker_code.bad_14", "op": "barker_code", "args": {"length": 14}, "error": "invalid_argument", "source": "longer than 13: none known, and none of odd length exists"},
+    {"id": "barker_code.bad_minus2", "op": "barker_code", "args": {"length": -2}, "error": "invalid_argument", "source": "too short"}
+  ]
+}

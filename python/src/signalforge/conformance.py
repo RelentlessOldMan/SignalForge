@@ -64,6 +64,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "lfsr_sequence": waveforms.lfsr_sequence,
     "gold_code": waveforms.gold_code,
     "zadoff_chu": waveforms.zadoff_chu,
+    "barker_code": waveforms.barker_code,
     "crc": coding.crc,
     "convolutional_encode": coding.convolutional_encode,
     "viterbi_decode": coding.viterbi_decode,

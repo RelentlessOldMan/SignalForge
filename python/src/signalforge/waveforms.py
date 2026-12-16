@@ -741,6 +741,27 @@ def gold_code(poly1: int, poly2: int, shift: int) -> NDArray[np.uint8]:
     return a ^ np.roll(b, s)
 
 
+_BARKER = {
+    2: "+-",
+    3: "++-",
+    4: "++-+",
+    5: "+++-+",
+    7: "+++--+-",
+    11: "+++---+--+-",
+    13: "+++++--++-+-+",
+}
+
+
+def barker_code(length: int) -> NDArray[np.float64]:
+    """The Barker code of ``length`` 2, 3, 4, 5, 7, 11 or 13 as +1 and -1, starting with +1
+    (conventions: Barker codes; ADR 0913): every aperiodic autocorrelation sidelobe is at most 1
+    in magnitude. Of the two codes of length 2 and of length 4, ``+-`` and ``++-+``."""
+    n = _integer(length, "length")
+    if n not in _BARKER:
+        raise ValueError("length must be 2, 3, 4, 5, 7, 11 or 13")
+    return np.array([1.0 if c == "+" else -1.0 for c in _BARKER[n]])
+
+
 def zadoff_chu(root: int, length: int, *, q: int = 0) -> NDArray[np.complex128]:
     """The Zadoff-Chu sequence ``exp(-j pi u n (n + c_f + 2q) / N)``, ``c_f = N mod 2``, for a
     root ``u`` in ``1 .. N - 1`` coprime to ``N`` (conventions: Zadoff-Chu sequences; ADR 0905)."""

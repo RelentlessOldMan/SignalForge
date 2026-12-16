@@ -319,6 +319,28 @@ public static class Waveforms
         return output;
     }
 
+    /// <summary>The Barker code of length 2, 3, 4, 5, 7, 11 or 13 as +1 and −1, starting with +1
+    /// (conventions: Barker codes; ADR 0913): every aperiodic autocorrelation sidelobe is at most 1 in
+    /// magnitude. Of the two codes of length 2 and of length 4, +− and ++−+.</summary>
+    /// <param name="length">The length: 2, 3, 4, 5, 7, 11 or 13.</param>
+    /// <returns>A new array of <paramref name="length"/> values.</returns>
+    /// <exception cref="ArgumentException">No Barker code has this length.</exception>
+    public static double[] BarkerCode(int length)
+    {
+        string signs = length switch
+        {
+            2 => "+-",
+            3 => "++-",
+            4 => "++-+",
+            5 => "+++-+",
+            7 => "+++--+-",
+            11 => "+++---+--+-",
+            13 => "+++++--++-+-+",
+            _ => throw new ArgumentOutOfRangeException(nameof(length), length, "must be 2, 3, 4, 5, 7, 11 or 13"),
+        };
+        return [.. signs.Select(c => c == '+' ? 1.0 : -1.0)];
+    }
+
     /// <summary>The Zadoff–Chu sequence exp(−jπ·u·n·(n + c_f + 2q)/N), c_f = N mod 2, for a root u in
     /// 1 … N − 1 coprime to N (conventions: Zadoff–Chu sequences; ADR 0905).</summary>
     /// <param name="root">The root u, in 1 … <paramref name="length"/> − 1 and coprime to it.</param>

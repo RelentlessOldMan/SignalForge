@@ -6042,6 +6042,13 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   "G2 delay" (PRN 1: 5, first chips octal 1440). For a preferred pair the cyclic cross-correlation in
   ±1 takes only `−1`, `−t` and `t − 2`, `t = 2^⌊(m+2)/2⌋ + 1`; that is not checked. **(implemented)**
 
+## Barker codes
+
+- `barker_code(length)` is the Barker code of length 2, 3, 4, 5, 7, 11 or 13 as +1 and −1, starting
+  with +1 ([ADR 0913](adr/0913-barker-codes.md)): every aperiodic autocorrelation sidelobe is at
+  most 1 in magnitude. Length 2 is `+−` and length 4 is `++−+`; 13 is `+++++−−++−+−+`. Any other
+  length is refused. **(implemented)**
+
 ## CRCs
 
 - `crc(bits, width, poly, *, init=0, reflect_in=False, reflect_out=False, xor_out=0)`, C#

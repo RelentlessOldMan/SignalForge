@@ -7729,6 +7729,12 @@ Updated with every chunk of work. Dates are absolute.
   error per polynomial term. A stdlib generator on a history list, 33 cases; tests in both languages; mutants 16 of 16.
   Python 19704 passed, 2 skipped; .NET 16054 passed; conformance 10883/10883 in both. Version
   2026.12.16.21.
+- **Barker codes** ([ADR 0913](adr/0913-barker-codes.md)): `barker_code(length)` in
+  `waveforms` / `Waveforms`, ±1 floats starting with +1, lengths 2, 3, 4, 5, 7, 11, 13 (`+−` and
+  `++−+` of the two length-2 and length-4 codes). The stdlib generator checks the published table
+  by brute force over all 2ⁿ sequences, n ≤ 13, 16 cases; tests in both languages; mutants 12 of 12.
+  Python 19742 passed, 2 skipped; .NET 16088 passed; conformance 10899/10899 in both. Version
+  2026.12.16.22.
 
 ## Not built
 

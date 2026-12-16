@@ -292,6 +292,7 @@ public static class Conformance
                 t => Waveforms.LfsrSequence(t.Item1, t.Item2, t.Item3)),
             "gold_code" => Bind((a.L("poly1"), a.L("poly2"), a.L("shift")),
                 t => Waveforms.GoldCode(t.Item1, t.Item2, t.Item3)),
+            "barker_code" => Bind(a.I("length"), Waveforms.BarkerCode),
             "zadoff_chu" => Bind((a.I("root"), a.I("length"), a.Has("q") ? a.I("q") : 0),
                 t => Waveforms.ZadoffChu(t.Item1, t.Item2, t.Item3)),
             "multitone" => Multitone(a),
