@@ -30,6 +30,15 @@ public static partial class Dsp
                 throw new ArgumentOutOfRangeException(nameof(delay), "delay is too close to order - 1: a coefficient is past the doubles");
             a[k] = v;
         }
+        // the step-down, as every IIR design checks its poles (ADR 0876)
+        try
+        {
+            LpcToReflection(a);
+        }
+        catch (ArgumentException)
+        {
+            throw new ArgumentOutOfRangeException(nameof(delay), "delay is too close to order - 1 or too large for the order: the design rounds to a pole on or outside the unit circle");
+        }
         return a;
     }
 }

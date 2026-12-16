@@ -37,6 +37,24 @@ public class ThiranAllpassTests
     {
         // ADR 0875: (D - 1)/D overflowed and a_1 came back infinite
         Assert.Equal("delay", Assert.ThrowsAny<ArgumentException>(() => Dsp.ThiranAllpass(delay, 1)).ParamName);
-        Assert.Equal([1.0, 1.0], Dsp.ThiranAllpass(6e-309, 1));
     }
+    [Theory]
+    [InlineData(1e-17, 1)]
+    [InlineData(2e-17, 1)]
+    [InlineData(1e20, 1)]
+    [InlineData(1e20, 3)]
+    [InlineData(1e6, 8)]
+    [InlineData(1e4, 20)]
+    public void RejectsAPoleOnOrOutsideTheCircle(double delay, int order)
+    {
+        // ADR 0876: the rounded design was unstable
+        Assert.Equal("delay", Assert.ThrowsAny<ArgumentException>(() => Dsp.ThiranAllpass(delay, order)).ParamName);
+    }
+
+    [Theory]
+    [InlineData(1e-15, 1)]
+    [InlineData(107.0, 8)]
+    [InlineData(39.0, 20)]
+    public void AcceptsPolesNearTheCircle(double delay, int order) =>
+        Assert.All(Dsp.LpcToReflection(Dsp.ThiranAllpass(delay, order)), k => Assert.True(Math.Abs(k) < 1));
 }

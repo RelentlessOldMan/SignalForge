@@ -4160,7 +4160,13 @@ and `SignalForge.IirFilter`.
   part (`D + (n − N)`, `D + (k + n − N)`), so `D` is not lost. DC group delay exactly `D`,
   maximally flat; `D = N` gives `[1, 0, …, 0]`. Finite `D > N − 1` (stable), integer
   `order ≥ 1`; a coefficient past the doubles (a ratio overflows at a subnormal `D`, order 1) is
-  `invalid_argument` naming `delay` ([ADR 0875](adr/0875-thiran-coefficient-overflow.md)).
+  `invalid_argument` naming `delay` ([ADR 0875](adr/0875-thiran-coefficient-overflow.md)). So is
+  a design whose rounded coefficients put a pole on or outside the unit circle, as for every IIR
+  design ([ADR 0876](adr/0876-thiran-stability.md)): the step-down of `lpc_to_reflection` on `a`,
+  in doubles, must give every `|k| < 1`. That rejects order 1 below about `D = 5.6e-17` (`a_1`
+  rounds to 1) and every order at a large `D`, where the poles crowd at `z = 1` (`a` tends to
+  `(1 − z⁻¹)^N`): from about `D − N + 1 = 9.5e15` at order 1, 1.2e6 at 2, 3000 at 5, 300 at 10,
+  85 at 20, 28 at 100. Near those limits the verdict can flip back and forth with `D`.
   **(implemented)**
 - **All-pass sections** (`allpass_first_order(cutoff, sample_rate)`,
   `allpass_second_order(center, bandwidth, sample_rate)`, [ADR 0033](adr/0033-allpass.md)): one

@@ -3,7 +3,9 @@
 Thiran allpass (conventions: Thiran allpass; ADR 0227). a_k = (-1)^k C(N, k)
 prod_n (D - N + n) / (D - N + k + n) in exact fractions. Each case is checked against the DC group
 delay of z^-N A(1/z) / A(z), N - 2 sum k a_k / sum a_k, which must be D; order 1 also against the
-textbook a_1 = (1 - D) / (1 + D).
+textbook a_1 = (1 - D) / (1 + D). Stability (ADR 0876): the exact coefficients rounded to doubles go
+through the step-down in exact fractions; every expected design has each |k| below 1 by a margin,
+and every rejected one has a first |k| of 1 or more.
 
 Run from the repo root: python vectors/generators/thiran_allpass.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -31,8 +33,26 @@ def thiran(d, n):
     return a
 
 
-def add(cid, d, n, why):
+def step_down(a):
+    """The first |k_m| >= 1 of the step-down on a (exact fractions), as (m, k), or the smallest
+    1 - |k| when every |k| < 1."""
+    cur, least = list(a), Fr(1)
+    for m in range(len(a) - 1, 0, -1):
+        k = cur[m]
+        if abs(k) >= 1:
+            return m, k
+        least = min(least, 1 - abs(k))
+        cur = [(cur[j] - k * cur[m - j]) / (1 - k * k) for j in range(m)]
+    return least
+
+
+def rounded(a):
+    return [Fr(float(v)) for v in a]
+
+
+def add(cid, d, n, why, margin=Fr(1, 10**6)):
     a = thiran(d, n)
+    assert step_down(rounded(a)) > margin, (cid, step_down(rounded(a)))
     cases.append({"id": f"thiran_allpass.{cid}", "op": "thiran_allpass",
                   "args": {"delay": float(d), "order": n}, "expected": [float(v) for v in a],
                   "tol": TOL, "source": why})
@@ -46,8 +66,10 @@ add("second_order", Fr(3, 2), 2, "order 2, D = 3/2")
 add("third_order", Fr(13, 4), 3, "order 3, D = 13/4")
 add("near_limit", Fr(41, 40), 2, "order 2, D = 1.025, just above N - 1")
 add("order_six", Fr(57, 10), 6, "order 6, D = 5.7")
-assert add("tiny_delay", Fr(1e-17), 1, "order 1, D = 1e-17: a_1 = (1 - D)/(1 + D), 1 to rounding "
-           "(D - 1 + 1 in doubles is 0)")[1] == (1 - Fr(1e-17)) / (1 + Fr(1e-17))
+add("small_delay", Fr(1e-15), 1, "order 1, D = 1e-15: a_1 = (1 - D)/(1 + D) = 1 - 2e-15 to rounding",
+    margin=Fr(1, 10**15))
+add("large_order_eight", Fr(107), 8, "order 8, D = 107: poles near z = 1 but inside")
+add("large_order_twenty", Fr(39), 20, "order 20, D = 39: poles near z = 1 but inside")
 
 
 def err(cid, why, **args):
@@ -64,6 +86,19 @@ err("inf_delay", "delay must be finite", delay="inf", order=2)
 err("delay_subnormal", "a_1 = -(D - 1)/(D + 1) is about 1, but (D - 1)/D = -2e323 at D = 5e-324 "
     "is past the doubles", delay=5e-324, order=1)
 err("delay_tiny", "(D - 1)/D = -1e310 at D = 1e-310 is past the doubles", delay=1e-310, order=1)
+# ADR 0876: a design whose rounded coefficients put a pole on or outside the unit circle
+for cid, d, n, why in (
+    ("tiny_delay", Fr(1e-17), 1, "a_1 = (1 - D)/(1 + D) = 1 - 2e-17 rounds to 1: a pole on the circle"),
+    ("small_delay_pole", Fr(2e-17), 1, "a_1 = 1 - 4e-17 rounds to 1: a pole on the circle"),
+    ("huge_delay", Fr(10**20), 1, "a_1 = -(D - 1)/(D + 1) rounds to -1: a pole on the circle"),
+    ("huge_delay_order_three", Fr(10**20), 3, "a rounds to (1 - z^-1)^3: a triple pole at z = 1"),
+    ("large_delay_order_eight", Fr(10**6), 8, "poles crowd at z = 1; rounding puts some outside"),
+    ("large_delay_order_twenty", Fr(10**4), 20, "poles crowd at z = 1; rounding puts some outside"),
+):
+    bad = step_down(rounded(thiran(d, n)))
+    assert isinstance(bad, tuple) and (abs(bad[1]) == 1 or abs(bad[1]) > Fr(1001, 1000)), (cid, bad)
+    err(cid, f"{why} (exact coefficients rounded to doubles: |k_{bad[0]}| = "
+        f"{float(abs(bad[1])):.4g} in the exact step-down)", delay=float(d), order=n)
 
 doc = {
     "schema": 1,

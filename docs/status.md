@@ -4,11 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Thiran pole on the unit circle (found fixing ADR 0875).** `thiran_allpass(D, 1)` at `D` up
-   to about `1e-17` returns `a_1 = 1.0` exactly: the pole rounds onto the unit circle, which the
-   IIR designs reject. Decide, for every order, whether a design whose poles round onto or outside
-   the circle is `invalid_argument`; in both languages, with vectors.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7367,9 +7363,18 @@ Updated with every chunk of work. Dates are absolute.
   both languages: `thiran_allpass(D, 1)` at `D` below about 5.6e-309 returned `a_1 = inf`, since
   `(D − 1)/D` overflowed though the true `a_1` is about 1. A coefficient that is not finite is now
   `invalid_argument` naming `delay`. Two new error cases fail on the old code in both runners.
-  New lead in Next: below about 1e-17 `a_1` rounds to 1, a pole on the unit circle. Mutants 5 of 5.
+  Lead: below about 1e-17 `a_1` rounds to 1 (done in ADR 0876). Mutants 5 of 5.
   Python 19047 passed, 2 skipped; .NET 15482 passed; conformance 10538/10538 in both. Version
   2026.12.15.16.
+- **Thiran design that rounds to an unstable filter rejected (ADR 0876)**, the lead from ADR 0875,
+  in both languages: after forming `a`, `thiran_allpass` runs the step-down of
+  `lpc_to_reflection`; any `|k| ≥ 1` is `invalid_argument` naming `delay`. That catches order 1
+  below about `D = 5.6e-17` (`a_1` rounds to 1) and large `D` at every order, where the poles crowd
+  at `z = 1` and rounding puts them on or outside the circle (from about `D − N + 1 = 85` at
+  order 20). `tiny_delay` (`[1, 1]`) is now an error case; six error cases fail on the old code in
+  both runners; three new stable cases near the circle. Mutants 5 of 5.
+  Python 19064 passed, 2 skipped; .NET 15499 passed; conformance 10546/10546 in both. Version
+  2026.12.15.17.
 
 ## Not built
 

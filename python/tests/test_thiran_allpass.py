@@ -33,4 +33,17 @@ def test_rejects_a_coefficient_past_the_doubles(delay: float) -> None:
     # ADR 0875: (D - 1)/D overflowed and a_1 came back infinite
     with pytest.raises(ValueError, match="delay"):
         sf.thiran_allpass(delay, 1)
-    assert sf.thiran_allpass(6e-309, 1).tolist() == [1.0, 1.0]
+
+
+@pytest.mark.parametrize(
+    ("delay", "order"), [(1e-17, 1), (2e-17, 1), (1e20, 1), (1e20, 3), (1e6, 8), (1e4, 20)]
+)
+def test_rejects_a_pole_on_or_outside_the_circle(delay: float, order: int) -> None:
+    # ADR 0876: the rounded design was unstable
+    with pytest.raises(ValueError, match="delay"):
+        sf.thiran_allpass(delay, order)
+
+
+@pytest.mark.parametrize(("delay", "order"), [(1e-15, 1), (107.0, 8), (39.0, 20)])
+def test_accepts_poles_near_the_circle(delay: float, order: int) -> None:
+    assert np.all(np.abs(sf.lpc_to_reflection(sf.thiran_allpass(delay, order))) < 1)

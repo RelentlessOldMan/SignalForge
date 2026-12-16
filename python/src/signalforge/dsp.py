@@ -2966,6 +2966,13 @@ def thiran_allpass(delay: float, order: int) -> NDArray[np.float64]:
         if not math.isfinite(v):  # a ratio overflowed at a subnormal D (ADR 0875)
             raise ValueError("delay is too close to order - 1: a coefficient is past the doubles")
         a[k] = v
+    try:  # the step-down, as every IIR design checks its poles (ADR 0876)
+        lpc_to_reflection(a)
+    except ValueError:
+        raise ValueError(
+            "delay is too close to order - 1 or too large for the order: the design rounds to a "
+            "pole on or outside the unit circle"
+        ) from None
     return a
 
 
