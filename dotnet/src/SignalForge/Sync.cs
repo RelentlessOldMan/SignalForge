@@ -410,7 +410,31 @@ public static class Sync
     /// <param name="initialTaps">The taps to start from, <paramref name="numTaps"/> finite values;
     /// null for the unit impulse at <paramref name="center"/>.</param>
     public static Equalization CmaEqualizer(ReadOnlySpan<Complex> samples, int numTaps, double step,
-        int samplesPerSymbol = 1, int? center = null, double modulus = 1.0, Complex[]? initialTaps = null)
+        int samplesPerSymbol = 1, int? center = null, double modulus = 1.0, Complex[]? initialTaps = null) =>
+        BlindEqualizer(samples, numTaps, step, samplesPerSymbol, center, modulus, initialTaps,
+            static (y, r) => y * (r - ((y.Real * y.Real) + (y.Imaginary * y.Imaginary))));
+
+    /// <summary>Blind multimodulus equalizer, normalized, fractionally spaced: the constant-modulus
+    /// loop with the error <c>re(y)(R − re(y)²) + j·im(y)(R − im(y)²)</c>, which also takes out the
+    /// channel's phase to a quarter turn (conventions: Synchronization, Multimodulus equalizer; ADR
+    /// 0929).</summary>
+    /// <param name="samples">The input, at least one sample, all finite.</param>
+    /// <param name="numTaps">Number of taps, at least 1.</param>
+    /// <param name="step">Normalized step size, in [0, 2].</param>
+    /// <param name="samplesPerSymbol">Input samples per output symbol, at least 1.</param>
+    /// <param name="center">The tap that starts at 1, in [0, numTaps); null for (numTaps − 1)/2.</param>
+    /// <param name="modulus">The modulus R each axis is pulled to, finite and above 0:
+    /// E[re(a)⁴] / E[re(a)²] of the constellation (1/2 for QPSK of unit energy).</param>
+    /// <param name="initialTaps">The taps to start from, <paramref name="numTaps"/> finite values;
+    /// null for the unit impulse at <paramref name="center"/>.</param>
+    /// <returns>The output symbols, the error each update used and the final taps.</returns>
+    public static Equalization MmaEqualizer(ReadOnlySpan<Complex> samples, int numTaps, double step,
+        int samplesPerSymbol = 1, int? center = null, double modulus = 0.5, Complex[]? initialTaps = null) =>
+        BlindEqualizer(samples, numTaps, step, samplesPerSymbol, center, modulus, initialTaps,
+            static (y, r) => new Complex(y.Real * (r - (y.Real * y.Real)), y.Imaginary * (r - (y.Imaginary * y.Imaginary))));
+
+    private static Equalization BlindEqualizer(ReadOnlySpan<Complex> samples, int numTaps, double step,
+        int samplesPerSymbol, int? center, double modulus, Complex[]? initialTaps, Func<Complex, double, Complex> error)
     {
         int c = CheckEqualizer(samples, [], numTaps, 0, samplesPerSymbol, center);
         if (!(step >= 0 && step <= 2))
@@ -441,7 +465,7 @@ public static class Sync
                 y += w[i] * u[i];
             }
             output[k] = y;
-            Complex e = y * (modulus - ((y.Real * y.Real) + (y.Imaginary * y.Imaginary)));
+            Complex e = error(y, modulus);
             errors[k] = e;
             double p = 0;
             for (int i = 0; i < numTaps; i++)

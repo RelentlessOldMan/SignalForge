@@ -5495,6 +5495,14 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   (the factor `μ/P` computed once). The result is the LMS equalizer's: `symbols` (`y_n`), `errors`
   (`e_n`), `taps`. With `L = 1`, input `x = g·a` with `|a| = 1` and `R = 1`, the tap after one
   update is `w·(1 + μ·(1 − |w·g|²))`. **(implemented)**
+- **Multimodulus equalizer** (`mma_equalizer(samples, num_taps, step, *, samples_per_symbol=1,
+  center=None, modulus=0.5, initial_taps=None)`, [ADR 0929](adr/0929-multimodulus-equalizer.md)):
+  the constant-modulus equalizer above, the same checks and loop, with the error taken on each
+  axis: `e_n = re(y_n)·(R − re(y_n)²) + j·im(y_n)·(R − im(y_n)²)`. `R = E[re(a)⁴]/E[re(a)²]`
+  of the constellation: 1/2 for QPSK of unit energy (the default), 0.82 for 16-QAM. Because the
+  error is not rotation-invariant, the output settles to the constellation up to a quarter turn,
+  not to any rotation. With `L = 1`, input `x = g·a`, `g` real, `a` unit-energy QPSK and
+  `R = 1/2`, the tap after one update is `w·(1 + (μ/2)·(1 − (w·g)²))`. **(implemented)**
 - **Decision-feedback equalizer** (`dfe_equalizer(samples, training, num_taps, num_feedback, step,
   *, samples_per_symbol=1, center=None, decision=None, initial_taps=None, initial_feedback=None,
   phase_loop_gains=None, pilots=None, pilot_interval=None, slip_window=2, forgetting=None,

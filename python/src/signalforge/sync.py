@@ -724,6 +724,54 @@ def cma_equalizer(
 ) -> Equalization:
     """Blind constant-modulus equalizer, normalized, fractionally spaced; its output keeps the
     channel's phase (conventions: Synchronization, Constant-modulus equalizer; ADR 0074)."""
+    return _blind_equalizer(
+        samples,
+        num_taps,
+        step,
+        samples_per_symbol,
+        center,
+        modulus,
+        initial_taps,
+        lambda y, r: y * (r - (y.real * y.real + y.imag * y.imag)),
+    )
+
+
+def mma_equalizer(
+    samples: ArrayLike,
+    num_taps: int,
+    step: float,
+    *,
+    samples_per_symbol: int = 1,
+    center: int | None = None,
+    modulus: float = 0.5,
+    initial_taps: ArrayLike | None = None,
+) -> Equalization:
+    """Blind multimodulus equalizer, normalized, fractionally spaced: the constant-modulus loop
+    with the error ``re(y)(R - re(y)^2) + j im(y)(R - im(y)^2)``, which also takes out the
+    channel's phase to a quarter turn (conventions: Synchronization, Multimodulus equalizer; ADR
+    0929)."""
+    return _blind_equalizer(
+        samples,
+        num_taps,
+        step,
+        samples_per_symbol,
+        center,
+        modulus,
+        initial_taps,
+        lambda y, r: complex(y.real * (r - y.real * y.real), y.imag * (r - y.imag * y.imag)),
+    )
+
+
+def _blind_equalizer(
+    samples: ArrayLike,
+    num_taps: int,
+    step: float,
+    samples_per_symbol: int,
+    center: int | None,
+    modulus: float,
+    initial_taps: ArrayLike | None,
+    error: Callable[[complex, float], complex],
+) -> Equalization:
     xs, _, taps, _, sps, c = _equalizer_args(samples, [], num_taps, 0, samples_per_symbol, center)
     mu = real(step, "step")
     if not 0 <= mu <= 2:
@@ -744,7 +792,7 @@ def cma_equalizer(
         for wi, ui in zip(w, u, strict=True):
             y += wi * ui
         out.append(y)
-        e = y * (rr - (y.real * y.real + y.imag * y.imag))
+        e = error(y, rr)
         errors.append(e)
         p = 0.0
         for ui in u:

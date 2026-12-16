@@ -838,6 +838,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "lms_equalizer": sync.lms_equalizer,
     "dfe_equalizer": sync.dfe_equalizer,
     "cma_equalizer": sync.cma_equalizer,
+    "mma_equalizer": sync.mma_equalizer,
     "rls_equalizer": sync.rls_equalizer,
     "dfe_least_squares": sync.dfe_least_squares,
     "evm": metrics.evm,

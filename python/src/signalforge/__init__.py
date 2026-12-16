@@ -897,6 +897,7 @@ from .sync import (
     early_late_timing,
     gardner_timing,
     lms_equalizer,
+    mma_equalizer,
     mueller_muller_timing,
     pi_loop_gains,
     power_frequency_offset,
@@ -970,7 +971,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.37"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.38"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1556,6 +1557,7 @@ __all__ = [
     "min_norm_pseudospectrum",
     "minimum_phase",
     "minkowski_distance",
+    "mma_equalizer",
     "modified_allan_deviation",
     "modified_rapp_amplifier",
     "modulation_transfer",
