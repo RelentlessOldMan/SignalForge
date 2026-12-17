@@ -18,6 +18,28 @@ import pathlib
 import sys
 
 R2 = 1 / math.sqrt(2)
+
+
+def scaled(u):
+    """The regressor times 2^-k, k the exponent of its largest part, and its power after scaling:
+    the normalized step uses these so that P stays in the doubles (ADR 0942)."""
+    top = max((max(abs(z.real), abs(z.imag)) for z in u), default=0.0)
+    k = math.frexp(top)[1] - 1 if top > 0 else 0
+    us = [complex(math.ldexp(z.real, -k), math.ldexp(z.imag, -k)) for z in u]
+    p = 0.0
+    for z in us:
+        p += z.real * z.real + z.imag * z.imag
+    return k, us, p
+
+
+def unscale(v, k):
+    """v times 2^-k part by part, a part past the doubles infinite (ADR 0942)."""
+    def part(x):
+        try:
+            return math.ldexp(x, -k)
+        except OverflowError:
+            return math.copysign(math.inf, x)
+    return complex(part(v.real), part(v.imag))
 R10 = 1 / math.sqrt(10)
 
 
@@ -38,12 +60,10 @@ def mma(x, taps, mu, sps=1, center=None, modulus=0.5, initial_taps=None):
         e = complex(y.real * (modulus - y.real * y.real),
                     y.imag * (modulus - y.imag * y.imag))
         es.append(e)
-        p = 0.0
-        for ui in u:
-            p += ui.real * ui.real + ui.imag * ui.imag
+        k, us, p = scaled(u)
         if p > 0:
-            g = mu / p
-            w = [wi + g * e * ui.conjugate() for wi, ui in zip(w, u)]
+            ge = unscale(mu / p * e, k)
+            w = [wi + ge * ui.conjugate() for wi, ui in zip(w, us)]
     return ys, es, w
 
 
@@ -149,6 +169,20 @@ for name, args, why in (
     base = {"samples": C([1, 1j, -1, -1j]), "num_taps": 3, "step": 0.5}
     cases.append({"id": f"{OP}.{name}", "op": OP, "args": base | args,
                   "error": "invalid_argument", "source": why})
+
+# By hand, ADR 0942: one tap on x = 2^-540 a, a QPSK, gives the error parts y (R - y^2) = y/2 to
+# the doubles, so w -> w (1 + mu/2): w_n = 1.05^n, y_n = 1.05^n x_n, e_n = y_n/2. (|u|^2 = 2^-1080
+# is under the doubles; unscaled, mu/P overflowed.)
+A = points("qpsk", 40, 41)
+X = [z * 2.0**-540 for z in A]
+YS = [1.05**n * z for n, z in enumerate(X)]
+cases.append({"id": f"{OP}.tiny_samples_by_hand", "op": OP,
+              "args": {"samples": C(X), "num_taps": 1, "step": 0.1},
+              "expected": {"symbols": C(YS), "errors": C([y / 2 for y in YS]),
+                           "taps": C([1.05**40])},
+              "tol": {"abs": 0, "rel": 1e-12}, "source": "by hand: w_n = 1.05^n since y^2 is under 2^-1000"})
+ys, es, w = mma(X, 1, 0.1)
+assert all(abs(a - b) <= 1e-12 * abs(b) for a, b in zip(ys + w, YS + [1.05**40]))
 
 doc = {
     "schema": 1,

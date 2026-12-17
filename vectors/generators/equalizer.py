@@ -17,6 +17,28 @@ import pathlib
 import sys
 
 R2 = 1 / math.sqrt(2)
+
+
+def scaled(u):
+    """The regressor times 2^-k, k the exponent of its largest part, and its power after scaling:
+    the normalized step uses these so that P stays in the doubles (ADR 0942)."""
+    top = max((max(abs(z.real), abs(z.imag)) for z in u), default=0.0)
+    k = math.frexp(top)[1] - 1 if top > 0 else 0
+    us = [complex(math.ldexp(z.real, -k), math.ldexp(z.imag, -k)) for z in u]
+    p = 0.0
+    for z in us:
+        p += z.real * z.real + z.imag * z.imag
+    return k, us, p
+
+
+def unscale(v, k):
+    """v times 2^-k part by part, a part past the doubles infinite (ADR 0942)."""
+    def part(x):
+        try:
+            return math.ldexp(x, -k)
+        except OverflowError:
+            return math.copysign(math.inf, x)
+    return complex(part(v.real), part(v.imag))
 R10, T10 = 1 / math.sqrt(10), 2 / math.sqrt(10)
 R42, T2, T4, T6 = 1 / math.sqrt(42), 2 / math.sqrt(42), 4 / math.sqrt(42), 6 / math.sqrt(42)
 
@@ -91,12 +113,10 @@ def lms(x, t, taps, mu, sps=1, center=None, decision=None, initial_taps=None):
             continue
         e = d - y
         es.append(e)
-        p = 0.0
-        for ui in u:
-            p += ui.real * ui.real + ui.imag * ui.imag
+        k, us, p = scaled(u)
         if p > 0:
-            g = mu / p
-            w = [wi + g * e * ui.conjugate() for wi, ui in zip(w, u)]
+            ge = unscale(mu / p * e, k)
+            w = [wi + ge * ui.conjugate() for wi, ui in zip(w, us)]
     return ys, es, w
 
 
@@ -220,6 +240,20 @@ for name, args, why in (
     base = {"samples": C([1, 1j, -1, -1j]), "training": C([1]), "num_taps": 3, "step": 0.5}
     cases.append({"id": f"{OP}.{name}", "op": OP, "args": base | args,
                   "error": "invalid_argument", "source": why})
+
+# By hand, ADR 0942: one tap from 0, step 1, on x = 2^k a with a in (1, -1, j, -j): the first
+# update gives w = a_0 conj(x_0)/|x_0|^2 = 2^-k exactly, then y_n = a_n and e_n = 0 exactly.
+# |x|^2 = 2^(2k) is past the doubles at k = +-540; unscaled, the taps stayed 0 or went NaN.
+A = [[1, -1, 1j, -1j][(3 * n * n + n) % 4] + 0j for n in range(6)]
+for k, name in ((-540, "tiny"), (540, "huge")):
+    X = [z * 2.0**k for z in A]
+    expected = {"symbols": C([0j] + A[1:]), "errors": C([A[0]] + [0j] * 5), "taps": C([2.0**-k])}
+    cases.append({"id": f"{OP}.{name}_samples_by_hand", "op": OP,
+                  "args": {"samples": C(X), "training": C(A), "num_taps": 1, "step": 1.0,
+                           "initial_taps": C([0j])},
+                  "expected": expected, "tol": {"abs": 0, "rel": 0},
+                  "source": "by hand: step 1 makes the a posteriori error 0, so w = 2^-k"})
+    assert (C(lms(X, A, 1, 1.0, initial_taps=[0j])[2]), expected["taps"]) == (expected["taps"],) * 2
 
 doc = {
     "schema": 1,

@@ -801,6 +801,29 @@ def mma_equalizer(
     )
 
 
+def _scaled_regressor(u: list[complex], k: int) -> tuple[list[complex], float]:
+    """The regressor times ``2^-k`` and its power ``P`` after scaling (ADR 0942)."""
+    us = [complex(math.ldexp(z.real, -k), math.ldexp(z.imag, -k)) for z in u]
+    p = 0.0
+    for z in us:
+        p += z.real * z.real + z.imag * z.imag
+    return us, p
+
+
+def _step_factor(g: float, e: complex, k: int) -> complex:
+    """``g e 2^-k``, ``g = mu/P`` of the scaled regressor, a part past the doubles infinite: times
+    a scaled ``conj(u_i)`` it is the unscaled update ``(mu/P) e conj(u_i)`` (ADR 0942)."""
+    ge = g * e
+    return complex(_ldexp_signed(ge.real, -k), _ldexp_signed(ge.imag, -k))
+
+
+def _ldexp_signed(v: float, k: int) -> float:
+    try:
+        return math.ldexp(v, k)
+    except OverflowError:  # math.ldexp raises past the doubles; C# gives the infinity
+        return math.copysign(math.inf, v)
+
+
 def _blind_equalizer(
     samples: ArrayLike,
     num_taps: int,
@@ -833,12 +856,11 @@ def _blind_equalizer(
         out.append(y)
         e = error(y, rr)
         errors.append(e)
-        p = 0.0
-        for ui in u:
-            p += ui.real * ui.real + ui.imag * ui.imag
+        k = _part_exponent(u)
+        us, p = _scaled_regressor(u, k)
         if p > 0:
-            g = mu / p
-            w = [wi + g * e * ui.conjugate() for wi, ui in zip(w, u, strict=True)]
+            ge = _step_factor(mu / p, e, k)
+            w = [wi + ge * ui.conjugate() for wi, ui in zip(w, us, strict=True)]
     return Equalization(
         np.array(out, dtype=np.complex128),
         np.array(errors, dtype=np.complex128),
@@ -1094,11 +1116,8 @@ def _equalize(
         f = 0j
         for bj, pj in zip(fb, past, strict=True):
             f += bj * pj
-        p = 0.0
-        for ui in u:
-            p += ui.real * ui.real + ui.imag * ui.imag
-        for pj in past:
-            p += pj.real * pj.real + pj.imag * pj.imag
+        sk = _part_exponent(u + past)
+        us, p = _scaled_regressor(u + past, sk)
         if p > 0 and q_m:
             z = [ui * r for ui in u] if loop else list(u)
             z += past
@@ -1126,9 +1145,10 @@ def _equalize(
             ]
         elif p > 0:
             g = mu / p
-            ef = e * r.conjugate() if loop else e
-            w = [wi + g * ef * ui.conjugate() for wi, ui in zip(w, u, strict=True)]
-            fb = [bj + g * e * pj.conjugate() for bj, pj in zip(fb, past, strict=True)]
+            gf = _step_factor(g, e * r.conjugate() if loop else e, sk)
+            gb = _step_factor(g, e, sk)
+            w = [wi + gf * ui.conjugate() for wi, ui in zip(w, us[:taps], strict=True)]
+            fb = [bj + gb * pj.conjugate() for bj, pj in zip(fb, us[taps:], strict=True)]
         if loop:
             q = d - f
             cc = (v * r) * q.conjugate()

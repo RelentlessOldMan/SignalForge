@@ -17,6 +17,28 @@ import pathlib
 import sys
 
 R2 = 1 / math.sqrt(2)
+
+
+def scaled(u):
+    """The regressor times 2^-k, k the exponent of its largest part, and its power after scaling:
+    the normalized step uses these so that P stays in the doubles (ADR 0942)."""
+    top = max((max(abs(z.real), abs(z.imag)) for z in u), default=0.0)
+    k = math.frexp(top)[1] - 1 if top > 0 else 0
+    us = [complex(math.ldexp(z.real, -k), math.ldexp(z.imag, -k)) for z in u]
+    p = 0.0
+    for z in us:
+        p += z.real * z.real + z.imag * z.imag
+    return k, us, p
+
+
+def unscale(v, k):
+    """v times 2^-k part by part, a part past the doubles infinite (ADR 0942)."""
+    def part(x):
+        try:
+            return math.ldexp(x, -k)
+        except OverflowError:
+            return math.copysign(math.inf, x)
+    return complex(part(v.real), part(v.imag))
 R10, T10 = 1 / math.sqrt(10), 2 / math.sqrt(10)
 R42, T2, T4, T6 = 1 / math.sqrt(42), 2 / math.sqrt(42), 4 / math.sqrt(42), 6 / math.sqrt(42)
 
@@ -112,9 +134,7 @@ def dfe(x, t, taps, m, mu, sps=1, center=None, decision=None, initial_taps=None,
         f = 0j
         for bj, pj in zip(b, past):
             f += bj * pj
-        p = 0.0
-        for z in u + past:
-            p += z.real * z.real + z.imag * z.imag
+        k, us, p = scaled(u + past)
         if p > 0 and forgetting:
             # RLS over z = (u r, past) (ADR 0077)
             z = [ui * r if phase_loop_gains else ui for ui in u] + past
@@ -131,9 +151,10 @@ def dfe(x, t, taps, m, mu, sps=1, center=None, decision=None, initial_taps=None,
                   for i in range(k_all)]
         elif p > 0:
             g = mu / p
-            ef = e * r.conjugate() if phase_loop_gains else e
-            w = [wi + g * ef * ui.conjugate() for wi, ui in zip(w, u)]
-            b = [bj + g * e * pj.conjugate() for bj, pj in zip(b, past)]
+            gf = unscale(g * (e * r.conjugate() if phase_loop_gains else e), k)
+            gb = unscale(g * e, k)
+            w = [wi + gf * ui.conjugate() for wi, ui in zip(w, us[:taps])]
+            b = [bj + gb * pj.conjugate() for bj, pj in zip(b, us[taps:])]
         if phase_loop_gains:
             q = d - f
             cc = (v * r) * q.conjugate()
@@ -460,6 +481,23 @@ for name, args, why in (
     a = {k: v for k, v in (base | args).items() if v is not None}
     cases.append({"id": f"{OP}.{name}", "op": OP, "args": a,
                   "error": "invalid_argument", "source": why})
+
+# By hand, ADR 0942: one forward and one feedback tap from 0, step 1, on x = 2^k a with a in
+# (1, -1, j, -j): the first update (past 0) gives w = 2^-k, b = 0 exactly, then y_n = a_n and e_n = 0.
+# From then on P = 2^(2k) + 1 is past the doubles or the 1 is lost, as the recurrence takes it.
+A = [[1, -1, 1j, -1j][(3 * n * n + n) % 4] + 0j for n in range(6)]
+for k, name in ((-540, "tiny"), (540, "huge")):
+    X = [z * 2.0**k for z in A]
+    expected = {"symbols": C([0j] + A[1:]), "errors": C([A[0]] + [0j] * 5), "taps": C([2.0**-k]),
+                "feedback_taps": C([0j])}
+    cases.append({"id": f"{OP}.{name}_samples_by_hand", "op": OP,
+                  "args": {"samples": C(X), "training": C(A), "num_taps": 1, "num_feedback": 1,
+                           "step": 1.0, "initial_taps": C([0j]), "initial_feedback": C([0j])},
+                  "expected": expected, "tol": {"abs": 0, "rel": 0},
+                  "source": "by hand: step 1 makes the a posteriori error 0, so w = 2^-k, b = 0"})
+    got = dfe(X, A, 1, 1, 1.0, initial_taps=[0j], initial_feedback=[0j])
+    assert [C(v) for v in got] == [expected[k] for k in ("symbols", "errors", "taps",
+                                                         "feedback_taps")], got
 
 doc = {
     "schema": 1,

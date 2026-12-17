@@ -495,6 +495,7 @@ public static class Sync
         }
         int n = (samples.Length + samplesPerSymbol - 1) / samplesPerSymbol;
         var u = new Complex[numTaps];
+        var us = new Complex[numTaps];
         var output = new Complex[n];
         var errors = new Complex[n];
         for (int k = 0; k < n; k++)
@@ -509,14 +510,13 @@ public static class Sync
             output[k] = y;
             Complex e = error(y, modulus);
             errors[k] = e;
-            double p = 0;
-            for (int i = 0; i < numTaps; i++)
-                p += (u[i].Real * u[i].Real) + (u[i].Imaginary * u[i].Imaginary);
+            int sk = PartExponent(u);
+            double p = ScaledRegressor(u, sk, us);
             if (p > 0)
             {
-                double g = step / p;
+                Complex ge = StepFactor(step / p, e, sk);
                 for (int i = 0; i < numTaps; i++)
-                    w[i] += g * e * Complex.Conjugate(u[i]);
+                    w[i] += ge * Complex.Conjugate(us[i]);
             }
         }
         return new Equalization(output, errors, w);
@@ -655,6 +655,27 @@ public static class Sync
         return top > 0 ? Math.ILogB(top) : 0;
     }
 
+    /// <summary>Writes the regressor times 2^−<paramref name="k"/> into <paramref name="scaled"/> and
+    /// returns its power P after scaling (ADR 0942).</summary>
+    private static double ScaledRegressor(ReadOnlySpan<Complex> u, int k, Span<Complex> scaled)
+    {
+        double p = 0;
+        for (int i = 0; i < u.Length; i++)
+        {
+            scaled[i] = new Complex(Math.ScaleB(u[i].Real, -k), Math.ScaleB(u[i].Imaginary, -k));
+            p += (scaled[i].Real * scaled[i].Real) + (scaled[i].Imaginary * scaled[i].Imaginary);
+        }
+        return p;
+    }
+
+    /// <summary>g·e·2^−k, g = μ/P of the scaled regressor: times a scaled conj(uᵢ) it is the unscaled
+    /// update (μ/P)·e·conj(uᵢ) (ADR 0942).</summary>
+    private static Complex StepFactor(double g, Complex e, int k)
+    {
+        Complex ge = g * e;
+        return new Complex(Math.ScaleB(ge.Real, -k), Math.ScaleB(ge.Imaginary, -k));
+    }
+
     /// <summary>The values times 2^<paramref name="k"/>, part by part (ADR 0635).</summary>
     private static Complex[] ScaledBy(ReadOnlySpan<Complex> values, int k)
     {
@@ -780,6 +801,8 @@ public static class Sync
             w = StartTaps(initialTaps, numTaps, nameof(initialTaps));
         }
         var u = new Complex[numTaps];
+        var up = new Complex[numTaps + numFeedback];
+        var ups = new Complex[numTaps + numFeedback];
         var output = new Complex[n];
         var errors = new Complex[n];
         double theta = 0, nu = 0;
@@ -806,11 +829,10 @@ public static class Sync
             Complex f = Complex.Zero;
             for (int j = 0; j < numFeedback; j++)
                 f += fb[j] * past[j];
-            double p = 0;
-            foreach (Complex x in u)
-                p += x.Real * x.Real + x.Imaginary * x.Imaginary;
-            foreach (Complex x in past)
-                p += x.Real * x.Real + x.Imaginary * x.Imaginary;
+            u.CopyTo(up, 0);
+            past.CopyTo(up, numTaps);
+            int sk = PartExponent(up);
+            double p = ScaledRegressor(up, sk, ups);
             if (p > 0 && qm is not null && forgetting is { } lam)
             {
                 for (int i = 0; i < numTaps; i++)
@@ -847,11 +869,12 @@ public static class Sync
             else if (p > 0)
             {
                 double g = step / p;
-                Complex ef = phaseLoopGains is null ? e : e * Complex.Conjugate(rot);
+                Complex gf = StepFactor(g, phaseLoopGains is null ? e : e * Complex.Conjugate(rot), sk);
+                Complex gb = StepFactor(g, e, sk);
                 for (int i = 0; i < numTaps; i++)
-                    w[i] += g * ef * Complex.Conjugate(u[i]);
+                    w[i] += gf * Complex.Conjugate(ups[i]);
                 for (int j = 0; j < numFeedback; j++)
-                    fb[j] += g * e * Complex.Conjugate(past[j]);
+                    fb[j] += gb * Complex.Conjugate(ups[numTaps + j]);
             }
             if (phaseLoopGains is { } gains)
             {

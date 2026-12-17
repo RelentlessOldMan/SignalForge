@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - `mma_equalizer` and `cma_equalizer` turn finite samples into NaN without raising: samples
-     near `1e-160` (`mu/p` infinite), near `1e200` (`|y|²` overflows) or a huge `modulus`.
    - `gilbert_elliott_error_rate(5e-324, 5e-324, 0.5, 0.5)` gives 0.0, not 0.5 (`bg·eg`
      underflows); `q = gb/(gb + bg)`, `(1 − q)·eg + q·eb` would not.
    - Python `rician_fading` and `rician_doppler_fading` raise `OverflowError`, not `ValueError`,
@@ -8006,6 +8004,15 @@ Updated with every chunk of work. Dates are absolute.
   in decimal arithmetic, three error cases; tests in both languages; mutants 14 of 14.
   Python 20787 passed, 2 skipped; .NET 16917 passed; conformance 11442/11442 in both. Version
   2026.12.17.2.
+- **The normalized equalizer step at the ends of the doubles** ([ADR
+  0942](adr/0942-equalizer-step-range.md), from the review of ADRs 0927 to 0940): the LMS, DFE,
+  CMA and MMA step is computed on the regressor scaled by a power of two, so `P = Σ|u|²` stays in
+  the doubles; samples near `1e-160` no longer turn every tap NaN, and near `1e160` the LMS and
+  DFE taps no longer stay frozen (`μ/P` was 0). Bit for bit the old step elsewhere. CMA and MMA
+  outputs whose `|y|²` overflows still give NaN, as genuine divergence (ADR 0895). New by-hand
+  vectors at `2^±540` in all four; tests in both languages (exact scaling by `2^±530`);
+  mutants 19 of 20, one equivalent (any power of two scales exactly). Python 20800 passed, 2 skipped; .NET 16930 passed; conformance 11448/11448 in both. Version
+  2026.12.17.3.
 
 ## Not built
 

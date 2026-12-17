@@ -5584,9 +5584,17 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     with a NaN part, which only samples too large for the doubles make, is `invalid_argument`
     naming `samples` ([ADR 0857](adr/0857-equalizer-decision-on-nan-names-samples.md)); the RLS
     and decision-feedback equalizers take their decisions the same way;
-  - with a reference, `e_n = d_n − y_n`, `P = Σ_i |u_i|²` (as `re² + im²`, in order), and if
-    `P > 0` every `w_i ← w_i + (μ/P)·e_n·conj(u_i)` (the factor `μ/P` computed once); without one,
+  - with a reference, `e_n = d_n − y_n` and the taps take the normalized step below; without one,
     `e_n = 0` and the taps stay.
+
+  The normalized step, `w_i ← w_i + (μ/P)·e_n·conj(u_i)` with `P = Σ_i |u_i|²`, is computed on the
+  regressor scaled by a power of two, so that `P` stays in the doubles where `|u_i|²` does not
+  ([ADR 0942](adr/0942-equalizer-step-range.md)): `k` is the exponent of the largest real or
+  imaginary magnitude in `u` (`2^k ≤ top < 2^(k+1)`, `k = 0` when `u` is all zero),
+  `u'_i = u_i·2^-k` part by part, `P' = Σ_i |u'_i|²` (as `re² + im²`, in order), and if `P' > 0`
+  the factor `f = ((μ/P')·e_n)·2^-k` is computed once, each part times `2^-k` (a part past the
+  doubles is the infinity of its sign), and every `w_i ← w_i + f·conj(u'_i)`. That is
+  `(μ/P)·e_n·conj(u_i)` bit for bit wherever nothing over- or underflows.
   The result has `symbols` (`y_n`) and `errors` (`e_n`), one each per output, and `taps` (`w` after
   the last output). With `μ = 0` the output is `x[n·sps]`. With `L = 1`, `μ = 1` and a reference,
   `y_{n+1}` uses the tap that makes `w·x[n·sps] = d_n` exactly, so a scalar channel `x = g·a` is
@@ -5612,8 +5620,9 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   blind, normalized. `x`, `L`, `c`, `sps`, `μ`, the start, the regressor `u` and the output
   `y_n = Σ_i w_i·u_i` are those of the LMS equalizer, with no training. `R = modulus` is finite and
   above 0. For every output `n = 0 … N − 1`: `e_n = y_n·(R − |y_n|²)`, with `|y_n|²` as
-  `re² + im²`; `P = Σ_i |u_i|²` (in order), and if `P > 0` every `w_i ← w_i + (μ/P)·e_n·conj(u_i)`
-  (the factor `μ/P` computed once). The result is the LMS equalizer's: `symbols` (`y_n`), `errors`
+  `re² + im²`; the taps take the LMS equalizer's normalized step (scaled, ADR 0942). An `|y_n|²`
+  or a tap past the doubles is genuine divergence and gives NaN without raising, as ADR 0895's
+  loops do. The result is the LMS equalizer's: `symbols` (`y_n`), `errors`
   (`e_n`), `taps`. With `L = 1`, input `x = g·a` with `|a| = 1` and `R = 1`, the tap after one
   update is `w·(1 + μ·(1 − |w·g|²))`. **(implemented)**
 - **Multimodulus equalizer** (`mma_equalizer(samples, num_taps, step, *, samples_per_symbol=1,
@@ -5634,9 +5643,10 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   given, or `T = N`. Each output:
   - `y_n = Σ_i w_i·u_i + Σ_j b_j·p_j`, the forward sum in order of `i`, then the feedback terms
     added in order of `j`;
-  - `P = Σ_i |u_i|² + Σ_j |p_j|²` (forward then feedback, each in order, as `re² + im²`);
+  - `P = Σ_i |u_i|² + Σ_j |p_j|²` (forward then feedback, each in order, as `re² + im²`), taken
+    as the LMS equalizer's scaled step over `(u, p)` together, one `k` for both (ADR 0942);
   - with `e_n = d_n − y_n` and `P > 0`, `w_i ← w_i + (μ/P)·e_n·conj(u_i)` and
-    `b_j ← b_j + (μ/P)·e_n·conj(p_j)`;
+    `b_j ← b_j + (μ/P)·e_n·conj(p_j)`, each as `f·conj(u'_i)` with its own factor `f`;
   - the reference `d_n` then becomes `p_1` of the next output.
   The result has `symbols`, `errors`, `taps` (`w`) and `feedback_taps` (`b`, `M` of them). With
   `M = 0` it is `lms_equalizer` exactly. With `μ = 1` the updated taps give `d_n` exactly on the
