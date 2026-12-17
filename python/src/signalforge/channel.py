@@ -12,6 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count, real, reals, sample_values
+from .modulation import _bits
 
 
 def awgn(
@@ -129,6 +130,82 @@ def class_a_noise(
     sigma = np.sqrt(np.asarray(variances)[m] / 2)
     noise = rng.standard_normal(x.size) + 1j * rng.standard_normal(x.size)
     return np.asarray(x + sigma * noise, dtype=np.complex128)
+
+
+def _probability(value: float, what: str) -> float:
+    p = real(value, what)
+    if not 0 <= p <= 1:
+        raise ValueError(f"{what} must be in [0, 1]")
+    return p
+
+
+def binary_symmetric(
+    bits: ArrayLike, error_probability: float, *, seed: int | np.random.Generator
+) -> NDArray[np.uint8]:
+    """The binary symmetric channel: each bit flips when a uniform draw on ``[0, 1)`` is below
+    ``error_probability`` (conventions: Channel, Bit errors; ADR 0935)."""
+    b = _bits(bits)
+    p = _probability(error_probability, "error_probability")
+    rng = (
+        seed
+        if isinstance(seed, np.random.Generator)
+        else np.random.default_rng(count(seed, "seed"))
+    )
+    return np.asarray(b ^ (rng.random(b.size) < p), dtype=np.uint8)
+
+
+def _gilbert_elliott_args(
+    p_good_to_bad: float, p_bad_to_good: float, error_good: float, error_bad: float
+) -> tuple[float, float, float, float]:
+    gb = _probability(p_good_to_bad, "p_good_to_bad")
+    bg = _probability(p_bad_to_good, "p_bad_to_good")
+    eg = _probability(error_good, "error_good")
+    eb = _probability(error_bad, "error_bad")
+    if gb + bg == 0:
+        raise ValueError("p_good_to_bad + p_bad_to_good must be positive")
+    return gb, bg, eg, eb
+
+
+def gilbert_elliott_error_rate(
+    p_good_to_bad: float, p_bad_to_good: float, error_good: float, error_bad: float
+) -> float:
+    """The Gilbert-Elliott channel's mean error rate,
+    ``(p_bg e_g + p_gb e_b)/(p_gb + p_bg)`` (conventions: Channel, Bit errors; ADR 0935)."""
+    gb, bg, eg, eb = _gilbert_elliott_args(p_good_to_bad, p_bad_to_good, error_good, error_bad)
+    return (bg * eg + gb * eb) / (gb + bg)
+
+
+def gilbert_elliott(
+    bits: ArrayLike,
+    p_good_to_bad: float,
+    p_bad_to_good: float,
+    error_good: float,
+    error_bad: float,
+    *,
+    seed: int | np.random.Generator,
+) -> NDArray[np.uint8]:
+    """The Gilbert-Elliott burst-error channel: a two-state Markov chain, the first state bad
+    when a uniform is below ``p_gb/(p_gb + p_bg)``, each bit flipping when a uniform is below
+    its state's error probability, then good going bad when a uniform is below ``p_gb`` and bad
+    going good when one is below ``p_bg`` (conventions: Channel, Bit errors; ADR 0935)."""
+    b = _bits(bits)
+    gb, bg, eg, eb = _gilbert_elliott_args(p_good_to_bad, p_bad_to_good, error_good, error_bad)
+    rng = (
+        seed
+        if isinstance(seed, np.random.Generator)
+        else np.random.default_rng(count(seed, "seed"))
+    )
+    if b.size == 0:
+        return b.copy()
+    bad = bool(rng.random() < gb / (gb + bg))
+    draws = rng.random(b.size).tolist()
+    moves = rng.random(b.size - 1).tolist()
+    flips = np.zeros(b.size, dtype=np.uint8)
+    for k, u in enumerate(draws):
+        flips[k] = u < (eb if bad else eg)
+        if k < len(moves):
+            bad = moves[k] >= bg if bad else moves[k] < gb
+    return np.asarray(b ^ flips, dtype=np.uint8)
 
 
 def frequency_offset(

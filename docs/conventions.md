@@ -5218,6 +5218,20 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   `|g|` is Rician; `K = 0` is Rayleigh (`|g|²` exponential of mean 1). `K = ∞` is allowed and
   gives `g = 1` exactly (no draws are used). `k_factor` is `≥ 0` (not NaN), `block_length` an
   integer `≥ 1`; seeded as for AWGN, with streams that differ between languages. **(implemented)**
+- **Bit errors** ([ADR 0935](adr/0935-bit-errors.md)): channels on bits (0 or 1, as in Bits and
+  symbols), returning bits. Every probability is in `[0, 1]`; a draw is uniform on `[0, 1)`
+  and an event with probability `p` happens when the draw is below `p`, so `p = 0` never and
+  `p = 1` always. Seeded as for AWGN, with streams that differ between languages, and the order
+  of the draws is each language's own.
+  - `binary_symmetric(bits, error_probability, *, seed)`: each bit flips when its draw is
+    below `error_probability`. **(implemented)**
+  - `gilbert_elliott(bits, p_good_to_bad, p_bad_to_good, error_good, error_bad, *, seed)`: a
+    two-state Markov chain, `p_gb + p_bg > 0`. The state of the first bit is bad when a draw
+    is below the stationary `p_gb/(p_gb + p_bg)`; each bit flips when a draw is below its
+    state's error probability; between bits the good state goes bad when a draw is below
+    `p_gb`, and the bad state goes good when one is below `p_bg`. **(implemented)**
+  - `gilbert_elliott_error_rate(p_good_to_bad, p_bad_to_good, error_good, error_bad)`: the mean
+    error rate, `(p_bg·e_g + p_gb·e_b)/(p_gb + p_bg)`. **(implemented)**
 - **Impulsive noise** ([ADR 0934](adr/0934-class-a-noise.md)): Middleton's Class A model, a
   Poisson mixture of circular complex Gaussians. `noise_power` `P` positive and finite,
   `impulsive_index` `A` in `(0, 100]`, `gaussian_ratio` `G` (Gaussian to impulsive power)

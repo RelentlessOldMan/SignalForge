@@ -2,6 +2,7 @@
 
 from .channel import (
     awgn,
+    binary_symmetric,
     class_a_noise,
     class_a_pdf,
     clock_drift,
@@ -18,6 +19,8 @@ from .channel import (
     frequency_offset,
     generalized_memory_polynomial,
     ghorbani_amplifier,
+    gilbert_elliott,
+    gilbert_elliott_error_rate,
     iq_image_rejection_db,
     iq_imbalance,
     memory_polynomial,
@@ -979,7 +982,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.43"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.44"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1151,6 +1154,7 @@ __all__ = [
     "binary_chi_square",
     "binary_g_statistic",
     "binary_mutual_information",
+    "binary_symmetric",
     "bit_errors",
     "bitcrush",
     "biweight_midcorrelation",
@@ -1396,6 +1400,8 @@ __all__ = [
     "generalized_memory_polynomial",
     "gfsk_modulate",
     "ghorbani_amplifier",
+    "gilbert_elliott",
+    "gilbert_elliott_error_rate",
     "gilbert_skill_score",
     "gilbert_wells_coefficient",
     "gini_coefficient",

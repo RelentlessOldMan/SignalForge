@@ -824,6 +824,118 @@ public static class Channel
         return TimeVaryingMultipath(samples, delays, rows);
     }
 
+    private static double Probability(double value, string name) =>
+        value is >= 0 and <= 1 ? value : throw new ArgumentOutOfRangeException(name, value, "must be in [0, 1]");
+
+    private static void CheckBits(ReadOnlySpan<byte> bits)
+    {
+        foreach (byte b in bits)
+        {
+            if (b > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+        }
+    }
+
+    /// <summary>The binary symmetric channel: each bit flips when a uniform draw on [0, 1) is below
+    /// <paramref name="errorProbability"/> (conventions: Channel, Bit errors; ADR 0935).</summary>
+    /// <param name="bits">Bits, each 0 or 1.</param>
+    /// <param name="errorProbability">Probability of a flip, in [0, 1].</param>
+    /// <param name="seed">Seed for the draws, at least 0; the stream differs from the Python one.</param>
+    /// <returns>The bits after the channel.</returns>
+    public static byte[] BinarySymmetric(ReadOnlySpan<byte> bits, double errorProbability, int seed)
+    {
+        CheckBits(bits);
+        Probability(errorProbability, nameof(errorProbability));
+        return BinarySymmetric(bits, errorProbability, Seeded(seed));
+    }
+
+    /// <summary>As <see cref="BinarySymmetric(ReadOnlySpan{byte}, double, int)"/>, drawing from
+    /// <paramref name="rng"/>.</summary>
+    /// <param name="bits">Bits, each 0 or 1.</param>
+    /// <param name="errorProbability">Probability of a flip, in [0, 1].</param>
+    /// <param name="rng">Source of the draws.</param>
+    /// <returns>The bits after the channel.</returns>
+    public static byte[] BinarySymmetric(ReadOnlySpan<byte> bits, double errorProbability, Random rng)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        CheckBits(bits);
+        double p = Probability(errorProbability, nameof(errorProbability));
+        var y = new byte[bits.Length];
+        for (int k = 0; k < y.Length; k++)
+            y[k] = (byte)(bits[k] ^ (rng.NextDouble() < p ? 1 : 0));
+        return y;
+    }
+
+    private static void CheckGilbertElliott(double pGoodToBad, double pBadToGood, double errorGood, double errorBad)
+    {
+        Probability(pGoodToBad, nameof(pGoodToBad));
+        Probability(pBadToGood, nameof(pBadToGood));
+        Probability(errorGood, nameof(errorGood));
+        Probability(errorBad, nameof(errorBad));
+        if (pGoodToBad + pBadToGood == 0)
+            throw new ArgumentException("pGoodToBad + pBadToGood must be positive", nameof(pGoodToBad));
+    }
+
+    /// <summary>The Gilbert–Elliott channel's mean error rate, (p_bg·e_g + p_gb·e_b)/(p_gb + p_bg)
+    /// (conventions: Channel, Bit errors; ADR 0935).</summary>
+    /// <param name="pGoodToBad">Probability p_gb of going from the good state to the bad, in [0, 1].</param>
+    /// <param name="pBadToGood">Probability p_bg of going from the bad state to the good, in [0, 1]; the two not both 0.</param>
+    /// <param name="errorGood">Error probability e_g in the good state, in [0, 1].</param>
+    /// <param name="errorBad">Error probability e_b in the bad state, in [0, 1].</param>
+    /// <returns>The stationary error rate.</returns>
+    public static double GilbertElliottErrorRate(double pGoodToBad, double pBadToGood, double errorGood, double errorBad)
+    {
+        CheckGilbertElliott(pGoodToBad, pBadToGood, errorGood, errorBad);
+        return ((pBadToGood * errorGood) + (pGoodToBad * errorBad)) / (pGoodToBad + pBadToGood);
+    }
+
+    /// <summary>The Gilbert–Elliott burst-error channel: a two-state Markov chain, the first state
+    /// bad when a uniform is below p_gb/(p_gb + p_bg), each bit flipping when a uniform is below its
+    /// state's error probability, then good going bad when a uniform is below p_gb and bad going good
+    /// when one is below p_bg (conventions: Channel, Bit errors; ADR 0935).</summary>
+    /// <param name="bits">Bits, each 0 or 1.</param>
+    /// <param name="pGoodToBad">Probability p_gb of going from the good state to the bad, in [0, 1].</param>
+    /// <param name="pBadToGood">Probability p_bg of going from the bad state to the good, in [0, 1]; the two not both 0.</param>
+    /// <param name="errorGood">Error probability e_g in the good state, in [0, 1].</param>
+    /// <param name="errorBad">Error probability e_b in the bad state, in [0, 1].</param>
+    /// <param name="seed">Seed for the draws, at least 0; the stream differs from the Python one.</param>
+    /// <returns>The bits after the channel.</returns>
+    public static byte[] GilbertElliott(ReadOnlySpan<byte> bits, double pGoodToBad, double pBadToGood, double errorGood,
+        double errorBad, int seed)
+    {
+        CheckBits(bits);
+        CheckGilbertElliott(pGoodToBad, pBadToGood, errorGood, errorBad);
+        return GilbertElliott(bits, pGoodToBad, pBadToGood, errorGood, errorBad, Seeded(seed));
+    }
+
+    /// <summary>As <see cref="GilbertElliott(ReadOnlySpan{byte}, double, double, double, double, int)"/>,
+    /// drawing from <paramref name="rng"/>.</summary>
+    /// <param name="bits">Bits, each 0 or 1.</param>
+    /// <param name="pGoodToBad">Probability p_gb of going from the good state to the bad, in [0, 1].</param>
+    /// <param name="pBadToGood">Probability p_bg of going from the bad state to the good, in [0, 1]; the two not both 0.</param>
+    /// <param name="errorGood">Error probability e_g in the good state, in [0, 1].</param>
+    /// <param name="errorBad">Error probability e_b in the bad state, in [0, 1].</param>
+    /// <param name="rng">Source of the draws.</param>
+    /// <returns>The bits after the channel.</returns>
+    public static byte[] GilbertElliott(ReadOnlySpan<byte> bits, double pGoodToBad, double pBadToGood, double errorGood,
+        double errorBad, Random rng)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        CheckBits(bits);
+        CheckGilbertElliott(pGoodToBad, pBadToGood, errorGood, errorBad);
+        var y = new byte[bits.Length];
+        if (y.Length == 0)
+            return y;
+        bool bad = rng.NextDouble() < pGoodToBad / (pGoodToBad + pBadToGood);
+        for (int k = 0; k < y.Length; k++)
+        {
+            y[k] = (byte)(bits[k] ^ (rng.NextDouble() < (bad ? errorBad : errorGood) ? 1 : 0));
+            if (k < y.Length - 1)
+                bad = bad ? rng.NextDouble() >= pBadToGood : rng.NextDouble() < pGoodToBad;
+        }
+        return y;
+    }
+
     // The Class A weights e^−A·A^m/m! and variances P·(m/A + G)/(1 + G), m = 0..M, M the first
     // m > A whose weight is under 1e-20.
     private static (List<double> Weights, List<double> Variances) ClassATerms(double noisePower, double impulsiveIndex,
