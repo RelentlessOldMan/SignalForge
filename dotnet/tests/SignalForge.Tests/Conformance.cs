@@ -766,6 +766,8 @@ public static class Conformance
             "fm_deemphasis" => Bind((Reals(a.Get("message")), a.D("time_constant"), a.D("sample_rate")), t => Modulation.FmDeemphasis(t.Item1, t.Item2, t.Item3)),
             "fm_stereo_demultiplex" => Bind((Reals(a.Get("composite")), Reals(a.Get("phase")), a.D("pilot_level"), Reals(a.Get("taps"))),
                 t => Modulation.FmStereoDemultiplex(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "fm_stereo_pilot_level" => Bind((Reals(a.Get("signal")), Reals(a.Get("phase")), a.D("smoothing")),
+                t => Modulation.FmStereoPilotLevel(t.Item1, t.Item2, t.Item3)),
             "fm_stereo_pilot_phase" => Bind((Reals(a.Get("signal")), a.D("pilot_frequency"), a.D("sample_rate"), a.D("kp"), a.D("ki")),
                 t => Modulation.FmStereoPilotPhase(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "fm_stereo_decode" => Bind((Reals(a.Get("composite")), a.D("pilot_frequency"), a.D("sample_rate"), a.D("pilot_level"), Reals(a.Get("taps"))),

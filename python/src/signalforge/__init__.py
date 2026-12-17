@@ -724,6 +724,7 @@ from .modulation import (
     fm_stereo_composite,
     fm_stereo_decode,
     fm_stereo_demultiplex,
+    fm_stereo_pilot_level,
     fm_stereo_pilot_phase,
     fsk_demod_noncoherent,
     fsk_modulate,
@@ -986,7 +987,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.47"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.48"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1383,6 +1384,7 @@ __all__ = [
     "fm_stereo_composite",
     "fm_stereo_decode",
     "fm_stereo_demultiplex",
+    "fm_stereo_pilot_level",
     "fm_stereo_pilot_phase",
     "fm_tone",
     "forbes_coefficient",

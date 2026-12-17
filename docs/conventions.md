@@ -3678,6 +3678,13 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     `kp = ki = 0` the output is the nominal `θ` (to rounding). `signal` real and finite; `kp`
     and `ki` finite and not negative; a phase past the doubles before the wrap is
     `invalid_argument`. **(implemented)**
+  - `fm_stereo_pilot_level(signal, phase, smoothing)`
+    ([ADR 0939](adr/0939-fm-stereo-pilot-level.md)): a lock detector. `y = 0` at the start;
+    for each sample `z = (2x)·sin φ`, `y ← y + s·(z − y)`, and the output is `y`. For a pilot
+    `a·sin θ` the mean of `z` is `a·cos(θ − φ)`: a locked loop reads the pilot's amplitude, a
+    loop a quarter turn off or with no pilot about 0. `signal` and `phase` finite and of one
+    length; `smoothing` in `(0, 1]`; a level past the doubles is `invalid_argument`.
+    **(implemented)**
   - `fm_stereo_demultiplex(composite, phase, pilot_level, taps)` (ADR 0937): as
     `fm_stereo_decode` with `θ` replaced by the given `phase`, finite and as long as the
     composite. **(implemented)**

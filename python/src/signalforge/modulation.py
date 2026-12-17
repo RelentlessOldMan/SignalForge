@@ -1046,6 +1046,31 @@ def fm_stereo_pilot_phase(
     return out
 
 
+def fm_stereo_pilot_level(
+    signal: ArrayLike, phase: ArrayLike, smoothing: float
+) -> NDArray[np.float64]:
+    """The pilot level, a lock detector for :func:`fm_stereo_pilot_phase`: ``y = 0`` at the
+    start, and for each sample ``z = (2 x) sin phase``, ``y <- y + s (z - y)``, and the output
+    is ``y``. For a pilot ``a sin theta`` the mean of ``z`` is ``a cos(theta - phase)``, so a
+    locked loop reads the pilot's amplitude and an unlocked one about 0 (conventions: Analog
+    modulation; ADR 0939)."""
+    x = _channel(signal, "signal")
+    ph = _channel(phase, "phase")
+    if ph.size != x.size:
+        raise ValueError("phase must be as long as signal")
+    s = real(smoothing, "smoothing")
+    if not 0 < s <= 1:
+        raise ValueError("smoothing must be in (0, 1]")
+    out = np.empty(x.size)
+    y = 0.0
+    for n, (v, p) in enumerate(zip(x.tolist(), ph.tolist(), strict=True)):
+        y += s * ((2.0 * v) * math.sin(p) - y)
+        if not math.isfinite(y):
+            raise ValueError("the pilot level is past the doubles")
+        out[n] = y
+    return out
+
+
 def fm_stereo_demultiplex(
     composite: ArrayLike, phase: ArrayLike, pilot_level: float, taps: ArrayLike
 ) -> LeftRight:

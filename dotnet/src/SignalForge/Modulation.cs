@@ -1409,6 +1409,34 @@ public static class Modulation
         return output;
     }
 
+    /// <summary>The pilot level, a lock detector for <see cref="FmStereoPilotPhase"/>: y = 0 at the start, and for
+    /// each sample z = (2x)·sin φ, y ← y + s·(z − y), and the output is y. For a pilot a·sin θ the mean of z is
+    /// a·cos(θ − φ), so a locked loop reads the pilot's amplitude and an unlocked one about 0 (conventions: Analog
+    /// modulation; ADR 0939).</summary>
+    /// <param name="signal">The multiplex, or the pilot filtered from it, real and finite.</param>
+    /// <param name="phase">The loop's phase for each sample, finite, as long as the signal.</param>
+    /// <param name="smoothing">The one-pole smoothing s, in (0, 1].</param>
+    /// <returns>The level y after each sample.</returns>
+    public static double[] FmStereoPilotLevel(ReadOnlySpan<double> signal, ReadOnlySpan<double> phase, double smoothing)
+    {
+        CheckChannel(signal, nameof(signal));
+        CheckChannel(phase, nameof(phase));
+        if (phase.Length != signal.Length)
+            throw new ArgumentException("phase must be as long as signal", nameof(phase));
+        if (!(smoothing > 0 && smoothing <= 1))
+            throw new ArgumentOutOfRangeException(nameof(smoothing), smoothing, "smoothing must be in (0, 1]");
+        var output = new double[signal.Length];
+        double y = 0;
+        for (int n = 0; n < output.Length; n++)
+        {
+            y += smoothing * ((2.0 * signal[n] * Math.Sin(phase[n])) - y);
+            if (!double.IsFinite(y))
+                throw new ArgumentException("the pilot level is past the doubles", nameof(signal));
+            output[n] = y;
+        }
+        return output;
+    }
+
     /// <summary>Decodes an FM stereo multiplex with a given pilot phase, as from <see cref="FmStereoPilotPhase"/>:
     /// m = h * c, d = h * (c·sin 2φ), h the causal FIR taps, left = (m + 2d)/(1 − p) and right = (m − 2d)/(1 − p)
     /// (conventions: Analog modulation; ADR 0937).</summary>
