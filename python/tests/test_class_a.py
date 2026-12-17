@@ -184,6 +184,8 @@ def test_square_past_the_doubles() -> None:
         (3.0, 1.0, 9.995e-321, [1e-159]),
         (0.25, 1.0, 4e-310, [2.2e-155]),
         (1e-300, 1.0, 1e-20, [1.2e-148]),
+        (0.4, 1.0, 1e-320, [1.697e-159]),
+        (0.3, 1.0, 1e-320, [1.47e-159j]),
     ],
 )
 def test_variance_under_the_normal_doubles(
@@ -195,7 +197,9 @@ def test_variance_under_the_normal_doubles(
     # is the sum with s_m = P times the ratio (that double at P >= 1/2) and |z|^2 exact, in 40-digit
     # decimals; the term in logs keeps about 1e-13 (ln s_0 = -736). P = 0.25 takes the term in logs
     # with h = -1, and P = 1e-300 at z = 1.2e-148 a last term that at P 2^-2h is under the normal
-    # doubles though its exponential is not
+    # doubles though its exponential is not; P = 0.4 and 0.3 a ratio so small that s_0 at P 2^-2h
+    # is still subnormal, taken at 2^600 (ADR 0954); a term in logs keeps (|ln s_m| + t) 2^-53,
+    # 1.6e-13 at t = 720
     ts, w = [], math.exp(-a)
     m = 0
     while True:
@@ -219,7 +223,7 @@ def test_variance_under_the_normal_doubles(
                     )
                 )
             )
-    np.testing.assert_allclose(sf.class_a_pdf(vals, p, a, g), want, rtol=1e-13)
+    np.testing.assert_allclose(sf.class_a_pdf(vals, p, a, g), want, rtol=3e-13)
 
 
 def test_past_the_doubles_raises() -> None:

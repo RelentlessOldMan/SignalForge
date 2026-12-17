@@ -1029,10 +1029,23 @@ public static class Channel
         // An sₘ under the normal doubles at P < 1/2: the sum is taken at P·2^−2h, z·2^−h, h the floor of
         // half P's exponent, and each term times 2^−2h, since p(z; P) = 2^−2h·p(z·2^−h; P·2^−2h) (ADR 0953).
         int h = 0;
+        var lifts = new int[variances.Count];
         if (variances.Min() < MinNormal && (Math.ILogB(noisePower) + 1) >> 1 < 0)
         {
             h = (Math.ILogB(noisePower) + 1) >> 1;
-            variances = ClassATerms(Math.ScaleB(noisePower, -2 * h), impulsiveIndex, gaussianRatio).Variances;
+            double p = Math.ScaleB(noisePower, -2 * h);
+            variances = ClassATerms(p, impulsiveIndex, gaussianRatio).Variances;
+            // An sₘ still under the normal doubles at P·2^−2h (a ratio that small) is P·2^−2h times the ratio at
+            // 2^600, the 2^−600 carried into r²/sₘ and ln sₘ, its term in logs (ADR 0954).
+            List<double> ratios = ClassATerms(1, impulsiveIndex, gaussianRatio).Variances;
+            for (int m = 0; m < ratios.Count; m++)
+            {
+                if (variances[m] < MinNormal)
+                {
+                    variances[m] = p * Math.ScaleB(ratios[m], 600);
+                    lifts[m] = 600;
+                }
+            }
         }
         var y = new double[values.Length];
         for (int i = 0; i < y.Length; i++)
@@ -1060,13 +1073,13 @@ public static class Channel
                 // π·sₘ past the doubles: wₘ/π first (ADR 0951).
                 double s = variances[m], ps = Math.PI * s;
                 double c = double.IsInfinity(ps) ? weights[m] / Math.PI / s : weights[m] / ps;
-                double t = Math.ScaleB(r2 / s, 2 * (k - h)), e = Math.Exp(-t), term = c * e;
+                double t = Math.ScaleB(r2 / s, (2 * (k - h)) + lifts[m]), e = Math.Exp(-t), term = c * e;
                 // A subnormal sₘ, or e^(−r²/sₘ) or (with h) the term under the normal doubles: the term in
-                // logs, 0 where e^(−r²/sₘ) is (ADRs 0950, 0953).
-                if (double.IsFinite(c) && e >= MinNormal && (h == 0 || term >= MinNormal))
+                // logs, 0 where e^(−r²/sₘ) is (ADRs 0950, 0953, 0954).
+                if (double.IsFinite(c) && lifts[m] == 0 && e >= MinNormal && (h == 0 || term >= MinNormal))
                     sum += Math.ScaleB(term, -2 * h);
                 else
-                    sum += Math.Exp(Math.Log(weights[m] / Math.PI) - (Math.Log(s) + (2 * h * Math.Log(2))) - t);
+                    sum += Math.Exp(Math.Log(weights[m] / Math.PI) - (Math.Log(s) + ((2 * h - lifts[m]) * Math.Log(2))) - t);
             }
             if (!double.IsFinite(sum))
                 throw new ArgumentException("the Class A density is past the doubles", nameof(values));

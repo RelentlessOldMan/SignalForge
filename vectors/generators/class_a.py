@@ -209,6 +209,10 @@ add("subnormal_ratio_over_a_half", [1e-159 + 0j], 3.0, 1.0, 9.995e-321,
 add("variance_under_the_normal_doubles_in_logs", [2.2e-155 + 0j], 0.25, 1.0, 4e-310,
     source="the conventions sum with s_m = P times the ratio and |z|^2 in 40-digit decimal "
     "arithmetic")  # fmt: skip
+# P = 0.4, G = 1e-320: s_0 at P 2^-2h = 1.6 is still subnormal and is taken at 2^600 (ADR 0954)
+add("ratio_under_the_normal_doubles", [1.697e-159 + 0j, 1.2e-159 - 1.2e-159j], 0.4, 1.0, 1e-320,
+    source="the conventions sum with s_m = P times the ratio and |z|^2 in 40-digit decimal "
+    "arithmetic")  # fmt: skip
 add("variance_under_the_normal_doubles_far_out", [1.2e-148 + 0j], 1e-300, 1.0, 1e-20,
     source="the conventions sum with s_m = P times the ratio in 40-digit decimal "
     "arithmetic")  # fmt: skip

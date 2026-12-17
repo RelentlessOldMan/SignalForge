@@ -106,12 +106,18 @@ def class_a_pdf(
     # an s_m under the normal doubles at P < 1/2: the sum is taken at P 2^-2h, z 2^-h, h the
     # floor of half P's exponent, and each term times 2^-2h, since p(z; P) = 2^-2h p(z 2^-h;
     # P 2^-2h) (ADR 0953); h = 0 elsewhere
-    h = 0
+    h, lifts = 0, [0] * len(variances)
     if min(variances) < sys.float_info.min and math.frexp(noise_power)[1] // 2 < 0:
         h = math.frexp(noise_power)[1] // 2
-        variances = _class_a_terms(
-            math.ldexp(noise_power, -2 * h), impulsive_index, gaussian_ratio
-        )[1]
+        p = math.ldexp(noise_power, -2 * h)
+        variances = _class_a_terms(p, impulsive_index, gaussian_ratio)[1]
+        # an s_m still under the normal doubles at P 2^-2h (a ratio that small) is P 2^-2h times
+        # the ratio at 2^600, the 2^-600 carried into r^2/s_m and ln s_m, its term in logs
+        # (ADR 0954)
+        ratios = _class_a_terms(1.0, impulsive_index, gaussian_ratio)[1]
+        for m, q in enumerate(ratios):
+            if variances[m] < sys.float_info.min:
+                variances[m], lifts[m] = p * math.ldexp(q, 600), 600
     # |z|^2 is taken at 2^-2k and the 2^2k put back after dividing by s_m: past the doubles, k the
     # larger part's exponent less 500 (ADR 0951); under the normal doubles and not 0, that exponent
     # plus 251, so |z|^2 2^-2k is near 2^-500 and stays in the doubles over any s_m (ADR 0953);
@@ -127,20 +133,20 @@ def class_a_pdf(
     out = np.zeros(z.size)
     # r^2/s_m past the doubles makes its term 0, and a density past them raises below
     with np.errstate(over="ignore"):
-        for w, s in zip(weights, variances, strict=True):
+        for w, s, lift in zip(weights, variances, lifts, strict=True):
             # pi s_m past the doubles: w_m/pi first (ADR 0951)
             c = w / (math.pi * s) if math.pi * s < math.inf else w / math.pi / s
-            t = np.ldexp(r2 / s, 2 * (k - h))
+            t = np.ldexp(r2 / s, 2 * (k - h) + lift)
             e = np.exp(-t)
             # a subnormal s_m, or e^(-r^2/s_m) or (with h) the term under the normal doubles: the
-            # term in logs, 0 where e^(-r^2/s_m) is (ADRs 0950, 0953)
-            if math.isfinite(c):
+            # term in logs, 0 where e^(-r^2/s_m) is (ADRs 0950, 0953, 0954)
+            if math.isfinite(c) and lift == 0:
                 term = c * e
                 low = (e < sys.float_info.min) | ((h != 0) & (term < sys.float_info.min))
                 term = np.ldexp(term, -2 * h)
             else:
                 term, low = np.zeros(z.size), np.ones(z.size, dtype=bool)
-            ls = math.log(s) + 2 * h * math.log(2)
+            ls = math.log(s) + (2 * h - lift) * math.log(2)
             term[low] = np.exp(math.log(w / math.pi) - ls - t[low])
             out += term
     if not np.all(np.isfinite(out)):

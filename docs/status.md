@@ -8117,6 +8117,17 @@ Updated with every chunk of work. Dates are absolute.
   languages against 40-digit decimals; mutants 14 of 14.
   Python 20860 passed, 2 skipped; .NET 16992 passed; conformance 11485/11485 in both. Version
   2026.12.17.16.
+- **Class A ratio under the normal doubles at small power** (ADR 0954, from the review of ADRs
+  0952 and 0953), in `channel` / `Channel`: in ADR 0953's sum at `P·2^−2h`, an `sₘ` still subnormal
+  there (a ratio `G/(1 + G)` under `2^−1022`) is taken as `(P·2^−2h)·(ratio·2^600)`, the `2^−600`
+  carried into `r²/sₘ` and `ln sₘ`, its term in logs. `P = 0.4`, `A = 1`, `G = 1e-320` at
+  `|z|²/s₀ = 720` was off by `8.5e-2` (as before ADR 0953), `P = 0.49` by `7.2e-3`; now about
+  `1e-13`, the term-in-logs budget. No existing vector moves; a new vector; tests in both
+  languages against 40-digit decimals; mutants 8 of 8. The review's other leads: a NumPy overflow
+  warning in `class_a_pdf`'s `z·2^−h` (next), and `_step_part` rounding twice to 1 subnormal ulp
+  in 792 of 200000 random cases, as before ADR 0952, the same in both languages (noted, not fixed).
+  Python 20863 passed, 2 skipped; .NET 16995 passed; conformance 11486/11486 in both. Version
+  2026.12.17.17.
 
 ## Not built
 

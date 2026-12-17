@@ -5305,7 +5305,10 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     doubles and `h`, the floor of half `P`'s exponent (`P = f·2^e`, `1/2 ≤ f < 1`), is negative, the
     sum is taken at `P·2^−2h` and `z·2^−h` and each term times `2^−2h`, since
     `p(z; P) = 2^−2h·p(z·2^−h; P·2^−2h)`; a term that would leave the normal doubles is taken in
-    logs with `ln sₘ + 2h·ln 2`. Where `r²` is under the normal doubles and not 0, it is taken as
+    logs with `ln sₘ + 2h·ln 2`. An `sₘ` still under the normal doubles at `P·2^−2h` (a ratio
+    that small) is `(P·2^−2h)·(ratio·2^600)`, the `2^−600` carried into `r²/sₘ` and `ln sₘ`, and
+    its term is taken in logs ([ADR 0954](adr/0954-class-a-subnormal-ratio.md)). Where `r²` is
+    under the normal doubles and not 0, it is taken as
     `r'²` with `k` the larger part's exponent plus 251, and `r²/sₘ = (r'²/sₘ)·2^2k`
     ([ADR 0953](adr/0953-class-a-small-power.md)). A density past the doubles is
     `invalid_argument`. **(implemented)**

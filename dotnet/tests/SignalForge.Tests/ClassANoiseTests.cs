@@ -156,7 +156,9 @@ public sealed class ClassANoiseTests
     // P·2^−2h, z·2^−h, and a subnormal |z|² at 2^−2k, the density is right to the doubles (ADR 0953); at
     // P ≥ 1/2 (h = 0 or more) sₘ is the convention's double, and the term in logs keeps about 1e-13
     // (ln s₀ = −736). P = 0.25 takes the term in logs with h = −1, and P = 1e-300 at z = 1.2e-148 a last
-    // term that at P·2^−2h is under the normal doubles though its exponential is not. The values are the
+    // term that at P·2^−2h is under the normal doubles though its exponential is not; P = 0.4 and 0.3 a
+    // ratio so small that s₀ at P·2^−2h is still subnormal, taken at 2^600 (ADR 0954). A term in logs keeps
+    // (|ln sₘ| + t)·2^−53, 1.6e-13 at t = 720. The values are the
     // sum with sₘ = P times the ratio (that double at P ≥ 1/2) and |z|² exact, worked in 40-digit
     // decimal arithmetic.
     [Theory]
@@ -170,10 +172,12 @@ public sealed class ClassANoiseTests
     [InlineData(3, 1, 9.995e-321, 1e-159, 0, 1.2818993503954135e304)]
     [InlineData(0.25, 1, 4e-310, 2.2e-155, 0, 9.259133651489518e306)]
     [InlineData(1e-300, 1, 1e-20, 1.2e-148, 0, 1.722114371725715e-20)]
+    [InlineData(0.4, 1, 1e-320, 1.697e-159, 0, 6190563.120957214)]
+    [InlineData(0.3, 1, 1e-320, 0, 1.47e-159, 5829634.364230144)]
     public void VarianceUnderTheNormalDoubles(double p, double a, double g, double re, double im, double want)
     {
         double got = Channel.ClassAPdf([new Complex(re, im)], p, a, g)[0];
-        Assert.True(Math.Abs((got / want) - 1) < 1e-13, $"{got}");
+        Assert.True(Math.Abs((got / want) - 1) < 3e-13, $"{got}");
     }
 
     [Fact]
