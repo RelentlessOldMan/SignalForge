@@ -1400,6 +1400,8 @@ public static class Conformance
             "qam256_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Qam256CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "pi_loop_gains" => Bind((a.D("loop_bandwidth"), a.D("damping"), a.D("detector_gain")), t => Sync.PiLoopGains(t.Item1, t.Item2, t.Item3)),
             "rician_fading" => Bind((Complexes(a.Get("samples")), a.D("k_factor"), a.I("block_length"), a.I("seed")), t => Channel.RicianFading(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "class_a_pdf" => Bind((Complexes(a.Get("values")), a.D("noise_power"), a.D("impulsive_index"), a.D("gaussian_ratio")),
+                t => Channel.ClassAPdf(t.Item1, t.Item2, t.Item3, t.Item4)),
             "rician_doppler_fading" => Bind((Complexes(a.Get("samples")), a.D("doppler_hz"), a.D("sample_rate"), a.D("k_factor"), a.I("seed"),
                 a.Has("los_angle") ? a.D("los_angle") : 0.0, a.Has("num_sinusoids") ? a.I("num_sinusoids") : 16),
                 t => Channel.RicianDopplerFading(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6, t.Item7)),

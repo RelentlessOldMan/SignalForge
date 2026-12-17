@@ -1,0 +1,136 @@
+"""Writes vectors/cases/class_a.json, stdlib only (ADR 0934).
+
+Middleton Class A noise (conventions: Channel, Impulsive noise): a Poisson mixture of circular
+complex Gaussians. Term m has weight w_m = e^-A A^m/m!, by the recurrence w_0 = e^-A,
+w_m = w_(m-1) A/m, and variance s_m = P (m/A + G)/(1 + G); the terms run from m = 0 to M, the
+first m > A with w_m < 1e-20. The density of a complex value z is
+
+    p(z) = sum_m w_m/(pi s_m) e^(-|z|^2/s_m),  |z|^2 = re(z)^2 + im(z)^2.
+
+The cases evaluate that sum. Independently of it, the generator integrates pi p over u = |z|^2
+by Simpson's rule in t = ln u and checks the total is 1 and the second moment P, each to 1e-9.
+It does not import NumPy or SignalForge.
+
+Run from the repo root: python vectors/generators/class_a.py [--check]
+With --check it writes nothing and exits 1 unless the file matches what it would write (numbers
+within 1e-13, since C math libraries can differ in the last bit).
+"""
+
+import json
+import math
+import pathlib
+import sys
+
+cases = []
+SRC = "the conventions sum, term by term (this generator); its integral and second moment "
+SRC += "checked by Simpson's rule"
+TOL = {"abs": 0, "rel": 1e-12}
+
+
+def terms(power, a, g):
+    w, m, out = math.exp(-a), 0, []
+    while True:
+        out.append((w, power * (m / a + g) / (1 + g)))
+        if m > a and w < 1e-20:
+            return out
+        m += 1
+        w = w * a / m
+
+
+def pdf(r2, power, a, g):
+    return sum(w / (math.pi * s) * math.exp(-r2 / s) for w, s in terms(power, a, g))
+
+
+def check_moments(power, a, g):
+    # the area element is pi du for u = |z|^2, and du = u dt; [0, lo] holds under 1e-13 of
+    # the mass and [hi, inf) under e^-60
+    ts = terms(power, a, g)
+    lo = math.log(1e-13 * min(s for _, s in ts))
+    hi = math.log(60 * max(s for _, s in ts))
+    n = 6000
+    h = (hi - lo) / n
+    tot = mom = 0.0
+    for k in range(n + 1):
+        u = math.exp(lo + k * h)
+        c = 1 if k in (0, n) else (4 if k % 2 else 2)
+        f = math.pi * u * sum(w / (math.pi * s) * math.exp(-u / s) for w, s in ts)
+        tot += c * f
+        mom += c * f * u
+    tot *= h / 3
+    mom *= h / 3
+    assert abs(tot - 1) < 1e-9, (power, a, g, tot)
+    assert abs(mom / power - 1) < 1e-9, (power, a, g, mom)
+
+
+def cx(v):
+    return {"re": [z.real for z in v], "im": [z.imag for z in v]}
+
+
+def add(name, values, power, a, g, source=SRC, tol=TOL):
+    got = [pdf(z.real * z.real + z.imag * z.imag, power, a, g) for z in values]
+    cases.append({"id": f"class_a_pdf.{name}", "op": "class_a_pdf",
+                  "args": {"values": cx(values), "noise_power": power, "impulsive_index": a,
+                           "gaussian_ratio": g},
+                  "expected": got, "tol": tol, "source": source})  # fmt: skip
+
+
+def bad(name, why, **kw):
+    args = {"values": cx([1 + 0j, 1j]), "noise_power": 1.0, "impulsive_index": 0.1,
+            "gaussian_ratio": 0.01, **kw}  # fmt: skip
+    cases.append({"id": f"class_a_pdf.{name}", "op": "class_a_pdf", "args": args,
+                  "error": "invalid_argument", "source": why})  # fmt: skip
+
+
+R = [0j, 0.05 + 0j, 0.1j, 0.3 - 0.3j, 1 + 0j, -2 + 1j, 4j, 10 + 0j]
+SETTINGS = [
+    ("impulsive", 1.0, 0.1, 0.01),
+    ("very_impulsive", 1.0, 0.01, 0.001),
+    ("mild", 2.0, 1.0, 0.5),
+    ("near_gaussian", 0.5, 10.0, 1.0),
+    ("many_terms", 1.0, 100.0, 0.1),
+]
+for name, power, a, g in SETTINGS:
+    check_moments(power, a, g)
+    add(name, R, power, a, g)
+
+add("empty", [], 1.0, 0.1, 0.01, source="no values in, none out")
+
+bad("zero_power", "noise_power must be positive", noise_power=0.0)
+bad("nan_power", "noise_power must be finite", noise_power="nan")
+bad("infinite_power", "noise_power must be finite", noise_power="inf")
+bad("zero_index", "impulsive_index must be positive", impulsive_index=0.0)
+bad("index_over_100", "impulsive_index must be at most 100", impulsive_index=100.5)
+bad("nan_index", "impulsive_index must not be NaN", impulsive_index="nan")
+bad("zero_ratio", "gaussian_ratio must be positive", gaussian_ratio=0.0)
+bad("infinite_ratio", "gaussian_ratio must be finite", gaussian_ratio="inf")
+bad("nan_value", "values must be finite", values={"re": [1.0, "nan"], "im": [0.0, 0.0]})
+
+doc = {
+    "schema": 1,
+    "suite": "class_a",
+    "description": "Middleton Class A density of complex values (conventions: Channel, "
+    "Impulsive noise; ADR 0934).",
+    "cases": cases,
+}
+out = pathlib.Path(__file__).resolve().parents[1] / "cases" / "class_a.json"
+
+
+def same(p, q):
+    if isinstance(p, dict) and isinstance(q, dict):
+        return p.keys() == q.keys() and all(same(p[k], q[k]) for k in p)
+    if isinstance(p, list) and isinstance(q, list):
+        return len(p) == len(q) and all(same(x, y) for x, y in zip(p, q, strict=False))
+    if isinstance(p, int | float) and isinstance(q, int | float) and not isinstance(p, bool):
+        return abs(p - q) <= 1e-13 * max(1.0, abs(q))
+    return p == q
+
+
+if "--check" in sys.argv[1:]:
+    if not same(json.loads(out.read_text(encoding="utf-8")), json.loads(json.dumps(doc))):
+        sys.exit(f"{out} is out of date: run python vectors/generators/class_a.py")
+    print(f"{out} is up to date")
+    sys.exit(0)
+lines = ",\n".join("    " + json.dumps(c) for c in cases)
+head = json.dumps({k: v for k, v in doc.items() if k != "cases"}, indent=2)[:-2]
+out.write_text(head + ',\n  "cases": [\n' + lines + "\n  ]\n}\n", encoding="utf-8", newline="\n")
+print(f"wrote {out} ({len(cases)} cases)")

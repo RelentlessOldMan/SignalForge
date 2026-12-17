@@ -824,6 +824,99 @@ public static class Channel
         return TimeVaryingMultipath(samples, delays, rows);
     }
 
+    // The Class A weights e^−A·A^m/m! and variances P·(m/A + G)/(1 + G), m = 0..M, M the first
+    // m > A whose weight is under 1e-20.
+    private static (List<double> Weights, List<double> Variances) ClassATerms(double noisePower, double impulsiveIndex,
+        double gaussianRatio)
+    {
+        Check.PositiveFinite(noisePower, nameof(noisePower));
+        if (!(impulsiveIndex > 0 && impulsiveIndex <= 100))
+            throw new ArgumentOutOfRangeException(nameof(impulsiveIndex), impulsiveIndex, "must be positive and at most 100");
+        Check.PositiveFinite(gaussianRatio, nameof(gaussianRatio));
+        var weights = new List<double>();
+        var variances = new List<double>();
+        double w = Math.Exp(-impulsiveIndex);
+        for (int m = 0; ; m++)
+        {
+            if (m > 0)
+                w = w * impulsiveIndex / m;
+            weights.Add(w);
+            variances.Add(noisePower * ((m / impulsiveIndex) + gaussianRatio) / (1 + gaussianRatio));
+            if (m > impulsiveIndex && w < 1e-20)
+                return (weights, variances);
+        }
+    }
+
+    /// <summary>Middleton Class A density of complex values, Σₘ wₘ/(π·sₘ)·e^(−|z|²/sₘ),
+    /// wₘ = e^−A·A^m/m!, sₘ = P·(m/A + G)/(1 + G) (conventions: Channel, Impulsive noise;
+    /// ADR 0934).</summary>
+    /// <param name="values">Complex values, finite.</param>
+    /// <param name="noisePower">Mean noise power P, positive and finite.</param>
+    /// <param name="impulsiveIndex">Impulsive index A, above 0 and at most 100.</param>
+    /// <param name="gaussianRatio">Ratio G of the Gaussian to the impulsive power, positive and finite.</param>
+    /// <returns>The density at each value.</returns>
+    public static double[] ClassAPdf(ReadOnlySpan<Complex> values, double noisePower, double impulsiveIndex, double gaussianRatio)
+    {
+        (List<double> weights, List<double> variances) = ClassATerms(noisePower, impulsiveIndex, gaussianRatio);
+        var y = new double[values.Length];
+        for (int i = 0; i < y.Length; i++)
+        {
+            Complex z = values[i];
+            if (!double.IsFinite(z.Real) || !double.IsFinite(z.Imaginary))
+                throw new ArgumentOutOfRangeException(nameof(values), z, "must be finite");
+            double r2 = (z.Real * z.Real) + (z.Imaginary * z.Imaginary);
+            double sum = 0;
+            for (int m = 0; m < weights.Count; m++)
+                sum += weights[m] / (Math.PI * variances[m]) * Math.Exp(-r2 / variances[m]);
+            y[i] = sum;
+        }
+        return y;
+    }
+
+    /// <summary>Adds Middleton Class A noise: for each sample, m drawn by inverting one uniform
+    /// against the cumulative weights of <see cref="ClassAPdf"/>, then circular complex Gaussian
+    /// noise of variance sₘ (conventions: Channel, Impulsive noise; ADR 0934).</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="noisePower">Mean noise power P, positive and finite.</param>
+    /// <param name="impulsiveIndex">Impulsive index A, above 0 and at most 100.</param>
+    /// <param name="gaussianRatio">Ratio G of the Gaussian to the impulsive power, positive and finite.</param>
+    /// <param name="seed">Seed for the draws, at least 0; the stream differs from the Python one.</param>
+    /// <returns>The samples with the noise added.</returns>
+    public static Complex[] ClassANoise(ReadOnlySpan<Complex> samples, double noisePower, double impulsiveIndex,
+        double gaussianRatio, int seed) =>
+        ClassANoise(samples, noisePower, impulsiveIndex, gaussianRatio, Seeded(seed));
+
+    /// <summary>As <see cref="ClassANoise(ReadOnlySpan{Complex}, double, double, double, int)"/>, drawing
+    /// from <paramref name="rng"/>.</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="noisePower">Mean noise power P, positive and finite.</param>
+    /// <param name="impulsiveIndex">Impulsive index A, above 0 and at most 100.</param>
+    /// <param name="gaussianRatio">Ratio G of the Gaussian to the impulsive power, positive and finite.</param>
+    /// <param name="rng">Source of the draws.</param>
+    /// <returns>The samples with the noise added.</returns>
+    public static Complex[] ClassANoise(ReadOnlySpan<Complex> samples, double noisePower, double impulsiveIndex,
+        double gaussianRatio, Random rng)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        (List<double> weights, List<double> variances) = ClassATerms(noisePower, impulsiveIndex, gaussianRatio);
+        var cumulative = new double[weights.Count];
+        double total = 0;
+        for (int m = 0; m < cumulative.Length; m++)
+            cumulative[m] = total += weights[m];
+        var y = new Complex[samples.Length];
+        for (int n = 0; n < y.Length; n++)
+        {
+            double u = rng.NextDouble();
+            int m = 0;
+            while (m < cumulative.Length - 1 && u >= cumulative[m])
+                m++;
+            double sigma = Math.Sqrt(variances[m] / 2);
+            double a = Gaussian(rng), b = Gaussian(rng);
+            y[n] = samples[n] + new Complex(sigma * a, sigma * b);
+        }
+        return y;
+    }
+
     // Box–Muller, the cosine branch: one pair of uniforms gives one standard Gaussian.
     private static double Gaussian(Random rng) =>
         Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());

@@ -57,6 +57,80 @@ def awgn(
     return np.asarray(x + sigma * noise, dtype=np.complex128)
 
 
+def _class_a_terms(
+    noise_power: float, impulsive_index: float, gaussian_ratio: float
+) -> tuple[list[float], list[float]]:
+    """The Class A weights ``e^-A A^m/m!`` and variances ``P (m/A + G)/(1 + G)``, ``m = 0..M``,
+    ``M`` the first ``m > A`` whose weight is under ``1e-20``."""
+    p = real(noise_power, "noise_power")
+    if not p > 0:
+        raise ValueError("noise_power must be positive")
+    a = real(impulsive_index, "impulsive_index")
+    if not 0 < a <= 100:
+        raise ValueError("impulsive_index must be positive and at most 100")
+    g = real(gaussian_ratio, "gaussian_ratio")
+    if not g > 0:
+        raise ValueError("gaussian_ratio must be positive")
+    weights: list[float] = []
+    variances: list[float] = []
+    w, m = math.exp(-a), 0
+    while True:
+        weights.append(w)
+        variances.append(p * (m / a + g) / (1 + g))
+        if m > a and w < 1e-20:
+            return weights, variances
+        m += 1
+        w = w * a / m
+
+
+def class_a_pdf(
+    values: ArrayLike, noise_power: float, impulsive_index: float, gaussian_ratio: float
+) -> NDArray[np.float64]:
+    """Middleton Class A density of complex values,
+    ``sum_m w_m/(pi s_m) exp(-|z|^2/s_m)``, ``w_m = e^-A A^m/m!``,
+    ``s_m = P (m/A + G)/(1 + G)`` (conventions: Channel, Impulsive noise; ADR 0934)."""
+    weights, variances = _class_a_terms(noise_power, impulsive_index, gaussian_ratio)
+    z = sample_values(np.asarray(values), "values")
+    if z.ndim != 1:
+        raise ValueError("values must be one-dimensional")
+    if not np.all(np.isfinite(z)):
+        raise ValueError("values must be finite")
+    z = z.astype(np.complex128)
+    r2 = z.real * z.real + z.imag * z.imag
+    out = np.zeros(z.size)
+    for w, s in zip(weights, variances, strict=True):
+        out += w / (math.pi * s) * np.exp(-r2 / s)
+    return out
+
+
+def class_a_noise(
+    samples: ArrayLike,
+    noise_power: float,
+    impulsive_index: float,
+    gaussian_ratio: float,
+    *,
+    seed: int | np.random.Generator,
+) -> NDArray[np.complex128]:
+    """Add Middleton Class A noise: for each sample, ``m`` drawn by inverting one uniform against
+    the cumulative weights of ``class_a_pdf``, then circular complex Gaussian noise of variance
+    ``s_m`` (conventions: Channel, Impulsive noise; ADR 0934)."""
+    weights, variances = _class_a_terms(noise_power, impulsive_index, gaussian_ratio)
+    x = np.asarray(samples)
+    x = sample_values(x, "samples")
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    rng = (
+        seed
+        if isinstance(seed, np.random.Generator)
+        else np.random.default_rng(count(seed, "seed"))
+    )
+    u = rng.random(x.size)
+    m = np.minimum(np.searchsorted(np.cumsum(weights), u, side="right"), len(weights) - 1)
+    sigma = np.sqrt(np.asarray(variances)[m] / 2)
+    noise = rng.standard_normal(x.size) + 1j * rng.standard_normal(x.size)
+    return np.asarray(x + sigma * noise, dtype=np.complex128)
+
+
 def frequency_offset(
     samples: ArrayLike, offset_hz: float, sample_rate: float, phase: float = 0.0
 ) -> NDArray[np.complex128]:

@@ -5218,6 +5218,21 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   `|g|` is Rician; `K = 0` is Rayleigh (`|g|²` exponential of mean 1). `K = ∞` is allowed and
   gives `g = 1` exactly (no draws are used). `k_factor` is `≥ 0` (not NaN), `block_length` an
   integer `≥ 1`; seeded as for AWGN, with streams that differ between languages. **(implemented)**
+- **Impulsive noise** ([ADR 0934](adr/0934-class-a-noise.md)): Middleton's Class A model, a
+  Poisson mixture of circular complex Gaussians. `noise_power` `P` positive and finite,
+  `impulsive_index` `A` in `(0, 100]`, `gaussian_ratio` `G` (Gaussian to impulsive power)
+  positive and finite.
+  - Terms `m = 0..M`: weight `w₀ = e^−A`, `wₘ = wₘ₋₁·A/m` (in that order of operations),
+    variance `sₘ = P·(m/A + G)/(1 + G)`; `M` is the first `m > A` with `wₘ < 10⁻²⁰`. The
+    mixture's mean power is `P` up to the dropped tail.
+  - `class_a_pdf(values, noise_power, impulsive_index, gaussian_ratio)`: the density of each
+    complex value, `Σₘ (wₘ/(π·sₘ))·e^(−r²/sₘ)`, `r² = re² + im²`, summed from `m = 0`; real
+    values are complex with zero imaginary part. Values finite. **(implemented)**
+  - `class_a_noise(samples, noise_power, impulsive_index, gaussian_ratio, *, seed)`: adds noise
+    to each sample. `m` is the first index whose cumulative weight `w₀ + … + wₘ` (summed in
+    order) exceeds a uniform draw on `[0, 1)`, or `M` if none does; the noise is `√(sₘ/2)` times
+    a pair of standard Gaussians. Seeded as for AWGN, with streams that differ between
+    languages. **(implemented)**
 - **Doppler fading** ([ADR 0931](adr/0931-doppler-fading.md)): flat fading that changes with
   every sample, a sum of sinusoids.
   - `sinusoid_fading(samples, doppler_hz, sample_rate, angles, phases)`: `y[n] = x[n]·g[n]`,

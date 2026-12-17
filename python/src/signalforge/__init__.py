@@ -2,6 +2,8 @@
 
 from .channel import (
     awgn,
+    class_a_noise,
+    class_a_pdf,
     clock_drift,
     clock_jitter,
     clock_offset,
@@ -977,7 +979,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.42"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.43"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1220,6 +1222,8 @@ __all__ = [
     "clarity",
     "clark_evans_ratio",
     "clark_evans_z",
+    "class_a_noise",
+    "class_a_pdf",
     "cliff_delta",
     "clock_drift",
     "clock_jitter",
