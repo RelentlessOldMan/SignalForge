@@ -116,7 +116,7 @@ public static class Channel
         for (int i = 0; i < y.Length; i++)
         {
             // each product's whole cycles go exactly and its rounding error comes back, so the phase
-            // is accurate to the doubles however far n runs (ADR 0945)
+            // is within about 2^-53 + n²·2^-105 cycles (ADR 0945)
             double n = i;
             double n2 = n * n;
             double p = h * n2;

@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0941 to 0947** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - ADR 0945 and the conventions say the drift phase is accurate to the doubles at any `n`; the
-     rounded error terms grow past `n²` of `2^53` (`6.4e-9` cycles at `n = 2^40`, far past any
-     array either language can hold): reword.
    - The `num_sinusoids` cap has a shared vector only in `rician_doppler`; `doppler_fading` and
      `doppler_multipath` test it per language only, and ADR 0947's "before anything is
      allocated" is not quite true of `doppler_multipath` (its row of ones comes first).
@@ -8088,6 +8085,13 @@ Updated with every chunk of work. Dates are absolute.
   only cost `r'²/sₘ` a few bits where the density is itself subnormal, below the tests' resolution.
   Python 20828 passed, 2 skipped; .NET 16956 passed; conformance 11461/11461 in both. Version
   2026.12.17.12.
+- **Frequency drift phase bound reworded** (ADR 0945, from the review of ADRs 0941 to 0947): the
+  ADR, the conventions and both code comments said the phase is accurate to the doubles at any `n`;
+  they now give the bound, about `2^−53 + n²·2^−105` cycles, the doubles' own accuracy up to
+  `n ≈ 10⁸`; probed against exact fractions at `1.3e-14` cycles at `n = 2^31` and `1.7e-9` at
+  `2^40`. Words only; no code or vector changes.
+  Python 20828 passed, 2 skipped; .NET 16956 passed; conformance 11461/11461 in both. Version
+  2026.12.17.13.
 
 ## Not built
 

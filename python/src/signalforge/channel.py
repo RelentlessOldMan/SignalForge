@@ -302,7 +302,7 @@ def frequency_drift(
     h = math.fmod(half, 1.0)
     n = np.arange(x.size, dtype=np.float64)
     # each product's whole cycles go exactly and its rounding error comes back, so the phase is
-    # accurate to the doubles however far n runs (ADR 0945)
+    # within about 2^-53 + n^2 2^-105 cycles (ADR 0945)
     n2 = n * n
     p = h * n2
     q = nu * n
