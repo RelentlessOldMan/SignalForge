@@ -83,6 +83,18 @@ public sealed class DopplerFadingTests
         Assert.Equal(Channel.DopplerFading(Ones(50), 30, 1000, 3), Channel.DopplerFading(Ones(50), 30, 1000, 3));
 
     [Fact]
+    public void NumSinusoidsUpToTheCap()
+    {
+        // 1 and 2^20 sinusoids are taken (ADR 0947); 0 and 2^20 + 1 throw (below).
+        Complex[] x = [1, 1];
+        Assert.All(Channel.DopplerFading(x, 10, 100, 1, 1), z => Assert.True(double.IsFinite(z.Magnitude)));
+        Assert.All(Channel.DopplerFading(x, 10, 100, 1, Channel.MaxSinusoids), z => Assert.True(double.IsFinite(z.Magnitude)));
+        Assert.All(Channel.RicianDopplerFading(x, 10, 100, 2, 1, numSinusoids: Channel.MaxSinusoids), z => Assert.True(double.IsFinite(z.Magnitude)));
+        Assert.All(Channel.DopplerMultipath(x, [0], [1.0], 10, 100, 1, Channel.MaxSinusoids), z => Assert.True(double.IsFinite(z.Magnitude)));
+        Assert.Equal(1 << 20, Channel.MaxSinusoids);
+    }
+
+    [Fact]
     public void Rejects()
     {
         Complex[] x = [1, Complex.ImaginaryOne];
@@ -95,6 +107,7 @@ public sealed class DopplerFadingTests
         Assert.ThrowsAny<ArgumentException>(() => Channel.SinusoidFading(x, 10, 100, [double.NaN], [0.0]));
         Assert.ThrowsAny<ArgumentException>(() => Channel.SinusoidFading(x, 10, 100, [0.0], [double.PositiveInfinity]));
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerFading(x, 10, 100, 1, 0));
+        Assert.Equal("numSinusoids", Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerFading(x, 10, 100, 1, (1 << 20) + 1)).ParamName);
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerFading(x, -1, 100, 1));
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerFading(x, 10, double.PositiveInfinity, 1));
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerFading(x, 10, 100, -1));

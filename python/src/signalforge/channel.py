@@ -663,9 +663,7 @@ def doppler_fading(
     angles ``(2*pi*m + theta)/M``, ``m = 1..M``, and phases, ``theta`` and then the phases drawn
     uniform on ``[-pi, pi)``; the gain's autocorrelation is ``J0(2*pi*doppler_hz*k/sample_rate)``
     (conventions: Channel, Doppler fading; ADR 0931)."""
-    m = count(num_sinusoids, "num_sinusoids")
-    if m < 1:
-        raise ValueError("num_sinusoids must be at least 1")
+    m = _num_sinusoids(num_sinusoids)
     rng = (
         seed
         if isinstance(seed, np.random.Generator)
@@ -675,6 +673,18 @@ def doppler_fading(
     phases = rng.uniform(-math.pi, math.pi, m)
     angles = (2 * math.pi * np.arange(1, m + 1) + theta) / m
     return sinusoid_fading(samples, doppler_hz, sample_rate, angles, phases)
+
+
+MAX_SINUSOIDS = 2**20
+
+
+def _num_sinusoids(v: int) -> int:
+    """``num_sinusoids`` from 1 to ``2^20``: a Clarke model takes tens, and the cap keeps a slip
+    such as ``10**9`` from allocating gigabytes (ADR 0947)."""
+    m = count(v, "num_sinusoids")
+    if not 1 <= m <= MAX_SINUSOIDS:
+        raise ValueError("num_sinusoids must be from 1 to 2**20")
+    return m
 
 
 def rician_doppler_fading(
@@ -693,9 +703,7 @@ def rician_doppler_fading(
     Doppler fading; ADR 0932)."""
     k = _k_factor(k_factor)
     a0 = real(los_angle, "los_angle")
-    m = count(num_sinusoids, "num_sinusoids")
-    if m < 1:
-        raise ValueError("num_sinusoids must be at least 1")
+    m = _num_sinusoids(num_sinusoids)
     rng = (
         seed
         if isinstance(seed, np.random.Generator)

@@ -74,6 +74,7 @@ def test_autocorrelation() -> None:
         ({"los_angle": math.nan}, "los_angle"),
         ({"los_angle": math.inf, "k_factor": math.inf}, "los_angle"),
         ({"num_sinusoids": 0, "k_factor": math.inf}, "num_sinusoids"),
+        ({"num_sinusoids": 2**20 + 1, "k_factor": math.inf}, "num_sinusoids"),
         ({"seed": -1, "k_factor": math.inf}, "seed"),
         ({"doppler_hz": -1.0}, "doppler_hz"),
         ({"sample_rate": 0.0}, "sample_rate"),

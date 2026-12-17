@@ -4,10 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
-   first; fix one per commit, regression test first:
-   - `doppler_fading`'s `num_sinusoids` has no cap: `1e9` allocates 8 GB even for empty samples.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -8039,6 +8036,14 @@ Updated with every chunk of work. Dates are absolute.
   was removed).
   Python 20814 passed, 2 skipped; .NET 16943 passed; conformance 11455/11455 in both. Version
   2026.12.17.7.
+- **Doppler sinusoid cap** ([ADR 0947](adr/0947-doppler-sinusoid-cap.md), the last lead from
+  the review of ADRs 0927 to 0940): `num_sinusoids` in `doppler_fading`, `rician_doppler_fading`
+  and `doppler_multipath` is from 1 to `2^20` (`MAX_SINUSOIDS`, `MaxSinusoids`), one shared check
+  in each language, taken before anything is drawn or allocated; `10**9` allocated 8 GB. New
+  error vector; tests in both languages at both ends and past them; mutants 7 of 7 (one
+  showed `num_sinusoids = 1` was untested, now tested).
+  Python 20819 passed, 2 skipped; .NET 16945 passed; conformance 11456/11456 in both. Version
+  2026.12.17.8.
 
 ## Not built
 

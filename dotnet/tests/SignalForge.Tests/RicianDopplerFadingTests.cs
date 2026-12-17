@@ -78,6 +78,7 @@ public sealed class RicianDopplerFadingTests
         Assert.Equal("losAngle", Assert.ThrowsAny<ArgumentException>(() => Channel.RicianDopplerFading(x, 10, 100, 2, 1, losAngle: double.NaN)).ParamName);
         Assert.Equal("losAngle", Assert.ThrowsAny<ArgumentException>(() => Channel.RicianDopplerFading(x, 10, 100, inf, 1, losAngle: inf)).ParamName);
         Assert.ThrowsAny<ArgumentException>(() => Channel.RicianDopplerFading(x, 10, 100, inf, 1, numSinusoids: 0));
+        Assert.Equal("numSinusoids", Assert.ThrowsAny<ArgumentException>(() => Channel.RicianDopplerFading(x, 10, 100, inf, 1, numSinusoids: (1 << 20) + 1)).ParamName);
         Assert.ThrowsAny<ArgumentException>(() => Channel.RicianDopplerFading(x, 10, 100, inf, -1));
         Assert.ThrowsAny<ArgumentException>(() => Channel.RicianDopplerFading(x, -1, 100, 2, 1));
         Assert.ThrowsAny<ArgumentException>(() => Channel.RicianDopplerFading(x, 10, 0, 2, 1));

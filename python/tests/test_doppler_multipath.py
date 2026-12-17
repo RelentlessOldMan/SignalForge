@@ -92,6 +92,7 @@ def test_time_varying_multipath_rejects(delays: Any, gains: Any, match: str) -> 
         ({"doppler_hz": -1.0}, "doppler_hz"),
         ({"sample_rate": 0.0}, "sample_rate"),
         ({"num_sinusoids": 0}, "num_sinusoids"),
+        ({"num_sinusoids": 2**20 + 1}, "num_sinusoids"),
         ({"seed": -1}, "seed"),
     ],
 )

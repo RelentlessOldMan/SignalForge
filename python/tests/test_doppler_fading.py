@@ -90,10 +90,25 @@ def test_sinusoid_fading_rejects(kw: dict[str, Any], match: str) -> None:
         sf.sinusoid_fading(**{**args, "angles": [0.0], "phases": [0.0], **kw})
 
 
+def test_num_sinusoids_up_to_the_cap() -> None:
+    # 1 and 2^20 sinusoids are taken (ADR 0947); 0 and 2^20 + 1 raise (below)
+    x = np.ones(2)
+    assert np.all(np.isfinite(sf.doppler_fading(x, 10.0, 100.0, seed=1, num_sinusoids=1)))
+    m = 2**20
+    assert np.all(np.isfinite(sf.doppler_fading(x, 10.0, 100.0, seed=1, num_sinusoids=m)))
+    assert np.all(
+        np.isfinite(sf.rician_doppler_fading(x, 10.0, 100.0, 2.0, seed=1, num_sinusoids=m))
+    )
+    assert np.all(
+        np.isfinite(sf.doppler_multipath(x, [0], [1.0], 10.0, 100.0, seed=1, num_sinusoids=m))
+    )
+
+
 @pytest.mark.parametrize(
     ("kw", "match"),
     [
         ({"num_sinusoids": 0}, "num_sinusoids"),
+        ({"num_sinusoids": 2**20 + 1}, "num_sinusoids"),
         ({"doppler_hz": -1.0}, "doppler_hz"),
         ({"sample_rate": math.inf}, "sample_rate"),
         ({"seed": -1}, "seed"),

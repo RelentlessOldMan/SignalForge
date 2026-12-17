@@ -5312,8 +5312,10 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     `[−π, π)`, and calls `sinusoid_fading` with `aₘ = (2π·m + θ)/M`, `m = 1..M`. Each `aₘ` is then
     uniform on its own arc of width `2π/M`, and the `M` arcs tile the circle, so the mean over
     `m` is the mean over the whole circle and `E[g[n + k]·conj g[n]] = J₀(2π·fd·k/fs)` exactly and `E|g|² = 1`,
-    for any `M`; `g` is close to Gaussian once `M` is about 8 or more. Seeded as for AWGN, with
-    streams that differ between languages. **(implemented)**
+    for any `M`; `g` is close to Gaussian once `M` is about 8 or more. `M` is from 1 to `2^20`
+    (`MAX_SINUSOIDS`, `MaxSinusoids`; [ADR 0947](adr/0947-doppler-sinusoid-cap.md)), here and in
+    `rician_doppler_fading` and `doppler_multipath`. Seeded as for AWGN, with streams that
+    differ between languages. **(implemented)**
   - `rician_doppler_fading(samples, doppler_hz, sample_rate, k_factor, *, seed, los_angle=0.0,
     num_sinusoids=16)` ([ADR 0932](adr/0932-rician-doppler-fading.md)): Rician fading,
     `y = √(K/(K+1))·L + √(1/(K+1))·S`, with `L = sinusoid_fading(x, …, [los_angle], [0])`, the

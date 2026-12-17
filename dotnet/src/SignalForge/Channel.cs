@@ -691,7 +691,7 @@ public static class Channel
         int numSinusoids = 16)
     {
         ArgumentNullException.ThrowIfNull(rng);
-        ArgumentOutOfRangeException.ThrowIfLessThan(numSinusoids, 1);
+        CheckSinusoids(numSinusoids);
         double theta = Math.PI * ((2 * rng.NextDouble()) - 1);
         var phases = new double[numSinusoids];
         for (int m = 0; m < numSinusoids; m++)
@@ -700,6 +700,16 @@ public static class Channel
         for (int m = 0; m < numSinusoids; m++)
             angles[m] = ((2 * Math.PI * (m + 1)) + theta) / numSinusoids;
         return SinusoidFading(samples, dopplerHz, sampleRate, angles, phases);
+    }
+
+    /// <summary>The largest number of sinusoids the Doppler models take, 2^20: a Clarke model takes tens, and
+    /// the cap keeps a slip such as 10^9 from allocating gigabytes (ADR 0947).</summary>
+    public const int MaxSinusoids = 1 << 20;
+
+    private static void CheckSinusoids(int numSinusoids)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(numSinusoids, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(numSinusoids, MaxSinusoids);
     }
 
     /// <summary>Rician fading with the Clarke spectrum: √(K/(K+1)) times the line of sight, one
@@ -736,7 +746,7 @@ public static class Channel
             throw new ArgumentOutOfRangeException(nameof(kFactor), kFactor, "must not be negative or NaN");
         if (!double.IsFinite(losAngle))
             throw new ArgumentOutOfRangeException(nameof(losAngle), losAngle, "must be finite");
-        ArgumentOutOfRangeException.ThrowIfLessThan(numSinusoids, 1);
+        CheckSinusoids(numSinusoids);
         Complex[] y = SinusoidFading(samples, dopplerHz, sampleRate, [losAngle], [0.0]);
         if (double.IsPositiveInfinity(kFactor))
             return y;

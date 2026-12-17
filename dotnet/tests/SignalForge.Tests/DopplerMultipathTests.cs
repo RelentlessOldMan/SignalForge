@@ -99,6 +99,7 @@ public sealed class DopplerMultipathTests
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerMultipath(x, [0, 1], [0.5, 0.5], -1, 100, 1));
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerMultipath(x, [0, 1], [0.5, 0.5], 10, 0, 1));
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerMultipath(x, [0, 1], [0.5, 0.5], 10, 100, 1, 0));
+        Assert.Equal("numSinusoids", Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerMultipath(x, [0, 1], [0.5, 0.5], 10, 100, 1, (1 << 20) + 1)).ParamName);
         Assert.ThrowsAny<ArgumentException>(() => Channel.DopplerMultipath(x, [0, 1], [0.5, 0.5], 10, 100, -1));
     }
 }
