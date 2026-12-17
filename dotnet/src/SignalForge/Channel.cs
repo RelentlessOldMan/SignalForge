@@ -918,7 +918,8 @@ public static class Channel
     public static double GilbertElliottErrorRate(double pGoodToBad, double pBadToGood, double errorGood, double errorBad)
     {
         CheckGilbertElliott(pGoodToBad, pBadToGood, errorGood, errorBad);
-        return ((pBadToGood * errorGood) + (pGoodToBad * errorBad)) / (pGoodToBad + pBadToGood);
+        double s = pGoodToBad + pBadToGood;
+        return (pBadToGood / s * errorGood) + (pGoodToBad / s * errorBad);
     }
 
     /// <summary>The Gilbert–Elliott burst-error channel: a two-state Markov chain, the first state

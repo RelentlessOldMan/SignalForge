@@ -85,6 +85,9 @@ rate("elliott", 0.05, 0.2, 0.001, 0.5)
 rate("half", 0.5, 0.5, 0.0, 1.0)
 rate("always_bad", 1.0, 0.0, 0.25, 0.75)
 rate("always_good", 0.0, 0.3, 0.125, 0.75)
+rate("subnormal_transitions", 5e-324, 5e-324, 0.5, 0.5)  # p_bg e_g underflowed (ADR 0943)
+rate("tiny_everything", 1e-200, 1e-200, 1e-200, 3e-200)
+rate("tiny_good_weight", 1.0, 1e-20, 1.0, 0.0)
 
 bad("binary_symmetric", "negative_probability", "error_probability must be in [0, 1]",
     error_probability=-0.1)  # fmt: skip

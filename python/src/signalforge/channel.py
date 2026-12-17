@@ -200,9 +200,11 @@ def gilbert_elliott_error_rate(
     p_good_to_bad: float, p_bad_to_good: float, error_good: float, error_bad: float
 ) -> float:
     """The Gilbert-Elliott channel's mean error rate,
-    ``(p_bg e_g + p_gb e_b)/(p_gb + p_bg)`` (conventions: Channel, Bit errors; ADR 0935)."""
+    ``(p_bg e_g + p_gb e_b)/(p_gb + p_bg)``, taken as ``(p_bg/s) e_g + (p_gb/s) e_b`` with
+    ``s = p_gb + p_bg`` (conventions: Channel, Bit errors; ADRs 0935, 0943)."""
     gb, bg, eg, eb = _gilbert_elliott_args(p_good_to_bad, p_bad_to_good, error_good, error_bad)
-    return (bg * eg + gb * eb) / (gb + bg)
+    s = gb + bg
+    return bg / s * eg + gb / s * eb
 
 
 def gilbert_elliott(

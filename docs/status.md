@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - `gilbert_elliott_error_rate(5e-324, 5e-324, 0.5, 0.5)` gives 0.0, not 0.5 (`bg·eg`
-     underflows); `q = gb/(gb + bg)`, `(1 − q)·eg + q·eb` would not.
    - Python `rician_fading` and `rician_doppler_fading` raise `OverflowError`, not `ValueError`,
      for an integer `k_factor` past the doubles (`10**400`).
    - `frequency_drift` rounds `h·n²` before removing the whole cycles, so the phase error grows
@@ -8011,8 +8009,16 @@ Updated with every chunk of work. Dates are absolute.
   DFE taps no longer stay frozen (`μ/P` was 0). Bit for bit the old step elsewhere. CMA and MMA
   outputs whose `|y|²` overflows still give NaN, as genuine divergence (ADR 0895). New by-hand
   vectors at `2^±540` in all four; tests in both languages (exact scaling by `2^±530`);
-  mutants 19 of 20, one equivalent (any power of two scales exactly). Python 20800 passed, 2 skipped; .NET 16930 passed; conformance 11448/11448 in both. Version
-  2026.12.17.3.
+  mutants 19 of 20, one equivalent (any power of two scales exactly). Python 20800 passed, 2
+  skipped; .NET 16930 passed; conformance 11448/11448 in both. Version 2026.12.17.3.
+- **The Gilbert–Elliott error rate at the ends of the doubles** ([ADR
+  0943](adr/0943-gilbert-elliott-rate-range.md), from the review of ADRs 0927 to 0940):
+  `gilbert_elliott_error_rate` weighs the states by `p_bg/s` and `p_gb/s`, `s = p_gb + p_bg`, so
+  `(5e-324, 5e-324, 0.5, 0.5)` gives 0.5, not 0 (the products underflowed). Not `1 − q`, which
+  loses a good-state weight of `1e-20`. Three vectors checked in exact fractions; tests in both
+  languages; mutants 5 of 5.
+  Python 20804 passed, 2 skipped; .NET 16934 passed; conformance 11451/11451 in both. Version
+  2026.12.17.4.
 
 ## Not built
 

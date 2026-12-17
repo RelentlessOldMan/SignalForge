@@ -5267,7 +5267,10 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     state's error probability; between bits the good state goes bad when a draw is below
     `p_gb`, and the bad state goes good when one is below `p_bg`. **(implemented)**
   - `gilbert_elliott_error_rate(p_good_to_bad, p_bad_to_good, error_good, error_bad)`: the mean
-    error rate, `(p_bg·e_g + p_gb·e_b)/(p_gb + p_bg)`. **(implemented)**
+    error rate, `(p_bg·e_g + p_gb·e_b)/(p_gb + p_bg)`, computed as `(p_bg/s)·e_g + (p_gb/s)·e_b`
+    with `s = p_gb + p_bg`, each weight a ratio of its own, so that probabilities near the
+    smallest double do not underflow in the products
+    ([ADR 0943](adr/0943-gilbert-elliott-rate-range.md)). **(implemented)**
 - **Impulsive noise** ([ADR 0934](adr/0934-class-a-noise.md)): Middleton's Class A model, a
   Poisson mixture of circular complex Gaussians. `noise_power` `P` positive and finite,
   `impulsive_index` `A` in `(0, 100]`, `gaussian_ratio` `G` (Gaussian to impulsive power)

@@ -68,6 +68,15 @@ def test_error_rate_limits() -> None:
     assert sf.gilbert_elliott_error_rate(1.0, 0.0, 0.125, 0.75) == 0.75
 
 
+def test_error_rate_at_the_ends_of_the_doubles() -> None:
+    # by hand (ADR 0943): equal transition probabilities weight the states 1/2 each, however small;
+    # p_bg e_g underflowed for these, giving 0
+    assert sf.gilbert_elliott_error_rate(5e-324, 5e-324, 0.5, 0.5) == 0.5
+    assert sf.gilbert_elliott_error_rate(1e-200, 1e-200, 1e-200, 3e-200) == 2e-200
+    # the bad state's weight 1/(1 + 1e-20) rounds to 1, the good state's is 1e-20
+    assert sf.gilbert_elliott_error_rate(1.0, 1e-20, 1.0, 0.0) == 1e-20
+
+
 @pytest.mark.parametrize(
     ("kw", "match"),
     [

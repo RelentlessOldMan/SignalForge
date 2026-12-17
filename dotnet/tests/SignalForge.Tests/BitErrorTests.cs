@@ -101,6 +101,17 @@ public sealed class BitErrorTests
         Assert.Equal(0.75, Channel.GilbertElliottErrorRate(1, 0, 0.125, 0.75));
     }
 
+    // By hand (ADR 0943): equal transition probabilities weight the states 1/2 each, however small;
+    // p_bg·e_g underflowed for these, giving 0. The bad state's weight 1/(1 + 1e-20) rounds to 1, the
+    // good state's is 1e-20.
+    [Fact]
+    public void ErrorRateAtTheEndsOfTheDoubles()
+    {
+        Assert.Equal(0.5, Channel.GilbertElliottErrorRate(double.Epsilon, double.Epsilon, 0.5, 0.5));
+        Assert.Equal(2e-200, Channel.GilbertElliottErrorRate(1e-200, 1e-200, 1e-200, 3e-200));
+        Assert.Equal(1e-20, Channel.GilbertElliottErrorRate(1, 1e-20, 1, 0));
+    }
+
     [Theory]
     [InlineData(0.0, 0.0, 0.0, 0.5, "pGoodToBad")]
     [InlineData(1.5, 0.5, 0.0, 0.5, "pGoodToBad")]
