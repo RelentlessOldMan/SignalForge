@@ -866,6 +866,38 @@ public static class Channel
         return y;
     }
 
+    /// <summary>The binary erasure channel as LLRs, positive for bit 0 as the demappers give them: each bit is
+    /// erased to 0 when a uniform draw on [0, 1) is below <paramref name="erasureProbability"/> and arrives as
+    /// 1 − 2b otherwise, ready for <see cref="Coding.ViterbiDecodeSoft"/> (conventions: Channel, Bit errors;
+    /// ADR 0938).</summary>
+    /// <param name="bits">Bits, each 0 or 1.</param>
+    /// <param name="erasureProbability">Probability of an erasure, in [0, 1].</param>
+    /// <param name="seed">Seed for the draws, at least 0; the stream differs from the Python one.</param>
+    /// <returns>One LLR per bit: 1, −1 or 0.</returns>
+    public static double[] BinaryErasure(ReadOnlySpan<byte> bits, double erasureProbability, int seed)
+    {
+        CheckBits(bits);
+        Probability(erasureProbability, nameof(erasureProbability));
+        return BinaryErasure(bits, erasureProbability, Seeded(seed));
+    }
+
+    /// <summary>As <see cref="BinaryErasure(ReadOnlySpan{byte}, double, int)"/>, drawing from
+    /// <paramref name="rng"/>.</summary>
+    /// <param name="bits">Bits, each 0 or 1.</param>
+    /// <param name="erasureProbability">Probability of an erasure, in [0, 1].</param>
+    /// <param name="rng">Source of the draws.</param>
+    /// <returns>One LLR per bit: 1, −1 or 0.</returns>
+    public static double[] BinaryErasure(ReadOnlySpan<byte> bits, double erasureProbability, Random rng)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        CheckBits(bits);
+        double p = Probability(erasureProbability, nameof(erasureProbability));
+        var y = new double[bits.Length];
+        for (int k = 0; k < y.Length; k++)
+            y[k] = rng.NextDouble() < p ? 0.0 : 1.0 - (2.0 * bits[k]);
+        return y;
+    }
+
     private static void CheckGilbertElliott(double pGoodToBad, double pBadToGood, double errorGood, double errorBad)
     {
         Probability(pGoodToBad, nameof(pGoodToBad));

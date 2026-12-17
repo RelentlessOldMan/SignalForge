@@ -154,6 +154,23 @@ def binary_symmetric(
     return np.asarray(b ^ (rng.random(b.size) < p), dtype=np.uint8)
 
 
+def binary_erasure(
+    bits: ArrayLike, erasure_probability: float, *, seed: int | np.random.Generator
+) -> NDArray[np.float64]:
+    """The binary erasure channel as LLRs, positive for bit 0 as the demappers give them: each
+    bit is erased to 0.0 when a uniform draw on ``[0, 1)`` is below ``erasure_probability`` and
+    arrives as ``1 - 2b`` otherwise, ready for :func:`viterbi_decode_soft` (conventions:
+    Channel, Bit errors; ADR 0938)."""
+    b = _bits(bits)
+    p = _probability(erasure_probability, "erasure_probability")
+    rng = (
+        seed
+        if isinstance(seed, np.random.Generator)
+        else np.random.default_rng(count(seed, "seed"))
+    )
+    return np.where(rng.random(b.size) < p, 0.0, 1.0 - 2.0 * b)
+
+
 def _gilbert_elliott_args(
     p_good_to_bad: float, p_bad_to_good: float, error_good: float, error_bad: float
 ) -> tuple[float, float, float, float]:

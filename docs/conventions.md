@@ -5250,6 +5250,10 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   of the draws is each language's own.
   - `binary_symmetric(bits, error_probability, *, seed)`: each bit flips when its draw is
     below `error_probability`. **(implemented)**
+  - `binary_erasure(bits, erasure_probability, *, seed)` ([ADR 0938](adr/0938-binary-erasure.md)):
+    returns LLRs, not bits, positive for bit 0 as the soft demappers: `0.0` when the bit's draw
+    is below `erasure_probability` (an erasure, as `depuncture` marks a punctured bit) and
+    `1 − 2b` otherwise. **(implemented)**
   - `gilbert_elliott(bits, p_good_to_bad, p_bad_to_good, error_good, error_bad, *, seed)`: a
     two-state Markov chain, `p_gb + p_bg > 0`. The state of the first bit is bad when a draw
     is below the stationary `p_gb/(p_gb + p_bg)`; each bit flips when a draw is below its

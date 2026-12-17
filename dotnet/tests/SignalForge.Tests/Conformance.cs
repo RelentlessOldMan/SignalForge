@@ -1406,6 +1406,8 @@ public static class Conformance
             "qam256_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Qam256CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "pi_loop_gains" => Bind((a.D("loop_bandwidth"), a.D("damping"), a.D("detector_gain")), t => Sync.PiLoopGains(t.Item1, t.Item2, t.Item3)),
             "rician_fading" => Bind((Complexes(a.Get("samples")), a.D("k_factor"), a.I("block_length"), a.I("seed")), t => Channel.RicianFading(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "binary_erasure" => Bind((Bits(a.Get("bits")), a.D("erasure_probability"), a.I("seed")),
+                t => Channel.BinaryErasure(t.Item1, t.Item2, t.Item3)),
             "binary_symmetric" => Bind((Bits(a.Get("bits")), a.D("error_probability"), a.I("seed")),
                 t => Channel.BinarySymmetric(t.Item1, t.Item2, t.Item3)),
             "gilbert_elliott" => Bind((Bits(a.Get("bits")), a.D("p_good_to_bad"), a.D("p_bad_to_good"), a.D("error_good"), a.D("error_bad"), a.I("seed")),

@@ -7951,6 +7951,13 @@ Updated with every chunk of work. Dates are absolute.
   0.01 with the pilot starting late); mutants 17 of 17.
   Python 20682 passed, 2 skipped; .NET 16823 passed; conformance 11384/11384 in both. Version
   2026.12.16.46.
+- **Binary erasure channel** ([ADR 0938](adr/0938-binary-erasure.md)): `binary_erasure` in
+  `channel` / `Channel`: each bit erased when a uniform is below the probability, the output
+  LLRs `1 − 2b` or 0.0 for an erasure, ready for `viterbi_decode_soft`. The stdlib generator
+  works the probabilities 0 and 1 no stream can change, 9 cases; tests in both languages (rate,
+  independence, a K = 7 code decoding through a tenth of its bits erased); mutants 9 of 12, three equivalent (a draw of exactly 0, and the seed overload's check repeated by the one it calls).
+  Python 20701 passed, 2 skipped; .NET 16846 passed; conformance 11393/11393 in both. Version
+  2026.12.16.47.
 
 ## Not built
 

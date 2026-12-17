@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "suite": "binary_erasure",
+  "description": "The binary erasure channel, giving LLRs of +-1 or 0 (conventions: Channel, Bit errors; ADR 0938).",
+  "cases": [
+    {"id": "binary_erasure.never", "op": "binary_erasure", "args": {"bits": [1, 0, 0, 1, 1, 1, 0, 1, 0, 0], "erasure_probability": 0.0, "seed": 5}, "expected": [-1.0, 1.0, 1.0, -1.0, -1.0, -1.0, 1.0, -1.0, 1.0, 1.0], "tol": {"abs": 0, "rel": 0}, "source": "by hand: no draw on [0, 1) is below 0, so every bit arrives as 1 - 2b"},
+    {"id": "binary_erasure.always", "op": "binary_erasure", "args": {"bits": [1, 0, 0, 1, 1, 1, 0, 1, 0, 0], "erasure_probability": 1.0, "seed": 5}, "expected": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "tol": {"abs": 0, "rel": 0}, "source": "by hand: every draw on [0, 1) is below 1, so every bit is erased to 0"},
+    {"id": "binary_erasure.all_ones_kept", "op": "binary_erasure", "args": {"bits": [1, 1, 1], "erasure_probability": 0.0, "seed": 5}, "expected": [-1.0, -1.0, -1.0], "tol": {"abs": 0, "rel": 0}, "source": "by hand: bit 1 arrives as 1 - 2 = -1"},
+    {"id": "binary_erasure.empty", "op": "binary_erasure", "args": {"bits": [], "erasure_probability": 0.5, "seed": 5}, "expected": [], "tol": {"abs": 0, "rel": 0}, "source": "no bits in, none out"},
+    {"id": "binary_erasure.negative_probability", "op": "binary_erasure", "args": {"bits": [0, 1, 1], "erasure_probability": -0.1, "seed": 1}, "error": "invalid_argument", "source": "erasure_probability must be in [0, 1]"},
+    {"id": "binary_erasure.probability_over_one", "op": "binary_erasure", "args": {"bits": [0, 1, 1], "erasure_probability": 1.5, "seed": 1}, "error": "invalid_argument", "source": "erasure_probability must be in [0, 1]"},
+    {"id": "binary_erasure.nan_probability", "op": "binary_erasure", "args": {"bits": [0, 1, 1], "erasure_probability": "nan", "seed": 1}, "error": "invalid_argument", "source": "erasure_probability must be in [0, 1]"},
+    {"id": "binary_erasure.bit_two", "op": "binary_erasure", "args": {"bits": [0, 2], "erasure_probability": 0.5, "seed": 1}, "error": "invalid_argument", "source": "bits must be 0 or 1"},
+    {"id": "binary_erasure.negative_seed", "op": "binary_erasure", "args": {"bits": [0, 1, 1], "erasure_probability": 0.5, "seed": -1}, "error": "invalid_argument", "source": "seed must not be negative"}
+  ]
+}

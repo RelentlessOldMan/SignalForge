@@ -826,6 +826,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "farrow_resample": channel.farrow_resample,
     "rician_fading": channel.rician_fading,
     "class_a_pdf": channel.class_a_pdf,
+    "binary_erasure": channel.binary_erasure,
     "binary_symmetric": channel.binary_symmetric,
     "gilbert_elliott": channel.gilbert_elliott,
     "gilbert_elliott_error_rate": channel.gilbert_elliott_error_rate,

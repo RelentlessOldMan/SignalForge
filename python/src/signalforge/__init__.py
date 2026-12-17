@@ -2,6 +2,7 @@
 
 from .channel import (
     awgn,
+    binary_erasure,
     binary_symmetric,
     class_a_noise,
     class_a_pdf,
@@ -985,7 +986,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.46"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.47"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1155,6 +1156,7 @@ __all__ = [
     "bessel_lowpass",
     "bhattacharyya_distance",
     "binary_chi_square",
+    "binary_erasure",
     "binary_g_statistic",
     "binary_mutual_information",
     "binary_symmetric",
