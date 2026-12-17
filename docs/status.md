@@ -4,12 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the review of ADRs 0941 to 0947** (2026-12-17), each confirmed by a probe, worst
-   first; fix one per commit, regression test first:
-   - The `num_sinusoids` cap has a shared vector only in `rician_doppler`; `doppler_fading` and
-     `doppler_multipath` test it per language only, and ADR 0947's "before anything is
-     allocated" is not quite true of `doppler_multipath` (its row of ones comes first).
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -8092,7 +8087,15 @@ Updated with every chunk of work. Dates are absolute.
   `2^40`. Words only; no code or vector changes.
   Python 20828 passed, 2 skipped; .NET 16956 passed; conformance 11461/11461 in both. Version
   2026.12.17.13.
-
+- **Doppler cap in shared vectors** (ADR 0947, the last lead from the review of ADRs 0941 to
+  0947): a new `doppler` suite (`vectors/generators/doppler.py`, 16 cases) holds `doppler_fading`
+  and `doppler_multipath` where nothing is drawn: no samples in gives none out, and the invalid
+  arguments, among them `num_sinusoids` of 0 and `2^20 + 1`; both runners map the two ops.
+  `doppler_multipath` now checks `num_sinusoids` itself before allocating its row of ones, so ADR
+  0947's "before anything is allocated" holds, and the ADR says so. No result moves; no test sees
+  the order of the check (only a large input would), so no mutants for it.
+  Python 20844 passed, 2 skipped; .NET 16972 passed; conformance 11477/11477 in both. Version
+  2026.12.17.14.
 ## Not built
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to

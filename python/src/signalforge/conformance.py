@@ -833,6 +833,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "gilbert_elliott_error_rate": channel.gilbert_elliott_error_rate,
     "time_varying_multipath": channel.time_varying_multipath,
     "rician_doppler_fading": channel.rician_doppler_fading,
+    "doppler_fading": channel.doppler_fading,
+    "doppler_multipath": channel.doppler_multipath,
     "clock_drift": channel.clock_drift,
     "clock_jitter": channel.clock_jitter,
     "clock_offset": channel.clock_offset,

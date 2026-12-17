@@ -828,6 +828,8 @@ public static class Channel
         foreach (double p in powers)
             if (!(p >= 0 && double.IsFinite(p)))
                 throw new ArgumentOutOfRangeException(nameof(powers), p, "must be finite and not negative");
+        // Before the row of ones (ADR 0947).
+        CheckSinusoids(numSinusoids);
         Complex[] ones = new Complex[samples.Length];
         Array.Fill(ones, Complex.One);
         var rows = new Complex[delays.Length][];

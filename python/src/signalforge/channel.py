@@ -785,6 +785,7 @@ def doppler_multipath(
         raise ValueError("powers must be one-dimensional, one per delay")
     if not np.all((p >= 0) & np.isfinite(p)):
         raise ValueError("powers must be finite and not negative")
+    _num_sinusoids(num_sinusoids)  # before the row of ones (ADR 0947)
     rng = (
         seed
         if isinstance(seed, np.random.Generator)

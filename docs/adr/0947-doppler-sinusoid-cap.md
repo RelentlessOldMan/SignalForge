@@ -13,7 +13,8 @@ A Clarke sum-of-sinusoids model takes 8 to 64, and every sample costs `M` operat
 
 - `num_sinusoids` is from 1 to `2^20` (`MAX_SINUSOIDS` in `channel`, `Channel.MaxSinusoids`),
   checked by one helper in each language before anything is drawn or allocated
-  (`doppler_multipath` through `doppler_fading`, path by path). Past the cap is
+  (`doppler_multipath` checks it itself before its row of ones, then again in `doppler_fading`,
+  path by path). The shared vectors `rician_doppler` and `doppler` hold the cap for all three. Past the cap is
   `invalid_argument`. `2^20` is far above any use and still only 16 MB of phases and angles.
 
 ## Consequences
