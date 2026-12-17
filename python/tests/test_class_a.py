@@ -175,6 +175,53 @@ def test_square_past_the_doubles() -> None:
     np.testing.assert_allclose(sf.class_a_pdf(vals, p, a, g), want, rtol=1e-12)
 
 
+@pytest.mark.parametrize(
+    ("p", "a", "g", "vals"),
+    [
+        (1e-300, 30.0, 1e-20, [0, 1.3e-160, 1.3e-160j]),
+        (1e-307, 50.0, 1e-14, [0, 1e-170, 2e-161]),
+        (1.0, 1.0, 1e-320, [5.5e-160, 5.8e-160j]),
+        (3.0, 1.0, 9.995e-321, [1e-159]),
+        (0.25, 1.0, 4e-310, [2.2e-155]),
+        (1e-300, 1.0, 1e-20, [1.2e-148]),
+    ],
+)
+def test_variance_under_the_normal_doubles(
+    p: float, a: float, g: float, vals: list[complex]
+) -> None:
+    # s_0 = P (G/(1 + G)) is subnormal: s_m, pi s_m and |z|^2 rounded there cost up to 2.7e-4;
+    # taken at P 2^-2h, z 2^-h, and a subnormal |z|^2 at 2^-2k, the density is right to the
+    # doubles (ADR 0953); at P >= 1/2 (h = 0 or more) s_m is the convention's double; the reference
+    # is the sum with s_m = P times the ratio (that double at P >= 1/2) and |z|^2 exact, in 40-digit
+    # decimals; the term in logs keeps about 1e-13 (ln s_0 = -736). P = 0.25 takes the term in logs
+    # with h = -1, and P = 1e-300 at z = 1.2e-148 a last term that at P 2^-2h is under the normal
+    # doubles though its exponential is not
+    ts, w = [], math.exp(-a)
+    m = 0
+    while True:
+        ts.append((w, (m / a + g) / (1 + g)))
+        if m > a and w < 1e-20:
+            break
+        m += 1
+        w = w * a / m
+    with localcontext() as ctx:
+        ctx.prec = 40
+        pi = Decimal("3.141592653589793238462643383279502884197")
+        want = []
+        for v in map(complex, vals):
+            r2 = Decimal(v.real) ** 2 + Decimal(v.imag) ** 2
+            ss = [Decimal(p) * Decimal(q) if p < 0.5 else Decimal(p * q) for _, q in ts]
+            want.append(
+                float(
+                    sum(
+                        Decimal(w) / (pi * s) * (-(r2 / s)).exp()
+                        for (w, _), s in zip(ts, ss, strict=True)
+                    )
+                )
+            )
+    np.testing.assert_allclose(sf.class_a_pdf(vals, p, a, g), want, rtol=1e-13)
+
+
 def test_past_the_doubles_raises() -> None:
     # a variance past the doubles, one that underflows to 0, and a density past the doubles
     for p, a, g in [(1e308, 1e-3, 1e-3), (1e-300, 1.0, 1e-300)]:

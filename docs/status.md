@@ -4,16 +4,7 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Leads from the review of ADRs 0948 to 0951** (2026-12-17), each confirmed by a probe, worst
-   first; fix one per commit, regression test first:
-   - `class_a_pdf` with `sₘ` in the subnormals: `r² = |z|²` under the normal doubles keeps only
-     a few bits before dividing by `sₘ` (the mirror of ADR 0951): `P = 1e-300`, `A = 30`,
-     `G = 1e-20` at `z = 1.3e-160` is off by `2.6e-4`. Scale `z` up by `2^-k` there too.
-   - `class_a_pdf` with `π·sₘ` in the subnormals: `wₘ/(π·sₘ)` rounds `π·sₘ` there; at `z = 0`
-     with the same `P`, `A`, `G` the density is off by `5.4e-5` (`6.5e-5` from `π·sₘ`, partly
-     cancelled by `sₘ = P·(m/A + G)/(1 + G)` itself rounding in the subnormals). The code's
-     comment says a subnormal `sₘ` takes the log form; only an overflowing `c` does.
-2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -8115,6 +8106,17 @@ Updated with every chunk of work. Dates are absolute.
   exact fractions; tests in both languages, real and imaginary parts; mutants 6 of 6.
   Python 20848 passed, 2 skipped; .NET 16976 passed; conformance 11479/11479 in both. Version
   2026.12.17.15.
+- **Class A density with variances under the normal doubles** (ADR 0953, from the review of ADRs
+  0948 to 0951), in `channel` / `Channel`: where the smallest `sₘ` is subnormal and `P < 1/2`, the
+  sum is taken at `P·2^−2h`, `z·2^−h` and each term put back by `2^−2h`; a subnormal, nonzero `|z|²`
+  is taken at `2^−2k` and put back after the division by `sₘ`. `P = 1e-300`, `A = 30`, `G = 1e-20`
+  was off by `5.4e-5` at `z = 0` and `2.7e-4` at `z = 1.3e-160`, and `P = 1`, `A = 1`, `G = 1e-320`
+  by `1.6e-4` at `z = 5.5e-160`; now about `4e-16`, and `1e-13` at `P = 1`. Bit for bit where every
+  `sₘ` and `|z|²` is normal; `subnormal_variance_peak` moves `3.5e-15` to the generator's now exact
+  `|z|²`. The generator takes these in 40-digit decimals; six new vectors; tests in both
+  languages against 40-digit decimals; mutants 14 of 14.
+  Python 20860 passed, 2 skipped; .NET 16992 passed; conformance 11485/11485 in both. Version
+  2026.12.17.16.
 
 ## Not built
 

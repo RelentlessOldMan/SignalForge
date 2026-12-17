@@ -1026,19 +1026,31 @@ public static class Channel
     public static double[] ClassAPdf(ReadOnlySpan<Complex> values, double noisePower, double impulsiveIndex, double gaussianRatio)
     {
         (List<double> weights, List<double> variances) = ClassATerms(noisePower, impulsiveIndex, gaussianRatio);
+        // An sₘ under the normal doubles at P < 1/2: the sum is taken at P·2^−2h, z·2^−h, h the floor of
+        // half P's exponent, and each term times 2^−2h, since p(z; P) = 2^−2h·p(z·2^−h; P·2^−2h) (ADR 0953).
+        int h = 0;
+        if (variances.Min() < MinNormal && (Math.ILogB(noisePower) + 1) >> 1 < 0)
+        {
+            h = (Math.ILogB(noisePower) + 1) >> 1;
+            variances = ClassATerms(Math.ScaleB(noisePower, -2 * h), impulsiveIndex, gaussianRatio).Variances;
+        }
         var y = new double[values.Length];
         for (int i = 0; i < y.Length; i++)
         {
             Complex z = values[i];
             if (!double.IsFinite(z.Real) || !double.IsFinite(z.Imaginary))
                 throw new ArgumentOutOfRangeException(nameof(values), z, "must be finite");
-            double r2 = (z.Real * z.Real) + (z.Imaginary * z.Imaginary);
-            int k = 0;
-            if (double.IsInfinity(r2))
+            double zr = Math.ScaleB(z.Real, -h), zi = Math.ScaleB(z.Imaginary, -h);
+            double r2 = (zr * zr) + (zi * zi);
+            int k = h;
+            if (double.IsInfinity(r2) || (r2 < MinNormal && z != Complex.Zero))
             {
-                // |z|² past the doubles: take it at 2^−2k, k the larger part's exponent less 500, and put
-                // the 2^2k back after dividing by sₘ (ADR 0951).
-                k = Math.ILogB(Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary))) - 500;
+                // |z|² taken at 2^−2k and the 2^2k put back after dividing by sₘ: past the doubles, k the
+                // larger part's exponent less 500 (ADR 0951); under the normal doubles and not 0, that
+                // exponent plus 251, so |z|²·2^−2k is near 2^−500 and stays in the doubles over any sₘ
+                // (ADR 0953).
+                int top = Math.ILogB(Math.Max(Math.Abs(z.Real), Math.Abs(z.Imaginary)));
+                k = double.IsInfinity(r2) ? top - 500 : top + 251;
                 double a = Math.ScaleB(z.Real, -k), b = Math.ScaleB(z.Imaginary, -k);
                 r2 = (a * a) + (b * b);
             }
@@ -1048,10 +1060,13 @@ public static class Channel
                 // π·sₘ past the doubles: wₘ/π first (ADR 0951).
                 double s = variances[m], ps = Math.PI * s;
                 double c = double.IsInfinity(ps) ? weights[m] / Math.PI / s : weights[m] / ps;
-                double t = Math.ScaleB(r2 / s, 2 * k), e = Math.Exp(-t);
-                // A subnormal sₘ, or e^(−r²/sₘ) under the normal doubles: the term in logs, 0 where
-                // e^(−r²/sₘ) is (ADR 0950).
-                sum += double.IsFinite(c) && e >= MinNormal ? c * e : Math.Exp(Math.Log(weights[m] / Math.PI) - Math.Log(s) - t);
+                double t = Math.ScaleB(r2 / s, 2 * (k - h)), e = Math.Exp(-t), term = c * e;
+                // A subnormal sₘ, or e^(−r²/sₘ) or (with h) the term under the normal doubles: the term in
+                // logs, 0 where e^(−r²/sₘ) is (ADRs 0950, 0953).
+                if (double.IsFinite(c) && e >= MinNormal && (h == 0 || term >= MinNormal))
+                    sum += Math.ScaleB(term, -2 * h);
+                else
+                    sum += Math.Exp(Math.Log(weights[m] / Math.PI) - (Math.Log(s) + (2 * h * Math.Log(2))) - t);
             }
             if (!double.IsFinite(sum))
                 throw new ArgumentException("the Class A density is past the doubles", nameof(values));

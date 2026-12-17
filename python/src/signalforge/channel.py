@@ -103,11 +103,25 @@ def class_a_pdf(
     if not np.all(np.isfinite(z)):
         raise ValueError("values must be finite")
     z = z.astype(np.complex128)
-    # |z|^2 past the doubles is taken at 2^-2k, k the larger part's exponent less 500, and the 2^2k
-    # put back after dividing by s_m (ADR 0951); k = 0 elsewhere
+    # an s_m under the normal doubles at P < 1/2: the sum is taken at P 2^-2h, z 2^-h, h the
+    # floor of half P's exponent, and each term times 2^-2h, since p(z; P) = 2^-2h p(z 2^-h;
+    # P 2^-2h) (ADR 0953); h = 0 elsewhere
+    h = 0
+    if min(variances) < sys.float_info.min and math.frexp(noise_power)[1] // 2 < 0:
+        h = math.frexp(noise_power)[1] // 2
+        variances = _class_a_terms(
+            math.ldexp(noise_power, -2 * h), impulsive_index, gaussian_ratio
+        )[1]
+    # |z|^2 is taken at 2^-2k and the 2^2k put back after dividing by s_m: past the doubles, k the
+    # larger part's exponent less 500 (ADR 0951); under the normal doubles and not 0, that exponent
+    # plus 251, so |z|^2 2^-2k is near 2^-500 and stays in the doubles over any s_m (ADR 0953);
+    # k = h elsewhere
+    zr, zi = np.ldexp(z.real, -h), np.ldexp(z.imag, -h)
     with np.errstate(over="ignore"):
-        r2 = z.real * z.real + z.imag * z.imag
-    k = np.where(np.isinf(r2), np.frexp(np.maximum(abs(z.real), abs(z.imag)))[1] - 501, 0)
+        r2 = zr * zr + zi * zi
+    top = np.frexp(np.maximum(abs(z.real), abs(z.imag)))[1]
+    small = (r2 < sys.float_info.min) & (z != 0)
+    k = np.where(np.isinf(r2), top - 501, np.where(small, top + 250, h))
     a, b = np.ldexp(z.real, -k), np.ldexp(z.imag, -k)
     r2 = a * a + b * b
     out = np.zeros(z.size)
@@ -116,15 +130,18 @@ def class_a_pdf(
         for w, s in zip(weights, variances, strict=True):
             # pi s_m past the doubles: w_m/pi first (ADR 0951)
             c = w / (math.pi * s) if math.pi * s < math.inf else w / math.pi / s
-            t = np.ldexp(r2 / s, 2 * k)
+            t = np.ldexp(r2 / s, 2 * (k - h))
             e = np.exp(-t)
-            # a subnormal s_m, or e^(-r^2/s_m) under the normal doubles: the term in logs, 0 where
-            # e^(-r^2/s_m) is (ADR 0950)
+            # a subnormal s_m, or e^(-r^2/s_m) or (with h) the term under the normal doubles: the
+            # term in logs, 0 where e^(-r^2/s_m) is (ADRs 0950, 0953)
             if math.isfinite(c):
-                term, low = c * e, e < sys.float_info.min
+                term = c * e
+                low = (e < sys.float_info.min) | ((h != 0) & (term < sys.float_info.min))
+                term = np.ldexp(term, -2 * h)
             else:
                 term, low = np.zeros(z.size), np.ones(z.size, dtype=bool)
-            term[low] = np.exp(math.log(w / math.pi) - math.log(s) - t[low])
+            ls = math.log(s) + 2 * h * math.log(2)
+            term[low] = np.exp(math.log(w / math.pi) - ls - t[low])
             out += term
     if not np.all(np.isfinite(out)):
         raise ValueError("the Class A density is past the doubles")

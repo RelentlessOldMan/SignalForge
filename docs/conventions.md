@@ -5301,7 +5301,13 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     ([ADR 0950](adr/0950-class-a-small-exponential.md)). Where `π·sₘ` overflows the factor is
     `(wₘ/π)/sₘ`, and where `r²` overflows it is taken as `r'² = (re·2^−k)² + (im·2^−k)²`, `k` the
     larger part's exponent less 500, with `r²/sₘ = (r'²/sₘ)·2^2k`
-    ([ADR 0951](adr/0951-class-a-near-the-top.md)). A density past the doubles is
+    ([ADR 0951](adr/0951-class-a-near-the-top.md)). Where the smallest `sₘ` is under the normal
+    doubles and `h`, the floor of half `P`'s exponent (`P = f·2^e`, `1/2 ≤ f < 1`), is negative, the
+    sum is taken at `P·2^−2h` and `z·2^−h` and each term times `2^−2h`, since
+    `p(z; P) = 2^−2h·p(z·2^−h; P·2^−2h)`; a term that would leave the normal doubles is taken in
+    logs with `ln sₘ + 2h·ln 2`. Where `r²` is under the normal doubles and not 0, it is taken as
+    `r'²` with `k` the larger part's exponent plus 251, and `r²/sₘ = (r'²/sₘ)·2^2k`
+    ([ADR 0953](adr/0953-class-a-small-power.md)). A density past the doubles is
     `invalid_argument`. **(implemented)**
   - `class_a_noise(samples, noise_power, impulsive_index, gaussian_ratio, *, seed)`: adds noise
     to each sample. `m` is the first index whose cumulative weight `w₀ + … + wₘ` (summed in

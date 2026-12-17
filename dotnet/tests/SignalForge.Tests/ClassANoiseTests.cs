@@ -152,6 +152,30 @@ public sealed class ClassANoiseTests
         Assert.True(Math.Abs((got / 4.483662793140632e-310) - 1) < 1e-12, $"{got}");
     }
 
+    // s₀ = P·(G/(1 + G)) is subnormal: sₘ, π·sₘ and |z|² rounded there cost up to 2.7e-4; taken at
+    // P·2^−2h, z·2^−h, and a subnormal |z|² at 2^−2k, the density is right to the doubles (ADR 0953); at
+    // P ≥ 1/2 (h = 0 or more) sₘ is the convention's double, and the term in logs keeps about 1e-13
+    // (ln s₀ = −736). P = 0.25 takes the term in logs with h = −1, and P = 1e-300 at z = 1.2e-148 a last
+    // term that at P·2^−2h is under the normal doubles though its exponential is not. The values are the
+    // sum with sₘ = P times the ratio (that double at P ≥ 1/2) and |z|² exact, worked in 40-digit
+    // decimal arithmetic.
+    [Theory]
+    [InlineData(1e-300, 30, 1e-20, 0, 0, 2.978624231872068e306)]
+    [InlineData(1e-300, 30, 1e-20, 1.3e-160, 0, 5.4961459429086165e305)]
+    [InlineData(1e-300, 30, 1e-20, 0, 1.3e-160, 5.4961459429086165e305)]
+    [InlineData(1e-307, 50, 1e-14, 1e-170, 0, 3.249473784954913e306)]
+    [InlineData(1e-307, 50, 1e-14, 2e-161, 0, 3.249473764714523e306)]
+    [InlineData(1, 1, 1e-320, 5.5e-160, 0, 8.531121845227036e305)]
+    [InlineData(1, 1, 1e-320, 0, 5.8e-160, 2.8756197688492255e304)]
+    [InlineData(3, 1, 9.995e-321, 1e-159, 0, 1.2818993503954135e304)]
+    [InlineData(0.25, 1, 4e-310, 2.2e-155, 0, 9.259133651489518e306)]
+    [InlineData(1e-300, 1, 1e-20, 1.2e-148, 0, 1.722114371725715e-20)]
+    public void VarianceUnderTheNormalDoubles(double p, double a, double g, double re, double im, double want)
+    {
+        double got = Channel.ClassAPdf([new Complex(re, im)], p, a, g)[0];
+        Assert.True(Math.Abs((got / want) - 1) < 1e-13, $"{got}");
+    }
+
     [Fact]
     public void PastTheDoublesThrows()
     {

@@ -8,7 +8,8 @@ terms run from m = 0 to M, the first m > A with w_m < 1e-20. The density of a co
     p(z) = sum_m w_m/(pi s_m) e^(-|z|^2/s_m),  |z|^2 = re(z)^2 + im(z)^2.
 
 The cases evaluate that sum, a term whose factor w_m/(pi s_m) overflows (a subnormal s_m) in
-decimal arithmetic. Independently of it, the generator integrates pi p over u = |z|^2 by
+decimal arithmetic, and |z|^2 past the doubles or under the normal doubles, and a subnormal s_m at
+P != 1 as P times the ratio, in 40-digit decimals (ADRs 0951, 0953). Independently of it, the generator integrates pi p over u = |z|^2 by
 Simpson's rule in t = ln u and checks the total is 1 and the second moment P, each to 1e-9; checks
 that P = 2^1012 scales the density of P = 1 by exactly 2^-1012 at z scaled by 2^506; and works
 the subnormal-variance cases by hand. It does not import NumPy or SignalForge.
@@ -41,11 +42,12 @@ def terms(power, a, g):
 
 
 def term(w, s, r2):
+    exact = isinstance(r2, decimal.Decimal) or isinstance(s, decimal.Decimal)
     try:
-        c = w / (math.pi * s)
+        c = math.inf if exact else w / (math.pi * s)
     except OverflowError:
         c = math.inf
-    if not isinstance(r2, decimal.Decimal) and math.isfinite(c) and math.exp(-r2 / s) >= sys.float_info.min:
+    if math.isfinite(c) and math.exp(-r2 / s) >= sys.float_info.min:
         return c * math.exp(-r2 / s)
     with decimal.localcontext() as ctx:
         ctx.prec = 40
@@ -54,7 +56,16 @@ def term(w, s, r2):
 
 
 def pdf(r2, power, a, g):
-    return sum(term(w, s, r2) for w, s in terms(power, a, g))
+    # a subnormal s_m at P < 1/2 is P times the ratio (m/A + G)/(1 + G), the ratio a double, in
+    # 40-digit decimals; at P >= 1/2 it is the convention's double (ADR 0953)
+    out = []
+    for m, (w, s) in enumerate(terms(power, a, g)):
+        if s < sys.float_info.min and power < 0.5:
+            with decimal.localcontext() as ctx:
+                ctx.prec = 40
+                s = decimal.Decimal(power) * decimal.Decimal((m / a + g) / (1 + g))
+        out.append(term(w, s, r2))
+    return sum(out)
 
 
 def check_moments(power, a, g):
@@ -83,9 +94,10 @@ def cx(v):
 
 
 def square(z):
-    # |z|^2 as a double, or in 40-digit decimals where it is past the doubles (ADR 0951)
+    # |z|^2 as a double, or in 40-digit decimals where it is past the doubles (ADR 0951) or under
+    # the normal doubles (ADR 0953)
     v = z.real * z.real + z.imag * z.imag
-    if math.isfinite(v):
+    if math.isfinite(v) and (v >= sys.float_info.min or z == 0):
         return v
     with decimal.localcontext() as ctx:
         ctx.prec = 40
@@ -147,8 +159,9 @@ z = complex(4.5e-155, 0)
 peak = pdf(z.real * z.real, 1.0, 1.0, 1e-310)
 assert 1e300 < peak < 1e301, peak
 add("subnormal_variance_peak", [z], 1.0, 1.0, 1e-310,
-    source="the conventions sum, the m = 0 term in 40-digit decimal arithmetic since "
-    "w_0/(pi s_0) overflows (this generator); the rest are under 1e-300 of it")  # fmt: skip
+    source="the conventions sum, the m = 0 term and the subnormal |z|^2 in 40-digit decimal "
+    "arithmetic since w_0/(pi s_0) overflows (this generator; |z|^2 exact since ADR 0953); the "
+    "rest are under 1e-300 of it")  # fmt: skip
 
 bad("zero_power", "noise_power must be positive", noise_power=0.0)
 bad("nan_power", "noise_power must be finite", noise_power="nan")
@@ -175,6 +188,30 @@ add("exp_under_the_normal_doubles", [complex(math.sqrt(740e-300), 0)], 1.0, 1e-3
 # subnormal (ADR 0951)
 add("square_past_the_doubles", [1.4e154 + 0j, 1.4e154j, 1e154 - 1e154j], 1e308, 1.0, 1e10,
     source="the conventions sum with |z|^2 and its terms in 40-digit decimal arithmetic")  # fmt: skip
+
+# P = 1e-300 and 1e-307: s_0 = P (G/(1 + G)) is under the normal doubles, and so is |z|^2 near
+# its peak; s_m and |z|^2 rounded there cost up to 2.7e-4 (ADR 0953)
+add("variance_under_the_normal_doubles", [0j, 1.3e-160 + 0j, 1.3e-160j, 1e-155 + 0j], 1e-300,
+    30.0, 1e-20, source="the conventions sum with s_m = P times the ratio and |z|^2 in 40-digit "
+    "decimal arithmetic")  # fmt: skip
+add("variance_under_the_normal_doubles_deeper", [0j, 1e-170 + 0j, 2e-161 + 0j, 1e-158j], 1e-307,
+    50.0, 1e-14, source="the conventions sum with s_m = P times the ratio and |z|^2 in 40-digit "
+    "decimal arithmetic")  # fmt: skip
+# P = 1: the subnormal ratio G/(1 + G) is s_0 itself, but |z|^2 under the normal doubles rounded
+# there cost up to 1.6e-4 (ADR 0953)
+add("square_under_the_normal_doubles", [5.5e-160 + 0j, 5.8e-160j], 1.0, 1.0, 1e-320,
+    source="the conventions sum with |z|^2 in 40-digit decimal arithmetic")  # fmt: skip
+# P = 3: s_m stays the convention's double P times the ratio; P = 0.25: the term in logs at
+# P 2^-2h; P = 1e-300 at z = 1.2e-148: the last term, at P 2^-2h, is under the normal doubles
+# though its exponential is not (ADR 0953)
+add("subnormal_ratio_over_a_half", [1e-159 + 0j], 3.0, 1.0, 9.995e-321,
+    source="the conventions sum with |z|^2 in 40-digit decimal arithmetic")  # fmt: skip
+add("variance_under_the_normal_doubles_in_logs", [2.2e-155 + 0j], 0.25, 1.0, 4e-310,
+    source="the conventions sum with s_m = P times the ratio and |z|^2 in 40-digit decimal "
+    "arithmetic")  # fmt: skip
+add("variance_under_the_normal_doubles_far_out", [1.2e-148 + 0j], 1e-300, 1.0, 1e-20,
+    source="the conventions sum with s_m = P times the ratio in 40-digit decimal "
+    "arithmetic")  # fmt: skip
 
 doc = {
     "schema": 1,
