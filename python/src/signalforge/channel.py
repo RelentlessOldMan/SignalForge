@@ -543,6 +543,20 @@ def clock_jitter(
     return _read_at(np.asarray(x, dtype=np.complex128), pos, h)
 
 
+def _k_factor(k_factor: float) -> float:
+    """The Rician K-factor as a float, at least 0, ``inf`` allowed; an int past the doubles is
+    refused, as ``real_values`` refuses one (ADR 0944)."""
+    if isinstance(k_factor, bool | np.bool_) or not isinstance(k_factor, numbers.Real):
+        raise ValueError("k_factor must be a number")
+    try:
+        k = float(k_factor)
+    except OverflowError:  # an int too large for a float
+        raise ValueError("k_factor must fit in a double") from None
+    if not k >= 0:
+        raise ValueError("k_factor must not be negative or NaN")
+    return k
+
+
 def rician_fading(
     samples: ArrayLike,
     k_factor: float,
@@ -556,11 +570,7 @@ def rician_fading(
     x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    if isinstance(k_factor, bool | np.bool_) or not isinstance(k_factor, numbers.Real):
-        raise ValueError("k_factor must be a number")
-    k = float(k_factor)
-    if not k >= 0:
-        raise ValueError("k_factor must not be negative or NaN")
+    k = _k_factor(k_factor)
     length = count(block_length, "block_length")
     if length < 1:
         raise ValueError("block_length must be at least 1")
@@ -659,11 +669,7 @@ def rician_doppler_fading(
     sinusoid at ``los_angle`` and phase 0, plus ``sqrt(1/(K+1))`` times ``doppler_fading``;
     ``k_factor = inf`` is the line of sight alone and draws nothing (conventions: Channel,
     Doppler fading; ADR 0932)."""
-    if isinstance(k_factor, bool | np.bool_) or not isinstance(k_factor, numbers.Real):
-        raise ValueError("k_factor must be a number")
-    k = float(k_factor)
-    if not k >= 0:
-        raise ValueError("k_factor must not be negative or NaN")
+    k = _k_factor(k_factor)
     a0 = real(los_angle, "los_angle")
     m = count(num_sinusoids, "num_sinusoids")
     if m < 1:

@@ -5248,7 +5248,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   `g = √(K/(K+1)) + √(1/(K+1))·(a + jb)/√2`, `K = k_factor`, with `a` and `b` independent
   standard Gaussians drawn block by block, `a` first. So `E|g|² = 1`, `E[g] = √(K/(K+1))`, and
   `|g|` is Rician; `K = 0` is Rayleigh (`|g|²` exponential of mean 1). `K = ∞` is allowed and
-  gives `g = 1` exactly (no draws are used). `k_factor` is `≥ 0` (not NaN), `block_length` an
+  gives `g = 1` exactly (no draws are used). `k_factor` is `≥ 0` (not NaN; in Python, an
+  integer past the doubles is `invalid_argument`, [ADR 0944](adr/0944-rician-k-factor-int.md)),
+  `block_length` an
   integer `≥ 1`; seeded as for AWGN, with streams that differ between languages. **(implemented)**
 - **Bit errors** ([ADR 0935](adr/0935-bit-errors.md)): channels on bits (0 or 1, as in Bits and
   symbols), returning bits. Every probability is in `[0, 1]`; a draw is uniform on `[0, 1)`
@@ -5311,7 +5313,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     line of sight, and `S = doppler_fading(x, …, seed, num_sinusoids)`, the scatter, drawn as
     there. `E[g[n + k]·conj g[n]] = K/(K+1)·e^{j2π·f₀·k} + J₀(2π·fd·k/fs)/(K+1)`,
     `f₀ = fd·cos(los_angle)/fs`. `K = ∞` is the line of sight alone and draws nothing; `K = 0` is
-    `doppler_fading`. `k_factor` is `≥ 0` (not NaN), `los_angle` finite. **(implemented)**
+    `doppler_fading`. `k_factor` is `≥ 0` (not NaN; in Python, an integer past the doubles is
+    `invalid_argument`, [ADR 0944](adr/0944-rician-k-factor-int.md)), `los_angle` finite.
+    **(implemented)**
 - **Sample clock offset** (`clock_offset(samples, ppm, *, half_width=16)`,
   [ADR 0045](adr/0045-clock-offset.md)): the input read every `r = 1 + ppm/1e6` samples,
   `y[n] = z(n·r)` with `n·r` computed as written, for every `n ≥ 0` with `n·r ≤ N − 1` (none for

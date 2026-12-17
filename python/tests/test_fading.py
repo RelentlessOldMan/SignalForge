@@ -58,6 +58,7 @@ def test_infinite_k_is_identity() -> None:
         lambda: sf.rician_fading([1.0], -1.0, 1, seed=0),
         lambda: sf.rician_fading([1.0], math.nan, 1, seed=0),
         lambda: sf.rician_fading([1.0], True, 1, seed=0),
+        lambda: sf.rician_fading([1.0], 10**400, 1, seed=0),  # past the doubles (ADR 0944)
         lambda: sf.rician_fading([1.0], 1.0, 0, seed=0),
         lambda: sf.rician_fading([1.0], 1.0, 2.0, seed=0),  # type: ignore[arg-type]
         lambda: sf.rician_fading([1.0], 1.0, 1, seed=-1),

@@ -70,6 +70,7 @@ def test_autocorrelation() -> None:
         ({"k_factor": -1.0}, "k_factor"),
         ({"k_factor": math.nan}, "k_factor"),
         ({"k_factor": "3"}, "k_factor"),
+        ({"k_factor": 10**400}, "k_factor"),  # an int past the doubles (ADR 0944)
         ({"los_angle": math.nan}, "los_angle"),
         ({"los_angle": math.inf, "k_factor": math.inf}, "los_angle"),
         ({"num_sinusoids": 0, "k_factor": math.inf}, "num_sinusoids"),

@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - Python `rician_fading` and `rician_doppler_fading` raise `OverflowError`, not `ValueError`,
-     for an integer `k_factor` past the doubles (`10**400`).
    - `frequency_drift` rounds `h·n²` before removing the whole cycles, so the phase error grows
      as `n²` (`7e-5` rad at `n = 1e6` for `h = 0.3`; order 1 near `n = 1e8`).
    - `fm_stereo_pilot_level` raises when `z − y` overflows though `y + s(z − y)` is finite
@@ -8019,6 +8017,13 @@ Updated with every chunk of work. Dates are absolute.
   languages; mutants 5 of 5.
   Python 20804 passed, 2 skipped; .NET 16934 passed; conformance 11451/11451 in both. Version
   2026.12.17.4.
+- **Rician K-factor past the doubles** ([ADR 0944](adr/0944-rician-k-factor-int.md), from the
+  review of ADRs 0927 to 0940): Python `rician_fading` and `rician_doppler_fading` raise
+  `ValueError` ("k_factor must fit in a double") for an integer `k_factor` such as `10**400`,
+  not `OverflowError`; one shared check. C# takes a double, so it has nothing to change, and a
+  vector cannot carry the integer to it; tests in Python; mutants 1 of 1.
+  Python 20806 passed, 2 skipped; .NET 16934 passed; conformance 11451/11451 in both. Version
+  2026.12.17.5.
 
 ## Not built
 
