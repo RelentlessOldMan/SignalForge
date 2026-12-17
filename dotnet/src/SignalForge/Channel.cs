@@ -968,8 +968,8 @@ public static class Channel
         return y;
     }
 
-    // The Class A weights e^−A·A^m/m! and variances P·(m/A + G)/(1 + G), m = 0..M, M the first
-    // m > A whose weight is under 1e-20.
+    // The Class A weights e^−A·A^m/m! and variances P·((m/A + G)/(1 + G)), m = 0..M, M the first
+    // m > A whose weight is under 1e-20; each variance positive and finite (ADR 0941).
     private static (List<double> Weights, List<double> Variances) ClassATerms(double noisePower, double impulsiveIndex,
         double gaussianRatio)
     {
@@ -985,15 +985,19 @@ public static class Channel
             if (m > 0)
                 w = w * impulsiveIndex / m;
             weights.Add(w);
-            variances.Add(noisePower * ((m / impulsiveIndex) + gaussianRatio) / (1 + gaussianRatio));
+            // The ratio first, so P near the largest double does not overflow.
+            double s = noisePower * (((m / impulsiveIndex) + gaussianRatio) / (1 + gaussianRatio));
+            if (!(double.IsFinite(s) && s > 0))
+                throw new ArgumentException("a Class A variance is past the doubles", nameof(noisePower));
+            variances.Add(s);
             if (m > impulsiveIndex && w < 1e-20)
                 return (weights, variances);
         }
     }
 
     /// <summary>Middleton Class A density of complex values, Σₘ wₘ/(π·sₘ)·e^(−|z|²/sₘ),
-    /// wₘ = e^−A·A^m/m!, sₘ = P·(m/A + G)/(1 + G) (conventions: Channel, Impulsive noise;
-    /// ADR 0934).</summary>
+    /// wₘ = e^−A·A^m/m!, sₘ = P·((m/A + G)/(1 + G)) (conventions: Channel, Impulsive noise;
+    /// ADRs 0934, 0941).</summary>
     /// <param name="values">Complex values, finite.</param>
     /// <param name="noisePower">Mean noise power P, positive and finite.</param>
     /// <param name="impulsiveIndex">Impulsive index A, above 0 and at most 100.</param>
@@ -1011,7 +1015,13 @@ public static class Channel
             double r2 = (z.Real * z.Real) + (z.Imaginary * z.Imaginary);
             double sum = 0;
             for (int m = 0; m < weights.Count; m++)
-                sum += weights[m] / (Math.PI * variances[m]) * Math.Exp(-r2 / variances[m]);
+            {
+                double s = variances[m], c = weights[m] / (Math.PI * s);
+                // A subnormal sₘ: the term in logs, 0 where e^(−r²/sₘ) is.
+                sum += double.IsFinite(c) ? c * Math.Exp(-r2 / s) : Math.Exp(Math.Log(weights[m] / Math.PI) - Math.Log(s) - (r2 / s));
+            }
+            if (!double.IsFinite(sum))
+                throw new ArgumentException("the Class A density is past the doubles", nameof(values));
             y[i] = sum;
         }
         return y;

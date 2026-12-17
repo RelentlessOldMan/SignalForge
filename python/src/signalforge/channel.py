@@ -61,8 +61,9 @@ def awgn(
 def _class_a_terms(
     noise_power: float, impulsive_index: float, gaussian_ratio: float
 ) -> tuple[list[float], list[float]]:
-    """The Class A weights ``e^-A A^m/m!`` and variances ``P (m/A + G)/(1 + G)``, ``m = 0..M``,
-    ``M`` the first ``m > A`` whose weight is under ``1e-20``."""
+    """The Class A weights ``e^-A A^m/m!`` and variances ``P ((m/A + G)/(1 + G))``, ``m = 0..M``,
+    ``M`` the first ``m > A`` whose weight is under ``1e-20``; each variance positive and finite
+    (ADR 0941)."""
     p = real(noise_power, "noise_power")
     if not p > 0:
         raise ValueError("noise_power must be positive")
@@ -77,7 +78,11 @@ def _class_a_terms(
     w, m = math.exp(-a), 0
     while True:
         weights.append(w)
-        variances.append(p * (m / a + g) / (1 + g))
+        # the ratio first, so P near the largest double does not overflow
+        s = p * ((m / a + g) / (1 + g))
+        if not (math.isfinite(s) and s > 0):
+            raise ValueError("a Class A variance is past the doubles")
+        variances.append(s)
         if m > a and w < 1e-20:
             return weights, variances
         m += 1
@@ -89,7 +94,7 @@ def class_a_pdf(
 ) -> NDArray[np.float64]:
     """Middleton Class A density of complex values,
     ``sum_m w_m/(pi s_m) exp(-|z|^2/s_m)``, ``w_m = e^-A A^m/m!``,
-    ``s_m = P (m/A + G)/(1 + G)`` (conventions: Channel, Impulsive noise; ADR 0934)."""
+    ``s_m = P ((m/A + G)/(1 + G))`` (conventions: Channel, Impulsive noise; ADRs 0934, 0941)."""
     weights, variances = _class_a_terms(noise_power, impulsive_index, gaussian_ratio)
     z = sample_values(np.asarray(values), "values")
     if z.ndim != 1:
@@ -99,8 +104,16 @@ def class_a_pdf(
     z = z.astype(np.complex128)
     r2 = z.real * z.real + z.imag * z.imag
     out = np.zeros(z.size)
-    for w, s in zip(weights, variances, strict=True):
-        out += w / (math.pi * s) * np.exp(-r2 / s)
+    # r^2/s_m past the doubles makes its term 0, and a density past them raises below
+    with np.errstate(over="ignore"):
+        for w, s in zip(weights, variances, strict=True):
+            c = w / (math.pi * s)
+            if math.isfinite(c):
+                out += c * np.exp(-r2 / s)
+            else:  # a subnormal s_m: the term in logs, 0 where e^(-r^2/s_m) is
+                out += np.exp(math.log(w / math.pi) - math.log(s) - r2 / s)
+    if not np.all(np.isfinite(out)):
+        raise ValueError("the Class A density is past the doubles")
     return out
 
 

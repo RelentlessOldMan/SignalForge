@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from decimal import Decimal, localcontext
 from typing import Any
 
 import numpy as np
@@ -100,3 +101,48 @@ def test_rejects_values_and_seed() -> None:
         sf.class_a_noise([[1]], 1.0, 0.1, 0.01, seed=1)
     with pytest.raises(ValueError, match="seed"):
         sf.class_a_noise([1], 1.0, 0.1, 0.01, seed=-1)
+
+
+def test_variance_divides_before_scaling() -> None:
+    # P G overflows but P (G/(1 + G)) does not: z scaled by 2^506 and P by 2^1012 scale the
+    # density by 2^-1012, every term a normal double (ADR 0941)
+    big = 2.0**1012
+    z = np.array([0, 0.3, 1j, 0.8 - 0.6j, 1.2])
+    want = sf.class_a_pdf(z, 1.0, 1.0, 1e5) * 2.0**-1012
+    np.testing.assert_allclose(sf.class_a_pdf(z * 2.0**506, big, 1.0, 1e5), want, rtol=1e-15)
+    y = sf.class_a_noise(np.zeros(4000), big, 1.0, 1e5, seed=3)
+    assert np.all(np.isfinite(y))
+    assert 0.9 < np.mean(np.abs(y * 2.0**-506) ** 2) < 1.1
+
+
+def test_subnormal_variance_density() -> None:
+    # G = 1e-320 makes s_0 subnormal and w_0/(pi s_0) infinite; at r^2 >= 1 its term is 0 and
+    # s_m = m otherwise, so the density is the sum of the Rayleigh terms
+    z = np.array([1, 1j, 3])
+    want = [
+        sum(
+            math.exp(-1) / math.factorial(m) / (math.pi * m) * math.exp(-r2 / m)
+            for m in range(1, 30)
+        )
+        for r2 in np.abs(z) ** 2
+    ]
+    np.testing.assert_allclose(sf.class_a_pdf(z, 1.0, 1.0, 1e-320), want, rtol=1e-13)
+    # s_0 = 1e-310 at r^2/s_0 = 20.25: the term is finite though its factor is not
+    with localcontext() as ctx:
+        ctx.prec = 40
+        s0f = 1e-310  # the double itself, as the code sees it
+        r2, s0 = Decimal(4.5e-155 * 4.5e-155), Decimal(s0f)
+        peak = float(Decimal(math.exp(-1)) / (Decimal(math.pi) * s0) * (-(r2 / s0)).exp())
+    assert 1e300 < peak < 1e301
+    np.testing.assert_allclose(sf.class_a_pdf([4.5e-155], 1.0, 1.0, 1e-310), [peak], rtol=1e-12)
+
+
+def test_past_the_doubles_raises() -> None:
+    # a variance past the doubles, one that underflows to 0, and a density past the doubles
+    for p, a, g in [(1e308, 1e-3, 1e-3), (1e-300, 1.0, 1e-300)]:
+        with pytest.raises(ValueError, match="variance"):
+            sf.class_a_pdf([1], p, a, g)
+        with pytest.raises(ValueError, match="variance"):
+            sf.class_a_noise([1], p, a, g, seed=1)
+    with pytest.raises(ValueError, match="density"):
+        sf.class_a_pdf([1, 0], 1.0, 1.0, 1e-320)

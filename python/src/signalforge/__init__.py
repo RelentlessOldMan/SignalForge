@@ -989,7 +989,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.17.1"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.17.2"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",

@@ -2,20 +2,23 @@
 
 Middleton Class A noise (conventions: Channel, Impulsive noise): a Poisson mixture of circular
 complex Gaussians. Term m has weight w_m = e^-A A^m/m!, by the recurrence w_0 = e^-A,
-w_m = w_(m-1) A/m, and variance s_m = P (m/A + G)/(1 + G); the terms run from m = 0 to M, the
-first m > A with w_m < 1e-20. The density of a complex value z is
+w_m = w_(m-1) A/m, and variance s_m = P ((m/A + G)/(1 + G)), the ratio first (ADR 0941); the
+terms run from m = 0 to M, the first m > A with w_m < 1e-20. The density of a complex value z is
 
     p(z) = sum_m w_m/(pi s_m) e^(-|z|^2/s_m),  |z|^2 = re(z)^2 + im(z)^2.
 
-The cases evaluate that sum. Independently of it, the generator integrates pi p over u = |z|^2
-by Simpson's rule in t = ln u and checks the total is 1 and the second moment P, each to 1e-9.
-It does not import NumPy or SignalForge.
+The cases evaluate that sum, a term whose factor w_m/(pi s_m) overflows (a subnormal s_m) in
+decimal arithmetic. Independently of it, the generator integrates pi p over u = |z|^2 by
+Simpson's rule in t = ln u and checks the total is 1 and the second moment P, each to 1e-9; checks
+that P = 2^1012 scales the density of P = 1 by exactly 2^-1012 at z scaled by 2^506; and works
+the subnormal-variance cases by hand. It does not import NumPy or SignalForge.
 
 Run from the repo root: python vectors/generators/class_a.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write (numbers
 within 1e-13, since C math libraries can differ in the last bit).
 """
 
+import decimal
 import json
 import math
 import pathlib
@@ -30,15 +33,28 @@ TOL = {"abs": 0, "rel": 1e-12}
 def terms(power, a, g):
     w, m, out = math.exp(-a), 0, []
     while True:
-        out.append((w, power * (m / a + g) / (1 + g)))
+        out.append((w, power * ((m / a + g) / (1 + g))))
         if m > a and w < 1e-20:
             return out
         m += 1
         w = w * a / m
 
 
+def term(w, s, r2):
+    try:
+        c = w / (math.pi * s)
+    except OverflowError:
+        c = math.inf
+    if math.isfinite(c):
+        return c * math.exp(-r2 / s)
+    with decimal.localcontext() as ctx:
+        ctx.prec = 40
+        d = decimal.Decimal
+        return float(d(w) / (d(math.pi) * d(s)) * (-(d(r2) / d(s))).exp())
+
+
 def pdf(r2, power, a, g):
-    return sum(w / (math.pi * s) * math.exp(-r2 / s) for w, s in terms(power, a, g))
+    return sum(term(w, s, r2) for w, s in terms(power, a, g))
 
 
 def check_moments(power, a, g):
@@ -95,6 +111,35 @@ for name, power, a, g in SETTINGS:
 
 add("empty", [], 1.0, 0.1, 0.01, source="no values in, none out")
 
+# P G is past the doubles, P ((0/A + G)/(1 + G)) is not: z scaled by 2^506 and P by 2^1012
+# scale every term by exactly 2^-1012, and every term here stays a normal double
+NEAR = [0j, 0.3 + 0j, 0.5j, 0.8 - 0.6j, 1.2 + 0j]
+for z in NEAR:
+    r2 = z.real * z.real + z.imag * z.imag
+    assert pdf(r2 * 2.0**1012, 2.0**1012, 1.0, 1e5) == pdf(r2, 1.0, 1.0, 1e5) * 2.0**-1012
+add("power_near_max", [z * 2.0**506 for z in NEAR], 2.0**1012, 1.0, 1e5,
+    source=SRC + "; P G overflows, the ratio first does not; equal to the density at P = 1 "
+    "times 2^-1012, checked exactly")  # fmt: skip
+
+# G = 1e-320 makes s_0 = G subnormal and w_0/(pi s_0) infinite; at r^2 >= 1 its term is
+# e^-(1e320), 0, and s_m = m for m >= 1, so the density is the sum of the Rayleigh terms
+SUB = [1 + 0j, 1j, -0.6 + 0.8j, 3 + 0j]
+for z in SUB:
+    r2 = z.real * z.real + z.imag * z.imag
+    want = sum(math.exp(-1) / math.factorial(m) / (math.pi * m) * math.exp(-r2 / m)
+               for m in range(1, 30))  # fmt: skip
+    assert abs(pdf(r2, 1.0, 1.0, 1e-320) - want) <= 1e-15 * want, (z, want)
+add("subnormal_variance", SUB, 1.0, 1.0, 1e-320,
+    source="the conventions sum (this generator): s_0 = 1e-320 is subnormal and its term 0; "
+    "checked by hand against the sum of e^-1/m! e^(-r^2/m)/(pi m) over m >= 1")  # fmt: skip
+# s_0 = 1e-310 at r^2/s_0 = 20.25: w_0/(pi s_0) is past the doubles, its term about 1.9e300
+z = complex(4.5e-155, 0)
+peak = pdf(z.real * z.real, 1.0, 1.0, 1e-310)
+assert 1e300 < peak < 1e301, peak
+add("subnormal_variance_peak", [z], 1.0, 1.0, 1e-310,
+    source="the conventions sum, the m = 0 term in 40-digit decimal arithmetic since "
+    "w_0/(pi s_0) overflows (this generator); the rest are under 1e-300 of it")  # fmt: skip
+
 bad("zero_power", "noise_power must be positive", noise_power=0.0)
 bad("nan_power", "noise_power must be finite", noise_power="nan")
 bad("infinite_power", "noise_power must be finite", noise_power="inf")
@@ -104,6 +149,12 @@ bad("nan_index", "impulsive_index must not be NaN", impulsive_index="nan")
 bad("zero_ratio", "gaussian_ratio must be positive", gaussian_ratio=0.0)
 bad("infinite_ratio", "gaussian_ratio must be finite", gaussian_ratio="inf")
 bad("nan_value", "values must be finite", values={"re": [1.0, "nan"], "im": [0.0, 0.0]})
+bad("variance_overflow", "s_6 = 1e308 (6000.001/1.001) is past the doubles (ADR 0941)",
+    noise_power=1e308, impulsive_index=1e-3, gaussian_ratio=1e-3)  # fmt: skip
+bad("variance_underflow", "s_0 = 1e-300 1e-300 underflows to 0 (ADR 0941)",
+    noise_power=1e-300, impulsive_index=1.0, gaussian_ratio=1e-300)  # fmt: skip
+bad("density_overflow", "at z = 0 the m = 0 term e^-1/(pi 1e-320) is past the doubles "
+    "(ADR 0941)", values=cx([1 + 0j, 0j]), impulsive_index=1.0, gaussian_ratio=1e-320)  # fmt: skip
 
 doc = {
     "schema": 1,

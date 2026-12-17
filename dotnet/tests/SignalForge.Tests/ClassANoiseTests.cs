@@ -89,4 +89,56 @@ public sealed class ClassANoiseTests
         Assert.ThrowsAny<ArgumentException>(() => Channel.ClassAPdf([1, new Complex(1, double.NaN)], 1, 0.1, 0.01));
         Assert.ThrowsAny<ArgumentException>(() => Channel.ClassANoise(x, 1, 0.1, 0.01, -1));
     }
+
+    // P·G overflows but P·(G/(1 + G)) does not: z scaled by 2^506 and P by 2^1012 scale the
+    // density by 2^-1012, every term a normal double (ADR 0941).
+    [Fact]
+    public void VarianceDividesBeforeScaling()
+    {
+        double big = Math.ScaleB(1, 1012);
+        Complex[] z = [0, 0.3, Complex.ImaginaryOne, new(0.8, -0.6), 1.2];
+        double[] want = Channel.ClassAPdf(z, 1, 1, 1e5);
+        double[] got = Channel.ClassAPdf([.. z.Select(v => v * Math.ScaleB(1, 506))], big, 1, 1e5);
+        for (int i = 0; i < z.Length; i++)
+            Assert.True(Math.Abs((got[i] / Math.ScaleB(want[i], -1012)) - 1) < 1e-15, $"{i}: {got[i]}");
+        Complex[] y = Channel.ClassANoise(new Complex[4000], big, 1, 1e5, 3);
+        Assert.All(y, v => Assert.True(double.IsFinite(v.Real) && double.IsFinite(v.Imaginary)));
+        double power = y.Average(v => (v / Math.ScaleB(1, 506)).Magnitude * (v / Math.ScaleB(1, 506)).Magnitude);
+        Assert.InRange(power, 0.9, 1.1);
+    }
+
+    // G = 1e-320 makes s₀ subnormal and w₀/(π·s₀) infinite; at r² ≥ 1 its term is 0 and sₘ = m
+    // otherwise, so the density is the sum of the Rayleigh terms.
+    [Fact]
+    public void SubnormalVarianceDensity()
+    {
+        Complex[] z = [1, Complex.ImaginaryOne, 3];
+        double[] got = Channel.ClassAPdf(z, 1, 1, 1e-320);
+        for (int i = 0; i < z.Length; i++)
+        {
+            double r2 = z[i].Magnitude * z[i].Magnitude, want = 0, f = 1;
+            for (int m = 1; m < 30; m++)
+            {
+                f *= m;
+                want += Math.Exp(-1) / f / (Math.PI * m) * Math.Exp(-r2 / m);
+            }
+            Assert.True(Math.Abs((got[i] / want) - 1) < 1e-13, $"{i}: {got[i]} against {want}");
+        }
+        // s₀ = 1e-310 at r²/s₀ = 20.25: the term is finite though its factor is not; the value is
+        // e^-1/(π·1e-310)·e^-20.25 worked in 40-digit decimal arithmetic.
+        const double peakWant = 1.879716643784451e+300;
+        double peak = Channel.ClassAPdf([4.5e-155], 1, 1, 1e-310)[0];
+        Assert.True(Math.Abs((peak / peakWant) - 1) < 1e-12, $"{peak}");
+    }
+
+    [Fact]
+    public void PastTheDoublesThrows()
+    {
+        foreach ((double p, double a, double g) in new[] { (1e308, 1e-3, 1e-3), (1e-300, 1.0, 1e-300) })
+        {
+            Assert.ThrowsAny<ArgumentException>(() => Channel.ClassAPdf([1], p, a, g));
+            Assert.ThrowsAny<ArgumentException>(() => Channel.ClassANoise([1], p, a, g, 1));
+        }
+        Assert.ThrowsAny<ArgumentException>(() => Channel.ClassAPdf([1, 0], 1, 1, 1e-320));
+    }
 }

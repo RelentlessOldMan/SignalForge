@@ -6,10 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - Class A: `P·(m/A + G)` overflows before the division, so `class_a_noise` gives inf and
-     `class_a_pdf` 0 at `P = 1e308`, `A = 1`, `G = 10` (the variance is about `9.1e307`); and a
-     subnormal first variance (`G = 1e-320`) gives `inf·0 = nan` in `class_a_pdf` where the
-     density at `|z| = 1` is about 0.1.
    - `mma_equalizer` and `cma_equalizer` turn finite samples into NaN without raising: samples
      near `1e-160` (`mu/p` infinite), near `1e200` (`|y|²` overflows) or a huge `modulus`.
    - `gilbert_elliott_error_rate(5e-324, 5e-324, 0.5, 0.5)` gives 0.0, not 0.5 (`bg·eg`
@@ -8000,6 +7996,16 @@ Updated with every chunk of work. Dates are absolute.
   own arc of `2π/M`, and the arcs tile the circle, which is what makes the autocorrelation `J₀`.
   Python 20778 passed, 2 skipped; .NET 16908 passed; conformance 11436/11436 in both. Version
   2026.12.17.1.
+- **Class A noise at the ends of the doubles** ([ADR 0941](adr/0941-class-a-range.md), from the
+  review of ADRs 0927 to 0940): the variance is `P·((m/A + G)/(1 + G))`, the ratio first, so
+  `P = 1e308` no longer gives inf noise and a zero density; a variance that is not a positive
+  finite double raises in both functions (Python raised `ZeroDivisionError` for one that
+  underflowed to 0); a density term whose factor overflows (a subnormal variance) is taken in
+  logs, so `G = 1e-320` gives the density, not NaN, and a density past the doubles raises. New
+  vectors: `P = 2^1012` checked exactly against `P = 1`, subnormal variances checked by hand and
+  in decimal arithmetic, three error cases; tests in both languages; mutants 14 of 14.
+  Python 20787 passed, 2 skipped; .NET 16917 passed; conformance 11442/11442 in both. Version
+  2026.12.17.2.
 
 ## Not built
 

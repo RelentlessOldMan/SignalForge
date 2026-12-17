@@ -5273,11 +5273,16 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   `impulsive_index` `A` in `(0, 100]`, `gaussian_ratio` `G` (Gaussian to impulsive power)
   positive and finite.
   - Terms `m = 0..M`: weight `w₀ = e^−A`, `wₘ = wₘ₋₁·A/m` (in that order of operations),
-    variance `sₘ = P·(m/A + G)/(1 + G)`; `M` is the first `m > A` with `wₘ < 10⁻²⁰`. The
-    mixture's mean power is `P` up to the dropped tail.
+    variance `sₘ = P·((m/A + G)/(1 + G))`, the ratio first so that `P` near the largest double
+    does not overflow ([ADR 0941](adr/0941-class-a-range.md)); `M` is the first `m > A` with
+    `wₘ < 10⁻²⁰`. The mixture's mean power is `P` up to the dropped tail. A variance that is not
+    a positive finite double (past the doubles, or under them to 0) is `invalid_argument`, in
+    both functions.
   - `class_a_pdf(values, noise_power, impulsive_index, gaussian_ratio)`: the density of each
     complex value, `Σₘ (wₘ/(π·sₘ))·e^(−r²/sₘ)`, `r² = re² + im²`, summed from `m = 0`; real
-    values are complex with zero imaginary part. Values finite. **(implemented)**
+    values are complex with zero imaginary part. Values finite. Where `wₘ/(π·sₘ)` overflows
+    (a subnormal `sₘ`) the term is `e^(ln(wₘ/π) − ln sₘ − r²/sₘ)`. A density past the doubles is
+    `invalid_argument`. **(implemented)**
   - `class_a_noise(samples, noise_power, impulsive_index, gaussian_ratio, *, seed)`: adds noise
     to each sample. `m` is the first index whose cumulative weight `w₀ + … + wₘ` (summed in
     order) exceeds a uniform draw on `[0, 1)`, or `M` if none does; the noise is `√(sₘ/2)` times
