@@ -110,14 +110,21 @@ public static class Channel
         if (!double.IsFinite(half))
             throw new ArgumentOutOfRangeException(nameof(rateHzPerS), rateHzPerS, "over the sample rate squared must be finite");
         double nu = offsetHz % sampleRate / sampleRate;
-        // n² is a whole number, so only the fraction of h counts; n·n is exact below 2^26.5 samples
+        // n² is a whole number, so only the fraction of h counts
         double h = half % 1;
         var y = new Complex[samples.Length];
         for (int i = 0; i < y.Length; i++)
         {
+            // each product's whole cycles go exactly and its rounding error comes back, so the phase
+            // is accurate to the doubles however far n runs (ADR 0945)
             double n = i;
-            double c = (nu * n) + (h * (n * n));
-            y[i] = samples[i] * Complex.FromPolarCoordinates(1, (2 * Math.PI * (c - Math.Round(c))) + phase);
+            double n2 = n * n;
+            double p = h * n2;
+            double q = nu * n;
+            double t = p - Math.Round(p) + (q - Math.Round(q));
+            t += Math.FusedMultiplyAdd(h, n2, -p) + Math.FusedMultiplyAdd(nu, n, -q)
+                + (h * Math.FusedMultiplyAdd(n, n, -n2));
+            y[i] = samples[i] * Complex.FromPolarCoordinates(1, (2 * Math.PI * (t - Math.Round(t))) + phase);
         }
         return y;
     }

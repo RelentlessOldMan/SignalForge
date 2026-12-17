@@ -284,12 +284,34 @@ def frequency_drift(
     if not math.isfinite(half):
         raise ValueError("rate_hz_per_s/sample_rate^2 must be finite")
     nu = math.fmod(offset_hz, sample_rate) / sample_rate
-    # n^2 is a whole number, so only the fraction of h counts; n*n is exact below 2^26.5 samples
+    # n^2 is a whole number, so only the fraction of h counts
     h = math.fmod(half, 1.0)
     n = np.arange(x.size, dtype=np.float64)
-    c = nu * n + h * (n * n)
-    arg = 2.0 * np.pi * (c - np.round(c)) + phase
+    # each product's whole cycles go exactly and its rounding error comes back, so the phase is
+    # accurate to the doubles however far n runs (ADR 0945)
+    n2 = n * n
+    p = h * n2
+    q = nu * n
+    t = (p - np.round(p)) + (q - np.round(q))
+    t = t + ((_product_error(h, n2, p) + _product_error(nu, n, q)) + h * _product_error(n, n, n2))
+    arg = 2.0 * np.pi * (t - np.round(t)) + phase
     return np.asarray(x * np.exp(1j * arg), dtype=np.complex128)
+
+
+def _product_error(
+    a: float | NDArray[np.float64], b: NDArray[np.float64], p: NDArray[np.float64]
+) -> NDArray[np.float64]:
+    """``a b - p`` exactly, ``p = a b`` rounded (Dekker's two-product, the same value a fused
+    multiply-add gives); the parts must be under about ``2^996`` (ADR 0945)."""
+
+    def split(v: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+        c = 134217729.0 * v  # 2^27 + 1
+        hi = c - (c - v)
+        return hi, v - hi
+
+    ah, al = split(np.asarray(a, dtype=np.float64))
+    bh, bl = split(b)
+    return np.asarray(((ah * bh - p) + ah * bl + al * bh) + al * bl, dtype=np.float64)
 
 
 def phase_noise(

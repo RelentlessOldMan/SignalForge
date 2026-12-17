@@ -70,3 +70,15 @@ def test_rejects(kw: dict[str, Any], match: str) -> None:
     args: dict[str, Any] = {"samples": [1, 1j], "offset_hz": 1.0, "rate_hz_per_s": 1.0}
     with pytest.raises(ValueError, match=match):
         sf.frequency_drift(**{**args, "sample_rate": 8.0, **kw})
+
+
+def test_phase_is_exact_far_into_the_samples() -> None:
+    # ADR 0945: nu n + h n^2 is reduced to its fraction exactly (here against exact fractions of
+    # the doubles nu = 0.123 and h = 0.3); h n^2 rounded first was off by 7e-5 rad at n = 1e6
+    from fractions import Fraction
+
+    y = sf.frequency_drift(np.ones(2**20), 0.123, 0.6, 1.0)
+    for n in (123457, 999999, 2**20 - 1):
+        c = Fraction(0.123) * n + Fraction(0.3) * n * n
+        want = np.exp(2j * math.pi * float(c - round(c)))
+        assert abs(y[n] - want) < 1e-12, (n, y[n], want)

@@ -10,7 +10,7 @@ so the frequency is offset_hz at the first sample and rises by rate_hz_per_s eac
 not import NumPy or SignalForge.
 
 - With nu and h multiples of 1/8 the angles are multiples of pi/4: those cases are by hand.
-- The rest evaluate the formula.
+- The rest evaluate the formula, nu n + h n^2 in exact fractions of the doubles nu and h.
 
 Run from the repo root: python vectors/generators/frequency_drift.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write (numbers
@@ -22,6 +22,7 @@ import json
 import math
 import pathlib
 import sys
+from fractions import Fraction
 
 cases = []
 SRC = "the conventions formula, evaluated sample by sample (this generator)"
@@ -36,8 +37,10 @@ def drift(x, f, rate, fs, phase):
     h = math.fmod(rate / fs / fs / 2.0, 1.0)
     out = []
     for n, z in enumerate(x):
-        c = nu * n + h * float(n * n)
-        out.append(z * cmath.exp(1j * (2.0 * math.pi * (c - round(c)) + phase)))
+        # in exact fractions of the doubles nu and h, so the phase does not lose n^2 rounding
+        # errors (ADR 0945)
+        c = Fraction(nu) * n + Fraction(h) * (n * n)
+        out.append(z * cmath.exp(1j * (2.0 * math.pi * float(c - round(c)) + phase)))
     return out
 
 
@@ -105,6 +108,9 @@ add("fast_ramp", X, -3000.0, 2.0e7, 48000.0)
 add("rate_past_the_rate_squared", X, 100.0, 5.0e9, 48000.0)
 add("small_rate", X, 0.0, 1.0e-3, 1.0)
 
+add("long_run_keeps_the_phase", [1 + 0j] * 3000, 0.123, 0.6, 1.0, tol={"abs": 1e-13, "rel": 0},
+    source="the conventions formula in exact fractions of nu = 0.123 and h = 0.3 (this "
+    "generator); h n^2 rounded to a double first is off by 1e-9 rad here (ADR 0945)")  # fmt: skip
 bad("nan_offset", "offset_hz must be finite", offset_hz="nan")
 bad("infinite_rate", "rate_hz_per_s must be finite", rate_hz_per_s="inf")
 bad("rate_overflows", "rate_hz_per_s/sample_rate^2 must be finite",

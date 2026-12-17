@@ -5167,8 +5167,12 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   `y[n] = x[n]·e^{j(2π·u[n] + φ)}`, `c[n] = ν·n + h·n²`, `u = c − round(c)` (half to even),
   `ν = fmod(Δf, fs)/fs` as in the frequency offset, `h = fmod(rate/fs/fs/2, 1)`: since `n²` is a
   whole number only the fraction of `h` counts. The phase step from `n` to `n + 1` is
-  `ν + h·(2n + 1)` cycles, so the frequency between them is `Δf + rate·(n + ½)/fs`. `n·n` is
-  exact below `2^26.5` samples. Rate 0 is the frequency offset. `rate/fs/fs` must be finite;
+  `ν + h·(2n + 1)` cycles, so the frequency between them is `Δf + rate·(n + ½)/fs`. `u` is
+  accurate to the doubles at any `n` ([ADR 0945](adr/0945-frequency-drift-phase.md)): with
+  `n2 = n·n`, `p = h·n2` and `q = ν·n` rounded, `t = (p − round(p)) + (q − round(q))` (each
+  difference exact), then `t += (ε(h, n2, p) + ε(ν, n, q)) + h·ε(n, n, n2)` with `ε(a, b, p)` the
+  exact error `a·b − p` (a fused multiply-add, or Dekker's two-product), and `u = t − round(t)`.
+  Rate 0 is the frequency offset. `rate/fs/fs` must be finite;
   samples pass through as in the frequency offset. **(implemented)**
 - **IQ imbalance** (`iq_imbalance(samples, gain_db, phase)`, [ADR 0034](adr/0034-iq-impairments.md)):
   the error is on the Q branch. With `g = 10^(gain_db/20)` and `φ` in radians,

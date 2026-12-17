@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - `frequency_drift` rounds `h·n²` before removing the whole cycles, so the phase error grows
-     as `n²` (`7e-5` rad at `n = 1e6` for `h = 0.3`; order 1 near `n = 1e8`).
    - `fm_stereo_pilot_level` raises when `z − y` overflows though `y + s(z − y)` is finite
      (`[0.8e308, −0.8e308]` at `π/2`, smoothing 1).
    - `doppler_fading`'s `num_sinusoids` has no cap: `1e9` allocates 8 GB even for empty samples.
@@ -8024,6 +8022,16 @@ Updated with every chunk of work. Dates are absolute.
   vector cannot carry the integer to it; tests in Python; mutants 1 of 1.
   Python 20806 passed, 2 skipped; .NET 16934 passed; conformance 11451/11451 in both. Version
   2026.12.17.5.
+- **Frequency drift phase far into the samples** ([ADR 0945](adr/0945-frequency-drift-phase.md),
+  from the review of ADRs 0927 to 0940): `frequency_drift` takes the whole cycles off `h·n²` and
+  `ν·n` exactly and adds back each product's exact rounding error (FMA in C#, Dekker's
+  two-product in NumPy), so the phase is right to about `1e-16` cycles at any `n`; it was off by
+  `7e-5` rad at `n = 1e6`. The generator now evaluates the phase in exact fractions; a new
+  3000-sample vector at `1e-13` fails the old rounding; tests in both languages against exact
+  integers at `n` up to `2^20`; mutants 7 of 8, one equivalent (a 2^27
+  splitter gave the same exact errors over 200000 random products).
+  Python 20808 passed, 2 skipped; .NET 16936 passed; conformance 11452/11452 in both. Version
+  2026.12.17.6.
 
 ## Not built
 

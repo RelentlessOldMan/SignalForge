@@ -8,6 +8,32 @@ public sealed class FrequencyDriftTests
 {
     private static Complex[] Ones(int n) => [.. Enumerable.Repeat(Complex.One, n)];
 
+    // ADR 0945: ν·n + h·n² is reduced to its fraction exactly (here against exact integers for the
+    // doubles ν = 0.123 and h = 0.3, over 2^1074); h·n² rounded first was off by 7e-5 rad at n = 1e6.
+    [Fact]
+    public void PhaseIsExactFarIntoTheSamples()
+    {
+        Complex[] y = Channel.FrequencyDrift(Ones(1 << 20), 0.123, 0.6, 1);
+        foreach (long n in new long[] { 123457, 999999, (1 << 20) - 1 })
+        {
+            BigInteger one = BigInteger.One << 1074;
+            BigInteger c = (Scaled(0.123) * n) + (Scaled(0.3) * n * n);
+            BigInteger r = BigInteger.Remainder(c, one);
+            double u = (double)(r >> 1000) / Math.ScaleB(1, 74);
+            Complex want = Complex.FromPolarCoordinates(1, 2 * Math.PI * u);
+            Assert.True((y[n] - want).Magnitude < 1e-12, $"{n}: {y[n]} {want}");
+        }
+    }
+
+    // A positive double times 2^1074, an integer.
+    private static BigInteger Scaled(double v)
+    {
+        long bits = BitConverter.DoubleToInt64Bits(v);
+        int e = (int)((bits >> 52) & 0x7FF);
+        long m = (bits & 0xFFFFFFFFFFFFFL) | (e == 0 ? 0 : 1L << 52);
+        return new BigInteger(m) << (Math.Max(e, 1) - 1075 + 1074);
+    }
+
     [Fact]
     public void NoDriftIsTheFrequencyOffset()
     {
