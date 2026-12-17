@@ -695,6 +695,51 @@ public static class Channel
         return SinusoidFading(samples, dopplerHz, sampleRate, angles, phases);
     }
 
+    /// <summary>Rician fading with the Clarke spectrum: √(K/(K+1)) times the line of sight, one
+    /// sinusoid at <paramref name="losAngle"/> and phase 0, plus √(1/(K+1)) times
+    /// <see cref="DopplerFading(ReadOnlySpan{Complex}, double, double, Random, int)"/>; K = ∞ is the
+    /// line of sight alone and draws nothing (conventions: Channel, Doppler fading; ADR 0932).</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="dopplerHz">Maximum Doppler shift in Hz, finite, not negative.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="kFactor">Rician K factor, not negative; infinity means the line of sight alone.</param>
+    /// <param name="seed">Seed for the draws, at least 0; the stream differs from the Python one.</param>
+    /// <param name="losAngle">Arrival angle of the line of sight in radians, finite.</param>
+    /// <param name="numSinusoids">Number of scatter sinusoids M, at least 1.</param>
+    /// <returns>The faded samples.</returns>
+    public static Complex[] RicianDopplerFading(ReadOnlySpan<Complex> samples, double dopplerHz, double sampleRate,
+        double kFactor, int seed, double losAngle = 0, int numSinusoids = 16) =>
+        RicianDopplerFading(samples, dopplerHz, sampleRate, kFactor, Seeded(seed), losAngle, numSinusoids);
+
+    /// <summary>As <see cref="RicianDopplerFading(ReadOnlySpan{Complex}, double, double, double, int, double, int)"/>,
+    /// drawing from <paramref name="rng"/>.</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="dopplerHz">Maximum Doppler shift in Hz, finite, not negative.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="kFactor">Rician K factor, not negative; infinity means the line of sight alone.</param>
+    /// <param name="rng">Source of the draws.</param>
+    /// <param name="losAngle">Arrival angle of the line of sight in radians, finite.</param>
+    /// <param name="numSinusoids">Number of scatter sinusoids M, at least 1.</param>
+    /// <returns>The faded samples.</returns>
+    public static Complex[] RicianDopplerFading(ReadOnlySpan<Complex> samples, double dopplerHz, double sampleRate,
+        double kFactor, Random rng, double losAngle = 0, int numSinusoids = 16)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        if (!(kFactor >= 0))
+            throw new ArgumentOutOfRangeException(nameof(kFactor), kFactor, "must not be negative or NaN");
+        if (!double.IsFinite(losAngle))
+            throw new ArgumentOutOfRangeException(nameof(losAngle), losAngle, "must be finite");
+        ArgumentOutOfRangeException.ThrowIfLessThan(numSinusoids, 1);
+        Complex[] y = SinusoidFading(samples, dopplerHz, sampleRate, [losAngle], [0.0]);
+        if (double.IsPositiveInfinity(kFactor))
+            return y;
+        Complex[] scatter = DopplerFading(samples, dopplerHz, sampleRate, rng, numSinusoids);
+        double los = Math.Sqrt(kFactor / (kFactor + 1)), spread = Math.Sqrt(1 / (kFactor + 1));
+        for (int n = 0; n < y.Length; n++)
+            y[n] = (los * y[n]) + (spread * scatter[n]);
+        return y;
+    }
+
     // Box–Muller, the cosine branch: one pair of uniforms gives one standard Gaussian.
     private static double Gaussian(Random rng) =>
         Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());

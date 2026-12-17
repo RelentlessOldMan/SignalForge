@@ -5219,6 +5219,13 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
     uniform on the circle, so `E[g[n + k]·conj g[n]] = J₀(2π·fd·k/fs)` exactly and `E|g|² = 1`,
     for any `M`; `g` is close to Gaussian once `M` is about 8 or more. Seeded as for AWGN, with
     streams that differ between languages. **(implemented)**
+  - `rician_doppler_fading(samples, doppler_hz, sample_rate, k_factor, *, seed, los_angle=0.0,
+    num_sinusoids=16)` ([ADR 0932](adr/0932-rician-doppler-fading.md)): Rician fading,
+    `y = √(K/(K+1))·L + √(1/(K+1))·S`, with `L = sinusoid_fading(x, …, [los_angle], [0])`, the
+    line of sight, and `S = doppler_fading(x, …, seed, num_sinusoids)`, the scatter, drawn as
+    there. `E[g[n + k]·conj g[n]] = K/(K+1)·e^{j2π·f₀·k} + J₀(2π·fd·k/fs)/(K+1)`,
+    `f₀ = fd·cos(los_angle)/fs`. `K = ∞` is the line of sight alone and draws nothing; `K = 0` is
+    `doppler_fading`. `k_factor` is `≥ 0` (not NaN), `los_angle` finite. **(implemented)**
 - **Sample clock offset** (`clock_offset(samples, ppm, *, half_width=16)`,
   [ADR 0045](adr/0045-clock-offset.md)): the input read every `r = 1 + ppm/1e6` samples,
   `y[n] = z(n·r)` with `n·r` computed as written, for every `n ≥ 0` with `n·r ≤ N − 1` (none for

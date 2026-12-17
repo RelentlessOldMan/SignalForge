@@ -23,6 +23,7 @@ from .channel import (
     multipath,
     phase_noise,
     rapp_amplifier,
+    rician_doppler_fading,
     rician_fading,
     saleh_amplifier,
     sinusoid_fading,
@@ -974,7 +975,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.40"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.41"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1749,6 +1750,7 @@ __all__ = [
     "rescaled_range",
     "reverberation_time",
     "reverse_delay",
+    "rician_doppler_fading",
     "rician_fading",
     "ring_modulate",
     "risk_difference",

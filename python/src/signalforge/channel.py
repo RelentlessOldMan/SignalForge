@@ -462,6 +462,43 @@ def doppler_fading(
     return sinusoid_fading(samples, doppler_hz, sample_rate, angles, phases)
 
 
+def rician_doppler_fading(
+    samples: ArrayLike,
+    doppler_hz: float,
+    sample_rate: float,
+    k_factor: float,
+    *,
+    seed: int | np.random.Generator,
+    los_angle: float = 0.0,
+    num_sinusoids: int = 16,
+) -> NDArray[np.complex128]:
+    """Rician fading with the Clarke spectrum: ``sqrt(K/(K+1))`` times the line of sight, one
+    sinusoid at ``los_angle`` and phase 0, plus ``sqrt(1/(K+1))`` times ``doppler_fading``;
+    ``k_factor = inf`` is the line of sight alone and draws nothing (conventions: Channel,
+    Doppler fading; ADR 0932)."""
+    if isinstance(k_factor, bool | np.bool_) or not isinstance(k_factor, numbers.Real):
+        raise ValueError("k_factor must be a number")
+    k = float(k_factor)
+    if not k >= 0:
+        raise ValueError("k_factor must not be negative or NaN")
+    a0 = real(los_angle, "los_angle")
+    m = count(num_sinusoids, "num_sinusoids")
+    if m < 1:
+        raise ValueError("num_sinusoids must be at least 1")
+    rng = (
+        seed
+        if isinstance(seed, np.random.Generator)
+        else np.random.default_rng(count(seed, "seed"))
+    )
+    los = sinusoid_fading(samples, doppler_hz, sample_rate, [a0], [0.0])
+    if math.isinf(k):
+        return los
+    scatter = doppler_fading(samples, doppler_hz, sample_rate, seed=rng, num_sinusoids=m)
+    return np.asarray(
+        math.sqrt(k / (k + 1)) * los + math.sqrt(1 / (k + 1)) * scatter, dtype=np.complex128
+    )
+
+
 def _interpolate(y: list[complex], t: float, half_width: int) -> complex:
     """``z(t)`` through the fractional-delay kernel (conventions: Synchronization, Tracking
     loops); the same arithmetic as ``fractional_delay``."""

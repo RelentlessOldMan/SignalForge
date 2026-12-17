@@ -822,6 +822,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "farrow_delay": channel.farrow_delay,
     "farrow_resample": channel.farrow_resample,
     "rician_fading": channel.rician_fading,
+    "rician_doppler_fading": channel.rician_doppler_fading,
     "clock_drift": channel.clock_drift,
     "clock_jitter": channel.clock_jitter,
     "clock_offset": channel.clock_offset,
