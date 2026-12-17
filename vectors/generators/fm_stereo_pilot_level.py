@@ -59,6 +59,14 @@ add("zero_phase", [0.7, -0.2, 0.9], [0.0, 0.0, 0.0], 0.3, [0.0, 0.0, 0.0],
 add("negative_sine", [0.5, 0.5], [-H, -H], 0.25, [-0.25, -0.4375],
     "by hand: z = -1; y = -1/4, then -1/4 + (-1 + 1/4)/4 = -7/16", {"abs": 0, "rel": 0})  # fmt: skip
 add("empty", [], [], 0.5, [], "no samples in, none out")
+for s, want in ((1.0, [1.6e308, -1.6e308]), (0.5, [0.8e308, -0.4e308]), (0.25, [4e307, -1e307])):
+    add(f"opposite_extremes_{s}", [8e307, -8e307], [H, H], s, want,
+        "by hand: z = 1.6e308 then -1.6e308, y = s z then y + s (z - y), between y and z though "
+        "z - y is past the doubles (ADR 0946)", {"abs": 0, "rel": 1e-15})  # fmt: skip
+A = 2.0**1022
+add("back_to_zero", [1.5 * A, 1.5 * A, -1.125 * A], [H, H, H], 0.5, [1.5 * A, 2.25 * A, 0.0],
+    "by hand at smoothing 1/2: y = 0.75 2^1023, 1.125 2^1023, then z = -1.125 2^1023 and "
+    "z - y overflows; the new level is 0, exactly (ADR 0946)", {"abs": 0, "rel": 0})  # fmt: skip
 
 rng = random.Random(939)
 x = [rng.uniform(-1, 1) for _ in range(24)]
@@ -78,8 +86,6 @@ bad("phase_short", "phase must be as long as signal", phase=[0.0])
 bad("overflow", "2 x past the doubles", signal=[1e308], phase=[H])
 bad("doubling_first", "2 x is past the doubles though 2 (x sin(pi/6)) is not: the order is "
     "2 x first (ADR 0939)", signal=[1e308], phase=[math.pi / 6])  # fmt: skip
-bad("level_overflow", "z - y past the doubles: 1.6e308 then -1.6e308",
-    signal=[8e307, -8e307], phase=[H, H], smoothing=1.0)  # fmt: skip
 
 doc = {
     "schema": 1,

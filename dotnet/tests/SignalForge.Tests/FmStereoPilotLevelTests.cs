@@ -71,6 +71,26 @@ public sealed class FmStereoPilotLevelTests
         Assert.Equal("phase", Assert.ThrowsAny<ArgumentException>(() => Modulation.FmStereoPilotLevel([0.1, 0.2], [0, double.PositiveInfinity], 0.1)).ParamName);
         Assert.Equal("phase", Assert.ThrowsAny<ArgumentException>(() => Modulation.FmStereoPilotLevel([0.1, 0.2], [0], 0.1)).ParamName);
         Assert.Equal("signal", Assert.ThrowsAny<ArgumentException>(() => Modulation.FmStereoPilotLevel([1e308, 0], [Math.PI / 2, 0], 0.1)).ParamName);
-        Assert.Equal("signal", Assert.ThrowsAny<ArgumentException>(() => Modulation.FmStereoPilotLevel([8e307, -8e307], [Math.PI / 2, Math.PI / 2], 1.0)).ParamName);
+    }
+
+    // By hand: z = 1.6e308 then −1.6e308; y = s·z, then y + s·(z − y) lies between y and z though z − y is
+    // past the doubles (ADR 0946).
+    [Theory]
+    [InlineData(1.0, 1.6e308, -1.6e308)]
+    [InlineData(0.5, 0.8e308, -0.4e308)]
+    [InlineData(0.25, 4e307, -1e307)]
+    public void LevelBetweenOppositeExtremes(double s, double first, double second)
+    {
+        double[] got = Modulation.FmStereoPilotLevel([8e307, -8e307], [Math.PI / 2, Math.PI / 2], s);
+        Assert.True(Math.Abs((got[0] / first) - 1) < 1e-15 && Math.Abs((got[1] / second) - 1) < 1e-15, $"{got[0]} {got[1]}");
+    }
+
+    // By hand at smoothing ½: z = 1.5·2^1023 twice gives y = 0.75·2^1023 and 1.125·2^1023, then
+    // z = −1.125·2^1023 and z − y = −1.125·2^1024 overflows; the halves give y = 0 exactly.
+    [Fact]
+    public void LevelBackToZeroExactly()
+    {
+        double a = Math.ScaleB(1, 1022);
+        Assert.Equal([1.5 * a, 2.25 * a, 0.0], Modulation.FmStereoPilotLevel([1.5 * a, 1.5 * a, -1.125 * a], [Math.PI / 2, Math.PI / 2, Math.PI / 2], 0.5));
     }
 }

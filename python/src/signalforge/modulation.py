@@ -1064,7 +1064,15 @@ def fm_stereo_pilot_level(
     out = np.empty(x.size)
     y = 0.0
     for n, (v, p) in enumerate(zip(x.tolist(), ph.tolist(), strict=True)):
-        y += s * ((2.0 * v) * math.sin(p) - y)
+        z = (2.0 * v) * math.sin(p)
+        d = z - y
+        if math.isinf(d):
+            # z and y of opposite signs near the ends of the doubles: the new level lies between
+            # them, so take the step in halves (ADR 0946)
+            h = s * (0.5 * z - 0.5 * y)
+            y = (y + h) + h
+        else:
+            y += s * d
         if not math.isfinite(y):
             raise ValueError("the pilot level is past the doubles")
         out[n] = y

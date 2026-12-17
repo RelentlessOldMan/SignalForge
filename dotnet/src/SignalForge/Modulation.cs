@@ -1429,7 +1429,19 @@ public static class Modulation
         double y = 0;
         for (int n = 0; n < output.Length; n++)
         {
-            y += smoothing * ((2.0 * signal[n] * Math.Sin(phase[n])) - y);
+            double z = 2.0 * signal[n] * Math.Sin(phase[n]);
+            double d = z - y;
+            if (double.IsInfinity(d))
+            {
+                // z and y of opposite signs near the ends of the doubles: the new level lies between
+                // them, so take the step in halves (ADR 0946)
+                double h = smoothing * ((0.5 * z) - (0.5 * y));
+                y = y + h + h;
+            }
+            else
+            {
+                y += smoothing * d;
+            }
             if (!double.IsFinite(y))
                 throw new ArgumentException("the pilot level is past the doubles", nameof(signal));
             output[n] = y;

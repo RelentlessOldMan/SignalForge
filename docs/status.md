@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - `fm_stereo_pilot_level` raises when `z − y` overflows though `y + s(z − y)` is finite
-     (`[0.8e308, −0.8e308]` at `π/2`, smoothing 1).
    - `doppler_fading`'s `num_sinusoids` has no cap: `1e9` allocates 8 GB even for empty samples.
 2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
@@ -8032,6 +8030,15 @@ Updated with every chunk of work. Dates are absolute.
   splitter gave the same exact errors over 200000 random products).
   Python 20808 passed, 2 skipped; .NET 16936 passed; conformance 11452/11452 in both. Version
   2026.12.17.6.
+- **FM stereo pilot level near the ends of the doubles** ([ADR 0946](adr/0946-fm-stereo-pilot-level-range.md),
+  from the review of ADRs 0927 to 0940): where `z − y` alone overflows, `fm_stereo_pilot_level`
+  takes the step in halves, `h = s·(z/2 − y/2)`, `y ← (y + h) + h`, so `[0.8e308, −0.8e308]` at
+  `π/2` gives the level instead of raising; the old step elsewhere, bit for bit; a `z` past the
+  doubles still raises (ADR 0939). The error vector became four by-hand value cases; tests in
+  both languages; mutants 7 of 7 (a redundant `z` finite guard, found as an equivalent mutant,
+  was removed).
+  Python 20814 passed, 2 skipped; .NET 16943 passed; conformance 11455/11455 in both. Version
+  2026.12.17.7.
 
 ## Not built
 

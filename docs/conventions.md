@@ -3683,7 +3683,10 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     for each sample `z = (2x)·sin φ`, `y ← y + s·(z − y)`, and the output is `y`. For a pilot
     `a·sin θ` the mean of `z` is `a·cos(θ − φ)`: a locked loop reads the pilot's amplitude, a
     loop a quarter turn off or with no pilot about 0. `signal` and `phase` finite and of one
-    length; `smoothing` in `(0, 1]`; a level past the doubles is `invalid_argument`.
+    length; `smoothing` in `(0, 1]`; a `z` past the doubles is `invalid_argument`. The new `y`
+    lies between `y` and `z`, so where `z − y` alone overflows (opposite signs near the ends of
+    the doubles) the step is taken in halves, `h = s·(z/2 − y/2)`, `y ← (y + h) + h`
+    ([ADR 0946](adr/0946-fm-stereo-pilot-level-range.md)).
     **(implemented)**
   - `fm_stereo_demultiplex(composite, phase, pilot_level, taps)` (ADR 0937): as
     `fm_stereo_decode` with `θ` replaced by the given `phase`, finite and as long as the

@@ -56,6 +56,24 @@ def test_empty() -> None:
 
 
 @pytest.mark.parametrize(
+    ("s", "want"), [(1.0, [1.6e308, -1.6e308]), (0.5, [0.8e308, -0.4e308]), (0.25, [4e307, -1e307])]
+)
+def test_level_between_opposite_extremes(s: float, want: list[float]) -> None:
+    # by hand: z = 1.6e308 then -1.6e308; y = s z, then y + s (z - y) lies between y and z though
+    # z - y is past the doubles (ADR 0946)
+    got = sf.fm_stereo_pilot_level([8e307, -8e307], [math.pi / 2] * 2, s)
+    np.testing.assert_allclose(got, want, rtol=1e-15)
+
+
+def test_level_back_to_zero_exactly() -> None:
+    # by hand at smoothing 1/2: z = 1.5 2^1023 twice gives y = 0.75 2^1023 and 1.125 2^1023, then
+    # z = -1.125 2^1023 and z - y = -1.125 2^1024 overflows; the halves give y = 0 exactly
+    a = 2.0**1022
+    got = sf.fm_stereo_pilot_level([1.5 * a, 1.5 * a, -1.125 * a], [math.pi / 2] * 3, 0.5)
+    assert got.tolist() == [1.5 * a, 2.25 * a, 0.0]
+
+
+@pytest.mark.parametrize(
     ("kw", "match"),
     [
         ({"smoothing": 0.0}, "smoothing"),
@@ -65,10 +83,6 @@ def test_empty() -> None:
         ({"phase": [0.0, math.inf]}, "phase"),
         ({"phase": [0.0]}, "phase"),
         ({"signal": [1e308, 0.0], "phase": [math.pi / 2, 0.0]}, "doubles"),
-        (
-            {"signal": [8e307, -8e307], "phase": [math.pi / 2] * 2, "smoothing": 1.0},
-            "doubles",
-        ),
     ],
 )
 def test_rejects(kw: dict[str, Any], match: str) -> None:
