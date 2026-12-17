@@ -9,6 +9,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count, real, reals, sample_values
+from .dsp import FirFilter, LeftRight
 from .spectral import analytic_signal
 
 _INV_SQRT2 = 1.0 / np.sqrt(2.0)
@@ -995,6 +996,35 @@ def fm_stereo_composite(
     mid, side = 0.5 * lt + 0.5 * rt, 0.5 * lt - 0.5 * rt
     out: NDArray[np.float64] = (1.0 - p) * (mid + side * np.sin(2.0 * theta)) + p * np.sin(theta)
     return out
+
+
+def fm_stereo_decode(
+    composite: ArrayLike,
+    pilot_frequency: float,
+    sample_rate: float,
+    pilot_level: float,
+    taps: ArrayLike,
+) -> LeftRight:
+    """Decode an FM stereo multiplex with its own pilot phase ``theta`` (as
+    ``fm_stereo_composite``): ``m = h * c``, ``d = h * (c sin 2theta)``, ``h`` the causal FIR
+    ``taps``, ``left = (m + 2d)/(1 - p)`` and ``right = (m - 2d)/(1 - p)`` (conventions: Analog
+    modulation; ADR 0936)."""
+    c = _channel(composite, "composite")
+    fp, fs = _scale(pilot_frequency, "pilot_frequency"), _scale(sample_rate, "sample_rate")
+    p = real(pilot_level, "pilot_level")
+    if not 0 <= p < 1:
+        raise ValueError("pilot_level must be in [0, 1)")
+    mid_filter, side_filter = FirFilter(taps), FirFilter(taps)
+    k = np.arange(c.size) * (math.fmod(fp, fs) / fs)
+    theta = (2.0 * math.pi) * (k - np.round(k))
+    with np.errstate(over="ignore", invalid="ignore"):
+        m = np.asarray(mid_filter.process(c), dtype=np.float64)
+        d = np.asarray(side_filter.process(c * np.sin(2.0 * theta)), dtype=np.float64)
+        left = (m + 2.0 * d) / (1.0 - p)
+        right = (m - 2.0 * d) / (1.0 - p)
+    _finite_result(left, "the decoded left channel")
+    _finite_result(right, "the decoded right channel")
+    return LeftRight(left, right)
 
 
 def pm_modulate(message: ArrayLike, deviation: float) -> NDArray[np.complex128]:

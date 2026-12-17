@@ -3656,6 +3656,15 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     pilot and the suppressed subcarrier at twice it both start at phase 0 and cross zero together,
     as receivers that double the pilot expect. `left` and `right` the same length, real and
     finite; `p` in `[0, 1)`. With `|L|, |R| ≤ 1` the peak is at most 1. **(implemented)**
+  - `fm_stereo_decode(composite, pilot_frequency, sample_rate, pilot_level, taps)`
+    ([ADR 0936](adr/0936-fm-stereo-decode.md)): coherent decoding with the composite's own
+    `θ` (above), as a receiver locked to the pilot has it. With `h` the causal FIR `taps` (as
+    `FirFilter`, a fresh one for each path), `m = h * c` and `d = h * (c·sin 2θ)`, and
+    `left = (m + 2d)/(1 − p)`, `right = (m − 2d)/(1 − p)` (Python `LeftRight`, C#
+    `LeftRight`). The taps are the caller's low-pass, which must reject the pilot and the
+    subcarrier: then `m ≈ (1 − p)·M` and, since `sin² 2θ` averages ½, `2d ≈ (1 − p)·S`. The
+    composite real and finite; the arguments as for the composite; a decoded value past the
+    doubles is `invalid_argument`. **(implemented)**
 - **PM**:
   - `pm_modulate(message, deviation)`: `k` (`deviation`) in radians per unit of message,
     `y[n] = e^{j·k·x[n]}`; `k·x[n]` must be finite.

@@ -1348,6 +1348,47 @@ public static class Modulation
         return y;
     }
 
+    /// <summary>Decodes an FM stereo multiplex with its own pilot phase θ (as
+    /// <see cref="FmStereoComposite"/>): m = h * c, d = h * (c·sin 2θ), h the causal FIR taps,
+    /// left = (m + 2d)/(1 − p) and right = (m − 2d)/(1 − p) (conventions: Analog modulation;
+    /// ADR 0936).</summary>
+    /// <param name="composite">The multiplex, real and finite.</param>
+    /// <param name="pilotFrequency">Pilot frequency in Hz, positive and finite.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="pilotLevel">The pilot's share p of the peak, in [0, 1).</param>
+    /// <param name="taps">The low-pass FIR taps, at least one, finite.</param>
+    /// <returns>The left and right channels.</returns>
+    public static LeftRight FmStereoDecode(ReadOnlySpan<double> composite, double pilotFrequency, double sampleRate,
+        double pilotLevel, ReadOnlySpan<double> taps)
+    {
+        CheckChannel(composite, nameof(composite));
+        double fp = PositiveScale(pilotFrequency, nameof(pilotFrequency));
+        double fs = PositiveScale(sampleRate, nameof(sampleRate));
+        if (!(pilotLevel >= 0 && pilotLevel < 1))
+            throw new ArgumentOutOfRangeException(nameof(pilotLevel), pilotLevel, "pilotLevel must be in [0, 1)");
+        var midFilter = new FirFilter(taps);
+        var sideFilter = new FirFilter(taps);
+        double nu = fp % fs / fs;
+        var product = new double[composite.Length];
+        for (int n = 0; n < product.Length; n++)
+        {
+            double k = n * nu;
+            product[n] = composite[n] * Math.Sin(2 * (2 * Math.PI * (k - Math.Round(k))));
+        }
+        double[] m = midFilter.Process(composite);
+        double[] d = sideFilter.Process(product);
+        var left = new double[m.Length];
+        var right = new double[m.Length];
+        for (int n = 0; n < m.Length; n++)
+        {
+            left[n] = (m[n] + (2 * d[n])) / (1 - pilotLevel);
+            right[n] = (m[n] - (2 * d[n])) / (1 - pilotLevel);
+            if (!double.IsFinite(left[n]) || !double.IsFinite(right[n]))
+                throw new ArgumentException("the decoded channels are past the doubles", nameof(composite));
+        }
+        return new LeftRight(left, right);
+    }
+
     private static void CheckChannel(ReadOnlySpan<double> x, string paramName)
     {
         foreach (double v in x)
