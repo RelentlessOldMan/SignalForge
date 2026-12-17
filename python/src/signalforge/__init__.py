@@ -7,6 +7,7 @@ from .channel import (
     clock_offset,
     color_noise,
     dc_offset,
+    doppler_fading,
     farrow_delay,
     farrow_resample,
     fractional_delay,
@@ -24,6 +25,7 @@ from .channel import (
     rapp_amplifier,
     rician_fading,
     saleh_amplifier,
+    sinusoid_fading,
 )
 from .coding import (
     ExtendedHammingDecoding,
@@ -972,7 +974,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.39"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.40"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1292,6 +1294,7 @@ __all__ = [
     "distance_correlation",
     "distribution_entropy",
     "doolittle_coefficient",
+    "doppler_fading",
     "dpss_tapers",
     "dpw_sawtooth",
     "dqpsk_ber_theory",
@@ -1792,6 +1795,7 @@ __all__ = [
     "simpson_diversity",
     "simpson_evenness",
     "sine_fold",
+    "sinusoid_fading",
     "size_difference",
     "slew_limiter",
     "slicer",

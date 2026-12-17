@@ -611,6 +611,90 @@ public static class Channel
         return y;
     }
 
+    /// <summary>Flat fading from a sum of sinusoids: x[n]·g[n],
+    /// g[n] = M^(−1/2) Σₘ e^{j(2π·ν·cos(aₘ)·n + pₘ)}, ν = fd/fs, the cycles reduced to the nearest
+    /// whole one (conventions: Channel, Doppler fading; ADR 0931).</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="dopplerHz">Maximum Doppler shift in Hz, finite, not negative.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="angles">Arrival angle of each sinusoid in radians, at least one, finite.</param>
+    /// <param name="phases">Phase of each sinusoid in radians, as many as the angles, finite.</param>
+    /// <returns>The faded samples.</returns>
+    public static Complex[] SinusoidFading(ReadOnlySpan<Complex> samples, double dopplerHz, double sampleRate,
+        ReadOnlySpan<double> angles, ReadOnlySpan<double> phases)
+    {
+        if (angles.Length < 1)
+            throw new ArgumentException("needs at least 1", nameof(angles));
+        if (phases.Length != angles.Length)
+            throw new ArgumentException("must be as many as the angles", nameof(phases));
+        foreach (double v in angles)
+            if (!double.IsFinite(v))
+                throw new ArgumentOutOfRangeException(nameof(angles), v, "must be finite");
+        foreach (double v in phases)
+            if (!double.IsFinite(v))
+                throw new ArgumentOutOfRangeException(nameof(phases), v, "must be finite");
+        Check.PositiveFinite(sampleRate, nameof(sampleRate));
+        if (!(dopplerHz >= 0 && double.IsFinite(dopplerHz)))
+            throw new ArgumentOutOfRangeException(nameof(dopplerHz), dopplerHz, "must be finite and not negative");
+        double nu = dopplerHz / sampleRate;
+        if (!double.IsFinite(nu))
+            throw new ArgumentOutOfRangeException(nameof(dopplerHz), dopplerHz, "over the sample rate must be finite");
+        var f = new double[angles.Length];
+        for (int m = 0; m < f.Length; m++)
+            f[m] = nu * Math.Cos(angles[m]);
+        double scale = 1 / Math.Sqrt(angles.Length);
+        var y = new Complex[samples.Length];
+        for (int i = 0; i < y.Length; i++)
+        {
+            double n = i;
+            Complex g = Complex.Zero;
+            for (int m = 0; m < f.Length; m++)
+            {
+                double c = f[m] * n;
+                g += Complex.FromPolarCoordinates(1, (2 * Math.PI * (c - Math.Round(c))) + phases[m]);
+            }
+            y[i] = samples[i] * (scale * g);
+        }
+        return y;
+    }
+
+    /// <summary>Rayleigh fading with the Clarke spectrum: <see cref="SinusoidFading"/> with
+    /// M = <paramref name="numSinusoids"/> angles (2π·m + θ)/M, m = 1..M, and phases, θ and then the
+    /// phases drawn uniform on [−π, π); the gain's autocorrelation is J0(2π·fd·k/fs) (conventions:
+    /// Channel, Doppler fading; ADR 0931).</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="dopplerHz">Maximum Doppler shift in Hz, finite, not negative.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="seed">Seed for the draws, at least 0; the stream differs from the Python one.</param>
+    /// <param name="numSinusoids">Number of sinusoids M, at least 1.</param>
+    /// <returns>The faded samples.</returns>
+    public static Complex[] DopplerFading(ReadOnlySpan<Complex> samples, double dopplerHz, double sampleRate, int seed,
+        int numSinusoids = 16) =>
+        DopplerFading(samples, dopplerHz, sampleRate, Seeded(seed), numSinusoids);
+
+    /// <summary>As <see cref="DopplerFading(ReadOnlySpan{Complex}, double, double, int, int)"/>, drawing
+    /// from <paramref name="rng"/>.</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="dopplerHz">Maximum Doppler shift in Hz, finite, not negative.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="rng">Source of the draws.</param>
+    /// <param name="numSinusoids">Number of sinusoids M, at least 1.</param>
+    /// <returns>The faded samples.</returns>
+    public static Complex[] DopplerFading(ReadOnlySpan<Complex> samples, double dopplerHz, double sampleRate, Random rng,
+        int numSinusoids = 16)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        ArgumentOutOfRangeException.ThrowIfLessThan(numSinusoids, 1);
+        double theta = Math.PI * ((2 * rng.NextDouble()) - 1);
+        var phases = new double[numSinusoids];
+        for (int m = 0; m < numSinusoids; m++)
+            phases[m] = Math.PI * ((2 * rng.NextDouble()) - 1);
+        var angles = new double[numSinusoids];
+        for (int m = 0; m < numSinusoids; m++)
+            angles[m] = ((2 * Math.PI * (m + 1)) + theta) / numSinusoids;
+        return SinusoidFading(samples, dopplerHz, sampleRate, angles, phases);
+    }
+
     // Box–Muller, the cosine branch: one pair of uniforms gives one standard Gaussian.
     private static double Gaussian(Random rng) =>
         Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());

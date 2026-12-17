@@ -395,6 +395,73 @@ def rician_fading(
     return np.asarray(x * np.repeat(g, length)[: x.size], dtype=np.complex128)
 
 
+def sinusoid_fading(
+    samples: ArrayLike,
+    doppler_hz: float,
+    sample_rate: float,
+    angles: ArrayLike,
+    phases: ArrayLike,
+) -> NDArray[np.complex128]:
+    """Flat fading from a sum of sinusoids: ``x[n] * g[n]``,
+    ``g[n] = M^(-1/2) sum_m exp(j*(2*pi*nu*cos(a_m)*n + p_m))``, ``nu = doppler_hz/sample_rate``,
+    the cycles reduced to the nearest whole one (conventions: Channel, Doppler fading; ADR
+    0931)."""
+    x = np.asarray(samples)
+    x = sample_values(x, "samples")
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    a, p = reals(angles, "angles"), reals(phases, "phases")
+    if a.ndim != 1 or p.ndim != 1:
+        raise ValueError("angles and phases must be one-dimensional")
+    if a.size < 1:
+        raise ValueError("angles needs at least 1")
+    if a.size != p.size:
+        raise ValueError("angles and phases must be the same length")
+    if not (np.all(np.isfinite(a)) and np.all(np.isfinite(p))):
+        raise ValueError("angles and phases must be finite")
+    fs, fd = real(sample_rate, "sample_rate"), real(doppler_hz, "doppler_hz")
+    if not 0 < fs < math.inf:
+        raise ValueError("sample_rate must be positive and finite")
+    if not 0 <= fd < math.inf:
+        raise ValueError("doppler_hz must be finite and not negative")
+    nu = fd / fs
+    if not math.isfinite(nu):
+        raise ValueError("doppler_hz/sample_rate must be finite")
+    f = nu * np.cos(a)
+    g = np.zeros(x.size, dtype=np.complex128)
+    n = np.arange(x.size, dtype=np.float64)
+    for fm, pm in zip(f.tolist(), p.tolist(), strict=True):
+        c = fm * n
+        g += np.exp(1j * (2.0 * np.pi * (c - np.round(c)) + pm))
+    return np.asarray(x * ((1.0 / math.sqrt(a.size)) * g), dtype=np.complex128)
+
+
+def doppler_fading(
+    samples: ArrayLike,
+    doppler_hz: float,
+    sample_rate: float,
+    *,
+    seed: int | np.random.Generator,
+    num_sinusoids: int = 16,
+) -> NDArray[np.complex128]:
+    """Rayleigh fading with the Clarke spectrum: ``sinusoid_fading`` with ``M = num_sinusoids``
+    angles ``(2*pi*m + theta)/M``, ``m = 1..M``, and phases, ``theta`` and then the phases drawn
+    uniform on ``[-pi, pi)``; the gain's autocorrelation is ``J0(2*pi*doppler_hz*k/sample_rate)``
+    (conventions: Channel, Doppler fading; ADR 0931)."""
+    m = count(num_sinusoids, "num_sinusoids")
+    if m < 1:
+        raise ValueError("num_sinusoids must be at least 1")
+    rng = (
+        seed
+        if isinstance(seed, np.random.Generator)
+        else np.random.default_rng(count(seed, "seed"))
+    )
+    theta = rng.uniform(-math.pi, math.pi)
+    phases = rng.uniform(-math.pi, math.pi, m)
+    angles = (2 * math.pi * np.arange(1, m + 1) + theta) / m
+    return sinusoid_fading(samples, doppler_hz, sample_rate, angles, phases)
+
+
 def _interpolate(y: list[complex], t: float, half_width: int) -> complex:
     """``z(t)`` through the fractional-delay kernel (conventions: Synchronization, Tracking
     loops); the same arithmetic as ``fractional_delay``."""

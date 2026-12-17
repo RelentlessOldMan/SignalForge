@@ -5206,6 +5206,19 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   `|g|` is Rician; `K = 0` is Rayleigh (`|g|²` exponential of mean 1). `K = ∞` is allowed and
   gives `g = 1` exactly (no draws are used). `k_factor` is `≥ 0` (not NaN), `block_length` an
   integer `≥ 1`; seeded as for AWGN, with streams that differ between languages. **(implemented)**
+- **Doppler fading** ([ADR 0931](adr/0931-doppler-fading.md)): flat fading that changes with
+  every sample, a sum of sinusoids.
+  - `sinusoid_fading(samples, doppler_hz, sample_rate, angles, phases)`: `y[n] = x[n]·g[n]`,
+    `g[n] = M^(−1/2)·Σₘ e^{j(2π·u_m[n] + pₘ)}`, `c = fₘ·n`, `u = c − round(c)` (half to even),
+    `fₘ = ν·cos(aₘ)`, `ν = doppler_hz/sample_rate`: each sinusoid is a path arriving at angle `aₘ`
+    to the motion, shifted by `fd·cos aₘ`. One or more angles, as many phases, all finite;
+    `doppler_hz` finite and `≥ 0`, `ν` finite. Deterministic: the vectors test this.
+  - `doppler_fading(samples, doppler_hz, sample_rate, *, seed, num_sinusoids=16)`: Rayleigh
+    fading with the Clarke (Jakes) spectrum. Draws `θ`, then `M` phases, each uniform on
+    `[−π, π)`, and calls `sinusoid_fading` with `aₘ = (2π·m + θ)/M`, `m = 1..M`. Each `aₘ` is then
+    uniform on the circle, so `E[g[n + k]·conj g[n]] = J₀(2π·fd·k/fs)` exactly and `E|g|² = 1`,
+    for any `M`; `g` is close to Gaussian once `M` is about 8 or more. Seeded as for AWGN, with
+    streams that differ between languages. **(implemented)**
 - **Sample clock offset** (`clock_offset(samples, ppm, *, half_width=16)`,
   [ADR 0045](adr/0045-clock-offset.md)): the input read every `r = 1 + ppm/1e6` samples,
   `y[n] = z(n·r)` with `n·r` computed as written, for every `n ≥ 0` with `n·r ≤ N − 1` (none for
