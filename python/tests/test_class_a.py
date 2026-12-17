@@ -137,6 +137,24 @@ def test_subnormal_variance_density() -> None:
     np.testing.assert_allclose(sf.class_a_pdf([4.5e-155], 1.0, 1.0, 1e-310), [peak], rtol=1e-12)
 
 
+def test_term_under_the_normal_doubles() -> None:
+    # P = 1, A = 1e-30, G = 1e-300: s_0 = 1e-300 and w_0/(pi s_0) is finite, but at r^2/s_0 = 740
+    # e^(-r^2/s_0) is subnormal and the product kept 3 digits; the term in logs keeps them (ADR
+    # 0950); both terms in 40-digit decimal arithmetic
+    z = math.sqrt(740e-300)
+    with localcontext() as ctx:
+        ctx.prec = 40
+        r2 = Decimal(z * z)
+        ts = ((math.exp(-1e-30), 1e-300), (1e-30 * math.exp(-1e-30), 1e30))
+        want = float(
+            sum(
+                Decimal(w) / (Decimal(math.pi) * Decimal(s)) * (-(r2 / Decimal(s))).exp()
+                for w, s in ts
+            )
+        )
+    np.testing.assert_allclose(sf.class_a_pdf([z], 1.0, 1e-30, 1e-300), [want], rtol=1e-12)
+
+
 def test_past_the_doubles_raises() -> None:
     # a variance past the doubles, one that underflows to 0, and a density past the doubles
     for p, a, g in [(1e308, 1e-3, 1e-3), (1e-300, 1.0, 1e-300)]:

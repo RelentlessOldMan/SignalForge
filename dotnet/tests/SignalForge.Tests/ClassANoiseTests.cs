@@ -131,6 +131,16 @@ public sealed class ClassANoiseTests
         Assert.True(Math.Abs((peak / peakWant) - 1) < 1e-12, $"{peak}");
     }
 
+    // P = 1, A = 1e-30, G = 1e-300: s₀ = 1e-300 and w₀/(π·s₀) is finite, but at r²/s₀ = 740 e^(−r²/s₀) is
+    // subnormal and the product kept 3 digits; the term in logs keeps them (ADR 0950). The value is both
+    // terms worked in 40-digit decimal arithmetic.
+    [Fact]
+    public void TermUnderTheNormalDoubles()
+    {
+        double got = Channel.ClassAPdf([Math.Sqrt(740e-300)], 1, 1e-30, 1e-300)[0];
+        Assert.True(Math.Abs((got / 1.333317314471558e-22) - 1) < 1e-12, $"{got}");
+    }
+
     [Fact]
     public void PastTheDoublesThrows()
     {

@@ -5295,7 +5295,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   - `class_a_pdf(values, noise_power, impulsive_index, gaussian_ratio)`: the density of each
     complex value, `Σₘ (wₘ/(π·sₘ))·e^(−r²/sₘ)`, `r² = re² + im²`, summed from `m = 0`; real
     values are complex with zero imaginary part. Values finite. Where `wₘ/(π·sₘ)` overflows
-    (a subnormal `sₘ`) the term is `e^(ln(wₘ/π) − ln sₘ − r²/sₘ)`. A density past the doubles is
+    (a subnormal `sₘ`), or `e^(−r²/sₘ)` is under the normal doubles (below `2^−1022`, so the
+    product would keep only its few bits), the term is `e^(ln(wₘ/π) − ln sₘ − r²/sₘ)`
+    ([ADR 0950](adr/0950-class-a-small-exponential.md)). A density past the doubles is
     `invalid_argument`. **(implemented)**
   - `class_a_noise(samples, noise_power, impulsive_index, gaussian_ratio, *, seed)`: adds noise
     to each sample. `m` is the first index whose cumulative weight `w₀ + … + wₘ` (summed in

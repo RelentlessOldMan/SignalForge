@@ -45,7 +45,7 @@ def term(w, s, r2):
         c = w / (math.pi * s)
     except OverflowError:
         c = math.inf
-    if math.isfinite(c):
+    if math.isfinite(c) and math.exp(-r2 / s) >= sys.float_info.min:
         return c * math.exp(-r2 / s)
     with decimal.localcontext() as ctx:
         ctx.prec = 40
@@ -155,6 +155,11 @@ bad("variance_underflow", "s_0 = 1e-300 1e-300 underflows to 0 (ADR 0941)",
     noise_power=1e-300, impulsive_index=1.0, gaussian_ratio=1e-300)  # fmt: skip
 bad("density_overflow", "at z = 0 the m = 0 term e^-1/(pi 1e-320) is past the doubles "
     "(ADR 0941)", values=cx([1 + 0j, 0j]), impulsive_index=1.0, gaussian_ratio=1e-320)  # fmt: skip
+
+# s_0 = 1e-300 at r^2/s_0 = 740: w_0/(pi s_0) is finite but e^(-r^2/s_0) is subnormal (ADR 0950)
+add("exp_under_the_normal_doubles", [complex(math.sqrt(740e-300), 0)], 1.0, 1e-30, 1e-300,
+    source="the conventions sum, a term whose exponential is under the normal doubles in "
+    "40-digit decimal arithmetic")  # fmt: skip
 
 doc = {
     "schema": 1,

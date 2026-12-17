@@ -1034,9 +1034,10 @@ public static class Channel
             double sum = 0;
             for (int m = 0; m < weights.Count; m++)
             {
-                double s = variances[m], c = weights[m] / (Math.PI * s);
-                // A subnormal sₘ: the term in logs, 0 where e^(−r²/sₘ) is.
-                sum += double.IsFinite(c) ? c * Math.Exp(-r2 / s) : Math.Exp(Math.Log(weights[m] / Math.PI) - Math.Log(s) - (r2 / s));
+                double s = variances[m], c = weights[m] / (Math.PI * s), e = Math.Exp(-r2 / s);
+                // A subnormal sₘ, or e^(−r²/sₘ) under the normal doubles: the term in logs, 0 where
+                // e^(−r²/sₘ) is (ADR 0950).
+                sum += double.IsFinite(c) && e >= MinNormal ? c * e : Math.Exp(Math.Log(weights[m] / Math.PI) - Math.Log(s) - (r2 / s));
             }
             if (!double.IsFinite(sum))
                 throw new ArgumentException("the Class A density is past the doubles", nameof(values));
@@ -1092,6 +1093,9 @@ public static class Channel
     // Box–Muller, the cosine branch: one pair of uniforms gives one standard Gaussian.
     private static double Gaussian(Random rng) =>
         Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());
+
+    // The smallest normal double, 2^−1022.
+    private const double MinNormal = 2.2250738585072014e-308;
 
     private const double FractionalDelayBeta = 8;
 

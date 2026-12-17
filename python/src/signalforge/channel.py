@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import numbers
+import sys
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -108,10 +109,16 @@ def class_a_pdf(
     with np.errstate(over="ignore"):
         for w, s in zip(weights, variances, strict=True):
             c = w / (math.pi * s)
+            t = r2 / s
+            e = np.exp(-t)
+            # a subnormal s_m, or e^(-r^2/s_m) under the normal doubles: the term in logs, 0 where
+            # e^(-r^2/s_m) is (ADR 0950)
             if math.isfinite(c):
-                out += c * np.exp(-r2 / s)
-            else:  # a subnormal s_m: the term in logs, 0 where e^(-r^2/s_m) is
-                out += np.exp(math.log(w / math.pi) - math.log(s) - r2 / s)
+                term, low = c * e, e < sys.float_info.min
+            else:
+                term, low = np.zeros(z.size), np.ones(z.size, dtype=bool)
+            term[low] = np.exp(math.log(w / math.pi) - math.log(s) - t[low])
+            out += term
     if not np.all(np.isfinite(out)):
         raise ValueError("the Class A density is past the doubles")
     return out
