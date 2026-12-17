@@ -1068,9 +1068,10 @@ def fm_stereo_pilot_level(
         d = z - y
         if math.isinf(d):
             # z and y of opposite signs near the ends of the doubles: the new level lies between
-            # them, so take the step in halves (ADR 0946)
+            # them, so take the step in halves (ADR 0946), held between them where the halves
+            # round past one (ADR 0949)
             h = s * (0.5 * z - 0.5 * y)
-            y = (y + h) + h
+            y = min(max((y + h) + h, min(y, z)), max(y, z))
         else:
             y += s * d
         if not math.isfinite(y):

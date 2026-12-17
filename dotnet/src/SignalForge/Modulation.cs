@@ -1434,9 +1434,10 @@ public static class Modulation
             if (double.IsInfinity(d))
             {
                 // z and y of opposite signs near the ends of the doubles: the new level lies between
-                // them, so take the step in halves (ADR 0946)
+                // them, so take the step in halves (ADR 0946), held between them where the halves
+                // round past one (ADR 0949)
                 double h = smoothing * ((0.5 * z) - (0.5 * y));
-                y = y + h + h;
+                y = Math.Clamp(y + h + h, Math.Min(y, z), Math.Max(y, z));
             }
             else
             {

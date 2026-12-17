@@ -6,9 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0941 to 0947** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - `fm_stereo_pilot_level`'s halves step can round just past the doubles at smoothing 1: signal
-     `[-8.436536739252796e306, MAX/2]` at `π/2` raises though the level is `MAX` (ADR 0946 says
-     it cannot leave the doubles).
    - `class_a_pdf` loses accuracy where `exp(−r²/s)` is subnormal and `c = w/(πs)` is finite but
      large: relative error `2.6e-3` at `P = 1`, `A = 1e-30`, `G = 1e-300`, `r²/s₀ = 740`, a
      normal density of `1.3e-22`; the generator's `term()` takes the same branch.
@@ -8069,6 +8066,14 @@ Updated with every chunk of work. Dates are absolute.
   mutants 7 of 7.
   Python 20822 passed, 2 skipped; .NET 16948 passed; conformance 11458/11458 in both. Version
   2026.12.17.9.
+- **FM stereo pilot level held between `y` and `z`** ([ADR 0949](adr/0949-fm-stereo-pilot-level-held.md),
+  from the review of ADRs 0941 to 0947): the halves step of ADR 0946 is clamped to
+  `[min(y, z), max(y, z)]`, where the true level lies, so signal `[-8.436536739252796e306, MAX/2]`
+  at `π/2` and smoothing 1 gives `MAX`, not `invalid_argument` (the roundings of `(y + h) + h` went
+  past the doubles); the other branch is unchanged. By-hand vector; tests in both languages;
+  mutants 6 of 6.
+  Python 20824 passed, 2 skipped; .NET 16951 passed; conformance 11459/11459 in both. Version
+  2026.12.17.10.
 
 ## Not built
 

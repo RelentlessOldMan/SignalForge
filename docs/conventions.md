@@ -3686,7 +3686,9 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     length; `smoothing` in `(0, 1]`; a `z` past the doubles is `invalid_argument`. The new `y`
     lies between `y` and `z`, so where `z − y` alone overflows (opposite signs near the ends of
     the doubles) the step is taken in halves, `h = s·(z/2 − y/2)`, `y ← (y + h) + h`
-    ([ADR 0946](adr/0946-fm-stereo-pilot-level-range.md)).
+    ([ADR 0946](adr/0946-fm-stereo-pilot-level-range.md)), and that result is held in
+    `[min(y, z), max(y, z)]`, since its roundings can carry it just past `z`
+    ([ADR 0949](adr/0949-fm-stereo-pilot-level-held.md)).
     **(implemented)**
   - `fm_stereo_demultiplex(composite, phase, pilot_level, taps)` (ADR 0937): as
     `fm_stereo_decode` with `θ` replaced by the given `phase`, finite and as long as the

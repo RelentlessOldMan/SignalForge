@@ -85,6 +85,15 @@ public sealed class FmStereoPilotLevelTests
         Assert.True(Math.Abs((got[0] / first) - 1) < 1e-15 && Math.Abs((got[1] / second) - 1) < 1e-15, $"{got[0]} {got[1]}");
     }
 
+    // By hand at smoothing 1: y = z each sample, so the level goes to 2·(MAX/2) = MAX exactly, though the
+    // halves round to just past it (ADR 0949).
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(-1.0)]
+    public void LevelRoundingPastTheTop(double sign) =>
+        Assert.Equal([sign * -1.6873073478505592e307, sign * double.MaxValue],
+            Modulation.FmStereoPilotLevel([sign * -8.436536739252796e306, sign * double.MaxValue / 2], [Math.PI / 2, Math.PI / 2], 1.0));
+
     // By hand at smoothing ½: z = 1.5·2^1023 twice gives y = 0.75·2^1023 and 1.125·2^1023, then
     // z = −1.125·2^1023 and z − y = −1.125·2^1024 overflows; the halves give y = 0 exactly.
     [Fact]

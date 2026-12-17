@@ -63,6 +63,11 @@ for s, want in ((1.0, [1.6e308, -1.6e308]), (0.5, [0.8e308, -0.4e308]), (0.25, [
     add(f"opposite_extremes_{s}", [8e307, -8e307], [H, H], s, want,
         "by hand: z = 1.6e308 then -1.6e308, y = s z then y + s (z - y), between y and z though "
         "z - y is past the doubles (ADR 0946)", {"abs": 0, "rel": 1e-15})  # fmt: skip
+M = sys.float_info.max
+add("rounding_past_the_top", [-8.436536739252796e306, M / 2], [H, H], 1.0,
+    [-1.6873073478505592e307, M],
+    "by hand: smoothing 1 makes y = z = 2 x each sample, all exact; the halves round past the "
+    "doubles there, so the level is held between y and z (ADR 0949)", {"abs": 0, "rel": 0})  # fmt: skip
 A = 2.0**1022
 add("back_to_zero", [1.5 * A, 1.5 * A, -1.125 * A], [H, H, H], 0.5, [1.5 * A, 2.25 * A, 0.0],
     "by hand at smoothing 1/2: y = 0.75 2^1023, 1.125 2^1023, then z = -1.125 2^1023 and "

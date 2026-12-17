@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import sys
 from typing import Any
 
 import numpy as np
@@ -63,6 +64,16 @@ def test_level_between_opposite_extremes(s: float, want: list[float]) -> None:
     # z - y is past the doubles (ADR 0946)
     got = sf.fm_stereo_pilot_level([8e307, -8e307], [math.pi / 2] * 2, s)
     np.testing.assert_allclose(got, want, rtol=1e-15)
+
+
+def test_level_rounding_past_the_top() -> None:
+    # by hand at smoothing 1: y = z each sample, so the level goes to 2 (MAX/2) = MAX exactly,
+    # though the halves round to just past it (ADR 0949)
+    m = sys.float_info.max
+    got = sf.fm_stereo_pilot_level([-8.436536739252796e306, m / 2], [math.pi / 2] * 2, 1.0)
+    assert got.tolist() == [-1.6873073478505592e307, m]
+    got = sf.fm_stereo_pilot_level([8.436536739252796e306, -m / 2], [math.pi / 2] * 2, 1.0)
+    assert got.tolist() == [1.6873073478505592e307, -m]
 
 
 def test_level_back_to_zero_exactly() -> None:
