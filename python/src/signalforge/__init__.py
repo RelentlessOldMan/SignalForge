@@ -8,6 +8,7 @@ from .channel import (
     color_noise,
     dc_offset,
     doppler_fading,
+    doppler_multipath,
     farrow_delay,
     farrow_resample,
     fractional_delay,
@@ -27,6 +28,7 @@ from .channel import (
     rician_fading,
     saleh_amplifier,
     sinusoid_fading,
+    time_varying_multipath,
 )
 from .coding import (
     ExtendedHammingDecoding,
@@ -975,7 +977,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.41"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.16.42"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1296,6 +1298,7 @@ __all__ = [
     "distribution_entropy",
     "doolittle_coefficient",
     "doppler_fading",
+    "doppler_multipath",
     "dpss_tapers",
     "dpw_sawtooth",
     "dqpsk_ber_theory",
@@ -1863,6 +1866,7 @@ __all__ = [
     "tilt_eq",
     "time_deviation",
     "time_irreversibility",
+    "time_varying_multipath",
     "time_weighting",
     "timing_offset",
     "tone",

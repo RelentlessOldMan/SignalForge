@@ -499,6 +499,73 @@ def rician_doppler_fading(
     )
 
 
+def time_varying_multipath(
+    samples: ArrayLike, delays: ArrayLike, gains: ArrayLike
+) -> NDArray[np.complex128]:
+    """Time-varying tapped delay line: ``y[n] = sum_i gains[i][n] * x[n - delays[i]]``, one row
+    of gains per path, each as long as the samples, the gain taken at the output sample
+    (conventions: Channel, Multipath; ADR 0933)."""
+    x = np.asarray(samples)
+    x = sample_values(x, "samples")
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    lags = _path_delays(delays)
+    g = sample_values(np.asarray(gains), "gains").astype(np.complex128)
+    if g.shape != (len(lags), x.size):
+        raise ValueError("gains must have one row per delay, each as long as samples")
+    if not np.all(np.isfinite(g)):
+        raise ValueError("gains must be finite")
+    y = np.zeros(x.size, dtype=np.complex128)
+    for lag, row in zip(lags, g, strict=True):
+        if lag < x.size:
+            y[lag:] += row[lag:] * x[: x.size - lag]
+    return y
+
+
+def _path_delays(delays: ArrayLike) -> list[int]:
+    d = np.asarray(delays)
+    if d.ndim != 1 or d.size == 0:
+        raise ValueError("delays must be one-dimensional with at least one path")
+    return [count(v, "delays") for v in d.tolist()]
+
+
+def doppler_multipath(
+    samples: ArrayLike,
+    delays: ArrayLike,
+    powers: ArrayLike,
+    doppler_hz: float,
+    sample_rate: float,
+    *,
+    seed: int | np.random.Generator,
+    num_sinusoids: int = 16,
+) -> NDArray[np.complex128]:
+    """Frequency-selective fading: ``time_varying_multipath`` with path ``i``'s gains
+    ``sqrt(powers[i])`` times a ``doppler_fading`` gain, drawn path by path in order
+    (conventions: Channel, Multipath; ADR 0933)."""
+    x = np.asarray(samples)
+    x = sample_values(x, "samples")
+    if x.ndim != 1:
+        raise ValueError("samples must be one-dimensional")
+    lags = _path_delays(delays)
+    p = reals(powers, "powers")
+    if p.ndim != 1 or p.size != len(lags):
+        raise ValueError("powers must be one-dimensional, one per delay")
+    if not np.all((p >= 0) & np.isfinite(p)):
+        raise ValueError("powers must be finite and not negative")
+    rng = (
+        seed
+        if isinstance(seed, np.random.Generator)
+        else np.random.default_rng(count(seed, "seed"))
+    )
+    ones = np.ones(x.size)
+    rows = [
+        math.sqrt(pi)
+        * doppler_fading(ones, doppler_hz, sample_rate, seed=rng, num_sinusoids=num_sinusoids)
+        for pi in p.tolist()
+    ]
+    return time_varying_multipath(x, lags, np.array(rows).reshape(len(lags), x.size))
+
+
 def _interpolate(y: list[complex], t: float, half_width: int) -> complex:
     """``z(t)`` through the fractional-delay kernel (conventions: Synchronization, Tracking
     loops); the same arithmetic as ``fractional_delay``."""

@@ -5173,6 +5173,18 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   samples, `gains` complex and finite, the two of equal non-zero length; a repeated delay adds its
   gains, and a delay `≥ N` contributes nothing. Paths are summed in the order given.
   **(implemented)**
+  - Time-varying (`time_varying_multipath(samples, delays, gains)`,
+    [ADR 0933](adr/0933-doppler-multipath.md)): `y[n] = Σᵢ gains[i][n]·x[n − delays[i]]`, one
+    row of gains per path, each exactly as long as the samples, the gain taken at the output
+    sample `n` (so `gains[i][n]` for `n < delays[i]` meets only zeros). Otherwise as the static
+    line: at least one path, delays integers `≥ 0`, gains finite, paths summed in order.
+    Constant rows give `multipath`. **(implemented)**
+  - Doppler (`doppler_multipath(samples, delays, powers, doppler_hz, sample_rate, *, seed,
+    num_sinusoids=16)`): frequency-selective Rayleigh fading. Path `i`'s row is
+    `√powers[i]` times a `doppler_fading` gain of ones, drawn path by path in order from one
+    stream, so the paths are independent, each with the Clarke spectrum and mean power
+    `powers[i]` (finite, `≥ 0`, one per delay). Seeded as for AWGN, with streams that differ
+    between languages. **(implemented)**
 - **Fractional delay** (`fractional_delay(samples, delay, *, half_width=16)`,
   [ADR 0040](adr/0040-fractional-delay.md)): `y[n] = Σ_m x[m]·h(n − delay − m)` for
   `n = 0 … N−1`, `x[m] = 0` outside `0 … N−1`, with the Kaiser-windowed sinc

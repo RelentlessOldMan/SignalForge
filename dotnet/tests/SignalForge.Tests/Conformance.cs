@@ -1379,6 +1379,8 @@ public static class Conformance
             "iq_image_rejection_db" => Bind((a.D("gain_db"), a.D("phase")), t => Channel.IqImageRejectionDb(t.Item1, t.Item2)),
             "phase_noise" => Bind((Complexes(a.Get("samples")), a.D("linewidth_hz"), a.D("sample_rate"), a.I("seed")), t => Channel.PhaseNoise(t.Item1, t.Item2, t.Item3, t.Item4)),
             "multipath" => Bind((Complexes(a.Get("samples")), Ints(a.Get("delays")), Complexes(a.Get("gains"))), t => Channel.Multipath(t.Item1, t.Item2, t.Item3)),
+            "time_varying_multipath" => Bind((Complexes(a.Get("samples")), Ints(a.Get("delays")), ComplexRows(a.Get("gains"))),
+                t => Channel.TimeVaryingMultipath(t.Item1, t.Item2, t.Item3)),
             "agc" => Bind((Complexes(a.Get("samples")), a.D("rate"), a.Opt("reference", 1), a.Opt("gain", 1), a.OptD("max_gain")), t => Sync.Agc(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5)),
             "mueller_muller_timing" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol"), a.D("kp"), a.D("ki"), a.Opt("start", 0), a.Has("half_width") ? a.I("half_width") : 8), t => Sync.MuellerMullerTiming(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),
             "early_late_timing" => Bind((Complexes(a.Get("samples")), a.I("samples_per_symbol"), a.D("kp"), a.D("ki"), a.Opt("start", 0), a.Has("half_width") ? a.I("half_width") : 8), t => Sync.EarlyLateTiming(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6)),

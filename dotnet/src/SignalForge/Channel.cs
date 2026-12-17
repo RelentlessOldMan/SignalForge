@@ -740,6 +740,90 @@ public static class Channel
         return y;
     }
 
+    /// <summary>Time-varying tapped delay line: y[n] = Σᵢ gains[i][n]·x[n − delays[i]], one row of
+    /// gains per path, each as long as the samples, the gain taken at the output sample
+    /// (conventions: Channel, Multipath; ADR 0933).</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="delays">Path delays in samples, at least one, each not negative.</param>
+    /// <param name="gains">One row of finite gains per delay, each as long as <paramref name="samples"/>.</param>
+    /// <returns>The output, as long as the input.</returns>
+    public static Complex[] TimeVaryingMultipath(ReadOnlySpan<Complex> samples, ReadOnlySpan<int> delays, Complex[][] gains)
+    {
+        ArgumentNullException.ThrowIfNull(gains);
+        CheckPathDelays(delays);
+        if (gains.Length != delays.Length)
+            throw new ArgumentException("must have one row per delay", nameof(gains));
+        foreach (Complex[] row in gains)
+        {
+            if (row is null || row.Length != samples.Length)
+                throw new ArgumentException("each row must be as long as the samples", nameof(gains));
+            foreach (Complex g in row)
+                if (!double.IsFinite(g.Real) || !double.IsFinite(g.Imaginary))
+                    throw new ArgumentOutOfRangeException(nameof(gains), g, "must be finite");
+        }
+        var y = new Complex[samples.Length];
+        for (int i = 0; i < delays.Length; i++)
+            for (int n = delays[i]; n < y.Length; n++)
+                y[n] += gains[i][n] * samples[n - delays[i]];
+        return y;
+    }
+
+    private static void CheckPathDelays(ReadOnlySpan<int> delays)
+    {
+        if (delays.Length == 0)
+            throw new ArgumentException("needs at least one path", nameof(delays));
+        foreach (int d in delays)
+            ArgumentOutOfRangeException.ThrowIfNegative(d, nameof(delays));
+    }
+
+    /// <summary>Frequency-selective fading: <see cref="TimeVaryingMultipath"/> with path i's gains
+    /// √powers[i] times a <see cref="DopplerFading(ReadOnlySpan{Complex}, double, double, Random, int)"/>
+    /// gain, drawn path by path in order (conventions: Channel, Multipath; ADR 0933).</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="delays">Path delays in samples, at least one, each not negative.</param>
+    /// <param name="powers">Mean power of each path, finite, not negative, one per delay.</param>
+    /// <param name="dopplerHz">Maximum Doppler shift in Hz, finite, not negative.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="seed">Seed for the draws, at least 0; the stream differs from the Python one.</param>
+    /// <param name="numSinusoids">Number of sinusoids per path, at least 1.</param>
+    /// <returns>The output, as long as the input.</returns>
+    public static Complex[] DopplerMultipath(ReadOnlySpan<Complex> samples, ReadOnlySpan<int> delays, ReadOnlySpan<double> powers,
+        double dopplerHz, double sampleRate, int seed, int numSinusoids = 16) =>
+        DopplerMultipath(samples, delays, powers, dopplerHz, sampleRate, Seeded(seed), numSinusoids);
+
+    /// <summary>As <see cref="DopplerMultipath(ReadOnlySpan{Complex}, ReadOnlySpan{int}, ReadOnlySpan{double}, double, double, int, int)"/>,
+    /// drawing from <paramref name="rng"/>.</summary>
+    /// <param name="samples">Complex samples.</param>
+    /// <param name="delays">Path delays in samples, at least one, each not negative.</param>
+    /// <param name="powers">Mean power of each path, finite, not negative, one per delay.</param>
+    /// <param name="dopplerHz">Maximum Doppler shift in Hz, finite, not negative.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="rng">Source of the draws.</param>
+    /// <param name="numSinusoids">Number of sinusoids per path, at least 1.</param>
+    /// <returns>The output, as long as the input.</returns>
+    public static Complex[] DopplerMultipath(ReadOnlySpan<Complex> samples, ReadOnlySpan<int> delays, ReadOnlySpan<double> powers,
+        double dopplerHz, double sampleRate, Random rng, int numSinusoids = 16)
+    {
+        ArgumentNullException.ThrowIfNull(rng);
+        CheckPathDelays(delays);
+        if (powers.Length != delays.Length)
+            throw new ArgumentException("must be one per delay", nameof(powers));
+        foreach (double p in powers)
+            if (!(p >= 0 && double.IsFinite(p)))
+                throw new ArgumentOutOfRangeException(nameof(powers), p, "must be finite and not negative");
+        Complex[] ones = new Complex[samples.Length];
+        Array.Fill(ones, Complex.One);
+        var rows = new Complex[delays.Length][];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            rows[i] = DopplerFading(ones, dopplerHz, sampleRate, rng, numSinusoids);
+            double a = Math.Sqrt(powers[i]);
+            for (int n = 0; n < rows[i].Length; n++)
+                rows[i][n] = a * rows[i][n];
+        }
+        return TimeVaryingMultipath(samples, delays, rows);
+    }
+
     // Box–Muller, the cosine branch: one pair of uniforms gives one standard Gaussian.
     private static double Gaussian(Random rng) =>
         Math.Sqrt(-2 * Math.Log(1 - rng.NextDouble())) * Math.Cos(2 * Math.PI * rng.NextDouble());
