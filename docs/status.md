@@ -4,7 +4,24 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Leads from the review of ADRs 0927 to 0940** (2026-12-17), each confirmed by a probe, worst
+   first; fix one per commit, regression test first:
+   - Class A: `P·(m/A + G)` overflows before the division, so `class_a_noise` gives inf and
+     `class_a_pdf` 0 at `P = 1e308`, `A = 1`, `G = 10` (the variance is about `9.1e307`); and a
+     subnormal first variance (`G = 1e-320`) gives `inf·0 = nan` in `class_a_pdf` where the
+     density at `|z| = 1` is about 0.1.
+   - `mma_equalizer` and `cma_equalizer` turn finite samples into NaN without raising: samples
+     near `1e-160` (`mu/p` infinite), near `1e200` (`|y|²` overflows) or a huge `modulus`.
+   - `gilbert_elliott_error_rate(5e-324, 5e-324, 0.5, 0.5)` gives 0.0, not 0.5 (`bg·eg`
+     underflows); `q = gb/(gb + bg)`, `(1 − q)·eg + q·eb` would not.
+   - Python `rician_fading` and `rician_doppler_fading` raise `OverflowError`, not `ValueError`,
+     for an integer `k_factor` past the doubles (`10**400`).
+   - `frequency_drift` rounds `h·n²` before removing the whole cycles, so the phase error grows
+     as `n²` (`7e-5` rad at `n = 1e6` for `h = 0.3`; order 1 near `n = 1e8`).
+   - `fm_stereo_pilot_level` raises when `z − y` overflows though `y + s(z − y)` is finite
+     (`[0.8e308, −0.8e308]` at `π/2`, smoothing 1).
+   - `doppler_fading`'s `num_sinusoids` has no cap: `1e9` allocates 8 GB even for empty samples.
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -7974,6 +7991,15 @@ Updated with every chunk of work. Dates are absolute.
   of π away, and a point just past the 8-PAM `T₂`); mutants 21 of 21.
   Python 20778 passed, 2 skipped; .NET 16908 passed; conformance 11436/11436 in both. Version
   2026.12.17.0.
+- **PAM carrier-loop ties reach the decision** (from the review of ADRs 0927 to 0940): the
+  `ties_and_zero` vectors of ADR 0940 ran with `kp = 0.1`, so every symbol after the first was
+  rotated off its threshold and no vector tested a tie; changing `<` to `<=` at any threshold, or
+  `T₂` to `2/√20`, passed all of them. They now run with `kp = ki = 0`, so each real part reaches
+  the decision as given, and each of those five mutants fails a vector. The Doppler fading
+  conventions and ADR 0931 said each angle `aₘ` is uniform on the circle; each is uniform on its
+  own arc of `2π/M`, and the arcs tile the circle, which is what makes the autocorrelation `J₀`.
+  Python 20778 passed, 2 skipped; .NET 16908 passed; conformance 11436/11436 in both. Version
+  2026.12.17.1.
 
 ## Not built
 
@@ -8033,6 +8059,11 @@ make them agree; the conventions entry says so. Closed 2026-12-01 rather than fi
 
 ## Lessons
 
+- 2026-12-17: Run Python mutants with `PYTHONDONTWRITEBYTECODE=1` (or clear `__pycache__` after
+  each): a `.pyc` is trusted while the source's size and whole-second write time match, so a
+  same-length mutant restored within the same second leaves the mutant's bytecode in place, and
+  the next test run (here, the full build) tests the mutant. Mutant counts before this date may
+  include mutants killed by an earlier mutant's leftover bytecode.
 - 2026-12-01: After a C# mutant, restore the file so its write time is newer than the build:
   a copy restored from a backup keeps the backup's older time, MSBuild then keeps the mutant's
   binaries, and later runs test the mutant (a parity probe of the eigenvector pseudospectrum

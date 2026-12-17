@@ -17,7 +17,8 @@ interleavers are judged against that. The status listed time-varying channels as
     languages agree to rounding and the shared vectors test it.
   - `doppler_fading(samples, doppler_hz, sample_rate, *, seed, num_sinusoids=16)`, the Clarke
     model: `θ` and the phases drawn uniform, `aₘ = (2πm + θ)/M`. The random offset `θ` makes each
-    angle uniform on the circle, so the autocorrelation is `J₀(2π fd k/fs)` exactly, not only as
+    angle uniform on its own arc of `2π/M`, and the arcs tile the circle (corrected from "uniform
+    on the circle" by the review of ADRs 0927 to 0940), so the autocorrelation is `J₀(2π fd k/fs)` exactly, not only as
     `M` grows. The one-sided sum of Zheng and Xiao, with separate I and Q sums, was not chosen:
     a single complex sum is simpler to state and test, and gives the same autocorrelation.
 - Sixteen sinusoids by default: enough for a near-Gaussian gain at little cost.

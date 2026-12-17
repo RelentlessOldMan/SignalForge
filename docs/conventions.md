@@ -5293,7 +5293,8 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   - `doppler_fading(samples, doppler_hz, sample_rate, *, seed, num_sinusoids=16)`: Rayleigh
     fading with the Clarke (Jakes) spectrum. Draws `θ`, then `M` phases, each uniform on
     `[−π, π)`, and calls `sinusoid_fading` with `aₘ = (2π·m + θ)/M`, `m = 1..M`. Each `aₘ` is then
-    uniform on the circle, so `E[g[n + k]·conj g[n]] = J₀(2π·fd·k/fs)` exactly and `E|g|² = 1`,
+    uniform on its own arc of width `2π/M`, and the `M` arcs tile the circle, so the mean over
+    `m` is the mean over the whole circle and `E[g[n + k]·conj g[n]] = J₀(2π·fd·k/fs)` exactly and `E|g|² = 1`,
     for any `M`; `g` is close to Gaussian once `M` is about 8 or more. Seeded as for AWGN, with
     streams that differ between languages. **(implemented)**
   - `rician_doppler_fading(samples, doppler_hz, sample_rate, k_factor, *, seed, los_angle=0.0,

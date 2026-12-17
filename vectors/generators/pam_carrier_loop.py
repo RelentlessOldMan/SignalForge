@@ -109,8 +109,10 @@ add("pam4", "frequency_offset", [x * cmath.rect(1, -0.05 + 0.004 * k) for k, x i
     0.1, 0.004, phase=0.02)  # fmt: skip
 add("pam4", "near_pi", [x * cmath.rect(1, math.pi - 0.2) for x in P4[:40]], 0.25, 0.0,
     source=SRC + "; a rotation near pi locks to -0.2, a multiple of pi away")  # fmt: skip
-add("pam4", "ties_and_zero", [1j, -1j, 0, 2 / R5 + 0.5j, -2 / R5 + 0.5j, -0.0 + 0.25j], 0.1, 0.0,
-    source=SRC + "; a real part of 0 decides 1/sqrt5 and 2/sqrt5 decides the outer level")  # fmt: skip
+add("pam4", "ties_and_zero", [1j, -1j, 0, 2 / R5 + 0.5j, -2 / R5 + 0.5j, -0.0 + 0.25j], 0.0, 0.0,
+    source=SRC + "; with kp = ki = 0 the phase stays 0, so each real part reaches the decision "
+    "exactly as given (-0.0 comes out of the rotation as +0): 0 decides 1/sqrt5 and 2/sqrt5 "
+    "decides the outer level, as pam4_demap_hard")  # fmt: skip
 add("pam4", "empty_by_hand", [], 0.1, 0.01, source="by hand: no symbols in, none out")
 
 # 8-PAM
@@ -137,7 +139,8 @@ add("pam8", "near_pi", [x * cmath.rect(1, math.pi - 0.1) for x in P8[:40]], 0.25
     source=SRC + "; a rotation near pi locks to -0.1, a multiple of pi away")  # fmt: skip
 add("pam8", "ties_and_zero",
     [1j, 0, 2 / R21 + 0.5j, 4 / R21 + 0.5j, 6 / R21 + 0.5j, -6 / R21 + 0.5j, -0.0 + 0.25j, 0.44 + 0.5j],
-    0.1, 0.0, source=SRC + "; 0 decides 1/sqrt21, T2 decides 1, T4 decides 5 and T6 decides 7, "
+    0.0, 0.0, source=SRC + "; with kp = ki = 0 the phase stays 0, so each real part reaches the "
+    "decision exactly as given: 0 decides 1/sqrt21, T2 decides 1, T4 decides 5 and T6 decides 7, "
     "as pam8_demap_hard; 0.44, just past T2 = 0.4364, decides 3")  # fmt: skip
 add("pam8", "empty_by_hand", [], 0.1, 0.01, source="by hand: no symbols in, none out")
 
@@ -153,7 +156,7 @@ for kind in ("pam4", "pam8"):
             "nan_symbol",
             {"symbols": {"re": [1.0, "nan"], "im": [0.0, 0.0]}},
             "symbols must be finite",
-        ),  # fmt: skip
+        ),
     ):
         base = {"symbols": C([0.5, -0.5]), "kp": 0.1, "ki": 0.01}
         cases.append({"id": f"{op}.{name}", "op": op, "args": base | args,
