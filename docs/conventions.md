@@ -3664,7 +3664,23 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     `LeftRight`). The taps are the caller's low-pass, which must reject the pilot and the
     subcarrier: then `m ≈ (1 − p)·M` and, since `sin² 2θ` averages ½, `2d ≈ (1 − p)·S`. The
     composite real and finite; the arguments as for the composite; a decoded value past the
-    doubles is `invalid_argument`. **(implemented)**
+    doubles is `invalid_argument`. **(implemented)** It is `fm_stereo_demultiplex` (below) with
+    that `θ`.
+  - `fm_stereo_pilot_phase(signal, pilot_frequency, sample_rate, kp, ki)`
+    ([ADR 0937](adr/0937-fm-stereo-pilot.md)): the pilot phase found by a second-order
+    phase-locked loop. `ω0 = 2π·ν`, `ν` as for the composite; `φ = v = 0` at the start; for
+    each sample `x` the output is `φ`, then `e = x·cos φ`, `v ← v + ki·e`,
+    `φ ← φ + ω0 + kp·e + v`, and `φ ← φ − τ·round(φ/τ)` as in `fm_pll_demodulate`, so the
+    output is in `[−π, π]`. For a pilot `a·sin θ` the detector is `(a/2)·sin(θ − φ)` plus a
+    term at twice the pilot, so its slope is `a/2` (`a = p` in the composite) and
+    `pi_loop_gains(bandwidth, damping, a/2)` gives the gains; the audio of the composite leaks
+    into `e` too, and a narrow loop or a band-pass on the signal first keeps it out. With
+    `kp = ki = 0` the output is the nominal `θ` (to rounding). `signal` real and finite; `kp`
+    and `ki` finite and not negative; a phase past the doubles before the wrap is
+    `invalid_argument`. **(implemented)**
+  - `fm_stereo_demultiplex(composite, phase, pilot_level, taps)` (ADR 0937): as
+    `fm_stereo_decode` with `θ` replaced by the given `phase`, finite and as long as the
+    composite. **(implemented)**
 - **PM**:
   - `pm_modulate(message, deviation)`: `k` (`deviation`) in radians per unit of message,
     `y[n] = e^{j·k·x[n]}`; `k·x[n]` must be finite.

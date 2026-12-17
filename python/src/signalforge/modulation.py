@@ -1011,12 +1011,62 @@ def fm_stereo_decode(
     modulation; ADR 0936)."""
     c = _channel(composite, "composite")
     fp, fs = _scale(pilot_frequency, "pilot_frequency"), _scale(sample_rate, "sample_rate")
+    k = np.arange(c.size) * (math.fmod(fp, fs) / fs)
+    theta = np.asarray((2.0 * math.pi) * (k - np.round(k)), dtype=np.float64)
+    return _demultiplex(c, theta, pilot_level, taps)
+
+
+def fm_stereo_pilot_phase(
+    signal: ArrayLike, pilot_frequency: float, sample_rate: float, kp: float, ki: float
+) -> NDArray[np.float64]:
+    """The pilot phase found by a second-order phase-locked loop: ``phi = v = 0`` at the
+    start, and for each sample the output is ``phi``, then ``e = x cos phi``,
+    ``v <- v + ki e``, ``phi <- phi + w0 + kp e + v``, wrapped to ``[-pi, pi]``, ``w0`` the
+    nominal pilot's radians per sample (conventions: Analog modulation; ADR 0937)."""
+    x = _channel(signal, "signal")
+    fp, fs = _scale(pilot_frequency, "pilot_frequency"), _scale(sample_rate, "sample_rate")
+    gains = []
+    for value, what in ((kp, "kp"), (ki, "ki")):
+        g = real(value, what)
+        if g < 0:
+            raise ValueError(f"{what} must not be negative")
+        gains.append(g)
+    a, b = gains
+    w0 = 2.0 * math.pi * (math.fmod(fp, fs) / fs)
+    out = np.empty(x.size)
+    phi = v = 0.0
+    for n, s in enumerate(x.tolist()):
+        out[n] = phi
+        e = s * math.cos(phi)
+        v += b * e
+        phi += w0 + a * e + v
+        if not math.isfinite(phi):
+            raise ValueError("the loop's phase is past the doubles")
+        phi -= math.tau * round(phi / math.tau)
+    return out
+
+
+def fm_stereo_demultiplex(
+    composite: ArrayLike, phase: ArrayLike, pilot_level: float, taps: ArrayLike
+) -> LeftRight:
+    """Decode an FM stereo multiplex with a given pilot phase, as from
+    ``fm_stereo_pilot_phase``: ``m = h * c``, ``d = h * (c sin 2phase)``, ``h`` the causal FIR
+    ``taps``, ``left = (m + 2d)/(1 - p)`` and ``right = (m - 2d)/(1 - p)`` (conventions: Analog
+    modulation; ADR 0937)."""
+    c = _channel(composite, "composite")
+    theta = _channel(phase, "phase")
+    if theta.size != c.size:
+        raise ValueError("phase must be as long as composite")
+    return _demultiplex(c, theta, pilot_level, taps)
+
+
+def _demultiplex(
+    c: NDArray[np.float64], theta: NDArray[np.float64], pilot_level: float, taps: ArrayLike
+) -> LeftRight:
     p = real(pilot_level, "pilot_level")
     if not 0 <= p < 1:
         raise ValueError("pilot_level must be in [0, 1)")
     mid_filter, side_filter = FirFilter(taps), FirFilter(taps)
-    k = np.arange(c.size) * (math.fmod(fp, fs) / fs)
-    theta = (2.0 * math.pi) * (k - np.round(k))
     with np.errstate(over="ignore", invalid="ignore"):
         m = np.asarray(mid_filter.process(c), dtype=np.float64)
         d = np.asarray(side_filter.process(c * np.sin(2.0 * theta)), dtype=np.float64)

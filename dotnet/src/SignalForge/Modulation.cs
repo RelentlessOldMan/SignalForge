@@ -1364,17 +1364,79 @@ public static class Modulation
         CheckChannel(composite, nameof(composite));
         double fp = PositiveScale(pilotFrequency, nameof(pilotFrequency));
         double fs = PositiveScale(sampleRate, nameof(sampleRate));
+        double nu = fp % fs / fs;
+        var theta = new double[composite.Length];
+        for (int n = 0; n < theta.Length; n++)
+        {
+            double k = n * nu;
+            theta[n] = 2 * Math.PI * (k - Math.Round(k));
+        }
+        return Demultiplex(composite, theta, pilotLevel, taps);
+    }
+
+    /// <summary>The pilot phase found by a second-order phase-locked loop: φ = v = 0 at the start, and for each
+    /// sample the output is φ, then e = x·cos φ, v ← v + ki·e, φ ← φ + ω0 + kp·e + v, wrapped to [−π, π], ω0 the
+    /// nominal pilot's radians per sample (conventions: Analog modulation; ADR 0937).</summary>
+    /// <param name="signal">The multiplex, or the pilot filtered from it, real and finite.</param>
+    /// <param name="pilotFrequency">The nominal pilot frequency in Hz, positive and finite.</param>
+    /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
+    /// <param name="kp">Proportional gain, finite and not negative.</param>
+    /// <param name="ki">Integral gain, finite and not negative.</param>
+    /// <returns>The phase φ for each sample, in [−π, π].</returns>
+    public static double[] FmStereoPilotPhase(ReadOnlySpan<double> signal, double pilotFrequency, double sampleRate,
+        double kp, double ki)
+    {
+        CheckChannel(signal, nameof(signal));
+        double fp = PositiveScale(pilotFrequency, nameof(pilotFrequency));
+        double fs = PositiveScale(sampleRate, nameof(sampleRate));
+        if (!(kp >= 0 && double.IsFinite(kp)))
+            throw new ArgumentOutOfRangeException(nameof(kp), kp, "must be finite and not negative");
+        if (!(ki >= 0 && double.IsFinite(ki)))
+            throw new ArgumentOutOfRangeException(nameof(ki), ki, "must be finite and not negative");
+        double w0 = 2.0 * Math.PI * (fp % fs / fs);
+        var output = new double[signal.Length];
+        double phi = 0, v = 0;
+        for (int n = 0; n < output.Length; n++)
+        {
+            output[n] = phi;
+            double e = signal[n] * Math.Cos(phi);
+            v += ki * e;
+            phi += w0 + (kp * e) + v;
+            if (!double.IsFinite(phi))
+                throw new ArgumentException("the loop's phase is past the doubles", nameof(signal));
+            phi -= Math.Tau * Math.Round(phi / Math.Tau);
+        }
+        return output;
+    }
+
+    /// <summary>Decodes an FM stereo multiplex with a given pilot phase, as from <see cref="FmStereoPilotPhase"/>:
+    /// m = h * c, d = h * (c·sin 2φ), h the causal FIR taps, left = (m + 2d)/(1 − p) and right = (m − 2d)/(1 − p)
+    /// (conventions: Analog modulation; ADR 0937).</summary>
+    /// <param name="composite">The multiplex, real and finite.</param>
+    /// <param name="phase">The pilot phase for each sample, finite, as long as the composite.</param>
+    /// <param name="pilotLevel">The pilot's share p of the peak, in [0, 1).</param>
+    /// <param name="taps">The low-pass FIR taps, at least one, finite.</param>
+    /// <returns>The left and right channels.</returns>
+    public static LeftRight FmStereoDemultiplex(ReadOnlySpan<double> composite, ReadOnlySpan<double> phase,
+        double pilotLevel, ReadOnlySpan<double> taps)
+    {
+        CheckChannel(composite, nameof(composite));
+        CheckChannel(phase, nameof(phase));
+        if (phase.Length != composite.Length)
+            throw new ArgumentException("phase must be as long as composite", nameof(phase));
+        return Demultiplex(composite, phase, pilotLevel, taps);
+    }
+
+    private static LeftRight Demultiplex(ReadOnlySpan<double> composite, ReadOnlySpan<double> theta, double pilotLevel,
+        ReadOnlySpan<double> taps)
+    {
         if (!(pilotLevel >= 0 && pilotLevel < 1))
             throw new ArgumentOutOfRangeException(nameof(pilotLevel), pilotLevel, "pilotLevel must be in [0, 1)");
         var midFilter = new FirFilter(taps);
         var sideFilter = new FirFilter(taps);
-        double nu = fp % fs / fs;
         var product = new double[composite.Length];
         for (int n = 0; n < product.Length; n++)
-        {
-            double k = n * nu;
-            product[n] = composite[n] * Math.Sin(2 * (2 * Math.PI * (k - Math.Round(k))));
-        }
+            product[n] = composite[n] * Math.Sin(2 * theta[n]);
         double[] m = midFilter.Process(composite);
         double[] d = sideFilter.Process(product);
         var left = new double[m.Length];

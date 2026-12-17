@@ -502,6 +502,8 @@ OPS: dict[str, Callable[..., Any]] = {
     "fm_preemphasis": modulation.fm_preemphasis,
     "fm_stereo_composite": modulation.fm_stereo_composite,
     "fm_stereo_decode": modulation.fm_stereo_decode,
+    "fm_stereo_demultiplex": modulation.fm_stereo_demultiplex,
+    "fm_stereo_pilot_phase": modulation.fm_stereo_pilot_phase,
     "pm_modulate": modulation.pm_modulate,
     "pm_demodulate": modulation.pm_demodulate,
     "ssb_modulate": modulation.ssb_modulate,
