@@ -122,8 +122,9 @@ def class_a_pdf(
     # larger part's exponent less 500 (ADR 0951); under the normal doubles and not 0, that exponent
     # plus 251, so |z|^2 2^-2k is near 2^-500 and stays in the doubles over any s_m (ADR 0953);
     # k = h elsewhere
-    zr, zi = np.ldexp(z.real, -h), np.ldexp(z.imag, -h)
+    # z 2^-h may go past the doubles (h < 0): r^2 is then past them too, the branch below
     with np.errstate(over="ignore"):
+        zr, zi = np.ldexp(z.real, -h), np.ldexp(z.imag, -h)
         r2 = zr * zr + zi * zi
     top = np.frexp(np.maximum(abs(z.real), abs(z.imag)))[1]
     small = (r2 < sys.float_info.min) & (z != 0)

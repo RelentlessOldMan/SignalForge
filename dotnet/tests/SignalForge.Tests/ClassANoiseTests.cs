@@ -180,6 +180,12 @@ public sealed class ClassANoiseTests
         Assert.True(Math.Abs((got / want) - 1) < 3e-13, $"{got}");
     }
 
+    // P = 1e-300 takes z at 2^−h, h = −498 (ADR 0953): z = 1e300 or 1.7e308 goes past the doubles there;
+    // |z|²/sₘ is past them too, so the density is 0.
+    [Fact]
+    public void FarOutAtSmallPowerIsZero() =>
+        Assert.Equal([0.0, 0.0, 0.0], Channel.ClassAPdf([1e300, new Complex(0, 1.7e308), -1.7e308], 1e-300, 1, 1e-20));
+
     [Fact]
     public void PastTheDoublesThrows()
     {

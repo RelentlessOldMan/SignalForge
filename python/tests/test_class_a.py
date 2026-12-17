@@ -226,6 +226,14 @@ def test_variance_under_the_normal_doubles(
     np.testing.assert_allclose(sf.class_a_pdf(vals, p, a, g), want, rtol=3e-13)
 
 
+def test_far_out_at_small_power_is_zero() -> None:
+    # P = 1e-300 takes z at 2^-h, h = -498 (ADR 0953): z = 1e300 or 1.7e308 goes past the doubles
+    # there, quietly; |z|^2/s_m is past them too, so the density is 0 (and NumPy does not warn)
+    np.testing.assert_array_equal(
+        sf.class_a_pdf([1e300, 1.7e308j, -1.7e308], 1e-300, 1.0, 1e-20), [0.0, 0.0, 0.0]
+    )
+
+
 def test_past_the_doubles_raises() -> None:
     # a variance past the doubles, one that underflows to 0, and a density past the doubles
     for p, a, g in [(1e308, 1e-3, 1e-3), (1e-300, 1.0, 1e-300)]:

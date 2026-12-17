@@ -8128,6 +8128,12 @@ Updated with every chunk of work. Dates are absolute.
   in 792 of 200000 random cases, as before ADR 0952, the same in both languages (noted, not fixed).
   Python 20863 passed, 2 skipped; .NET 16995 passed; conformance 11486/11486 in both. Version
   2026.12.17.17.
+- **Class A without a NumPy warning far out at small power** (from the review of ADRs 0952 and
+  0953), in `channel`: `class_a_pdf` takes `z·2^−h` under NumPy's overflow guard, so `P = 1e-300`
+  at `z = 1e300` or `1.7e308` gives 0 quietly, as C# does; before, NumPy warned (an error under the
+  test settings). Results unchanged; test in both languages; the old code fails it.
+  Python 20864 passed, 2 skipped; .NET 16996 passed; conformance 11486/11486 in both. Version
+  2026.12.17.18.
 
 ## Not built
 
