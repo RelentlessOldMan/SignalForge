@@ -41,11 +41,13 @@ def unscale(v, k):
 
 
 def step(g, e, k):
-    """(g e) 2^-k part by part; where g times a part of e is past the doubles, g (part 2^-k)
-    instead (ADR 0948)."""
+    """(g e) 2^-k part by part, a part taken at [1, 2) times 2^-j and 2^(j - k) put back once, so
+    g times it neither overflows nor rounds in the subnormals (ADRs 0948, 0952)."""
     def part(v):
-        gv = g * v
-        return g * unscale(v, k).real if math.isinf(gv) else unscale(gv, k).real
+        if v == 0 or not math.isfinite(v):
+            return unscale(complex(g * v), k).real
+        m, j = math.frexp(v)
+        return unscale(complex(g * (2 * m)), k - (j - 1)).real
     return complex(part(e.real), part(e.imag))
 R10 = 1 / math.sqrt(10)
 

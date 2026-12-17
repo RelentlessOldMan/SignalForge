@@ -817,11 +817,12 @@ def _step_factor(g: float, e: complex, k: int) -> complex:
 
 
 def _step_part(g: float, v: float, k: int) -> float:
-    # g v past the doubles though g v 2^-k may not be: scale v first (ADR 0948)
-    gv = g * v
-    if math.isinf(gv):
-        return g * _ldexp_signed(v, -k)
-    return _ldexp_signed(gv, -k)
+    # g v past the doubles, or under the normal doubles, though g v 2^-k may not be: take v at
+    # [1, 2), times 2^-j, and put 2^(j - k) back once (ADRs 0948, 0952)
+    if v == 0 or not math.isfinite(v):
+        return _ldexp_signed(g * v, -k)
+    m, j = math.frexp(v)
+    return _ldexp_signed(g * (2 * m), j - 1 - k)
 
 
 def _ldexp_signed(v: float, k: int) -> float:

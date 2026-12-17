@@ -43,11 +43,13 @@ def unscale(v, k):
 
 
 def step(g, e, k):
-    """(g e) 2^-k part by part; where g times a part of e is past the doubles, g (part 2^-k)
-    instead (ADR 0948)."""
+    """(g e) 2^-k part by part, a part taken at [1, 2) times 2^-j and 2^(j - k) put back once, so
+    g times it neither overflows nor rounds in the subnormals (ADRs 0948, 0952)."""
     def part(v):
-        gv = g * v
-        return g * unscale(v, k).real if math.isinf(gv) else unscale(gv, k).real
+        if v == 0 or not math.isfinite(v):
+            return unscale(complex(g * v), k).real
+        m, j = math.frexp(v)
+        return unscale(complex(g * (2 * m)), k - (j - 1)).real
     return complex(part(e.real), part(e.imag))
 R10, T10 = 1 / math.sqrt(10), 2 / math.sqrt(10)
 R42, T2, T4, T6 = 1 / math.sqrt(42), 2 / math.sqrt(42), 4 / math.sqrt(42), 6 / math.sqrt(42)
@@ -276,6 +278,17 @@ cases.append({"id": f"{OP}.error_past_half_the_doubles_by_hand", "op": OP,
                            "taps": C([float(2 * Fraction(D) / 2**996 - 1)])},
               "tol": {"abs": 0, "rel": 1e-15},
               "source": "by hand in exact fractions: w = 2 d / 2^996 - 1 (ADR 0948)"})  # fmt: skip
+
+# By hand: one tap from 1 at step 0.3, x = 5e-320 and d = 1.7e-319, both subnormal: e = d - x,
+# exactly, and w = 1 + mu (d - x)/x in exact fractions; (mu/P') e alone is subnormal, and the old
+# order lost bits there before the 2^-k scale (ADR 0952).
+XS, DS = 5e-320, 1.7e-319
+cases.append({"id": f"{OP}.error_under_the_normal_doubles_by_hand", "op": OP,
+              "args": {"samples": C([XS]), "training": C([DS]), "num_taps": 1, "step": 0.3},
+              "expected": {"symbols": C([XS]), "errors": C([DS - XS]),
+                           "taps": C([float(1 + Fraction(0.3) * (Fraction(DS) - Fraction(XS)) / Fraction(XS))])},
+              "tol": {"abs": 0, "rel": 1e-15},
+              "source": "by hand in exact fractions: w = 1 + mu (d - x)/x (ADR 0952)"})  # fmt: skip
 
 doc = {
     "schema": 1,

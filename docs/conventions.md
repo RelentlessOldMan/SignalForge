@@ -5616,10 +5616,12 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   ([ADR 0942](adr/0942-equalizer-step-range.md)): `k` is the exponent of the largest real or
   imaginary magnitude in `u` (`2^k ≤ top < 2^(k+1)`, `k = 0` when `u` is all zero),
   `u'_i = u_i·2^-k` part by part, `P' = Σ_i |u'_i|²` (as `re² + im²`, in order), and if `P' > 0`
-  the factor `f = ((μ/P')·e_n)·2^-k` is computed once, each part times `2^-k` (a part past the
-  doubles is the infinity of its sign; where `(μ/P')` times a part of `e_n` is already past the
-  doubles, that part of `f` is `(μ/P')·(part·2^-k)` instead,
-  [ADR 0948](adr/0948-equalizer-step-order.md)), and every `w_i ← w_i + f·conj(u'_i)`. That is
+  the factor `f = ((μ/P')·e_n)·2^-k` is computed once, part by part, each nonzero finite part
+  of `e_n` taken as `m·2^j` with `1 ≤ |m| < 2` and that part of `f` as `((μ/P')·m)·2^(j-k)`, one
+  rounding to the doubles at the end (a part past the doubles is the infinity of its sign; a zero
+  or non-finite part is `((μ/P')·part)·2^-k`;
+  [ADR 0948](adr/0948-equalizer-step-order.md), [ADR 0952](adr/0952-equalizer-step-scale.md)),
+  and every `w_i ← w_i + f·conj(u'_i)`. That is
   `(μ/P)·e_n·conj(u_i)` bit for bit wherever nothing over- or underflows.
   The result has `symbols` (`y_n`) and `errors` (`e_n`), one each per output, and `taps` (`w` after
   the last output). With `μ = 0` the output is `x[n·sps]`. With `L = 1`, `μ = 1` and a reference,

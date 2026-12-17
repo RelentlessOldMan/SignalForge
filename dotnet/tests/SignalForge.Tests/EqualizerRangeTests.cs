@@ -109,4 +109,20 @@ public sealed class EqualizerRangeTests
         Assert.Equal(wantJ, Sync.LmsEqualizer([x], [dj], 1, 2.0).Taps[0]);
         Assert.Equal(wantJ, Sync.DfeEqualizer([x], [dj], 1, 1, 2.0).Taps[0]);
     }
+
+    // By hand: one tap from 1, x and d subnormal: e = d − x and w = 1 + μ·(d − x)/x; (μ/P′)·e alone is
+    // subnormal and lost bits before the 2^−k scale put it back (ADR 0952). The values are worked in
+    // exact fractions.
+    [Theory]
+    [InlineData(5e-320, 1.7e-319, 0.3, 1.72, 1.02)]
+    [InlineData(1e-315, 3.3e-315, 0.7, 2.610000003804305, 2.3100000038043054)]
+    public void ErrorUnderTheNormalDoubles(double x, double d, double mu, double want, double wantJ)
+    {
+        Complex w = Sync.LmsEqualizer([x], [d], 1, mu).Taps[0];
+        Assert.True(Math.Abs((w.Real / want) - 1) < 1e-15 && w.Imaginary == 0, $"{w}");
+        Complex f = Sync.DfeEqualizer([x], [d], 1, 1, mu).Taps[0];
+        Assert.True(Math.Abs((f.Real / want) - 1) < 1e-15 && f.Imaginary == 0, $"{f}");
+        Complex j = Sync.LmsEqualizer([x], [new Complex(x, d)], 1, mu).Taps[0];
+        Assert.True(Math.Abs(j.Real - 1) < 1e-15 && Math.Abs((j.Imaginary / wantJ) - 1) < 1e-15, $"{j}");
+    }
 }

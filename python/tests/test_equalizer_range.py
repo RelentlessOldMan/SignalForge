@@ -88,3 +88,17 @@ def test_error_past_half_the_doubles() -> None:
     want_j = complex(-1, math.ldexp(1.7e308, -995))
     assert sf.lms_equalizer([2.0**996], [1.7e308j], 1, 2.0).taps[0] == want_j
     assert sf.dfe_equalizer([2.0**996], [1.7e308j], 1, 1, 2.0).taps[0] == want_j
+
+
+@pytest.mark.parametrize(("x", "d", "mu"), [(5e-320, 1.7e-319, 0.3), (1e-315, 3.3e-315, 0.7)])
+def test_error_under_the_normal_doubles(x: float, d: float, mu: float) -> None:
+    # by hand: one tap from 1, x and d subnormal: e = d - x and w = 1 + mu (d - x)/x; (mu/P') e
+    # alone is subnormal and lost bits before the 2^-k scale put it back (ADR 0952)
+    from fractions import Fraction
+
+    want = float(1 + Fraction(mu) * (Fraction(d) - Fraction(x)) / Fraction(x))
+    assert sf.lms_equalizer([x], [d], 1, mu).taps[0] == pytest.approx(want, rel=1e-15, abs=0)
+    assert sf.dfe_equalizer([x], [d], 1, 1, mu).taps[0] == pytest.approx(want, rel=1e-15, abs=0)
+    want_j = complex(1, float(Fraction(mu) * Fraction(d) / Fraction(x)))
+    got_j = sf.lms_equalizer([x], [complex(x, d)], 1, mu).taps[0]
+    assert got_j == pytest.approx(want_j, rel=1e-15, abs=0)

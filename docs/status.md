@@ -4,7 +4,16 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Leads from the review of ADRs 0948 to 0951** (2026-12-17), each confirmed by a probe, worst
+   first; fix one per commit, regression test first:
+   - `class_a_pdf` with `sₘ` in the subnormals: `r² = |z|²` under the normal doubles keeps only
+     a few bits before dividing by `sₘ` (the mirror of ADR 0951): `P = 1e-300`, `A = 30`,
+     `G = 1e-20` at `z = 1.3e-160` is off by `2.6e-4`. Scale `z` up by `2^-k` there too.
+   - `class_a_pdf` with `π·sₘ` in the subnormals: `wₘ/(π·sₘ)` rounds `π·sₘ` there; at `z = 0`
+     with the same `P`, `A`, `G` the density is off by `5.4e-5` (`6.5e-5` from `π·sₘ`, partly
+     cancelled by `sₘ = P·(m/A + G)/(1 + G)` itself rounding in the subnormals). The code's
+     comment says a subnormal `sₘ` takes the log form; only an overflowing `c` does.
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -8096,6 +8105,17 @@ Updated with every chunk of work. Dates are absolute.
   the order of the check (only a large input would), so no mutants for it.
   Python 20844 passed, 2 skipped; .NET 16972 passed; conformance 11477/11477 in both. Version
   2026.12.17.14.
+- **Equalizer step at the part's own scale** (ADR 0952, from the review of ADRs 0948 to 0951), in
+  `sync` / `Sync`: each nonzero finite part of the error is taken as `m·2^j`, `1 ≤ |m| < 2`, and
+  that part of the step factor as `((μ/P')·m)·2^(j−k)`, so `(μ/P')·part` no longer rounds in the
+  subnormals before a negative `k` brings it back: one tap from 1 at step 0.3 on `x = 5e-320`,
+  `d = 1.7e-319` gives 1.72, not 1.7200688. Bit for bit wherever the product and the factor are
+  normal doubles, and ADR 0948's overflow case gives the same result through the same rule; the
+  LMS, DFE, CMA and MMA generators mirror it with unchanged output; by-hand LMS and DFE vectors in
+  exact fractions; tests in both languages, real and imaginary parts; mutants 6 of 6.
+  Python 20848 passed, 2 skipped; .NET 16976 passed; conformance 11479/11479 in both. Version
+  2026.12.17.15.
+
 ## Not built
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to

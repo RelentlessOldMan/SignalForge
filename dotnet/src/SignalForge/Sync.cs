@@ -673,11 +673,14 @@ public static class Sync
     private static Complex StepFactor(double g, Complex e, int k) =>
         new(StepPart(g, e.Real, k), StepPart(g, e.Imaginary, k));
 
-    // g·v past the doubles though g·v·2^−k may not be: scale v first (ADR 0948).
+    // g·v past the doubles, or under the normal doubles, though g·v·2^−k may not be: take v at [1, 2),
+    // times 2^−j, and put 2^(j − k) back once (ADRs 0948, 0952).
     private static double StepPart(double g, double v, int k)
     {
-        double gv = g * v;
-        return double.IsInfinity(gv) ? g * Math.ScaleB(v, -k) : Math.ScaleB(gv, -k);
+        if (v == 0 || !double.IsFinite(v))
+            return Math.ScaleB(g * v, -k);
+        int j = Math.ILogB(v);
+        return Math.ScaleB(g * Math.ScaleB(v, -j), j - k);
     }
 
     /// <summary>The values times 2^<paramref name="k"/>, part by part (ADR 0635).</summary>
