@@ -5533,6 +5533,15 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     `qam256_map`). Mean slope `A`; it locks to a multiple of π/2. An outer point turned by more
     than about 0.047 rad decides a neighbour, so the loop wants a small starting error.
     **(implemented)**
+  - `pam4_carrier_tracking` and `pam8_carrier_tracking`
+    ([ADR 0940](adr/0940-pam-carrier-loops.md)): the same recurrence with `d = (level(r.re), 0)`,
+    so `eₖ = level(r.re)·r.im`, the level the hard demapper's bits give: 4-PAM `±1` when
+    `|v| < 2/√5`, else `±3`, times `1/√5`; 8-PAM `4 + (−1 if a < T₄ else 1)·(1 if T₂ < a < T₆
+    else 3)` with `a = |v|` and `Tₖ = k/√21`, times `1/√21`; negative when `v < 0`, so 0 of
+    either sign decides the inner positive level. The thresholds and `1/√5`, `1/√21` are each
+    computed once in double precision. For a point `s` scaled by `A` the detector is
+    `A·s²·sin(θ − φ)` while every decision is right, so the mean slope is `A`; it locks to a
+    multiple of π. **(implemented)**
   - `psk16_carrier_tracking` ([ADR 0784](adr/0784-psk16-sync.md)): the same, with
     `p = ⌊atan2(r.im, r.re)/(π/8) + 1/2⌋ mod 16` as in `psk16_demap_hard`, and `d` the table entry
     at `p`. The table's first quadrant is `(1, 0), (c, s), (h, h), (s, c)`, with

@@ -915,6 +915,8 @@ from .sync import (
     lms_equalizer,
     mma_equalizer,
     mueller_muller_timing,
+    pam4_carrier_tracking,
+    pam8_carrier_tracking,
     pi_loop_gains,
     power_frequency_offset,
     psk8_block_phases,
@@ -987,7 +989,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.16.48"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.17.0"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1639,9 +1641,11 @@ __all__ = [
     "os_cfar_2d",
     "overlap_coefficient",
     "palma_ratio",
+    "pam4_carrier_tracking",
     "pam4_demap_hard",
     "pam4_demap_llr",
     "pam4_map",
+    "pam8_carrier_tracking",
     "pam8_demap_hard",
     "pam8_demap_llr",
     "pam8_map",

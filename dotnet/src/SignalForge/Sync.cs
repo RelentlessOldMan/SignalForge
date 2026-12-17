@@ -282,6 +282,48 @@ public static class Sync
     public static CarrierRecovery Qam256CarrierTracking(ReadOnlySpan<Complex> symbols, double kp, double ki, double phase = 0) =>
         CarrierLoop(symbols, kp, ki, phase, static (re, im) => (Qam256Level(re), Qam256Level(im)));
 
+    /// <summary>Decision-directed 4-PAM carrier loop: the QPSK loop's recurrence with the decision the level
+    /// <see cref="Modulation.Pam4DemapHard"/> gives r.re, so e = level(r.re)·r.im (conventions: Synchronization,
+    /// Tracking loops; ADR 0940).</summary>
+    /// <param name="symbols">4-PAM symbols, all finite.</param>
+    /// <param name="kp">Proportional gain, finite, not negative.</param>
+    /// <param name="ki">Integral gain, finite, not negative.</param>
+    /// <param name="phase">Phase removed from the first symbol, in radians, finite.</param>
+    public static CarrierRecovery Pam4CarrierTracking(ReadOnlySpan<Complex> symbols, double kp, double ki, double phase = 0) =>
+        CarrierLoop(symbols, kp, ki, phase, static (re, im) => (Pam4Level(re), 0));
+
+    /// <summary>Decision-directed 8-PAM carrier loop: the QPSK loop's recurrence with the decision the level
+    /// <see cref="Modulation.Pam8DemapHard"/> gives r.re, so e = level(r.re)·r.im (conventions: Synchronization,
+    /// Tracking loops; ADR 0940).</summary>
+    /// <param name="symbols">8-PAM symbols, all finite.</param>
+    /// <param name="kp">Proportional gain, finite, not negative.</param>
+    /// <param name="ki">Integral gain, finite, not negative.</param>
+    /// <param name="phase">Phase removed from the first symbol, in radians, finite.</param>
+    public static CarrierRecovery Pam8CarrierTracking(ReadOnlySpan<Complex> symbols, double kp, double ki, double phase = 0) =>
+        CarrierLoop(symbols, kp, ki, phase, static (re, im) => (Pam8Level(re), 0));
+
+    private static readonly double InvSqrt5 = 1.0 / Math.Sqrt(5.0);
+    private static readonly double Pam4T2 = 2.0 / Math.Sqrt(5.0);
+    private static readonly double InvSqrt21 = 1.0 / Math.Sqrt(21.0);
+    private static readonly double Pam8T2 = 2.0 / Math.Sqrt(21.0);
+    private static readonly double Pam8T4 = 4.0 / Math.Sqrt(21.0);
+    private static readonly double Pam8T6 = 6.0 / Math.Sqrt(21.0);
+
+    // Pam4DemapHard's bits, then the level Pam4Map gives them.
+    private static double Pam4Level(double v)
+    {
+        double m = Math.Abs(v) < Pam4T2 ? 1.0 : 3.0;
+        return (v < 0 ? -m : m) * InvSqrt5;
+    }
+
+    // Pam8DemapHard's bits, then the level Pam8Map gives them.
+    private static double Pam8Level(double v)
+    {
+        double a = Math.Abs(v);
+        double m = 4.0 + (a < Pam8T4 ? -1.0 : 1.0) * (a > Pam8T2 && a < Pam8T6 ? 1.0 : 3.0);
+        return (v < 0 ? -m : m) * InvSqrt21;
+    }
+
     /// <summary>Normalized LMS equalizer, fractionally spaced, trained on known symbols and then on
     /// its own decisions (conventions: Synchronization, LMS equalizer; ADR 0066).</summary>
     /// <param name="samples">The input, at least one sample, all finite.</param>

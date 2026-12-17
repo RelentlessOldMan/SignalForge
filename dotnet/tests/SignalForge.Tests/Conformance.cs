@@ -1406,6 +1406,8 @@ public static class Conformance
             "qam16_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Qam16CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "qam64_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Qam64CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "qam256_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Qam256CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "pam4_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Pam4CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
+            "pam8_carrier_tracking" => Bind((Complexes(a.Get("symbols")), a.D("kp"), a.D("ki"), a.Opt("phase", 0)), t => Sync.Pam8CarrierTracking(t.Item1, t.Item2, t.Item3, t.Item4)),
             "pi_loop_gains" => Bind((a.D("loop_bandwidth"), a.D("damping"), a.D("detector_gain")), t => Sync.PiLoopGains(t.Item1, t.Item2, t.Item3)),
             "rician_fading" => Bind((Complexes(a.Get("samples")), a.D("k_factor"), a.I("block_length"), a.I("seed")), t => Channel.RicianFading(t.Item1, t.Item2, t.Item3, t.Item4)),
             "binary_erasure" => Bind((Bits(a.Get("bits")), a.D("erasure_probability"), a.I("seed")),

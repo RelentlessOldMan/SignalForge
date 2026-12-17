@@ -584,6 +584,45 @@ def qam256_carrier_tracking(
     return _carrier_loop(symbols, kp, ki, phase, _qam256_decision)
 
 
+_INV_SQRT5 = 1.0 / math.sqrt(5.0)
+_PAM4_T2 = 2.0 / math.sqrt(5.0)
+_INV_SQRT21 = 1.0 / math.sqrt(21.0)
+_PAM8_T2 = 2.0 / math.sqrt(21.0)
+_PAM8_T4 = 4.0 / math.sqrt(21.0)
+_PAM8_T6 = 6.0 / math.sqrt(21.0)
+
+
+def _pam4_decision(re: float, im: float) -> tuple[float, float]:
+    # pam4_demap_hard's bits, then the level pam4_map gives them
+    m = 1.0 if abs(re) < _PAM4_T2 else 3.0
+    return ((-m if re < 0 else m) * _INV_SQRT5, 0.0)
+
+
+def _pam8_decision(re: float, im: float) -> tuple[float, float]:
+    # pam8_demap_hard's bits, then the level pam8_map gives them
+    a = abs(re)
+    m = 4.0 + (-1.0 if a < _PAM8_T4 else 1.0) * (1.0 if _PAM8_T2 < a < _PAM8_T6 else 3.0)
+    return ((-m if re < 0 else m) * _INV_SQRT21, 0.0)
+
+
+def pam4_carrier_tracking(
+    symbols: ArrayLike, kp: float, ki: float, *, phase: float = 0.0
+) -> CarrierRecovery:
+    """Decision-directed 4-PAM carrier loop: the QPSK loop's recurrence with the decision the
+    level ``pam4_demap_hard`` gives ``r.re``, so ``e = level(r.re) r.im`` (conventions:
+    Synchronization, Tracking loops; ADR 0940)."""
+    return _carrier_loop(symbols, kp, ki, phase, _pam4_decision)
+
+
+def pam8_carrier_tracking(
+    symbols: ArrayLike, kp: float, ki: float, *, phase: float = 0.0
+) -> CarrierRecovery:
+    """Decision-directed 8-PAM carrier loop: the QPSK loop's recurrence with the decision the
+    level ``pam8_demap_hard`` gives ``r.re``, so ``e = level(r.re) r.im`` (conventions:
+    Synchronization, Tracking loops; ADR 0940)."""
+    return _carrier_loop(symbols, kp, ki, phase, _pam8_decision)
+
+
 @dataclass(frozen=True)
 class Equalization:
     """What an equalizer gave: the output symbols, the error each update used, the final taps."""
