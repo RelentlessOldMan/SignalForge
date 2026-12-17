@@ -155,6 +155,26 @@ def test_term_under_the_normal_doubles() -> None:
     np.testing.assert_allclose(sf.class_a_pdf([z], 1.0, 1e-30, 1e-300), [want], rtol=1e-12)
 
 
+def test_square_past_the_doubles() -> None:
+    # P = 1e308, A = 1, G = 1e10: |z|^2 = 1.96e308 is past the doubles though |z|^2/s_m is not; the
+    # density is subnormal, not 0 (ADR 0951); all 22 terms in 40-digit decimal arithmetic
+    p, a, g = 1e308, 1.0, 1e10
+    ts, w = [], math.exp(-a)
+    for m in range(22):
+        ts.append((w, p * ((m / a + g) / (1 + g))))
+        w = w * a / (m + 1)
+    vals = [1.4e154, 1.4e154j, 1e154 - 1e154j]
+    with localcontext() as ctx:
+        ctx.prec = 40
+        pi = Decimal(math.pi)
+        want = [
+            float(sum(Decimal(w) / (pi * Decimal(s)) * (-(r2 / Decimal(s))).exp() for w, s in ts))
+            for r2 in (Decimal(v.real) ** 2 + Decimal(v.imag) ** 2 for v in map(complex, vals))
+        ]
+    assert 1e-310 < want[0] < 1e-309
+    np.testing.assert_allclose(sf.class_a_pdf(vals, p, a, g), want, rtol=1e-12)
+
+
 def test_past_the_doubles_raises() -> None:
     # a variance past the doubles, one that underflows to 0, and a density past the doubles
     for p, a, g in [(1e308, 1e-3, 1e-3), (1e-300, 1.0, 1e-300)]:

@@ -103,13 +103,20 @@ def class_a_pdf(
     if not np.all(np.isfinite(z)):
         raise ValueError("values must be finite")
     z = z.astype(np.complex128)
-    r2 = z.real * z.real + z.imag * z.imag
+    # |z|^2 past the doubles is taken at 2^-2k, k the larger part's exponent less 500, and the 2^2k
+    # put back after dividing by s_m (ADR 0951); k = 0 elsewhere
+    with np.errstate(over="ignore"):
+        r2 = z.real * z.real + z.imag * z.imag
+    k = np.where(np.isinf(r2), np.frexp(np.maximum(abs(z.real), abs(z.imag)))[1] - 501, 0)
+    a, b = np.ldexp(z.real, -k), np.ldexp(z.imag, -k)
+    r2 = a * a + b * b
     out = np.zeros(z.size)
     # r^2/s_m past the doubles makes its term 0, and a density past them raises below
     with np.errstate(over="ignore"):
         for w, s in zip(weights, variances, strict=True):
-            c = w / (math.pi * s)
-            t = r2 / s
+            # pi s_m past the doubles: w_m/pi first (ADR 0951)
+            c = w / (math.pi * s) if math.pi * s < math.inf else w / math.pi / s
+            t = np.ldexp(r2 / s, 2 * k)
             e = np.exp(-t)
             # a subnormal s_m, or e^(-r^2/s_m) under the normal doubles: the term in logs, 0 where
             # e^(-r^2/s_m) is (ADR 0950)

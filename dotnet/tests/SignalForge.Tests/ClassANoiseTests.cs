@@ -141,6 +141,17 @@ public sealed class ClassANoiseTests
         Assert.True(Math.Abs((got / 1.333317314471558e-22) - 1) < 1e-12, $"{got}");
     }
 
+    // P = 1e308, A = 1, G = 1e10: |z|² = 1.96e308 is past the doubles though |z|²/sₘ is not; the density is
+    // subnormal, not 0 (ADR 0951). The value is all 22 terms worked in 40-digit decimal arithmetic.
+    [Theory]
+    [InlineData(1.4e154, 0)]
+    [InlineData(0, 1.4e154)]
+    public void SquarePastTheDoubles(double re, double im)
+    {
+        double got = Channel.ClassAPdf([new Complex(re, im)], 1e308, 1, 1e10)[0];
+        Assert.True(Math.Abs((got / 4.483662793140632e-310) - 1) < 1e-12, $"{got}");
+    }
+
     [Fact]
     public void PastTheDoublesThrows()
     {

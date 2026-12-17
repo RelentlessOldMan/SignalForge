@@ -45,7 +45,7 @@ def term(w, s, r2):
         c = w / (math.pi * s)
     except OverflowError:
         c = math.inf
-    if math.isfinite(c) and math.exp(-r2 / s) >= sys.float_info.min:
+    if not isinstance(r2, decimal.Decimal) and math.isfinite(c) and math.exp(-r2 / s) >= sys.float_info.min:
         return c * math.exp(-r2 / s)
     with decimal.localcontext() as ctx:
         ctx.prec = 40
@@ -82,8 +82,18 @@ def cx(v):
     return {"re": [z.real for z in v], "im": [z.imag for z in v]}
 
 
+def square(z):
+    # |z|^2 as a double, or in 40-digit decimals where it is past the doubles (ADR 0951)
+    v = z.real * z.real + z.imag * z.imag
+    if math.isfinite(v):
+        return v
+    with decimal.localcontext() as ctx:
+        ctx.prec = 40
+        return decimal.Decimal(z.real) ** 2 + decimal.Decimal(z.imag) ** 2
+
+
 def add(name, values, power, a, g, source=SRC, tol=TOL):
-    got = [pdf(z.real * z.real + z.imag * z.imag, power, a, g) for z in values]
+    got = [pdf(square(z), power, a, g) for z in values]
     cases.append({"id": f"class_a_pdf.{name}", "op": "class_a_pdf",
                   "args": {"values": cx(values), "noise_power": power, "impulsive_index": a,
                            "gaussian_ratio": g},
@@ -160,6 +170,11 @@ bad("density_overflow", "at z = 0 the m = 0 term e^-1/(pi 1e-320) is past the do
 add("exp_under_the_normal_doubles", [complex(math.sqrt(740e-300), 0)], 1.0, 1e-30, 1e-300,
     source="the conventions sum, a term whose exponential is under the normal doubles in "
     "40-digit decimal arithmetic")  # fmt: skip
+
+# P = 1e308, A = 1, G = 1e10: |z|^2 is past the doubles, |z|^2/s_m is not; the density is
+# subnormal (ADR 0951)
+add("square_past_the_doubles", [1.4e154 + 0j, 1.4e154j, 1e154 - 1e154j], 1e308, 1.0, 1e10,
+    source="the conventions sum with |z|^2 and its terms in 40-digit decimal arithmetic")  # fmt: skip
 
 doc = {
     "schema": 1,

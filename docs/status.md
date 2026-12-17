@@ -6,8 +6,6 @@ Updated with every chunk of work. Dates are absolute.
 
 1. **Leads from the review of ADRs 0941 to 0947** (2026-12-17), each confirmed by a probe, worst
    first; fix one per commit, regression test first:
-   - `class_a_pdf`'s `r² = re² + im²` overflows at `P = 1e308`, `A = 1`, `G = 1e10`,
-     `z = 1.4e154`, giving 0 for a subnormal density `4.5e-310`.
    - ADR 0945 and the conventions say the drift phase is accurate to the doubles at any `n`; the
      rounded error terms grow past `n²` of `2^53` (`6.4e-9` cycles at `n = 2^40`, far past any
      array either language can hold): reword.
@@ -8080,6 +8078,16 @@ Updated with every chunk of work. Dates are absolute.
   branch there too; new vector; tests in both languages against 40-digit decimals; mutants 6 of 6.
   Python 20826 passed, 2 skipped; .NET 16953 passed; conformance 11460/11460 in both. Version
   2026.12.17.11.
+- **Class A density near the top of the doubles** ([ADR 0951](adr/0951-class-a-near-the-top.md),
+  from the review of ADRs 0941 to 0947): where `r² = re² + im²` overflows, `class_a_pdf` takes it
+  at `2^−2k` and puts `2^2k` back after dividing by `sₘ`; where `π·sₘ` overflows, the factor is
+  `(wₘ/π)/sₘ`. `P = 1e308`, `A = 1`, `G = 1e10` at `z = 1.4e154` gives `4.4837e-310`, not 0 (both
+  overflows hit there), and NumPy no longer warns. Bit for bit elsewhere; no existing vector moved.
+  The generator takes `r²` in 40-digit decimals there; new vector; tests in both languages against
+  40-digit decimals; mutants 6 of 8: the two that move `k`'s offset of 500 survive, since they
+  only cost `r'²/sₘ` a few bits where the density is itself subnormal, below the tests' resolution.
+  Python 20828 passed, 2 skipped; .NET 16956 passed; conformance 11461/11461 in both. Version
+  2026.12.17.12.
 
 ## Not built
 
