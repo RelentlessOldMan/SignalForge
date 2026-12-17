@@ -4,7 +4,23 @@ Updated with every chunk of work. Dates are absolute.
 
 ## Next
 
-1. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
+1. **Leads from the review of ADRs 0941 to 0947** (2026-12-17), each confirmed by a probe, worst
+   first; fix one per commit, regression test first:
+   - `fm_stereo_pilot_level`'s halves step can round just past the doubles at smoothing 1: signal
+     `[-8.436536739252796e306, MAX/2]` at `π/2` raises though the level is `MAX` (ADR 0946 says
+     it cannot leave the doubles).
+   - `class_a_pdf` loses accuracy where `exp(−r²/s)` is subnormal and `c = w/(πs)` is finite but
+     large: relative error `2.6e-3` at `P = 1`, `A = 1e-30`, `G = 1e-300`, `r²/s₀ = 740`, a
+     normal density of `1.3e-22`; the generator's `term()` takes the same branch.
+   - `class_a_pdf`'s `r² = re² + im²` overflows at `P = 1e308`, `A = 1`, `G = 1e10`,
+     `z = 1.4e154`, giving 0 for a subnormal density `4.5e-310`.
+   - ADR 0945 and the conventions say the drift phase is accurate to the doubles at any `n`; the
+     rounded error terms grow past `n²` of `2^53` (`6.4e-9` cycles at `n = 2^40`, far past any
+     array either language can hold): reword.
+   - The `num_sinusoids` cap has a shared vector only in `rician_doppler`; `doppler_fading` and
+     `doppler_multipath` test it per language only, and ADR 0947's "before anything is
+     allocated" is not quite true of `doppler_multipath` (its row of ones comes first).
+2. **Next slice to choose.** Grep `dsp.py`, `spectral.py`, `channel.py`, `measure.py` and
    `docs/adr/` before picking.
    - The STFT and its inverse are built (ADR 0684). A zoom FFT or chirp-z transform is not a
      candidate: `goertzel` already gives the unscaled DTFT at any frequencies, so it would add
@@ -8044,6 +8060,15 @@ Updated with every chunk of work. Dates are absolute.
   showed `num_sinusoids = 1` was untested, now tested).
   Python 20819 passed, 2 skipped; .NET 16945 passed; conformance 11456/11456 in both. Version
   2026.12.17.8.
+- **Equalizer step order** ([ADR 0948](adr/0948-equalizer-step-order.md), from the review of
+  ADRs 0941 to 0947): where `(μ/P')` times a part of the error is past the doubles, the LMS, DFE,
+  CMA and MMA step factor takes that part as `(μ/P')·(part·2^-k)`, so one tap at step 2 on
+  `x = 2^996`, `d = 1.7e308` gives `w = 2d/2^996 − 1` (`5.1e8`), not `inf + NaN j`, and the DFE's
+  feedback tap stays 0, not NaN; bit for bit elsewhere. The four generators mirror it, with
+  unchanged output; by-hand vectors in exact fractions for LMS and DFE; tests in both languages;
+  mutants 7 of 7.
+  Python 20822 passed, 2 skipped; .NET 16948 passed; conformance 11458/11458 in both. Version
+  2026.12.17.9.
 
 ## Not built
 

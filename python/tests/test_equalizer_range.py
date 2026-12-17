@@ -69,3 +69,22 @@ def test_dfe_scales_forward_and_feedback_together() -> None:
     )
     assert r.taps[0] == 2.0**-540
     assert r.feedback_taps[0] == 1j
+
+
+def test_error_past_half_the_doubles() -> None:
+    # by hand: one tap from 1 at step 2, x = 2^996, d = 1.7e308: e = d - 2^996 and the update is
+    # 2 e / 2^996, so w = 2 d / 2^996 - 1, though (mu/P') e alone is past the doubles; the DFE's
+    # feedback tap meets no past decision and stays 0 (ADR 0948)
+    from fractions import Fraction
+
+    want = float(2 * Fraction(1.7e308) / 2**996 - 1)
+    r = sf.lms_equalizer([2.0**996], [1.7e308], 1, 2.0)
+    assert r.taps[0] == pytest.approx(want, rel=1e-15, abs=0)
+    d = sf.dfe_equalizer([2.0**996], [1.7e308], 1, 1, 2.0)
+    assert d.taps[0] == pytest.approx(want, rel=1e-15, abs=0)
+    assert d.feedback_taps[0] == 0
+    # the imaginary part alone: d = 1.7e308 j gives e = -2^996 + 1.7e308 j and, exactly,
+    # w = 1 + 2 e / 2^996 = -1 + (1.7e308 / 2^995) j
+    want_j = complex(-1, math.ldexp(1.7e308, -995))
+    assert sf.lms_equalizer([2.0**996], [1.7e308j], 1, 2.0).taps[0] == want_j
+    assert sf.dfe_equalizer([2.0**996], [1.7e308j], 1, 1, 2.0).taps[0] == want_j

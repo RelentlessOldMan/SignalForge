@@ -5609,7 +5609,9 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   imaginary magnitude in `u` (`2^k ≤ top < 2^(k+1)`, `k = 0` when `u` is all zero),
   `u'_i = u_i·2^-k` part by part, `P' = Σ_i |u'_i|²` (as `re² + im²`, in order), and if `P' > 0`
   the factor `f = ((μ/P')·e_n)·2^-k` is computed once, each part times `2^-k` (a part past the
-  doubles is the infinity of its sign), and every `w_i ← w_i + f·conj(u'_i)`. That is
+  doubles is the infinity of its sign; where `(μ/P')` times a part of `e_n` is already past the
+  doubles, that part of `f` is `(μ/P')·(part·2^-k)` instead,
+  [ADR 0948](adr/0948-equalizer-step-order.md)), and every `w_i ← w_i + f·conj(u'_i)`. That is
   `(μ/P)·e_n·conj(u_i)` bit for bit wherever nothing over- or underflows.
   The result has `symbols` (`y_n`) and `errors` (`e_n`), one each per output, and `taps` (`w` after
   the last output). With `μ = 0` the output is `x[n·sps]`. With `L = 1`, `μ = 1` and a reference,

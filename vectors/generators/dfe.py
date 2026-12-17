@@ -15,6 +15,7 @@ import json
 import math
 import pathlib
 import sys
+from fractions import Fraction
 
 R2 = 1 / math.sqrt(2)
 
@@ -39,6 +40,15 @@ def unscale(v, k):
         except OverflowError:
             return math.copysign(math.inf, x)
     return complex(part(v.real), part(v.imag))
+
+
+def step(g, e, k):
+    """(g e) 2^-k part by part; where g times a part of e is past the doubles, g (part 2^-k)
+    instead (ADR 0948)."""
+    def part(v):
+        gv = g * v
+        return g * unscale(v, k).real if math.isinf(gv) else unscale(gv, k).real
+    return complex(part(e.real), part(e.imag))
 R10, T10 = 1 / math.sqrt(10), 2 / math.sqrt(10)
 R42, T2, T4, T6 = 1 / math.sqrt(42), 2 / math.sqrt(42), 4 / math.sqrt(42), 6 / math.sqrt(42)
 
@@ -151,8 +161,8 @@ def dfe(x, t, taps, m, mu, sps=1, center=None, decision=None, initial_taps=None,
                   for i in range(k_all)]
         elif p > 0:
             g = mu / p
-            gf = unscale(g * (e * r.conjugate() if phase_loop_gains else e), k)
-            gb = unscale(g * e, k)
+            gf = step(g, e * r.conjugate() if phase_loop_gains else e, k)
+            gb = step(g, e, k)
             w = [wi + gf * ui.conjugate() for wi, ui in zip(w, us[:taps])]
             b = [bj + gb * pj.conjugate() for bj, pj in zip(b, us[taps:])]
         if phase_loop_gains:
@@ -498,6 +508,18 @@ for k, name in ((-540, "tiny"), (540, "huge")):
     got = dfe(X, A, 1, 1, 1.0, initial_taps=[0j], initial_feedback=[0j])
     assert [C(v) for v in got] == [expected[k] for k in ("symbols", "errors", "taps",
                                                          "feedback_taps")], got
+
+# By hand, ADR 0948: one tap from 1 at step 2, x = 2^996, d = 1.7e308: e = d - 2^996 and the
+# update is 2 e / 2^996, so w = 2 d / 2^996 - 1, in exact fractions, though (mu/P') e alone is
+# past the doubles (P' = 1); the old order gave an infinite tap. The feedback (DFE) meets no past
+# decision and stays 0.
+D, XH = 1.7e308, 2.0**996
+cases.append({"id": f"{OP}.error_past_half_the_doubles_by_hand", "op": OP,
+              "args": {"samples": C([XH]), "training": C([D]), "num_taps": 1, "num_feedback": 1, "step": 2.0},
+              "expected": {"symbols": C([XH]), "errors": C([D - XH]),
+                           "taps": C([float(2 * Fraction(D) / 2**996 - 1)]), "feedback_taps": C([0j])},
+              "tol": {"abs": 0, "rel": 1e-15},
+              "source": "by hand in exact fractions: w = 2 d / 2^996 - 1 (ADR 0948)"})  # fmt: skip
 
 doc = {
     "schema": 1,

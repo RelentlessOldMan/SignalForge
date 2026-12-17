@@ -87,4 +87,26 @@ public sealed class EqualizerRangeTests
         Assert.Equal(Math.ScaleB(1, -540), r.Taps[0]);
         Assert.Equal(Complex.ImaginaryOne, r.FeedbackTaps[0]);
     }
+
+    // By hand: one tap from 1 at step 2, x = 2^996, d = 1.7e308: e = d − 2^996 and the update is 2e/2^996, so
+    // w = 2d/2^996 − 1, though (μ/P′)·e alone is past the doubles; the DFE's feedback tap meets no past
+    // decision and stays 0 (ADR 0948).
+    [Fact]
+    public void ErrorPastHalfTheDoubles()
+    {
+        double x = Math.ScaleB(1, 996);
+        double want = Math.ScaleB((double)(((2 * (BigInteger)1.7e308) - (BigInteger)x) >> 40), 40 - 996);
+        Complex w = Sync.LmsEqualizer([x], [1.7e308], 1, 2.0).Taps[0];
+        Assert.True(Math.Abs((w.Real / want) - 1) < 1e-15 && w.Imaginary == 0, $"{w}");
+        DfeEqualization d = Sync.DfeEqualizer([x], [1.7e308], 1, 1, 2.0);
+        Assert.True(Math.Abs((d.Taps[0].Real / want) - 1) < 1e-15 && d.Taps[0].Imaginary == 0, $"{d.Taps[0]}");
+        Assert.Equal(Complex.Zero, d.FeedbackTaps[0]);
+
+        // The imaginary part alone: d = 1.7e308·j gives e = −2^996 + 1.7e308·j and, exactly,
+        // w = 1 + 2e/2^996 = −1 + (1.7e308/2^995)·j.
+        Complex dj = new(0, 1.7e308);
+        Complex wantJ = new(-1, Math.ScaleB(1.7e308, -995));
+        Assert.Equal(wantJ, Sync.LmsEqualizer([x], [dj], 1, 2.0).Taps[0]);
+        Assert.Equal(wantJ, Sync.DfeEqualizer([x], [dj], 1, 1, 2.0).Taps[0]);
+    }
 }

@@ -813,8 +813,15 @@ def _scaled_regressor(u: list[complex], k: int) -> tuple[list[complex], float]:
 def _step_factor(g: float, e: complex, k: int) -> complex:
     """``g e 2^-k``, ``g = mu/P`` of the scaled regressor, a part past the doubles infinite: times
     a scaled ``conj(u_i)`` it is the unscaled update ``(mu/P) e conj(u_i)`` (ADR 0942)."""
-    ge = g * e
-    return complex(_ldexp_signed(ge.real, -k), _ldexp_signed(ge.imag, -k))
+    return complex(_step_part(g, e.real, k), _step_part(g, e.imag, k))
+
+
+def _step_part(g: float, v: float, k: int) -> float:
+    # g v past the doubles though g v 2^-k may not be: scale v first (ADR 0948)
+    gv = g * v
+    if math.isinf(gv):
+        return g * _ldexp_signed(v, -k)
+    return _ldexp_signed(gv, -k)
 
 
 def _ldexp_signed(v: float, k: int) -> float:

@@ -670,10 +670,14 @@ public static class Sync
 
     /// <summary>g·e·2^−k, g = μ/P of the scaled regressor: times a scaled conj(uᵢ) it is the unscaled
     /// update (μ/P)·e·conj(uᵢ) (ADR 0942).</summary>
-    private static Complex StepFactor(double g, Complex e, int k)
+    private static Complex StepFactor(double g, Complex e, int k) =>
+        new(StepPart(g, e.Real, k), StepPart(g, e.Imaginary, k));
+
+    // g·v past the doubles though g·v·2^−k may not be: scale v first (ADR 0948).
+    private static double StepPart(double g, double v, int k)
     {
-        Complex ge = g * e;
-        return new Complex(Math.ScaleB(ge.Real, -k), Math.ScaleB(ge.Imaginary, -k));
+        double gv = g * v;
+        return double.IsInfinity(gv) ? g * Math.ScaleB(v, -k) : Math.ScaleB(gv, -k);
     }
 
     /// <summary>The values times 2^<paramref name="k"/>, part by part (ADR 0635).</summary>

@@ -38,6 +38,15 @@ def unscale(v, k):
         except OverflowError:
             return math.copysign(math.inf, x)
     return complex(part(v.real), part(v.imag))
+
+
+def step(g, e, k):
+    """(g e) 2^-k part by part; where g times a part of e is past the doubles, g (part 2^-k)
+    instead (ADR 0948)."""
+    def part(v):
+        gv = g * v
+        return g * unscale(v, k).real if math.isinf(gv) else unscale(gv, k).real
+    return complex(part(e.real), part(e.imag))
 R10 = 1 / math.sqrt(10)
 
 
@@ -59,7 +68,7 @@ def cma(x, taps, mu, sps=1, center=None, modulus=1.0, initial_taps=None):
         es.append(e)
         k, us, p = scaled(u)
         if p > 0:
-            ge = unscale(mu / p * e, k)
+            ge = step(mu / p, e, k)
             w = [wi + ge * ui.conjugate() for wi, ui in zip(w, us)]
     return ys, es, w
 
