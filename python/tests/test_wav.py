@@ -103,3 +103,32 @@ def test_largest_block_align(tmp_path: Path) -> None:
 def test_missing_file_is_an_os_error(tmp_path: Path) -> None:
     with pytest.raises(OSError):
         read_wav(tmp_path / "missing.wav")
+
+
+@pytest.mark.parametrize(
+    ("start", "count", "rows"),
+    [(0, None, slice(0, 7)), (2, 3, slice(2, 5)), (5, 0, slice(5, 5)), (4, 100, slice(4, 7)),
+     (7, None, slice(7, 7)), (6, 1, slice(6, 7))],
+)  # fmt: skip
+def test_range_reads_the_frames(tmp_path: Path, start: int, count: int | None, rows: slice) -> None:
+    # frames start to start + count, clipped at the end, time origin start / rate (ADR 0955)
+    x = np.arange(21).reshape(3, 7) / 32.0 - 0.25
+    path = tmp_path / "x.wav"
+    write_wav(path, [Signal(row, 44100) for row in x], "i24")
+    got = read_wav(path, start=start, count=count)
+    assert len(got) == 3
+    for c in range(3):
+        assert got[c].samples.tolist() == x[c, rows].tolist()
+        assert got[c].time_origin == start / 44100 and got[c].sample_rate == 44100
+
+
+@pytest.mark.parametrize(
+    ("start", "count", "match"),
+    [(-1, None, "start"), (1.0, None, "start"), (True, None, "start"), (0, -1, "count"),
+     (0, 2.0, "count"), (8, None, "past"), (8, 0, "past")],
+)  # fmt: skip
+def test_bad_ranges(tmp_path: Path, start: object, count: object, match: str) -> None:
+    path = tmp_path / "x.wav"
+    write_wav(path, Signal(np.zeros(7), 1000), "i16")
+    with pytest.raises(ValueError, match=match):
+        read_wav(path, start=start, count=count)  # type: ignore[arg-type]

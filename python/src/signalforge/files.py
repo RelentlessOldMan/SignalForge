@@ -18,6 +18,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from ._checks import count as _count
 from ._checks import real
 from .core import Signal
 
@@ -718,27 +719,58 @@ def _wav_decode(data: bytes, fmt: str) -> NDArray[np.float64]:
     return x / 2.0 ** (_WAV_BITS[fmt] - 1) if fmt[0] == "i" else x
 
 
-def read_wav(path: str | os.PathLike[str]) -> list[Signal]:
-    """Read a PCM or IEEE float WAV file as real signals, one per channel, in units ``"FS"``."""
-    raw = Path(os.fspath(path)).read_bytes()
-    if len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
-        raise ValueError("not a RIFF WAVE file")
-    pos, fmt = 12, None
-    while True:
-        if pos + 8 > len(raw):
-            raise ValueError("no data chunk" if fmt is not None else "no fmt chunk")
-        cid, (size,) = raw[pos : pos + 4], struct.unpack("<I", raw[pos + 4 : pos + 8])
-        start, end = pos + 8, pos + 8 + size
-        if end > len(raw):
-            raise ValueError(f"the {cid.decode('latin-1')!r} chunk runs past the end of the file")
-        if cid == b"data":
-            if fmt is None:
-                raise ValueError("the fmt chunk must come before the data chunk")
-            data = raw[start:end]
-            break
-        if cid == b"fmt " and fmt is None:
-            fmt = raw[start:end]
-        pos = end + size % 2
+def read_wav(
+    path: str | os.PathLike[str], *, start: int = 0, count: int | None = None
+) -> list[Signal]:
+    """Read a PCM or IEEE float WAV file as real signals, one per channel, in units ``"FS"``.
+
+    ``start`` and ``count`` read frames ``start`` to ``start + count`` only (``count`` ``None``:
+    to the end, and clipped at it), seeking past the rest; the time origin is ``start`` over the
+    sample rate (ADR 0955)."""
+    first = _count(start, "start")
+    want = None if count is None else _count(count, "count")
+    with Path(os.fspath(path)).open("rb") as f:
+        length = f.seek(0, os.SEEK_END)
+        f.seek(0)
+        head = f.read(12)
+        if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WAVE":
+            raise ValueError("not a RIFF WAVE file")
+        pos, fmt = 12, None
+        while True:
+            if pos + 8 > length:
+                raise ValueError("no data chunk" if fmt is not None else "no fmt chunk")
+            f.seek(pos)
+            h = f.read(8)
+            cid, (size,) = h[:4], struct.unpack("<I", h[4:])
+            end = pos + 8 + size
+            if end > length:
+                raise ValueError(
+                    f"the {cid.decode('latin-1')!r} chunk runs past the end of the file"
+                )
+            if cid == b"data":
+                if fmt is None:
+                    raise ValueError("the fmt chunk must come before the data chunk")
+                data_start, data_size = pos + 8, size
+                break
+            if cid == b"fmt " and fmt is None:
+                fmt = f.read(size)
+            pos = end + size % 2
+        frames, block = _wav_fmt(fmt, data_size)
+        if first > frames:
+            raise ValueError(f"start {first} is past the {frames} frames")
+        n = frames - first if want is None else min(want, frames - first)
+        f.seek(data_start + first * block)
+        data = f.read(n * block)
+    tag, nch, rate, _, _, bits = struct.unpack("<HHIIHH", fmt[:16])
+    tag = fmt[24] if tag == 0xFFFE else tag
+    x = _wav_decode(data, _WAV_FORMATS[tag][bits])
+    return [
+        Signal(x[c::nch], float(rate), time_origin=first / rate, units="FS") for c in range(nch)
+    ]
+
+
+def _wav_fmt(fmt: bytes, data_size: int) -> tuple[int, int]:
+    """The frame count and block align of a checked ``fmt `` body and data size."""
     if len(fmt) < 16:
         raise ValueError("the fmt chunk is shorter than 16 bytes")
     tag, nch, rate, _, block, bits = struct.unpack("<HHIIHH", fmt[:16])
@@ -757,10 +789,9 @@ def read_wav(path: str | os.PathLike[str]) -> list[Signal]:
         raise ValueError("a WAV file needs at least one channel and a sample rate of at least 1")
     if block != nch * bits // 8:
         raise ValueError(f"block align {block} does not match {nch} channels of {bits} bits")
-    if len(data) % block:
-        raise ValueError(f"{len(data)} data bytes is not a whole number of {block}-byte frames")
-    x = _wav_decode(data, _WAV_FORMATS[tag][bits])
-    return [Signal(x[c::nch], float(rate), units="FS") for c in range(nch)]
+    if data_size % block:
+        raise ValueError(f"{data_size} data bytes is not a whole number of {block}-byte frames")
+    return data_size // block, block
 
 
 _NPY_MAGIC = b"\x93NUMPY"

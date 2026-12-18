@@ -308,6 +308,32 @@ for name, _, expected, why in recs:
              else {"expected": expected, "tol": TOL, "source": why})
     cases.append(c)
 
+# Ranges (ADR 0955): frames start to start + count, count clipped at the end, time origin
+# start / rate; the files above, their frames sliced from the same decoded codes
+by_name = {name: (expected, why) for name, _, expected, why in recs}
+for name, start, count, why in (
+    ("wave_i16_stereo", 1, 1, "the middle frame of 3"),
+    ("wave_i16_stereo", 1, None, "from frame 1 to the end"),
+    ("wave_i16_stereo", 2, 5, "count 5 clipped to the 1 frame left"),
+    ("wave_i16_stereo", 3, None, "start at the end: no frames"),
+    ("wave_i16_stereo", 0, 0, "count 0: no frames"),
+    ("extensible_i24_three_channels", 1, None, "the second of 2 frames, 3 channels"),
+    ("u8_odd_pad", 2, 1, "the last frame, before the pad byte"),
+    ("extra_chunks", 1, 2, "frames 1 and 2, chunks before and after data skipped"),
+):
+    full = by_name[name][0]
+    stop = None if count is None else start + count
+    args = {"file": f"{name}.wav", "start": start} | ({} if count is None else {"count": count})
+    exp = full | {"channels": [ch[start:stop] for ch in full["channels"]],
+                  "time_origin": start / full["sample_rate"]}  # fmt: skip
+    cases.append({"id": f"read_wav.range_{name}_{start}_{count}", "op": "read_wav", "args": args,
+                  "expected": exp, "tol": TOL, "source": f"{why}; {by_name[name][1]}"})  # fmt: skip
+for start, count, why in ((4, None, "start 4 is past the 3 frames"),
+                          (-1, None, "a negative start"), (0, -1, "a negative count")):
+    args = {"file": "wave_i16_stereo.wav", "start": start} | ({} if count is None else {"count": count})
+    cases.append({"id": f"read_wav.range_bad_{start}_{count}", "op": "read_wav", "args": args,
+                  "error": "invalid_argument", "source": why})  # fmt: skip
+
 info_recs = []  # (name, bytes, expected [(id, text)] or None, why)
 
 

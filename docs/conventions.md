@@ -6196,6 +6196,12 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
     byte rate is not checked. Rejected: anything else, a chunk running past the end of the file,
     and a data size that is not whole frames. Each signal has units `"FS"`, center frequency 0,
     time origin 0, no metadata. A missing file is an OS error, as for SigMF. **(implemented)**
+  - Ranges ([ADR 0955](adr/0955-wav-range-reads.md)): `read_wav(path, *, start=0, count=None)`
+    (C# `ReadWav(path, start, count)`) reads frames `start` to `start + count` only, seeking past
+    the rest; `count` `None` reads to the end and a larger one is clipped there; `start` may be
+    the frame count (no frames) but not more; negative or non-integer values are invalid. The
+    file is checked as above whatever the range. Each signal's time origin is
+    `start / sample_rate`. **(implemented)**
   - Text tags ([ADR 0091](adr/0091-wav-info.md)): `write_wav(..., info=None)` and
     `read_wav_info(path)` (C# `WriteWav(..., info)`, `ReadWavInfo`). Writing a non-empty `info`
     adds, after `data` and its pad, `LIST`, the size of the rest, `INFO`, then for each tag in

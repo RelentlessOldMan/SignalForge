@@ -1087,38 +1087,48 @@ public static class SignalFiles
     }
 
     /// <summary>Reads a PCM or IEEE float WAV file as real signals, one per channel, in units <c>"FS"</c>
-    /// (conventions: Signal files, WAV).</summary>
+    /// (conventions: Signal files, WAV), or a range of its frames (ADR 0955).</summary>
     /// <param name="path">The file to read.</param>
-    /// <returns>One signal per channel, all with the file's sample rate.</returns>
-    /// <exception cref="ArgumentException">The file is not a WAV file this reads exactly.</exception>
-    public static Signal<double>[] ReadWav(string path)
+    /// <param name="start">The first frame to read, at most the frame count; the frames before it are skipped.</param>
+    /// <param name="count">How many frames to read, clipped at the end of the file; null reads to the end.</param>
+    /// <returns>One signal per channel, all with the file's sample rate and time origin <paramref name="start"/>
+    /// over it.</returns>
+    /// <exception cref="ArgumentException">The file is not a WAV file this reads exactly, or the range is
+    /// negative or starts past the end.</exception>
+    public static Signal<double>[] ReadWav(string path, long start = 0, long? count = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        byte[] raw = File.ReadAllBytes(path);
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        if (count is long c0)
+            ArgumentOutOfRangeException.ThrowIfNegative(c0, nameof(count));
         ArgumentException Bad(string message) => new(message, nameof(path));
-        if (raw.Length < 12 || !raw.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !raw.AsSpan(8, 4).SequenceEqual("WAVE"u8))
+        using FileStream f = File.OpenRead(path);
+        long length = f.Length;
+        byte[] head = ReadAt(f, 0, (int)Math.Min(12, length));
+        if (head.Length < 12 || !head.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !head.AsSpan(8, 4).SequenceEqual("WAVE"u8))
             throw Bad("not a RIFF WAVE file");
         long pos = 12;
         byte[]? fmt = null;
-        int dataStart, dataLength;
+        long dataStart, dataLength;
         while (true)
         {
-            if (pos + 8 > raw.Length)
+            if (pos + 8 > length)
                 throw Bad(fmt is null ? "no fmt chunk" : "no data chunk");
-            ReadOnlySpan<byte> id = raw.AsSpan((int)pos, 4);
-            uint size = BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan((int)pos + 4, 4));
-            long start = pos + 8, end = start + size;
-            if (end > raw.Length)
+            byte[] h = ReadAt(f, pos, 8);
+            ReadOnlySpan<byte> id = h.AsSpan(0, 4);
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(4));
+            long end = pos + 8 + size;
+            if (end > length)
                 throw Bad($"the '{System.Text.Encoding.Latin1.GetString(id)}' chunk runs past the end of the file");
             if (id.SequenceEqual("data"u8))
             {
                 if (fmt is null)
                     throw Bad("the fmt chunk must come before the data chunk");
-                (dataStart, dataLength) = ((int)start, (int)size);
+                (dataStart, dataLength) = (pos + 8, size);
                 break;
             }
             if (id.SequenceEqual("fmt "u8) && fmt is null)
-                fmt = raw[(int)start..(int)end];
+                fmt = ReadAt(f, pos + 8, (int)size);
             pos = end + size % 2;
         }
         if (fmt.Length < 16)
@@ -1147,7 +1157,12 @@ public static class SignalFiles
             throw Bad($"block align {block} does not match {nch} channels of {bits} bits");
         if (dataLength % block != 0)
             throw Bad($"{dataLength} data bytes is not a whole number of {block}-byte frames");
-        int w = bits / 8, frames = dataLength / block;
+        long total = dataLength / block;
+        if (start > total)
+            throw new ArgumentOutOfRangeException(nameof(start), $"start {start} is past the {total} frames");
+        int frames = checked((int)Math.Min(count ?? long.MaxValue, total - start));
+        byte[] raw = ReadAt(f, dataStart + (start * block), checked(frames * block));
+        int w = bits / 8;
         double scale = Math.ScaleB(1.0, bits - 1);
         var result = new Signal<double>[nch];
         var x = new double[frames];
@@ -1155,7 +1170,7 @@ public static class SignalFiles
         {
             for (int i = 0; i < frames; i++)
             {
-                ReadOnlySpan<byte> b = raw.AsSpan(dataStart + (i * nch + c) * w, w);
+                ReadOnlySpan<byte> b = raw.AsSpan((i * nch + c) * w, w);
                 x[i] = (tag, bits) switch
                 {
                     (3, 32) => BinaryPrimitives.ReadSingleLittleEndian(b),
@@ -1166,9 +1181,18 @@ public static class SignalFiles
                     _ => BinaryPrimitives.ReadInt32LittleEndian(b) / scale,
                 };
             }
-            result[c] = new Signal<double>(x, rate, units: "FS");
+            result[c] = new Signal<double>(x, rate, timeOrigin: (double)start / rate, units: "FS");
         }
         return result;
+    }
+
+    // The n bytes of f from offset pos; the caller has checked they are in the file.
+    private static byte[] ReadAt(FileStream f, long pos, int n)
+    {
+        var b = new byte[n];
+        f.Position = pos;
+        f.ReadExactly(b);
+        return b;
     }
 
     private static readonly byte[] NpyMagic = [0x93, (byte)'N', (byte)'U', (byte)'M', (byte)'P', (byte)'Y'];

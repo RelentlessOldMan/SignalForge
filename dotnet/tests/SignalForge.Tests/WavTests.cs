@@ -111,4 +111,39 @@ public sealed class WavTests : IDisposable
         Assert.Equal("channels", Assert.ThrowsAny<ArgumentException>(() => SignalFiles.WriteWav(path, [new Signal<double>([0.5], 1e9)], "f64")).ParamName);
         Assert.False(File.Exists(path));
     }
+
+    // Frames start to start + count, clipped at the end, time origin start / rate (ADR 0955).
+    [Theory]
+    [InlineData(0, null, 0, 7)]
+    [InlineData(2, 3L, 2, 3)]
+    [InlineData(5, 0L, 5, 0)]
+    [InlineData(4, 100L, 4, 3)]
+    [InlineData(7, null, 7, 0)]
+    [InlineData(6, 1L, 6, 1)]
+    public void RangeReadsTheFrames(long start, long? count, int from, int n)
+    {
+        double[][] x = [.. Enumerable.Range(0, 3).Select(c => Enumerable.Range(0, 7).Select(i => ((c * 7) + i) / 32.0 - 0.25).ToArray())];
+        string path = PathOf("x.wav");
+        SignalFiles.WriteWav(path, [.. x.Select(r => new Signal<double>(r, 44100))], "i24");
+        Signal<double>[] got = SignalFiles.ReadWav(path, start, count);
+        Assert.Equal(3, got.Length);
+        for (int c = 0; c < 3; c++)
+        {
+            Assert.Equal(x[c][from..(from + n)], got[c].Samples.ToArray());
+            Assert.Equal(start / 44100.0, got[c].TimeOrigin);
+            Assert.Equal(44100, got[c].SampleRate);
+        }
+    }
+
+    [Theory]
+    [InlineData(-1, null)]
+    [InlineData(0, -1L)]
+    [InlineData(8, null)]
+    [InlineData(8, 0L)]
+    public void BadRangesAreRejected(long start, long? count)
+    {
+        string path = PathOf("x.wav");
+        SignalFiles.WriteWav(path, [new Signal<double>(new double[7], 1000)], "i16");
+        Assert.Throws<ArgumentOutOfRangeException>(() => SignalFiles.ReadWav(path, start, count));
+    }
 }

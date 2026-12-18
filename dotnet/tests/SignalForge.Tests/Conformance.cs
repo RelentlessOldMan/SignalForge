@@ -1186,7 +1186,7 @@ public static class Conformance
             "read_sigmf_captures" => ReadSigmfOp(Str(a, "file"), list: "captures"),
             "write_wav" => WriteWavOp(Rows(a.Get("channels")), a.D("sample_rate"), Str(a, "sample_format"),
                 a.Has("info") ? a.Get("info") : null, a.Has("cues") ? a.Get("cues") : null),
-            "read_wav" => ReadWavOp(Str(a, "file")),
+            "read_wav" => ReadWavOp(Str(a, "file"), a.Has("start") ? a.L("start") : null, a.Has("count") ? a.L("count") : null),
             "read_wav_info" => ReadWavInfoOp(Str(a, "file")),
             "read_wav_cues" => ReadWavCuesOp(Str(a, "file")),
             "write_npy" when a.Has("shape") => WriteNpy2DOp(a.Get("x"), Reals(a.Get("shape"))),
@@ -2213,20 +2213,23 @@ public static class Conformance
         return isComplex ? () => SignalFiles.ReadNpy<Complex>(path) : () => SignalFiles.ReadNpy<double>(path);
     }
 
-    private static Func<object?> ReadWavOp(string name)
+    private static Func<object?> ReadWavOp(string name, long? start = null, long? count = null)
     {
         if (Path.GetFileName(name) != name)
             throw new InvalidDataException("file must be a bare file name in vectors/files");
         string path = Path.Combine(VectorsDir(), "..", "files", name);
         return () =>
         {
-            Signal<double>[] s = SignalFiles.ReadWav(path);
-            return new Dictionary<string, object?>
+            Signal<double>[] s = SignalFiles.ReadWav(path, start ?? 0, count);
+            var record = new Dictionary<string, object?>
             {
                 ["channels"] = s.Select(c => c.Samples.ToArray()).ToArray(),
                 ["sample_rate"] = s[0].SampleRate,
                 ["units"] = s[0].Units,
             };
+            if (start is not null)
+                record["time_origin"] = s[0].TimeOrigin;
+            return record;
         };
     }
 

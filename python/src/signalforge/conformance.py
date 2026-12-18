@@ -900,7 +900,14 @@ OPS: dict[str, Callable[..., Any]] = {
     "write_wav": lambda channels, sample_rate, sample_format, info=None, cues=None: _write_wav(
         channels, sample_rate, sample_format, info, cues
     ),
-    "read_wav": lambda file: _wav_record(files.read_wav(_fixture(file))),
+    "read_wav": lambda file, start=None, count=None: _wav_record(
+        files.read_wav(
+            _fixture(file),
+            start=0 if start is None else _whole(start),
+            count=None if count is None else _whole(count),
+        ),
+        start is not None,
+    ),
     "read_wav_info": lambda file: [
         {"id": k, "text": v} for k, v in files.read_wav_info(_fixture(file)).items()
     ],
@@ -977,12 +984,13 @@ def _write_wav(channels: Any, sample_rate: Any, sample_format: Any, info: Any, c
         return path.read_bytes().hex()
 
 
-def _wav_record(sigs: list[Any]) -> dict[str, Any]:
-    return {
+def _wav_record(sigs: list[Any], ranged: bool = False) -> dict[str, Any]:
+    out = {
         "channels": np.stack([s.samples for s in sigs]),
         "sample_rate": sigs[0].sample_rate,
         "units": sigs[0].units,
     }
+    return out | {"time_origin": sigs[0].time_origin} if ranged else out
 
 
 def _whole(x: Any) -> int:
