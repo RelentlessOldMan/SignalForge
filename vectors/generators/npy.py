@@ -314,6 +314,65 @@ for name, _, expected, why in recs2:
              else {"expected": expected, "tol": TOL, "source": why})
     cases.append(c)
 
+# --- range reads (ADR 0957): items (rows, in 2-D) start to start + count, clipped at the end; the
+# expected values are the whole file's hand-written ones sliced.
+def cut(v, a, b):
+    return {"re": v["re"][a:b], "im": v["im"][a:b]} if isinstance(v, dict) else v[a:b]
+
+
+def range_case(op, name, start, count, expected, why):
+    args = {"file": f"{name}.npy", "start": start}
+    if count is not None:
+        args["count"] = count
+    c = {"id": f"{op}.{name}_range_{start}_{count}", "op": op, "args": args}
+    c.update({"error": "invalid_argument", "source": why} if expected is None
+             else {"expected": expected, "tol": TOL, "source": why})
+    cases.append(c)
+
+
+whole = {name: expected for name, _, expected, _ in recs + recs2}
+for name, start, count, why in (
+    ("numpy_real", 1, None, "items 1 and 2"),
+    ("numpy_real", 0, 2, "items 0 and 1"),
+    ("numpy_real", 2, 5, "count clipped to the one item left"),
+    ("numpy_real", 3, None, "start at the end: no items"),
+    ("version_2", 1, 1, "version 2.0: item 1 after a 32-bit header length"),
+    ("complex128_be", 1, None, "a big-endian complex item: (0.25, inf)"),
+    ("float16_be", 2, 3, "three big-endian binary16 items from 2"),
+    ("int64_rounded", 1, 1, "one 64-bit integer, rounded as a whole read rounds it"),
+):
+    n = len(whole[name]["re"] if isinstance(whole[name], dict) else whole[name])
+    b = n if count is None else min(start + count, n)
+    range_case("read_npy", name, start, count, cut(whole[name], start, b), why)
+for name, start, count, why in (
+    ("m2_c_order", 1, None, "row 1 of a C-ordered (2, 3) file: one read"),
+    ("m2_fortran", 1, 1, "row 1 of a Fortran-ordered (2, 3) file: one item from each column"),
+    ("m2_fortran", 0, 1, "row 0 of the Fortran file"),
+    ("m2_complex", 1, 2, "rows 1 and 2 of a (3, 2) complex128 file"),
+    ("m2_complex64_big_fortran", 1, None, "row 1 of big-endian complex64 in Fortran order"),
+    ("m2_int16_fortran", 0, 9, "count clipped: both rows of the int16 Fortran file"),
+    ("m2_uint8_column", 1, 1, "row 1 of one column of unsigned bytes: 128"),
+    ("m2_zero_columns", 1, 2, "rows 1 and 2 of shape (4, 0): shape (2, 0), no data"),
+    ("m2_zero_rows", 0, None, "start 0 of no rows: shape (0, 3)"),
+    ("m2_c_order", 2, 0, "start at the number of rows: shape (0, 3)"),
+):
+    w = whole[name]
+    rows, ncols = w["shape"]
+    b = rows if count is None else min(start + count, rows)
+    range_case("read_npy_2d", name, start, count,
+               {"shape": [b - start, ncols], "x": cut(w["x"], start * ncols, b * ncols)}, why)
+for op, name, start, count, why in (
+    ("read_npy", "numpy_real", 4, None, "start 4 is past the 3 items"),
+    ("read_npy", "numpy_real", -1, None, "start must be at least 0"),
+    ("read_npy", "numpy_real", 0, -1, "count must be at least 0"),
+    ("read_npy", "data_short", 0, 1, "the data size is checked against the shape whatever the range"),
+    ("read_npy", "m2_c_order", 0, 0, "read_npy reads 1-D files only, ranged or not"),
+    ("read_npy_2d", "m2_fortran", 3, None, "start 3 is past the 2 rows"),
+    ("read_npy_2d", "m2_data_long", 0, 1, "56 bytes for shape (2, 3), whatever the range"),
+    ("read_npy_2d", "m2_one_dim", 0, 0, "read_npy_2d reads 2-D files only, ranged or not"),
+):
+    range_case(op, name, start, count, None, why)
+
 doc = {
     "schema": 1,
     "suite": "npy",

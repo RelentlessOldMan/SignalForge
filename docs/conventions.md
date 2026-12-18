@@ -6291,6 +6291,13 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
     `{'descr': '<f8', 'fortran_order': False, 'shape': (r, c), }` (`'<c16'` for complex), padded
     as above to 118 bytes, then the items in C order (row by row). `.npz` members may be 2-D too
     (ADR 0093). **(implemented)**
+  - Ranges ([ADR 0957](adr/0957-npy-range-reads.md)): `read_npy(path, *, start=0, count=None)`
+    reads items `start` to `start + count`, and `read_npy_2d(path, *, start=0, count=None)` rows
+    `start` to `start + count` with every column (C# `ReadNpy<T>(path, start, count)`,
+    `ReadNpy2D<T>(path, start, count)`), seeking past the rest; `count` `None` reads to the end
+    and a larger one is clipped there; `start` may be the length (or row count) but not more;
+    negative or non-integer values are invalid. The header and data size are checked as above
+    whatever the range. `read_npz` takes no range. **(implemented)**
 - **NumPy `.npz`** ([ADR 0089](adr/0089-npz.md)): `write_npz(path, arrays)`, `read_npz(path)` (C#
   `WriteNpz`, `ReadNpz`), a ZIP archive of one `.npy` member per array, named `<key>.npy`, in the
   mapping's order. All numbers in the ZIP structures are little-endian.

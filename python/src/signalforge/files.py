@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import io
 import itertools
 import json
 import math
@@ -13,7 +14,7 @@ import struct
 import zlib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -943,36 +944,88 @@ class _NpyHeader:
         return d
 
 
-def read_npy(path: str | os.PathLike[str]) -> NDArray[np.float64] | NDArray[np.complex128]:
+def read_npy(
+    path: str | os.PathLike[str], *, start: int = 0, count: int | None = None
+) -> NDArray[np.float64] | NDArray[np.complex128]:
     """Read a 1-D NumPy ``.npy`` file (versions 1.0 to 3.0) of ``float64``, ``float32``,
     ``float16``, ``complex128`` or ``complex64`` in either byte order, widened exactly to
     ``float64`` or ``complex128`` (ADR 0088), or of 8- to 64-bit integers, read as ``float64``
-    values without scaling (ADR 0090)."""
-    return _parse_npy(Path(os.fspath(path)).read_bytes())
+    values without scaling (ADR 0090). ``start`` and ``count`` read items ``start`` to
+    ``start + count`` only (ADR 0957)."""
+    return _read_npy(path, 1, start, count)
 
 
-def read_npy_2d(path: str | os.PathLike[str]) -> NDArray[np.float64] | NDArray[np.complex128]:
+def read_npy_2d(
+    path: str | os.PathLike[str], *, start: int = 0, count: int | None = None
+) -> NDArray[np.float64] | NDArray[np.complex128]:
     """Read a 2-D NumPy ``.npy`` file of shape ``(rows, columns)``, in either ``fortran_order``,
     as a C-ordered array, with the dtypes ``read_npy`` reads (conventions: Signal files, NumPy
-    .npy; ADR 0092)."""
-    return _parse_npy(Path(os.fspath(path)).read_bytes(), 2)
+    .npy; ADR 0092). ``start`` and ``count`` read rows ``start`` to ``start + count`` only
+    (ADR 0957)."""
+    return _read_npy(path, 2, start, count)
+
+
+def _read_npy(
+    path: str | os.PathLike[str], ndim: int, start: int, count: int | None
+) -> NDArray[np.float64] | NDArray[np.complex128]:
+    """Rows (items, in 1-D) ``start`` to ``start + count``, reading only their bytes."""
+    first = _count(start, "start")
+    want = None if count is None else _count(count, "count")
+    with Path(os.fspath(path)).open("rb") as f:
+        length = f.seek(0, os.SEEK_END)
+        f.seek(0)
+        at, dt, fortran, shape = _npy_head(f, length, ndim)
+        rows = shape[0]
+        if first > rows:
+            raise ValueError(f"start {first} is past the {rows} {'rows' if ndim == 2 else 'items'}")
+        m = rows - first if want is None else min(want, rows - first)
+        if not fortran or ndim == 1:
+            row = math.prod(shape[1:]) * dt.itemsize
+            f.seek(at + first * row)
+            return _npy_values(f.read(m * row), dt, (m, *shape[1:]), False)
+        parts = []
+        for c in range(shape[1]):  # a column's rows are contiguous in Fortran order
+            f.seek(at + (c * rows + first) * dt.itemsize)
+            parts.append(f.read(m * dt.itemsize))
+        return _npy_values(b"".join(parts), dt, (m, shape[1]), True)
 
 
 def _parse_npy(raw: bytes, ndim: int | None = 1) -> NDArray[np.float64] | NDArray[np.complex128]:
     """The values of a .npy file's bytes, of exactly ``ndim`` dimensions, or 1 or 2 for None."""
+    start, dt, fortran, shape = _npy_head(io.BytesIO(raw), len(raw), ndim)
+    return _npy_values(memoryview(raw)[start:], dt, shape, fortran)
+
+
+def _npy_values(
+    data: bytes | memoryview, dt: np.dtype[Any], shape: tuple[int, ...], fortran: bool
+) -> NDArray[np.float64] | NDArray[np.complex128]:
+    """Items in file order, as a C-ordered ``float64`` or ``complex128`` array of ``shape``."""
+    values = np.frombuffer(data, dt).reshape(shape, order="F" if fortran else "C")
+    if dt.kind == "c":
+        return values.astype(np.complex128, order="C")
+    return values.astype(np.float64, order="C")
+
+
+def _npy_head(
+    f: BinaryIO, length: int, ndim: int | None
+) -> tuple[int, np.dtype[Any], bool, tuple[int, ...]]:
+    """``(data offset, dtype, fortran_order, shape)`` of the ``length``-byte .npy file ``f``,
+    read from its start, with the data's size checked against the shape."""
+    raw = f.read(12)
     if len(raw) < 8 or raw[:6] != _NPY_MAGIC:
         raise ValueError("not a .npy file")
     version = (raw[6], raw[7])
     if version not in ((1, 0), (2, 0), (3, 0)):
         raise ValueError(f".npy version {version[0]}.{version[1]} is not supported")
     width = 2 if version == (1, 0) else 4
-    if len(raw) < 8 + width:
+    if length < 8 + width:
         raise ValueError("the .npy file ends inside its header length")
     (size,) = struct.unpack("<H" if width == 2 else "<I", raw[8 : 8 + width])
     start = 8 + width + size
-    if start > len(raw):
+    if start > length:
         raise ValueError("the .npy header runs past the end of the file")
-    head = raw[8 + width : start]
+    f.seek(8 + width)
+    head = f.read(size)
     if any(b > 127 for b in head):
         raise ValueError("the .npy header must be ASCII")
     d = _NpyHeader(head.decode("ascii")).parse()
@@ -989,12 +1042,9 @@ def _parse_npy(raw: bytes, ndim: int | None = 1) -> NDArray[np.float64] | NDArra
     if len(shape) == 2 and max(shape) > 2147483591:
         raise ValueError(f"shape {shape!r} has a dimension beyond 2147483591")
     dt = _NPY_DESCR[descr]
-    if len(raw) - start != math.prod(shape) * dt.itemsize:
-        raise ValueError(f"{len(raw) - start} data bytes do not match shape {shape!r}")
-    values = np.frombuffer(raw, dt, offset=start).reshape(shape, order="F" if order else "C")
-    if dt.kind == "c":
-        return values.astype(np.complex128, order="C")
-    return values.astype(np.float64, order="C")
+    if length - start != math.prod(shape) * dt.itemsize:
+        raise ValueError(f"{length - start} data bytes do not match shape {shape!r}")
+    return start, dt, order, shape
 
 
 _ZIP_LOCAL, _ZIP_CENTRAL, _ZIP_END = b"PK\x03\x04", b"PK\x01\x02", b"PK\x05\x06"

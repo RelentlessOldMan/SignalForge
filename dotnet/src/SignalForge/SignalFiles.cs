@@ -1323,33 +1323,63 @@ public static class SignalFiles
     /// <typeparam name="T"><see cref="double"/> for <c>f8</c>, <c>f4</c>, <c>f2</c> and the integers; <see cref="Complex"/> for
     /// <c>c16</c>, <c>c8</c>.</typeparam>
     /// <param name="path">The file to read.</param>
+    /// <param name="start">The first item to read (ADR 0957): from 0 to the length.</param>
+    /// <param name="count">How many items to read, clipped at the end; null reads to the end.</param>
     /// <returns>The values.</returns>
-    /// <exception cref="ArgumentException">The file is not a <c>.npy</c> file of <typeparamref name="T"/> this reads.</exception>
-    public static T[] ReadNpy<T>(string path) where T : struct
+    /// <exception cref="ArgumentException">The file is not a <c>.npy</c> file of <typeparamref name="T"/> this reads, or
+    /// the range is outside it.</exception>
+    public static T[] ReadNpy<T>(string path, long start = 0, long? count = null) where T : struct
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
-        bool wantComplex = typeof(T) == typeof(Complex);
-        if (!wantComplex && typeof(T) != typeof(double))
-            throw new ArgumentException($"the element type must be double or Complex, not {typeof(T).Name}", nameof(T));
-        Array values = ParseNpy(File.ReadAllBytes(path), message => new ArgumentException(message, nameof(path)));
+        Array values = ReadNpyRange<T>(path, 1, start, count, out _, out _);
         return values as T[] ?? throw new ArgumentException(
             $"the file holds {(values is Complex[]? "complex" : "real")} values, not {typeof(T).Name}", nameof(path));
     }
 
-    /// <summary>Reads a 2-D NumPy <c>.npy</c> file of shape <c>(rows, columns)</c>, in either <c>fortran_order</c>, with
-    /// the dtypes <see cref="ReadNpy{T}(string)"/> reads (conventions: Signal files, NumPy .npy; ADR 0092).</summary>
-    /// <typeparam name="T"><see cref="double"/> or <see cref="Complex"/>, as for <see cref="ReadNpy{T}(string)"/>.</typeparam>
-    /// <param name="path">The file to read.</param>
-    /// <returns>The values, indexed [row, column].</returns>
-    /// <exception cref="ArgumentException">The file is not a 2-D <c>.npy</c> file of <typeparamref name="T"/> this reads.</exception>
-    public static T[,] ReadNpy2D<T>(string path) where T : struct
+    /// <summary>Rows (items, in 1-D) <paramref name="start"/> to <paramref name="start"/> + <paramref name="count"/> of a
+    /// <c>.npy</c> file in file order, reading only their bytes (ADR 0957).</summary>
+    private static Array ReadNpyRange<T>(string path, int ndim, long start, long? count, out long[] shape, out bool fortran)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         bool wantComplex = typeof(T) == typeof(Complex);
         if (!wantComplex && typeof(T) != typeof(double))
             throw new ArgumentException($"the element type must be double or Complex, not {typeof(T).Name}", nameof(T));
-        Array values = ParseNpy(File.ReadAllBytes(path), message => new ArgumentException(message, nameof(path)), 2,
-            out long[] shape, out bool fortran);
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        if (count is long c0)
+            ArgumentOutOfRangeException.ThrowIfNegative(c0, nameof(count));
+        using FileStream f = File.OpenRead(path);
+        NpyLayout l = NpyHead((at, n) => ReadUpTo(f, at, n), f.Length, message => new ArgumentException(message, nameof(path)), ndim);
+        long rows = l.Shape[0];
+        if (start > rows)
+            throw new ArgumentOutOfRangeException(nameof(start), $"start {start} is past the {rows} {(ndim == 2 ? "rows" : "items")}");
+        long m = Math.Min(count ?? long.MaxValue, rows - start);
+        long columns = ndim == 2 ? l.Shape[1] : 1;
+        shape = ndim == 2 ? [m, columns] : [m];
+        fortran = l.Fortran;
+        int item = l.PartSize * (l.IsComplex ? 2 : 1);
+        if (!l.Fortran || ndim == 1)
+            return DecodeNpy(ReadAt(f, l.Start + (start * columns * item), checked((int)(m * columns * item))), l);
+        // A column's rows are contiguous in Fortran order: one read per column.
+        var data = new byte[checked((int)(m * columns * item))];
+        for (long c = 0; c < columns; c++)
+            ReadAt(f, l.Start + (((c * rows) + start) * item), (int)(m * item)).CopyTo(data, c * m * item);
+        return DecodeNpy(data, l);
+    }
+
+    /// <summary>Up to <paramref name="n"/> bytes from <paramref name="at"/>, fewer at the end of the file.</summary>
+    private static byte[] ReadUpTo(FileStream f, long at, int n) => ReadAt(f, at, (int)Math.Clamp(f.Length - at, 0, n));
+
+    /// <summary>Reads a 2-D NumPy <c>.npy</c> file of shape <c>(rows, columns)</c>, in either <c>fortran_order</c>, with
+    /// the dtypes <see cref="ReadNpy{T}(string, long, long?)"/> reads (conventions: Signal files, NumPy .npy; ADR 0092).</summary>
+    /// <typeparam name="T"><see cref="double"/> or <see cref="Complex"/>, as for <see cref="ReadNpy{T}(string, long, long?)"/>.</typeparam>
+    /// <param name="path">The file to read.</param>
+    /// <param name="start">The first row to read (ADR 0957): from 0 to the number of rows.</param>
+    /// <param name="count">How many rows to read, clipped at the end; null reads to the end.</param>
+    /// <returns>The values, indexed [row, column].</returns>
+    /// <exception cref="ArgumentException">The file is not a 2-D <c>.npy</c> file of <typeparamref name="T"/> this reads,
+    /// or the range is outside it.</exception>
+    public static T[,] ReadNpy2D<T>(string path, long start = 0, long? count = null) where T : struct
+    {
+        Array values = ReadNpyRange<T>(path, 2, start, count, out long[] shape, out bool fortran);
         T[] flat = values as T[] ?? throw new ArgumentException(
             $"the file holds {(values is Complex[]? "complex" : "real")} values, not {typeof(T).Name}", nameof(path));
         return Reshape(flat, shape, fortran);
@@ -1370,8 +1400,8 @@ public static class SignalFiles
         return result;
     }
 
-    /// <summary>A <c>.npz</c> member's values: 1-D as <see cref="ReadNpy{T}(string)"/> reads them, 2-D as
-    /// <see cref="ReadNpy2D{T}(string)"/> does (ADR 0093).</summary>
+    /// <summary>A <c>.npz</c> member's values: 1-D as <see cref="ReadNpy{T}(string, long, long?)"/> reads them, 2-D as
+    /// <see cref="ReadNpy2D{T}(string, long, long?)"/> does (ADR 0093).</summary>
     private static Array ParseNpzMember(byte[] raw, Func<string, ArgumentException> bad)
     {
         Array values = ParseNpy(raw, bad, 0, out long[] shape, out bool fortran);
@@ -1392,6 +1422,19 @@ public static class SignalFiles
     /// of 1 or 2 when <paramref name="ndim"/> is 0.</summary>
     private static Array ParseNpy(byte[] raw, Func<string, ArgumentException> bad, int ndim, out long[] shape, out bool fortran)
     {
+        NpyLayout l = NpyHead((at, n) => raw.AsSpan((int)at, (int)Math.Clamp(raw.Length - at, 0, n)).ToArray(), raw.Length, bad, ndim);
+        (shape, fortran) = (l.Shape, l.Fortran);
+        return DecodeNpy(raw.AsSpan((int)l.Start), l);
+    }
+
+    /// <summary>Where a <c>.npy</c> file's data starts and how its items are laid out.</summary>
+    private readonly record struct NpyLayout(long Start, long[] Shape, bool Fortran, char Kind, int PartSize, bool Little, bool IsComplex);
+
+    /// <summary>The layout in a <paramref name="length"/>-byte <c>.npy</c> file's header, read through
+    /// <paramref name="read"/> (up to n bytes at an offset), with the data's size checked against the shape.</summary>
+    private static NpyLayout NpyHead(Func<long, int, byte[]> read, long length, Func<string, ArgumentException> bad, int ndim)
+    {
+        byte[] raw = read(0, 12);
         if (raw.Length < 8 || !raw.AsSpan(0, 6).SequenceEqual(NpyMagic))
             throw bad("not a .npy file");
         int width = (raw[6], raw[7]) switch
@@ -1400,13 +1443,13 @@ public static class SignalFiles
             (2, 0) or (3, 0) => 4,
             _ => throw bad($".npy version {raw[6]}.{raw[7]} is not supported"),
         };
-        if (raw.Length < 8 + width)
+        if (length < 8 + width)
             throw bad("the .npy file ends inside its header length");
         long size = width == 2 ? BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(8)) : BinaryPrimitives.ReadUInt32LittleEndian(raw.AsSpan(8));
         long start = 8 + width + size;
-        if (start > raw.Length)
+        if (start > length)
             throw bad("the .npy header runs past the end of the file");
-        ReadOnlySpan<byte> head = raw.AsSpan(8 + width, (int)size);
+        ReadOnlySpan<byte> head = read(8 + width, (int)size);
         if (head.ContainsAnyInRange((byte)128, (byte)255))
             throw bad("the .npy header must be ASCII");
         Dictionary<string, object> d = new NpyHeader(System.Text.Encoding.ASCII.GetString(head), bad).Parse();
@@ -1425,18 +1468,24 @@ public static class SignalFiles
                 : string.Create(CultureInfo.InvariantCulture, $"only {ndim}-D arrays are read here"));
         if (shp.Length == 2 && shp.Max() > NpyMaxDimension)
             throw bad("the shape has a dimension beyond 2147483591");
-        (shape, fortran) = (shp, isFortran);
         long count = shp.Aggregate(1L, (p, n) => p * n); // no overflow: two dimensions are below 2^31
         char kind = ds[1];
         bool isComplex = kind == 'c', little = ds[0] != '>';
         int partSize = int.Parse(ds.AsSpan(2), CultureInfo.InvariantCulture) / (isComplex ? 2 : 1); // bytes per part
         int parts = isComplex ? 2 : 1;
-        long bytes = raw.Length - start;
+        long bytes = length - start;
         if (bytes % (partSize * parts) != 0 || bytes / (partSize * parts) != count)
             throw bad(string.Create(CultureInfo.InvariantCulture,
                 $"{bytes} data bytes do not match shape ({string.Join(", ", shp)}{(ndim == 1 ? "," : "")})"));
-        var values = new double[bytes / partSize];
-        ReadOnlySpan<byte> src = raw.AsSpan((int)start);
+        return new NpyLayout(start, shp, isFortran, kind, partSize, little, isComplex);
+    }
+
+    /// <summary>The items in <paramref name="src"/>, whole items of layout <paramref name="l"/>: a <see cref="double"/>[]
+    /// or a <see cref="Complex"/>[].</summary>
+    private static Array DecodeNpy(ReadOnlySpan<byte> src, NpyLayout l)
+    {
+        (char kind, int partSize, bool little) = (l.Kind, l.PartSize, l.Little);
+        var values = new double[src.Length / partSize];
         for (int i = 0; i < values.Length; i++)
         {
             ReadOnlySpan<byte> b = src.Slice(i * partSize, partSize);
@@ -1465,7 +1514,7 @@ public static class SignalFiles
                 _ => BinaryPrimitives.ReadUInt64BigEndian(b),
             };
         }
-        if (!isComplex)
+        if (!l.IsComplex)
             return values;
         var z = new Complex[values.Length / 2];
         for (int i = 0; i < z.Length; i++)

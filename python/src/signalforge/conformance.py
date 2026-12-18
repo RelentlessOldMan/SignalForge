@@ -921,8 +921,12 @@ OPS: dict[str, Callable[..., Any]] = {
     "write_npy": lambda x, shape=None: _write_npy(
         x if shape is None else np.asarray(x).reshape([int(n) for n in shape])
     ),
-    "read_npy": lambda file: files.read_npy(_fixture(file)),
-    "read_npy_2d": lambda file: _matrix_record(files.read_npy_2d(_fixture(file))),
+    "read_npy": lambda file, start=0, count=None: files.read_npy(
+        _fixture(file), start=start, count=count
+    ),
+    "read_npy_2d": lambda file, start=0, count=None: _matrix_record(
+        files.read_npy_2d(_fixture(file), start=start, count=count)
+    ),
     "write_npz": lambda arrays: _write_npz(arrays),
     "read_npz": lambda file: [
         {"name": k, **(_matrix_record(v) if v.ndim == 2 else {"x": v})}

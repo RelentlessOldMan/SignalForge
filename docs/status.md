@@ -8155,6 +8155,16 @@ Updated with every chunk of work. Dates are absolute.
   mutants 23 of 23. Not built: ranges of captures and of `.npy` files, streaming writes.
   Python 20928 passed, 2 skipped; .NET 17054 passed; conformance 11520/11520 in both. Version
   2026.12.18.2.
+- **`.npy` range reads** (ADR 0957): `read_npy` / `read_npy_2d` (C# `ReadNpy<T>`, `ReadNpy2D<T>`)
+  take `start` and `count`, in items (rows, in 2-D), clipped at the end as `read_wav` does. The
+  header is read first and the data size checked against the shape as before; then only the
+  range's bytes are read: one read in C order (and for any 1-D file), one per column in Fortran
+  order. The parse is split into a header step and a decode step, shared with the whole-file and
+  `.npz` member reads. 26 new vectors (18 ranges, 8 invalid), each expected value the
+  hand-written whole one sliced; tests in both languages; mutants 15 of 15. Not built: ranges of
+  `.npz` members and of SigMF captures, streaming writes.
+  Python 21057 passed, 2 skipped; .NET 17106 passed; conformance 11546/11546 in both. Version
+  2026.12.18.3.
 
 ## Not built
 
@@ -8189,7 +8199,7 @@ Updated with every chunk of work. Dates are absolute.
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
 beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, M-ary GFSK, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, tracking time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (carrier recovery for SSB; stereo FM without RDS)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, linear frequency drift, fractional delay, block fading, sum-of-sinusoids Doppler fading, Rayleigh and Rician, time-varying and Doppler multipath (no named profiles), Middleton Class A impulsive noise (not Class B), binary symmetric and Gilbert–Elliott bit errors and binary erasures, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond BPSK, QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM, 256-QAM, 4-PAM and 8-PAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) and multimodulus forms and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
-NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames or a SigMF recording's samples (none yet of a recording's captures or of `.npy`), streaming writes,
+NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames or a SigMF recording's samples (none yet of a recording's captures or of an `.npz` member), streaming writes,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.
 

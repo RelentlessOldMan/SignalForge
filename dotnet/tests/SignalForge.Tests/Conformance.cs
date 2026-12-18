@@ -1193,8 +1193,8 @@ public static class Conformance
             "write_npy" => a.Get("x") is Complex[] nz
                 ? WriteNpyOp(path => SignalFiles.WriteNpy(path, nz))
                 : Bind(Reals(a.Get("x")), x => WriteNpyOp(path => SignalFiles.WriteNpy(path, x))()),
-            "read_npy" => ReadNpyOp(Str(a, "file")),
-            "read_npy_2d" => ReadNpy2DOp(Str(a, "file")),
+            "read_npy" => ReadNpyOp(Str(a, "file"), a.Has("start") ? a.L("start") : 0, a.Has("count") ? a.L("count") : null),
+            "read_npy_2d" => ReadNpy2DOp(Str(a, "file"), a.Has("start") ? a.L("start") : 0, a.Has("count") ? a.L("count") : null),
             "write_npz" => WriteNpzOp(a.Get("arrays")),
             "read_npz" => ReadNpzOp(Str(a, "file")),
             "resample" => ResampleOp(a, a.I("up"), a.I("down")),
@@ -2172,13 +2172,15 @@ public static class Conformance
         return m;
     }
 
-    private static Func<object?> ReadNpy2DOp(string name)
+    private static Func<object?> ReadNpy2DOp(string name, long start = 0, long? count = null)
     {
         if (Path.GetFileName(name) != name)
             throw new InvalidDataException("file must be a bare file name in vectors/files");
         string path = Path.Combine(VectorsDir(), "..", "files", name);
         bool isComplex = System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(path, System.Text.Encoding.Latin1), "[<>]c(16|8)['\"]");
-        return isComplex ? () => MatrixRecord(SignalFiles.ReadNpy2D<Complex>(path)) : () => MatrixRecord(SignalFiles.ReadNpy2D<double>(path));
+        return isComplex
+            ? () => MatrixRecord(SignalFiles.ReadNpy2D<Complex>(path, start, count))
+            : () => MatrixRecord(SignalFiles.ReadNpy2D<double>(path, start, count));
     }
 
     /// <summary>A pair of whole numbers <c>(rows, columns)</c>.</summary>
@@ -2203,14 +2205,14 @@ public static class Conformance
         ["x"] = m.Cast<T>().ToArray(),
     };
 
-    private static Func<object?> ReadNpyOp(string name)
+    private static Func<object?> ReadNpyOp(string name, long start = 0, long? count = null)
     {
         if (Path.GetFileName(name) != name)
             throw new InvalidDataException("file must be a bare file name in vectors/files");
         string path = Path.Combine(VectorsDir(), "..", "files", name);
         // The runner picks the element type from the descr, as ReadSigmfOp does from the metadata.
         bool isComplex = System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(path, System.Text.Encoding.Latin1), "[<>]c(16|8)['\"]");
-        return isComplex ? () => SignalFiles.ReadNpy<Complex>(path) : () => SignalFiles.ReadNpy<double>(path);
+        return isComplex ? () => SignalFiles.ReadNpy<Complex>(path, start, count) : () => SignalFiles.ReadNpy<double>(path, start, count);
     }
 
     private static Func<object?> ReadWavOp(string name, long? start = null, long? count = null)
