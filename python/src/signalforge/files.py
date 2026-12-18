@@ -555,14 +555,7 @@ def write_wav(
     tags = _wav_info_chunk(info)
     if not isinstance(sample_format, str) or sample_format not in _WAV_BITS:
         raise ValueError(f"unknown WAV sample format {sample_format!r}")
-    sigs = [channels] if isinstance(channels, Signal) else list(channels)
-    if not sigs or not all(isinstance(s, Signal) for s in sigs):
-        raise ValueError("channels must be one signal or a non-empty list of them")
-    if any(s.is_complex for s in sigs):
-        raise ValueError("WAV channels must be real signals")
-    rate, n = sigs[0].sample_rate, len(sigs[0])
-    if any(s.sample_rate != rate or len(s) != n for s in sigs):
-        raise ValueError("every channel must have the same sample rate and length")
+    sigs, rate, n = _wav_channels(channels)
     if not (float(rate).is_integer() and rate <= _U32):
         raise ValueError("sample_rate must be a whole number of hertz below 2^32")
     bits, is_float = _WAV_BITS[sample_format], sample_format[0] == "f"
@@ -575,8 +568,7 @@ def write_wav(
     nbytes = n * block
     if 4 + (26 + 12 if is_float else 24) + 8 + nbytes + nbytes % 2 + len(tags) > _U32:
         raise ValueError("too many samples for a WAV file")
-    x = np.stack([s.samples.astype(np.float64) for s in sigs], axis=1).reshape(-1)
-    data = _wav_encode(x, sample_format)
+    data = _wav_encode(_wav_frames(sigs), sample_format)
     fmt = struct.pack(
         "<HHIIHH", 3 if is_float else 1, len(sigs), int(rate), int(rate) * block, block, bits
     )
@@ -586,6 +578,60 @@ def write_wav(
         body = _chunk(b"fmt ", fmt)
     body = b"WAVE" + body + _chunk(b"data", data) + tags
     Path(os.fspath(path)).write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
+
+
+def append_wav(path: str | os.PathLike[str], channels: Signal | Sequence[Signal]) -> None:
+    """Add frames to the end of a WAV file's ``data`` chunk in the file's own sample format, one
+    real signal per channel, each with the file's sample rate (conventions: Signal files, WAV,
+    Appending; ADR 0958). Chunks after ``data`` are kept after the new samples; the ``data``,
+    RIFF and ``fact`` sizes are rewritten. Nothing is changed when a check fails."""
+    sigs, rate, n = _wav_channels(channels)
+    with Path(os.fspath(path)).open("r+b") as f:
+        length = f.seek(0, os.SEEK_END)
+        fmt, data_start, data_size, fact_at = _wav_head(f, length)
+        frames, _ = _wav_fmt(fmt, data_size)
+        tag, nch, file_rate, _, _, bits = struct.unpack("<HHIIHH", fmt[:16])
+        if len(sigs) != nch:
+            raise ValueError(f"the file has {nch} channels, not {len(sigs)}")
+        if rate != file_rate:
+            raise ValueError(f"the sample rate {rate} is not the file's {file_rate}")
+        tag = fmt[24] if tag == 0xFFFE else tag
+        data = _wav_encode(_wav_frames(sigs), _WAV_FORMATS[tag][bits])
+        end = data_start + data_size
+        tail_at = min(end + data_size % 2, length)
+        size = data_size + len(data)
+        total = end + len(data) + size % 2 + length - tail_at
+        if size > _U32 or total - 8 > _U32:
+            raise ValueError("too many samples for a WAV file")
+        f.seek(tail_at)
+        tail = f.read()
+        f.seek(end)
+        f.write(data + b"\0" * (size % 2) + tail)
+        f.seek(data_start - 4)
+        f.write(struct.pack("<I", size))
+        if fact_at is not None:
+            f.seek(fact_at)
+            f.write(struct.pack("<I", frames + n))
+        f.seek(4)
+        f.write(struct.pack("<I", total - 8))
+
+
+def _wav_channels(channels: Signal | Sequence[Signal]) -> tuple[list[Signal], float, int]:
+    """The signals of ``channels`` for writing, their sample rate and their length."""
+    sigs = [channels] if isinstance(channels, Signal) else list(channels)
+    if not sigs or not all(isinstance(s, Signal) for s in sigs):
+        raise ValueError("channels must be one signal or a non-empty list of them")
+    if any(s.is_complex for s in sigs):
+        raise ValueError("WAV channels must be real signals")
+    rate, n = sigs[0].sample_rate, len(sigs[0])
+    if any(s.sample_rate != rate or len(s) != n for s in sigs):
+        raise ValueError("every channel must have the same sample rate and length")
+    return sigs, rate, n
+
+
+def _wav_frames(sigs: list[Signal]) -> NDArray[np.float64]:
+    """The samples of ``sigs`` interleaved frame by frame."""
+    return np.stack([s.samples.astype(np.float64) for s in sigs], axis=1).reshape(-1)
 
 
 def _wav_info_chunk(info: Mapping[str, str] | None) -> bytes:
@@ -770,30 +816,7 @@ def read_wav(
     want = None if count is None else _count(count, "count")
     with Path(os.fspath(path)).open("rb") as f:
         length = f.seek(0, os.SEEK_END)
-        f.seek(0)
-        head = f.read(12)
-        if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WAVE":
-            raise ValueError("not a RIFF WAVE file")
-        pos, fmt = 12, None
-        while True:
-            if pos + 8 > length:
-                raise ValueError("no data chunk" if fmt is not None else "no fmt chunk")
-            f.seek(pos)
-            h = f.read(8)
-            cid, (size,) = h[:4], struct.unpack("<I", h[4:])
-            end = pos + 8 + size
-            if end > length:
-                raise ValueError(
-                    f"the {cid.decode('latin-1')!r} chunk runs past the end of the file"
-                )
-            if cid == b"data":
-                if fmt is None:
-                    raise ValueError("the fmt chunk must come before the data chunk")
-                data_start, data_size = pos + 8, size
-                break
-            if cid == b"fmt " and fmt is None:
-                fmt = f.read(size)
-            pos = end + size % 2
+        fmt, data_start, data_size, _ = _wav_head(f, length)
         frames, block = _wav_fmt(fmt, data_size)
         if first > frames:
             raise ValueError(f"start {first} is past the {frames} frames")
@@ -806,6 +829,35 @@ def read_wav(
     return [
         Signal(x[c::nch], float(rate), time_origin=first / rate, units="FS") for c in range(nch)
     ]
+
+
+def _wav_head(f: BinaryIO, length: int) -> tuple[bytes, int, int, int | None]:
+    """The first ``fmt `` body, where the first ``data`` body starts and its size, and where the
+    first ``fact`` body before it starts when it holds at least 4 bytes, walking the chunks of a
+    ``length``-byte file by seeking."""
+    f.seek(0)
+    head = f.read(12)
+    if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WAVE":
+        raise ValueError("not a RIFF WAVE file")
+    pos, fmt, fact = 12, None, None
+    while True:
+        if pos + 8 > length:
+            raise ValueError("no data chunk" if fmt is not None else "no fmt chunk")
+        f.seek(pos)
+        h = f.read(8)
+        cid, (size,) = h[:4], struct.unpack("<I", h[4:])
+        end = pos + 8 + size
+        if end > length:
+            raise ValueError(f"the {cid.decode('latin-1')!r} chunk runs past the end of the file")
+        if cid == b"data":
+            if fmt is None:
+                raise ValueError("the fmt chunk must come before the data chunk")
+            return fmt, pos + 8, size, None if fact == -1 else fact
+        if cid == b"fmt " and fmt is None:
+            fmt = f.read(size)
+        if cid == b"fact" and fact is None:
+            fact = pos + 8 if size >= 4 else -1
+        pos = end + size % 2
 
 
 def _wav_fmt(fmt: bytes, data_size: int) -> tuple[int, int]:

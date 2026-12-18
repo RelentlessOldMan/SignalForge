@@ -261,6 +261,7 @@ from .dsp import (
     zero_phase_filter,
 )
 from .files import (
+    append_wav,
     decode_samples,
     encode_samples,
     read_npy,
@@ -989,7 +990,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.18.3"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.18.4"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1121,6 +1122,7 @@ __all__ = [
     "amp_to_db",
     "analytic_signal",
     "anderberg_d",
+    "append_wav",
     "approximate_entropy",
     "ar_order_selection",
     "ar_psd",

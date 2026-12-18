@@ -601,6 +601,75 @@ for name, _, expected, why in cue_recs:
                    "source": why})
     cases.append(c)
 
+
+
+def case_append(file, channels, rate, expected, why):
+    cases.append({"id": f"append_wav.{file}_{sum(c['id'].startswith(f'append_wav.{file}_') for c in cases)}",
+                  "op": "append_wav", "args": {"file": f"{file}.wav", "channels": channels, "sample_rate": rate},
+                  "expected": expected.hex(), "tol": TOL, "source": why})
+
+
+def bad_append(file, channels, rate, why):
+    cases.append({"id": f"append_wav.{file}_{sum(c['id'].startswith(f'append_wav.{file}_') for c in cases)}",
+                  "op": "append_wav", "args": {"file": f"{file}.wav", "channels": channels, "sample_rate": rate},
+                  "error": "invalid_argument", "source": why})
+
+
+# Expected files are the chunks laid out again by hand: the new frames encoded as write_wav encodes
+# them, after the old data bytes; the data size, a fact chunk's frame count and the RIFF size set to
+# the new lengths; chunks after data kept after it (conventions: Signal files, WAV, Appending).
+u8 = bytes([192, 64, 128])
+case_append("u8_odd_pad", [[-1.0, 0.5]], 8000,
+            riff([fmt_chunk(1, 1, 8000, 8), chunk(b"data", u8 + bytes([0, 192]))]),
+            "3 u8 bytes and their pad, then codes 0 and 192: 5 bytes and a new pad")
+case_append("u8_odd_no_pad", [[0.25]], 8000, riff([fmt_chunk(1, 1, 8000, 8), chunk(b"data", u8 + bytes([160]))]),
+            "the missing pad is not needed: 4 data bytes, code 128 + 32 = 160")
+case_append("wave_i16_stereo", [[], []], 44100,
+            by_wave(2, 2, 44100, struct.pack("<6h", 16384, -16384, 1, -32768, 32767, 0)),
+            "no frames: the wave module's file is unchanged")
+case_append("wave_i16_stereo", [[0.5, -1.0], [-0.25, 32767 / 32768]], 44100,
+            by_wave(2, 2, 44100, struct.pack("<10h", 16384, -16384, 1, -32768, 32767, 0,
+                                             16384, -8192, -32768, 32767)),
+            "two frames after three, compared with the wave module writing all five")
+f32 = struct.pack("<4f", 0.5, -2.0, 0.1, 1e-3)
+case_append("float32_stereo", [[0.25], [-0.75]], 48000,
+            riff([fmt_chunk(3, 2, 48000, 32, b"\0\0"), chunk(b"fact", struct.pack("<I", 3)),
+                  chunk(b"data", f32 + struct.pack("<2f", 0.25, -0.75))]),
+            "float32 values beyond full scale are kept; the fact chunk's frame count goes from 2 to 3")
+f64 = struct.pack("<3d", 0.1, -3.5, 1e-300)
+case_append("float64_no_fact", [[0.125, -0.5]], 1000,
+            riff([fmt_chunk(3, 1, 1000, 64), chunk(b"data", f64 + struct.pack("<2d", 0.125, -0.5))]),
+            "no fact chunk to update")
+i24 = bytes.fromhex("000040" "0000c0" "ffff7f" "000080" "010000" "000000")
+ext = struct.pack("<HHI", 22, 24, 7) + b"\x01\x00" + GUID_TAIL
+case_append("extensible_i24_three_channels", [[0.5], [-0.5], [2**-23]], 48000,
+            riff([fmt_chunk(0xFFFE, 3, 48000, 24, ext), chunk(b"data", i24 + bytes.fromhex("000040" "0000c0" "010000"))]),
+            "extensible 24-bit PCM is appended as 24-bit PCM: codes 2^22, -2^22, 1")
+i16 = struct.pack("<3h", 100, -200, 300)
+case_append("extra_chunks", [[0.5]], 22050,
+            riff([chunk(b"LIST", b"INFOx"), fmt_chunk(1, 1, 22050, 16), chunk(b"junk", b"abc"),
+                  chunk(b"data", i16 + struct.pack("<h", 16384)), chunk(b"cue ", b"\0" * 4)]),
+            "chunks before data stay; the chunk after it moves after the new frames; a RIFF size of 0 "
+            "becomes the file length less 8")
+case_append("empty_stereo", [[-0.5], [0.0]], 1000,
+            riff([fmt_chunk(1, 2, 1000, 16), chunk(b"data", struct.pack("<2h", -16384, 0))]),
+            "the first frame into an empty file")
+case_append("info_after_data", [[0.5, 0.25]], 1000,
+            tagged(riff([fmt_chunk(1, 1, 1000, 16), chunk(b"data", i16 + struct.pack("<2h", 16384, 8192))]),
+                   [(b"INAM", b"Test tone"), (b"IART", b"SignalForge"), (b"ICMT", b"")]),
+            "the LIST/INFO chunk after data moves after the new frames")
+case_append("cues_as_written", [[0.5]], 1000,
+            with_chunks(riff([fmt_chunk(1, 1, 1000, 16), chunk(b"data", i16 + struct.pack("<h", 16384))]),
+                        cue_bytes([(0, 0, "start"), (3, 0, "end")])),
+            "cue chunks after data move after the new frame, positions unchanged")
+bad_append("wave_i16_stereo", [[0.5]], 44100, "one channel for a stereo file")
+bad_append("wave_i16_stereo", [[0.5], [0.5], [0.5]], 44100, "three channels for a stereo file")
+bad_append("wave_i16_stereo", [[0.5], [0.5]], 48000, "48000 Hz for a 44100 Hz file")
+bad_append("wave_u8_mono", [[1.0]], 8000, "1.0 is outside the u8 range, as for write_wav")
+bad_append("u8_odd_pad", [[-1.5]], 8000, "-1.5 is outside the range")
+bad_append("rifx", [[0.0]], 1000, "a file read_wav rejects: RIFX")
+bad_append("data_before_fmt", [[0.0]], 1000, "a file read_wav rejects: data before fmt")
+
 doc = {
     "schema": 1,
     "suite": "wav",

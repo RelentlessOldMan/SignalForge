@@ -1186,6 +1186,7 @@ public static class Conformance
             "read_sigmf_captures" => ReadSigmfOp(Str(a, "file"), list: "captures"),
             "write_wav" => WriteWavOp(Rows(a.Get("channels")), a.D("sample_rate"), Str(a, "sample_format"),
                 a.Has("info") ? a.Get("info") : null, a.Has("cues") ? a.Get("cues") : null),
+            "append_wav" => AppendWavOp(Str(a, "file"), Rows(a.Get("channels")), a.D("sample_rate")),
             "read_wav" => ReadWavOp(Str(a, "file"), a.Has("start") ? a.L("start") : null, a.Has("count") ? a.L("count") : null),
             "read_wav_info" => ReadWavInfoOp(Str(a, "file")),
             "read_wav_cues" => ReadWavCuesOp(Str(a, "file")),
@@ -2099,6 +2100,27 @@ public static class Conformance
             File.Delete(path);
         }
     };
+
+    private static Func<object?> AppendWavOp(string name, double[][] rows, double rate)
+    {
+        if (Path.GetFileName(name) != name)
+            throw new InvalidDataException("file must be a bare file name in vectors/files");
+        string source = Path.Combine(VectorsDir(), "..", "files", name);
+        return () =>
+        {
+            string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".wav");
+            try
+            {
+                File.Copy(source, path);
+                SignalFiles.AppendWav(path, [.. rows.Select(r => new Signal<double>(r, rate))]);
+                return Convert.ToHexStringLower(File.ReadAllBytes(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        };
+    }
 
     private static Func<object?> WriteNpzOp(object? arrays)
     {

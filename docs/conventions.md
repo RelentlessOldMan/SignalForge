@@ -6212,6 +6212,16 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
     the frame count (no frames) but not more; negative or non-integer values are invalid. The
     file is checked as above whatever the range. Each signal's time origin is
     `start / sample_rate`. **(implemented)**
+  - Appending ([ADR 0958](adr/0958-wav-append.md)): `append_wav(path, channels)` (C#
+    `AppendWav(path, signal)`, `AppendWav(path, channels)`) adds frames to the end of the first
+    `data` chunk of a file `read_wav` reads, checked as it checks it. `channels` is as for writing,
+    with as many signals as the file has channels, each with the file's sample rate; the samples
+    are encoded in the file's format as writing encodes them. Everything after `data` and its pad
+    is kept, unchanged, after the new samples and the new pad. The `data` size, the RIFF size
+    (file length − 8) and the first 4 bytes of the first `fact` chunk before `data` (when it has
+    at least 4) are rewritten for the new frame count; either size past `2^32 − 1` is invalid.
+    Every check and the encoding come before the file is changed. Appending to a file `write_wav`
+    wrote gives the bytes `write_wav` writes for the joined samples. **(implemented)**
   - Text tags ([ADR 0091](adr/0091-wav-info.md)): `write_wav(..., info=None)` and
     `read_wav_info(path)` (C# `WriteWav(..., info)`, `ReadWavInfo`). Writing a non-empty `info`
     adds, after `data` and its pad, `LIST`, the size of the rest, `INFO`, then for each tag in

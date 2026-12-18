@@ -836,36 +836,7 @@ public static class SignalFiles
         long riffSize = 4 + (isFloat ? 38 : 24) + 8 + nbytes + nbytes % 2 + tags.Length;
         if (riffSize > uint.MaxValue)
             throw new ArgumentException("too many samples for a WAV file", name);
-        var data = new byte[checked((int)nbytes)];
-        double scale = Math.ScaleB(1.0, bits - 1);
-        for (int c = 0; c < nch; c++)
-        {
-            ReadOnlySpan<double> x = channels[c].Samples;
-            for (int i = 0; i < n; i++)
-            {
-                Span<byte> b = data.AsSpan((i * nch + c) * w, w);
-                double v = x[i];
-                if (isFloat)
-                {
-                    if (bits == 64) BinaryPrimitives.WriteDoubleLittleEndian(b, v);
-                    else BinaryPrimitives.WriteSingleLittleEndian(b, (float)v);
-                    continue;
-                }
-                if (!double.IsFinite(v))
-                    throw new ArgumentException($"{sampleFormat} cannot hold non-finite samples", name);
-                double code = Math.Round(v * scale, MidpointRounding.ToEven);
-                if (code < -scale || code > scale - 1)
-                    throw new ArgumentException($"a sample is outside the range of {sampleFormat} (full scale is 1.0)", name);
-                int k = (int)code;
-                switch (bits)
-                {
-                    case 8: b[0] = (byte)(k + 128); break;
-                    case 16: BinaryPrimitives.WriteInt16LittleEndian(b, (short)k); break;
-                    case 24: b[0] = (byte)k; b[1] = (byte)(k >> 8); b[2] = (byte)(k >> 16); break;
-                    default: BinaryPrimitives.WriteInt32LittleEndian(b, k); break;
-                }
-            }
-        }
+        byte[] data = WavEncode(channels, bits, sampleFormat, name);
         using var ms = new MemoryStream();
         using (var bw = new BinaryWriter(ms, System.Text.Encoding.ASCII, leaveOpen: true))
         {
@@ -895,6 +866,114 @@ public static class SignalFiles
             bw.Write(tags);
         }
         File.WriteAllBytes(path, ms.ToArray());
+    }
+
+    /// <summary>Adds frames to the end of a mono WAV file's <c>data</c> chunk (conventions: Signal files, WAV,
+    /// Appending; ADR 0958), as the multi-channel overload does.</summary>
+    /// <param name="path">The file to add to.</param>
+    /// <param name="signal">The samples to add, at the file's sample rate.</param>
+    /// <exception cref="ArgumentException">The file is not one <see cref="ReadWav"/> reads, the signal does not
+    /// match it, or the file would grow past the 32-bit sizes; the file is left as it was.</exception>
+    public static void AppendWav(string path, Signal<double> signal)
+    {
+        ArgumentNullException.ThrowIfNull(signal);
+        AppendWav(path, [signal], nameof(signal));
+    }
+
+    /// <summary>Adds frames to the end of a WAV file's <c>data</c> chunk in the file's own sample format, one signal
+    /// per channel (conventions: Signal files, WAV, Appending; ADR 0958). Chunks after <c>data</c> are kept after
+    /// the new samples; the <c>data</c>, RIFF and <c>fact</c> sizes are rewritten. Nothing is changed when a check
+    /// fails.</summary>
+    /// <param name="path">The file to add to.</param>
+    /// <param name="channels">As many signals as the file has channels, with the same length and the file's sample
+    /// rate.</param>
+    /// <exception cref="ArgumentException">The file is not one <see cref="ReadWav"/> reads, the channels do not
+    /// match it, or the file would grow past the 32-bit sizes; the file is left as it was.</exception>
+    public static void AppendWav(string path, IReadOnlyList<Signal<double>> channels) =>
+        AppendWav(path, channels, nameof(channels));
+
+    private static void AppendWav(string path, IReadOnlyList<Signal<double>> channels, string name)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(channels);
+        if (channels.Count == 0 || channels.Any(s => s is null))
+            throw new ArgumentException("channels must be one signal or a non-empty list of them", nameof(channels));
+        double rate = channels[0].SampleRate;
+        int n = channels[0].Length;
+        if (channels.Any(s => s.SampleRate != rate || s.Length != n))
+            throw new ArgumentException("every channel must have the same sample rate and length", nameof(channels));
+        using var f = new FileStream(path, FileMode.Open, FileAccess.ReadWrite);
+        WavLayout l = WavHead(f, message => new ArgumentException(message, nameof(path)));
+        if (channels.Count != l.Channels)
+            throw new ArgumentException($"the file has {l.Channels} channels, not {channels.Count}", nameof(channels));
+        if (rate != l.Rate)
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                $"the sample rate {rate} is not the file's {l.Rate}"), name);
+        string format = l.Tag == 3 ? $"f{l.Bits}" : l.Bits == 8 ? "u8" : $"i{l.Bits}";
+        byte[] data = WavEncode(channels, l.Bits, format, name);
+        long end = l.DataStart + l.DataLength;
+        long tailAt = Math.Min(end + (l.DataLength % 2), f.Length);
+        long size = l.DataLength + data.Length;
+        long total = end + data.Length + (size % 2) + f.Length - tailAt;
+        if (size > uint.MaxValue || total - 8 > uint.MaxValue)
+            throw new ArgumentException("too many samples for a WAV file", name);
+        byte[] tail = ReadAt(f, tailAt, checked((int)(f.Length - tailAt)));
+        f.Position = end;
+        f.Write(data);
+        if (size % 2 == 1)
+            f.WriteByte(0);
+        f.Write(tail);
+        WriteUInt32At(f, l.DataStart - 4, (uint)size);
+        if (l.FactAt >= 0)
+            WriteUInt32At(f, l.FactAt, (uint)((l.DataLength / l.Block) + n));
+        WriteUInt32At(f, 4, (uint)(total - 8));
+    }
+
+    private static void WriteUInt32At(FileStream f, long pos, uint value)
+    {
+        Span<byte> b = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, value);
+        f.Position = pos;
+        f.Write(b);
+    }
+
+    /// <summary>The samples of <paramref name="channels"/> interleaved frame by frame in a <paramref name="bits"/>-bit
+    /// format, float for <c>f32</c> and <c>f64</c>; name: the caller's parameter for the samples.</summary>
+    private static byte[] WavEncode(IReadOnlyList<Signal<double>> channels, int bits, string sampleFormat, string name)
+    {
+        int n = channels[0].Length, nch = channels.Count, w = bits / 8;
+        bool isFloat = sampleFormat[0] == 'f';
+        var data = new byte[checked(n * nch * w)];
+        double scale = Math.ScaleB(1.0, bits - 1);
+        for (int c = 0; c < nch; c++)
+        {
+            ReadOnlySpan<double> x = channels[c].Samples;
+            for (int i = 0; i < n; i++)
+            {
+                Span<byte> b = data.AsSpan((i * nch + c) * w, w);
+                double v = x[i];
+                if (isFloat)
+                {
+                    if (bits == 64) BinaryPrimitives.WriteDoubleLittleEndian(b, v);
+                    else BinaryPrimitives.WriteSingleLittleEndian(b, (float)v);
+                    continue;
+                }
+                if (!double.IsFinite(v))
+                    throw new ArgumentException($"{sampleFormat} cannot hold non-finite samples", name);
+                double code = Math.Round(v * scale, MidpointRounding.ToEven);
+                if (code < -scale || code > scale - 1)
+                    throw new ArgumentException($"a sample is outside the range of {sampleFormat} (full scale is 1.0)", name);
+                int k = (int)code;
+                switch (bits)
+                {
+                    case 8: b[0] = (byte)(k + 128); break;
+                    case 16: BinaryPrimitives.WriteInt16LittleEndian(b, (short)k); break;
+                    case 24: b[0] = (byte)k; b[1] = (byte)(k >> 8); b[2] = (byte)(k >> 16); break;
+                    default: BinaryPrimitives.WriteInt32LittleEndian(b, k); break;
+                }
+            }
+        }
+        return data;
     }
 
     /// <summary>The <c>cue </c> chunk and <c>LIST</c>/<c>adtl</c> labels and regions for <paramref name="cues"/>, or
@@ -1147,62 +1226,10 @@ public static class SignalFiles
         ArgumentOutOfRangeException.ThrowIfNegative(start);
         if (count is long c0)
             ArgumentOutOfRangeException.ThrowIfNegative(c0, nameof(count));
-        ArgumentException Bad(string message) => new(message, nameof(path));
         using FileStream f = File.OpenRead(path);
-        long length = f.Length;
-        byte[] head = ReadAt(f, 0, (int)Math.Min(12, length));
-        if (head.Length < 12 || !head.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !head.AsSpan(8, 4).SequenceEqual("WAVE"u8))
-            throw Bad("not a RIFF WAVE file");
-        long pos = 12;
-        byte[]? fmt = null;
-        long dataStart, dataLength;
-        while (true)
-        {
-            if (pos + 8 > length)
-                throw Bad(fmt is null ? "no fmt chunk" : "no data chunk");
-            byte[] h = ReadAt(f, pos, 8);
-            ReadOnlySpan<byte> id = h.AsSpan(0, 4);
-            uint size = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(4));
-            long end = pos + 8 + size;
-            if (end > length)
-                throw Bad($"the '{System.Text.Encoding.Latin1.GetString(id)}' chunk runs past the end of the file");
-            if (id.SequenceEqual("data"u8))
-            {
-                if (fmt is null)
-                    throw Bad("the fmt chunk must come before the data chunk");
-                (dataStart, dataLength) = (pos + 8, size);
-                break;
-            }
-            if (id.SequenceEqual("fmt "u8) && fmt is null)
-                fmt = ReadAt(f, pos + 8, (int)size);
-            pos = end + size % 2;
-        }
-        if (fmt.Length < 16)
-            throw Bad("the fmt chunk is shorter than 16 bytes");
-        int tag = BinaryPrimitives.ReadUInt16LittleEndian(fmt);
-        int nch = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(2));
-        uint rate = BinaryPrimitives.ReadUInt32LittleEndian(fmt.AsSpan(4));
-        int block = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(12));
-        int bits = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(14));
-        if (tag == 0xFFFE)
-        {
-            if (fmt.Length < 40)
-                throw Bad("an extensible fmt chunk needs at least 40 bytes");
-            ReadOnlySpan<byte> guid = fmt.AsSpan(24, 16);
-            if (!guid[2..].SequenceEqual(GuidTail) || guid[1] != 0 || guid[0] is not (1 or 3))
-                throw Bad("the extensible sub-format is not PCM or IEEE float");
-            tag = guid[0];
-        }
-        if (tag is not (1 or 3))
-            throw Bad($"WAV format {tag} is not PCM or IEEE float");
-        if (tag == 1 ? bits is not (8 or 16 or 24 or 32) : bits is not (32 or 64))
-            throw Bad($"{bits}-bit {(tag == 1 ? "PCM" : "float")} is not supported");
-        if (nch < 1 || rate < 1)
-            throw Bad("a WAV file needs at least one channel and a sample rate of at least 1");
-        if (block != nch * bits / 8)
-            throw Bad($"block align {block} does not match {nch} channels of {bits} bits");
-        if (dataLength % block != 0)
-            throw Bad($"{dataLength} data bytes is not a whole number of {block}-byte frames");
+        WavLayout l = WavHead(f, message => new ArgumentException(message, nameof(path)));
+        (int tag, int nch, uint rate, int block, int bits) = (l.Tag, l.Channels, l.Rate, l.Block, l.Bits);
+        long dataStart = l.DataStart, dataLength = l.DataLength;
         long total = dataLength / block;
         if (start > total)
             throw new ArgumentOutOfRangeException(nameof(start), $"start {start} is past the {total} frames");
@@ -1230,6 +1257,74 @@ public static class SignalFiles
             result[c] = new Signal<double>(x, rate, timeOrigin: (double)start / rate, units: "FS");
         }
         return result;
+    }
+
+    /// <summary>A checked WAV file's format, where its first <c>data</c> body starts and its size, and where the
+    /// first <c>fact</c> body before it starts when it holds at least 4 bytes (otherwise −1).</summary>
+    private readonly record struct WavLayout(int Tag, int Channels, uint Rate, int Block, int Bits, long DataStart,
+        long DataLength, long FactAt);
+
+    /// <summary>The layout of the WAV file <paramref name="f"/>, its chunks walked by seeking and its <c>fmt </c>
+    /// checked as <see cref="ReadWav"/> checks it.</summary>
+    private static WavLayout WavHead(FileStream f, Func<string, ArgumentException> bad)
+    {
+        long length = f.Length;
+        byte[] head = ReadAt(f, 0, (int)Math.Min(12, length));
+        if (head.Length < 12 || !head.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !head.AsSpan(8, 4).SequenceEqual("WAVE"u8))
+            throw bad("not a RIFF WAVE file");
+        long pos = 12;
+        byte[]? fmt = null;
+        long dataStart, dataLength, factAt = -1;
+        while (true)
+        {
+            if (pos + 8 > length)
+                throw bad(fmt is null ? "no fmt chunk" : "no data chunk");
+            byte[] h = ReadAt(f, pos, 8);
+            ReadOnlySpan<byte> id = h.AsSpan(0, 4);
+            uint size = BinaryPrimitives.ReadUInt32LittleEndian(h.AsSpan(4));
+            long end = pos + 8 + size;
+            if (end > length)
+                throw bad($"the '{System.Text.Encoding.Latin1.GetString(id)}' chunk runs past the end of the file");
+            if (id.SequenceEqual("data"u8))
+            {
+                if (fmt is null)
+                    throw bad("the fmt chunk must come before the data chunk");
+                (dataStart, dataLength) = (pos + 8, size);
+                break;
+            }
+            if (id.SequenceEqual("fmt "u8) && fmt is null)
+                fmt = ReadAt(f, pos + 8, (int)size);
+            if (id.SequenceEqual("fact"u8) && factAt == -1)
+                factAt = size >= 4 ? pos + 8 : -2;
+            pos = end + size % 2;
+        }
+        if (fmt.Length < 16)
+            throw bad("the fmt chunk is shorter than 16 bytes");
+        int tag = BinaryPrimitives.ReadUInt16LittleEndian(fmt);
+        int nch = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(2));
+        uint rate = BinaryPrimitives.ReadUInt32LittleEndian(fmt.AsSpan(4));
+        int block = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(12));
+        int bits = BinaryPrimitives.ReadUInt16LittleEndian(fmt.AsSpan(14));
+        if (tag == 0xFFFE)
+        {
+            if (fmt.Length < 40)
+                throw bad("an extensible fmt chunk needs at least 40 bytes");
+            ReadOnlySpan<byte> guid = fmt.AsSpan(24, 16);
+            if (!guid[2..].SequenceEqual(GuidTail) || guid[1] != 0 || guid[0] is not (1 or 3))
+                throw bad("the extensible sub-format is not PCM or IEEE float");
+            tag = guid[0];
+        }
+        if (tag is not (1 or 3))
+            throw bad($"WAV format {tag} is not PCM or IEEE float");
+        if (tag == 1 ? bits is not (8 or 16 or 24 or 32) : bits is not (32 or 64))
+            throw bad($"{bits}-bit {(tag == 1 ? "PCM" : "float")} is not supported");
+        if (nch < 1 || rate < 1)
+            throw bad("a WAV file needs at least one channel and a sample rate of at least 1");
+        if (block != nch * bits / 8)
+            throw bad($"block align {block} does not match {nch} channels of {bits} bits");
+        if (dataLength % block != 0)
+            throw bad($"{dataLength} data bytes is not a whole number of {block}-byte frames");
+        return new WavLayout(tag, nch, rate, block, bits, dataStart, dataLength, Math.Max(factAt, -1));
     }
 
     // The n bytes of f from offset pos; the caller has checked they are in the file.

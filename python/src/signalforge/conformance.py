@@ -903,6 +903,7 @@ OPS: dict[str, Callable[..., Any]] = {
     "write_wav": lambda channels, sample_rate, sample_format, info=None, cues=None: _write_wav(
         channels, sample_rate, sample_format, info, cues
     ),
+    "append_wav": lambda file, channels, sample_rate: _append_wav(file, channels, sample_rate),
     "read_wav": lambda file, start=None, count=None: _wav_record(
         files.read_wav(
             _fixture(file),
@@ -988,6 +989,16 @@ def _write_wav(channels: Any, sample_rate: Any, sample_format: Any, info: Any, c
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "case.wav"
         files.write_wav(path, sigs, sample_format, tags, marks)
+        return path.read_bytes().hex()
+
+
+def _append_wav(file: Any, channels: Any, sample_rate: Any) -> str:
+    """A copy of a ``vectors/files`` WAV file after appending rows of samples, as hex bytes."""
+    sigs = [Signal(np.asarray(c, dtype=np.float64), sample_rate) for c in channels]
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "case.wav"
+        path.write_bytes(_fixture(file).read_bytes())
+        files.append_wav(path, sigs)
         return path.read_bytes().hex()
 
 
