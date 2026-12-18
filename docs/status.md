@@ -8143,6 +8143,18 @@ Updated with every chunk of work. Dates are absolute.
   `.npy` files.
   Python 20888 passed, 2 skipped; .NET 17017 passed; conformance 11497/11497 in both. Version
   2026.12.18.1.
+- **SigMF range reads** (ADR 0956): `read_sigmf` / `read_sigmf_channels` (C# `ReadSigmf<T>`,
+  `ReadSigmfChannels<T>`) take `start` and `count` as `read_wav` does, counting one channel's
+  samples: they seek into the data file and read only those bytes, after checking its whole size
+  as before. Time origin `time_origin + start / sample_rate`; an annotation is kept when it starts
+  in the range (anywhere from `start` on when the range runs to the end) and moved down by
+  `start`, as a capture segment does. A zero sample rate with `start > 0` is still rejected as an
+  invalid argument (Python would otherwise divide by zero first). `read_sigmf_captures` takes no
+  range. New fixture `range_ri16` and 23 new vectors (15 ranges, 7 invalid, the fixture's whole
+  read), each expected record the hand-written whole one sliced; tests in both languages;
+  mutants 23 of 23. Not built: ranges of captures and of `.npy` files, streaming writes.
+  Python 20928 passed, 2 skipped; .NET 17054 passed; conformance 11520/11520 in both. Version
+  2026.12.18.2.
 
 ## Not built
 
@@ -8177,7 +8189,7 @@ Updated with every chunk of work. Dates are absolute.
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
 beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, M-ary GFSK, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, tracking time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (carrier recovery for SSB; stereo FM without RDS)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, linear frequency drift, fractional delay, block fading, sum-of-sinusoids Doppler fading, Rayleigh and Rician, time-varying and Doppler multipath (no named profiles), Middleton Class A impulsive noise (not Class B), binary symmetric and Gilbert–Elliott bit errors and binary erasures, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond BPSK, QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM, 256-QAM, 4-PAM and 8-PAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) and multimodulus forms and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
-NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames, streaming writes,
+NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames or a SigMF recording's samples (none yet of a recording's captures or of `.npy`), streaming writes,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.
 

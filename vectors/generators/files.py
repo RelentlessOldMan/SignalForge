@@ -444,6 +444,18 @@ recs.append((
      "units": None, "impedance": None, "metadata": {}},
     "core:num_channels given as the integer 1 is one channel; 0x40 is 64/128",
 ))
+marks = [{"core:sample_start": 0, "core:sample_count": 4, "core:label": "all"},
+         {"core:sample_start": 2, "core:label": "two"}, {"core:sample_start": 3},
+         {"core:sample_start": 5, "core:label": "past the end"}]
+recs.append((
+    "range_ri16",
+    meta(base("ri16_le", 500), None, marks),
+    struct.pack("<4h", 4096, -4096, 8192, -8192),
+    {"samples": [0.125, -0.125, 0.25, -0.25], "sample_rate": 500, "center_frequency": 0,
+     "time_origin": 0, "units": None, "impedance": None, "metadata": {"core:annotations": marks}},
+    "four samples (codes 2^12 and 2^13 over 2^15) with annotations at 0, 2, 3 and past the end at "
+    "5, for the range reads of ADR 0956",
+))
 
 
 # --- multi-channel recordings (ADR 0096): (name, meta text, data, expected list or None, why).
@@ -613,6 +625,79 @@ cases.append({"id": "read_sigmf_channels.two_channels", "op": "read_sigmf_channe
 cases.append({"id": "read_sigmf.channels_ci16", "op": "read_sigmf",
               "args": {"file": "channels_ci16"}, "error": "invalid_argument",
               "source": "read_sigmf reads one channel only; this recording has two"})
+
+
+# --- range reads (ADR 0956): samples start to start + count of each channel, clipped at the end;
+# time origin moved by start / rate; an annotation kept when it starts in the range (or anywhere
+# from start on, when the range runs to the end) and moved down by start.
+def ranged(whole, start, count):
+    def cut(v):
+        if isinstance(v, dict):
+            return {"re": v["re"][start:stop], "im": v["im"][start:stop]}
+        return v[start:stop]
+
+    samples = whole["samples"]
+    frames = len(samples["re"] if isinstance(samples, dict) else samples)
+    stop = frames if count is None else min(start + count, frames)
+    md = {k: v for k, v in whole["metadata"].items() if k != "core:annotations"}
+    kept = [{**a, "core:sample_start": a["core:sample_start"] - start}
+            for a in whole["metadata"].get("core:annotations", [])
+            if start <= a["core:sample_start"] and (stop == frames or a["core:sample_start"] < stop)]
+    if kept:
+        md["core:annotations"] = kept
+    return {**whole, "samples": cut(samples),
+            "time_origin": whole["time_origin"] + start / whole["sample_rate"],
+            "metadata": md}
+
+
+def range_args(name, start, count):
+    args = {"file": name, "start": start}
+    if count is not None:
+        args["count"] = count
+    return args
+
+
+for name, start, count, why in (
+    ("range_ri16", 2, None, "to the end: annotations at 2, 3 and 5 kept, at 0, 1 and 3"),
+    ("range_ri16", 2, 1, "one sample: only the annotation at 2 starts in [2, 3)"),
+    ("range_ri16", 1, 2, "[1, 3): the one at 2 kept at 1; the one at 3 starts at the range's end"),
+    ("range_ri16", 4, None, "start at the end: no samples, the one past the end kept at 1"),
+    ("range_ri16", 0, 9, "count past the end is clipped: every sample and annotation"),
+    ("range_ri16", 4, 1, "count 1 clipped to 0 at the end, so the range runs to the end and the "
+     "one past the end is kept at 1"),
+    ("range_ri16", 0, 0, "count 0: no samples; the one at 0 is not before 0"),
+    ("foreign_ci16", 1, 2, "complex samples 1 and 2; the annotation at 0 starts before the range"),
+    ("signalforge_rf32_be", 1, None, "time origin 1.5 + 1/2.5e6; units, impedance, metadata kept"),
+    ("signalforge_rf32_be", 3, 0, "start equal to the number of samples: an empty signal"),
+):
+    cases.append({"id": f"read_sigmf.range_{name}_{start}_{count}", "op": "read_sigmf",
+                  "args": range_args(name, start, count),
+                  "expected": ranged(good[name], start, count), "tol": TOL, "source": why})
+chan_good = {name: expected for name, _, _, expected, _ in chans}
+for name, start, count, why in (
+    ("channels_ci16", 1, None, "frames 1 and 2 of both channels; the burst at 1 moved to 0"),
+    ("channels_ci16", 0, 1, "frame 0 only; the burst at 1 starts at the range's end"),
+    ("channels_ci16", 2, 5, "count clipped to the one frame left; the burst at 1 is before it"),
+    ("channels_rf32_three", 1, 1, "frame 1 of three channels, time origin 0.5 + 1/8000"),
+    ("channels_empty", 0, 3, "no frames: two empty signals, count clipped to 0"),
+):
+    cases.append({"id": f"read_sigmf_channels.range_{name}_{start}_{count}",
+                  "op": "read_sigmf_channels", "args": range_args(name, start, count),
+                  "expected": [ranged(r, start, count) for r in chan_good[name]], "tol": TOL,
+                  "source": why})
+for op, name, start, count, why in (
+    ("read_sigmf", "range_ri16", 5, None, "start 5 is past the 4 samples"),
+    ("read_sigmf", "range_ri16", -1, None, "start must be at least 0"),
+    ("read_sigmf", "range_ri16", 0, -1, "count must be at least 0"),
+    ("read_sigmf", "partial_sample", 0, 0, "the whole data file is checked, whatever the range"),
+    ("read_sigmf", "zero_sample_rate", 1, None, "the sample rate must be positive, ranged or not"),
+    ("read_sigmf_channels", "channels_empty", 1, None, "start 1 is past the 0 frames"),
+    ("read_sigmf_channels", "channels_partial_frame", 0, 1,
+     "3 samples is not whole 2-sample frames, whatever the range"),
+):
+    cases.append({"id": f"{op}.range_{name}_{start}_{count}", "op": op,
+                  "args": range_args(name, start, count), "error": "invalid_argument",
+                  "source": why})
 
 doc = {
     "schema": 1,

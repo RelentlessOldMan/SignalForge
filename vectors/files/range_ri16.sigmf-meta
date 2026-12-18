@@ -1,0 +1,30 @@
+{
+  "global": {
+    "core:datatype": "ri16_le",
+    "core:version": "1.0.0",
+    "core:sample_rate": 500
+  },
+  "captures": [
+    {
+      "core:sample_start": 0
+    }
+  ],
+  "annotations": [
+    {
+      "core:sample_start": 0,
+      "core:sample_count": 4,
+      "core:label": "all"
+    },
+    {
+      "core:sample_start": 2,
+      "core:label": "two"
+    },
+    {
+      "core:sample_start": 3
+    },
+    {
+      "core:sample_start": 5,
+      "core:label": "past the end"
+    }
+  ]
+}

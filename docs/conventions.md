@@ -6136,6 +6136,16 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   length, whose metadata files as `write_sigmf` would write them are identical (so those fields
   agree exactly; `1` and `1.0` differ); `core:num_channels` follows `core:sample_rate` when there
   is more than one channel, and one channel gives the `write_sigmf` files. **(implemented)**
+- **Ranges** ([ADR 0956](adr/0956-sigmf-range-reads.md)): `read_sigmf(path, *, start=0,
+  count=None)` and `read_sigmf_channels(path, *, start=0, count=None)` (C# `ReadSigmf<T>(path,
+  start, count)`, `ReadSigmfChannels<T>(path, start, count)`) read samples `start` to
+  `start + count` of each channel only, seeking past the rest; `count` `None` reads to the end and
+  a larger one is clipped there; `start` may be the number of frames (no samples) but not more;
+  negative or non-integer values are invalid. The recording is checked as above whatever the
+  range. The time origin is `time_origin + start / sample_rate`. An annotation is kept when its
+  `core:sample_start` is in `[start, start + count)`, or at or after `start` when the range runs
+  to the end, and becomes `core:sample_start − start`; others are dropped.
+  `read_sigmf_captures` takes no range. **(implemented)**
 - **Captures** ([ADR 0097](adr/0097-sigmf-captures.md)): `read_sigmf_captures(path)` (C#
   `ReadSigmfCaptures`) reads a one-channel recording as one signal per capture, in file order;
   `read_sigmf` still rejects captures at different frequencies. Each capture needs

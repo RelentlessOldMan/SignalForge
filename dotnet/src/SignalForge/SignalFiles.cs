@@ -502,17 +502,22 @@ public static class SignalFiles
     /// <summary>Reads a <c>.sigmf-meta</c> / <c>.sigmf-data</c> pair as a signal.</summary>
     /// <typeparam name="T"><c>double</c> for a real recording, <see cref="Complex"/> for a complex one.</typeparam>
     /// <param name="path">The base path, or either file's name.</param>
-    /// <exception cref="ArgumentException">The recording is malformed or of the other kind.</exception>
+    /// <param name="start">The first sample of each channel to read (ADR 0956): from 0 to the number of samples.</param>
+    /// <param name="count">How many samples of each channel to read, clipped at the end; null reads to the end.</param>
+    /// <exception cref="ArgumentException">The recording is malformed or of the other kind, or the range is outside it.</exception>
     /// <exception cref="IOException">A file is missing or unreadable.</exception>
-    public static Signal<T> ReadSigmf<T>(string path) where T : struct => ReadSigmfCore<T>(path, SigmfRead.One)[0];
+    public static Signal<T> ReadSigmf<T>(string path, long start = 0, long? count = null) where T : struct =>
+        ReadSigmfCore<T>(path, SigmfRead.One, start, count)[0];
 
     /// <summary>Reads a SigMF recording of any number of channels as one signal per channel.</summary>
     /// <typeparam name="T"><c>double</c> for a real recording, <see cref="Complex"/> for a complex one.</typeparam>
     /// <param name="path">The base path, or either file's name.</param>
-    /// <exception cref="ArgumentException">The recording is malformed or of the other kind.</exception>
+    /// <param name="start">The first sample of each channel to read (ADR 0956): from 0 to the number of samples.</param>
+    /// <param name="count">How many samples of each channel to read, clipped at the end; null reads to the end.</param>
+    /// <exception cref="ArgumentException">The recording is malformed or of the other kind, or the range is outside it.</exception>
     /// <exception cref="IOException">A file is missing or unreadable.</exception>
-    public static IReadOnlyList<Signal<T>> ReadSigmfChannels<T>(string path) where T : struct =>
-        ReadSigmfCore<T>(path, SigmfRead.Channels);
+    public static IReadOnlyList<Signal<T>> ReadSigmfChannels<T>(string path, long start = 0, long? count = null) where T : struct =>
+        ReadSigmfCore<T>(path, SigmfRead.Channels, start, count);
 
     /// <summary>Reads a one-channel SigMF recording as one signal per capture, each with its capture's center
     /// frequency and a time origin moved to the capture's first sample.</summary>
@@ -530,8 +535,12 @@ public static class SignalFiles
         Captures,
     }
 
-    private static List<Signal<T>> ReadSigmfCore<T>(string path, SigmfRead mode) where T : struct
+    private static List<Signal<T>> ReadSigmfCore<T>(string path, SigmfRead mode, long start = 0, long? count = null)
+        where T : struct
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        if (count is long c0)
+            ArgumentOutOfRangeException.ThrowIfNegative(c0, nameof(count));
         var (metaPath, dataPath) = Files(path);
         byte[] text = File.ReadAllBytes(metaPath);
         object? doc;
@@ -556,7 +565,7 @@ public static class SignalFiles
             throw new ArgumentException(
                 $"{(mode == SigmfRead.One ? "ReadSigmf" : "ReadSigmfCaptures")} reads one channel; ReadSigmfChannels reads more",
                 nameof(path));
-        if (nc is not long count || count is < 1 or > MaxChannels)
+        if (nc is not long channels || channels is < 1 or > MaxChannels)
             throw new ArgumentException($"core:num_channels must be a whole number from 1 to {MaxChannels}", nameof(path));
         foreach (string k in (string[])["core:dataset", "core:metadata_only"])
             if (glob.ContainsKey(k))
@@ -598,13 +607,50 @@ public static class SignalFiles
         double timeOrigin = glob.TryGetValue("signalforge:time_origin", out var t0) ? Num(t0, "signalforge:time_origin", nameof(path)) : 0.0;
         double frequency = freqs.Count > 0 ? freqs[0] : 0.0;
         double? ohms = impedance is null ? null : Num(impedance, "signalforge:impedance", nameof(path));
-        T[] samples = DecodeSamples<T>(File.ReadAllBytes(dataPath), datatype);
+        int n = (int)channels;
+        T[] samples;
+        long frames, first = start;
+        long m;
+        using (FileStream f = File.OpenRead(dataPath))
+        {
+            var fmt = Parse(datatype, nameof(path));
+            CheckKind<T>(fmt, datatype, nameof(path));
+            long size = fmt.PartBytes * (fmt.IsComplex ? 2 : 1);
+            if (f.Length % size != 0)
+                throw new ArgumentException($"{f.Length} bytes is not a whole number of {datatype} samples", nameof(path));
+            long total = f.Length / size;
+            if (total % n != 0)
+                throw new ArgumentException($"{total} samples is not a whole number of {n}-channel frames", nameof(path));
+            frames = total / n;
+            if (first > frames)
+                throw new ArgumentOutOfRangeException(nameof(start), $"start {first} is past the {frames} samples of each channel");
+            m = Math.Min(count ?? long.MaxValue, frames - first);
+            samples = DecodeSamples<T>(ReadAt(f, first * n * size, checked((int)(m * n * size))), datatype);
+        }
+        if (first > 0 || m < frames)
+        {
+            long end = first + m;
+            var kept = new List<object?>();
+            foreach (var x in ((List<object?>)annotations!).Cast<Dictionary<string, object?>>())
+            {
+                long at = Convert.ToInt64(x["core:sample_start"], CultureInfo.InvariantCulture);
+                if (first <= at && (end == frames || at < end))
+                {
+                    var y = (Dictionary<string, object?>)Copy(x)!;
+                    y["core:sample_start"] = at - first;
+                    kept.Add(y);
+                }
+            }
+            annotations = kept;
+            if (kept.Count > 0)
+                metadata[AnnotationsKey] = kept;
+            else
+                metadata.Remove(AnnotationsKey);
+            timeOrigin += first / rate;
+        }
         if (mode == SigmfRead.Captures)
             return Segments(samples, starts, freqs, (List<object?>)annotations!, metadata, nameof(path),
                 s => new(s.Samples, rate, s.Frequency, timeOrigin + s.Start / rate, (string?)units, ohms, s.Metadata));
-        int n = (int)count;
-        if (samples.Length % n != 0)
-            throw new ArgumentException($"{samples.Length} samples is not a whole number of {n}-channel frames", nameof(path));
         var result = new List<Signal<T>>(n);
         for (int ch = 0; ch < n; ch++)
         {

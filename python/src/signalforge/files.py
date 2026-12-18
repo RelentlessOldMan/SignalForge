@@ -341,14 +341,23 @@ def _object(v: Any, what: str) -> dict[str, Any]:
     return v
 
 
-def read_sigmf(path: str | os.PathLike[str]) -> Signal:
-    """Read a ``.sigmf-meta`` / ``.sigmf-data`` pair as a :class:`Signal`."""
-    return _read_sigmf(path, "one")[0]
+def read_sigmf(path: str | os.PathLike[str], *, start: int = 0, count: int | None = None) -> Signal:
+    """Read a ``.sigmf-meta`` / ``.sigmf-data`` pair as a :class:`Signal`.
+
+    ``start`` and ``count`` read samples ``start`` to ``start + count`` only (ADR 0956).
+    """
+    return _read_sigmf(path, "one", start, count)[0]
 
 
-def read_sigmf_channels(path: str | os.PathLike[str]) -> list[Signal]:
-    """Read a SigMF recording of any number of channels as one :class:`Signal` per channel."""
-    return _read_sigmf(path, "channels")
+def read_sigmf_channels(
+    path: str | os.PathLike[str], *, start: int = 0, count: int | None = None
+) -> list[Signal]:
+    """Read a SigMF recording of any number of channels as one :class:`Signal` per channel.
+
+    ``start`` and ``count`` read samples ``start`` to ``start + count`` of each channel only
+    (ADR 0956).
+    """
+    return _read_sigmf(path, "channels", start, count)
 
 
 def read_sigmf_captures(path: str | os.PathLike[str]) -> list[Signal]:
@@ -357,8 +366,12 @@ def read_sigmf_captures(path: str | os.PathLike[str]) -> list[Signal]:
     return _read_sigmf(path, "captures")
 
 
-def _read_sigmf(path: str | os.PathLike[str], mode: str) -> list[Signal]:
+def _read_sigmf(
+    path: str | os.PathLike[str], mode: str, start: int = 0, count: int | None = None
+) -> list[Signal]:
     """``mode`` is ``"one"`` (read_sigmf), ``"channels"`` or ``"captures"``."""
+    first = _count(start, "start")
+    want = None if count is None else _count(count, "count")
     meta_path, data_path = _files(path)
     try:
         parsed = json.loads(
@@ -397,10 +410,10 @@ def _read_sigmf(path: str | os.PathLike[str], mode: str) -> list[Signal]:
             raise ValueError("captures with header bytes are not supported")
         freqs.append(_finite(c.get("core:frequency", 0), f"captures[{i}] core:frequency"))
         if mode == "captures":
-            start = c.get("core:sample_start")
-            if type(start) is not int or start < 0:
+            at = c.get("core:sample_start")
+            if type(at) is not int or at < 0:
                 raise ValueError(f"captures[{i}] core:sample_start must be an integer, at least 0")
-            starts.append(start)
+            starts.append(at)
     if mode != "captures" and len(set(freqs)) > 1:
         raise ValueError(
             "captures at different frequencies are not one signal; read_sigmf_captures reads them"
@@ -421,7 +434,34 @@ def _read_sigmf(path: str | os.PathLike[str], mode: str) -> list[Signal]:
     frequency = freqs[0] if freqs else 0.0
     time_origin = _finite(glob.get("signalforge:time_origin", 0.0), "signalforge:time_origin")
     ohms = None if impedance is None else _finite(impedance, "signalforge:impedance")
-    samples = decode_samples(data_path.read_bytes(), datatype)
+    with data_path.open("rb") as f:
+        nbytes = f.seek(0, os.SEEK_END)
+        is_complex, dt, _ = _parse(datatype)
+        size = dt.itemsize * (2 if is_complex else 1)
+        if nbytes % size:
+            raise ValueError(f"{nbytes} bytes is not a whole number of {datatype} samples")
+        total = nbytes // size
+        if total % n:
+            raise ValueError(f"{total} samples is not a whole number of {n}-channel frames")
+        frames = total // n
+        if first > frames:
+            raise ValueError(f"start {first} is past the {frames} samples of each channel")
+        m = frames - first if want is None else min(want, frames - first)
+        f.seek(first * n * size)
+        samples = decode_samples(f.read(m * n * size), datatype)
+    if first or m < frames:
+        end = first + m
+        annotations = [
+            {**x, "core:sample_start": x["core:sample_start"] - first}
+            for x in annotations
+            if first <= x["core:sample_start"] and (end == frames or x["core:sample_start"] < end)
+        ]
+        if annotations:
+            metadata[_ANNOTATIONS] = annotations
+        else:
+            metadata.pop(_ANNOTATIONS, None)
+        if rate:  # a zero rate is left for Signal to reject, as on a whole read
+            time_origin += first / rate
     if mode == "captures":
         if not starts:
             starts, freqs = [0], [0.0]
@@ -456,12 +496,10 @@ def _read_sigmf(path: str | os.PathLike[str], mode: str) -> list[Signal]:
                 )
             )
         return segments
-    if len(samples) % n:
-        raise ValueError(f"{len(samples)} samples is not a whole number of {n}-channel frames")
-    frames = samples.reshape(-1, n)
+    by_frame = samples.reshape(-1, n)
     return [
         Signal(
-            np.ascontiguousarray(frames[:, c]),
+            np.ascontiguousarray(by_frame[:, c]),
             rate,
             center_frequency=frequency,
             time_origin=time_origin,
