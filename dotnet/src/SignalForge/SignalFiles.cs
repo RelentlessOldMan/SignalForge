@@ -1380,6 +1380,105 @@ public static class SignalFiles
         File.WriteAllBytes(path, NpyBytes("<c16", Shape2D(x), Bytes2D(x, 16)));
     }
 
+    /// <summary>Appends items to a 1-D NumPy <c>.npy</c> file in its own descr (<c>f8</c>, <c>f4</c>, <c>c16</c> or <c>c8</c>,
+    /// either byte order), rewriting the header's shape in place (conventions: Signal files, NumPy .npy, Appending;
+    /// ADR 0959). In a complex file the imaginary parts are 0.</summary>
+    /// <param name="path">The file to grow.</param>
+    /// <param name="x">The values, NaN and infinities included; a binary32 file rounds them to nearest, ties to even.</param>
+    /// <exception cref="ArgumentException">The file is not one this appends to, or its header has no room for the new
+    /// shape; the file is then unchanged.</exception>
+    public static void AppendNpy(string path, ReadOnlySpan<double> x) => AppendNpy(path, 1, x.Length, 1, false, x.ToArray());
+
+    /// <summary>Appends complex items to a 1-D complex NumPy <c>.npy</c> file, as
+    /// <see cref="AppendNpy(string, ReadOnlySpan{double})"/> does (ADR 0959).</summary>
+    /// <param name="path">The file to grow.</param>
+    /// <param name="x">The values, real then imaginary part of each.</param>
+    /// <exception cref="ArgumentException">The file is real, not one this appends to, or its header has no room for the
+    /// new shape; the file is then unchanged.</exception>
+    public static void AppendNpy(string path, ReadOnlySpan<Complex> x) =>
+        AppendNpy(path, 1, x.Length, 1, true, MemoryMarshal.Cast<Complex, double>(x).ToArray());
+
+    /// <summary>Appends rows to a 2-D C-order NumPy <c>.npy</c> file with as many columns, as
+    /// <see cref="AppendNpy(string, ReadOnlySpan{double})"/> does (ADR 0959).</summary>
+    /// <param name="path">The file to grow.</param>
+    /// <param name="x">The rows, indexed [row, column].</param>
+    /// <exception cref="ArgumentException">The file is in Fortran order, has other columns, is not one this appends to,
+    /// or its header has no room for the new shape; the file is then unchanged.</exception>
+    public static void AppendNpy(string path, double[,] x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        AppendNpy(path, 2, x.GetLength(0), x.GetLength(1), false, [.. x.Cast<double>()]);
+    }
+
+    /// <summary>Appends complex rows to a 2-D C-order complex NumPy <c>.npy</c> file with as many columns, as
+    /// <see cref="AppendNpy(string, ReadOnlySpan{double})"/> does (ADR 0959).</summary>
+    /// <param name="path">The file to grow.</param>
+    /// <param name="x">The rows, indexed [row, column].</param>
+    /// <exception cref="ArgumentException">The file is real, in Fortran order, has other columns, is not one this appends
+    /// to, or its header has no room for the new shape; the file is then unchanged.</exception>
+    public static void AppendNpy(string path, Complex[,] x)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        AppendNpy(path, 2, x.GetLength(0), x.GetLength(1), true, [.. x.Cast<Complex>().SelectMany(z => new[] { z.Real, z.Imaginary })]);
+    }
+
+    /// <summary>Appends <paramref name="rows"/> rows of <paramref name="cols"/> items (items, in 1-D), given as
+    /// <paramref name="parts"/>: one double per item, or real then imaginary part when <paramref name="isComplex"/>.</summary>
+    private static void AppendNpy(string path, int ndim, long rows, long cols, bool isComplex, double[] parts)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        using var f = new FileStream(path, FileMode.Open, FileAccess.ReadWrite);
+        NpyLayout l = NpyHead((at, n) => ReadUpTo(f, at, n), f.Length, message => new ArgumentException(message, nameof(path)), 0);
+        string descr = string.Create(CultureInfo.InvariantCulture,
+            $"{(l.Little ? '<' : '>')}{l.Kind}{l.PartSize * (l.IsComplex ? 2 : 1)}");
+        if (l.Kind is not ('f' or 'c') || l.PartSize == 2)
+            throw new ArgumentException($"appending to descr '{descr}' is not supported", nameof(path));
+        if (l.Shape.Length != ndim)
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                $"a {l.Shape.Length}-D file takes a {l.Shape.Length}-D x, not {ndim}-D"), nameof(path));
+        if (ndim == 2 && l.Fortran)
+            throw new ArgumentException("appending rows to a 2-D Fortran-order file is not supported", nameof(path));
+        if (ndim == 2 && cols != l.Shape[1])
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                $"the file has {l.Shape[1]} columns, not {cols}"), nameof(path));
+        if (isComplex && !l.IsComplex)
+            throw new ArgumentException("complex values cannot go into a real file", nameof(path));
+        long total = l.Shape[0] + rows;
+        if (ndim == 2 && total > NpyMaxDimension)
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"{total} rows is beyond 2147483591"), nameof(path));
+        string dims = ndim == 1
+            ? string.Create(CultureInfo.InvariantCulture, $"({total},)")
+            : string.Create(CultureInfo.InvariantCulture, $"({total}, {l.Shape[1]})");
+        string text = $"{{'descr': '{descr}', 'fortran_order': {(l.Fortran ? "True" : "False")}, 'shape': {dims}, }}";
+        int width = ReadUpTo(f, 6, 1)[0] == 1 ? 2 : 4;
+        long size = l.Start - 8 - width;
+        if (text.Length + 1 > size)
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                $"the .npy header of {size} bytes has no room for {text}"), nameof(path));
+        int perItem = isComplex ? 2 : 1, filePerItem = l.IsComplex ? 2 : 1;
+        byte[] data = new byte[checked(parts.Length / perItem * filePerItem * l.PartSize)];
+        for (int i = 0, k = 0; i < parts.Length / perItem; i++)
+        {
+            for (int p = 0; p < filePerItem; p++, k += l.PartSize)
+            {
+                double v = p < perItem ? parts[(i * perItem) + p] : 0.0;
+                Span<byte> b = data.AsSpan(k, l.PartSize);
+                if (l.PartSize == 8 && l.Little)
+                    BinaryPrimitives.WriteDoubleLittleEndian(b, v);
+                else if (l.PartSize == 8)
+                    BinaryPrimitives.WriteDoubleBigEndian(b, v);
+                else if (l.Little)
+                    BinaryPrimitives.WriteSingleLittleEndian(b, (float)v);
+                else
+                    BinaryPrimitives.WriteSingleBigEndian(b, (float)v);
+            }
+        }
+        f.Position = f.Length;
+        f.Write(data);
+        f.Position = 8 + width;
+        f.Write(System.Text.Encoding.ASCII.GetBytes(text.PadRight((int)size - 1) + "\n"));
+    }
+
     private static string Shape2D(Array x) =>
         string.Create(CultureInfo.InvariantCulture, $"({x.GetLength(0)}, {x.GetLength(1)})");
 

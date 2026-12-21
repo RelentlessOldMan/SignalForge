@@ -901,6 +901,52 @@ def write_npy(path: str | os.PathLike[str], x: ArrayLike) -> None:
     Path(os.fspath(path)).write_bytes(_npy_bytes(x, "x", 2))
 
 
+def append_npy(path: str | os.PathLike[str], x: ArrayLike) -> None:
+    """Append the items of a 1-D ``x`` to a 1-D ``.npy`` file, or the rows of a 2-D ``x`` to a
+    2-D C-order one, in the file's own descr (``f8``, ``f4``, ``c16`` or ``c8``, either byte
+    order), rewriting the header's shape in place (conventions: Signal files, NumPy .npy,
+    Appending; ADR 0959). The file is unchanged if anything is rejected."""
+    a = np.asarray(x)
+    if not 1 <= a.ndim <= 2 or a.dtype.kind not in "fiuc":
+        raise ValueError("x must be a 1-D or 2-D numeric array")
+    a = a.astype(np.complex128 if a.dtype.kind == "c" else np.float64)
+    with Path(os.fspath(path)).open("r+b") as f:
+        length = f.seek(0, os.SEEK_END)
+        f.seek(0)
+        start, dt, order, shape = _npy_head(f, length, None)
+        if dt.kind not in "fc" or dt.itemsize == 2:
+            raise ValueError(f"appending to descr {dt.str!r} is not supported")
+        if len(shape) != a.ndim:
+            raise ValueError(f"a {len(shape)}-D file takes a {len(shape)}-D x, not {a.ndim}-D")
+        if len(shape) == 2 and order:
+            raise ValueError("appending rows to a 2-D Fortran-order file is not supported")
+        if len(shape) == 2 and a.shape[1] != shape[1]:
+            raise ValueError(f"the file has {shape[1]} columns, not {a.shape[1]}")
+        if a.dtype.kind == "c" and dt.kind != "c":
+            raise ValueError("complex values cannot go into a real file")
+        rows = shape[0] + a.shape[0]
+        if len(shape) == 2 and rows > 2147483591:
+            raise ValueError(f"{rows} rows is beyond 2147483591")
+        dims = f"({rows},)" if len(shape) == 1 else f"({rows}, {shape[1]})"
+        text = f"{{'descr': '{dt.str}', 'fortran_order': {order}, 'shape': {dims}, }}"
+        width = 2 if _npy_version(f) == (1, 0) else 4
+        size = start - 8 - width
+        if len(text) + 1 > size:
+            raise ValueError(f"the .npy header of {size} bytes has no room for {text}")
+        with np.errstate(over="ignore"):
+            data = a.astype(dt).tobytes()
+        f.seek(length)
+        f.write(data)
+        f.seek(8 + width)
+        f.write((text.ljust(size - 1) + "\n").encode("ascii"))
+
+
+def _npy_version(f: BinaryIO) -> tuple[int, int]:
+    f.seek(6)
+    major, minor = f.read(2)
+    return major, minor
+
+
 def _npy_bytes(x: ArrayLike, name: str, max_ndim: int = 1) -> bytes:
     a = np.asarray(x)
     if not 1 <= a.ndim <= max_ndim or a.dtype.kind not in "fiuc":

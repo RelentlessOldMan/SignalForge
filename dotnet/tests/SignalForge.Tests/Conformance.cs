@@ -1190,6 +1190,7 @@ public static class Conformance
             "read_wav" => ReadWavOp(Str(a, "file"), a.Has("start") ? a.L("start") : null, a.Has("count") ? a.L("count") : null),
             "read_wav_info" => ReadWavInfoOp(Str(a, "file")),
             "read_wav_cues" => ReadWavCuesOp(Str(a, "file")),
+            "append_npy" => AppendNpyOp(Str(a, "file"), a.Get("x"), a.Has("shape") ? Reals(a.Get("shape")) : null),
             "write_npy" when a.Has("shape") => WriteNpy2DOp(a.Get("x"), Reals(a.Get("shape"))),
             "write_npy" => a.Get("x") is Complex[] nz
                 ? WriteNpyOp(path => SignalFiles.WriteNpy(path, nz))
@@ -2113,6 +2114,34 @@ public static class Conformance
             {
                 File.Copy(source, path);
                 SignalFiles.AppendWav(path, [.. rows.Select(r => new Signal<double>(r, rate))]);
+                return Convert.ToHexStringLower(File.ReadAllBytes(path));
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        };
+    }
+
+    private static Func<object?> AppendNpyOp(string name, object? x, double[]? shape)
+    {
+        if (Path.GetFileName(name) != name)
+            throw new InvalidDataException("file must be a bare file name in vectors/files");
+        string source = Path.Combine(VectorsDir(), "..", "files", name);
+        Action<string> append = (shape is null ? x : Matrix(x, shape)) switch
+        {
+            Complex[,] z => path => SignalFiles.AppendNpy(path, z),
+            double[,] m => path => SignalFiles.AppendNpy(path, m),
+            Complex[] z => path => SignalFiles.AppendNpy(path, z),
+            var v => path => SignalFiles.AppendNpy(path, Reals(v)),
+        };
+        return () =>
+        {
+            string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".npy");
+            try
+            {
+                File.Copy(source, path);
+                append(path);
                 return Convert.ToHexStringLower(File.ReadAllBytes(path));
             }
             finally

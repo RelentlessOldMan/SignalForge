@@ -922,6 +922,9 @@ OPS: dict[str, Callable[..., Any]] = {
     "write_npy": lambda x, shape=None: _write_npy(
         x if shape is None else np.asarray(x).reshape([int(n) for n in shape])
     ),
+    "append_npy": lambda file, x, shape=None: _append_npy(
+        file, x if shape is None else np.asarray(x).reshape([int(n) for n in shape])
+    ),
     "read_npy": lambda file, start=0, count=None: files.read_npy(
         _fixture(file), start=start, count=count
     ),
@@ -965,6 +968,15 @@ def _write_npy(x: Any) -> str:
     with tempfile.TemporaryDirectory() as d:
         path = Path(d) / "case.npy"
         files.write_npy(path, x)
+        return path.read_bytes().hex()
+
+
+def _append_npy(file: Any, x: Any) -> str:
+    """A copy of a ``vectors/files`` .npy file after appending ``x``, as hex bytes."""
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "case.npy"
+        path.write_bytes(_fixture(file).read_bytes())
+        files.append_npy(path, x)
         return path.read_bytes().hex()
 
 

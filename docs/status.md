@@ -8182,6 +8182,20 @@ Updated with every chunk of work. Dates are absolute.
   Not built: appending to SigMF and `.npy` files.
   Python 21115 passed, 2 skipped; .NET 17148 passed; conformance 11564/11564 in both. Version
   2026.12.18.4.
+- **.npy append** (ADR 0959): `append_npy(path, x)` / `AppendNpy(path, x)` (C# overloads for real
+  and complex spans and `[,]` arrays) add items to a 1-D `.npy` file or rows to a 2-D C-order one
+  with as many columns, in the file's own descr: `f8`, `f4`, `c16` or `c8`, either byte order.
+  Binary32 rounds to nearest, ties to even, and overflows to infinity; a real `x` goes into a
+  complex file with imaginary parts 0. The header is rewritten in place in NumPy's form for the
+  new shape, padded to its old length: version and data stay where they are, and a header with
+  no room is invalid. Every check and the encoding come before any write; the write is not atomic.
+  Appending to a `write_npy` file gives the bytes of one write; Python's tests also compare with
+  `numpy.save` of the joined array for all seven descrs. 38 new vectors (23 appends, 14 invalid, one read),
+  each expected file built from the fixture's header length and struct-packed items, and a new
+  fixture at the 2-D row limit that `read_npy_2d` reads; tests in both languages; mutants 24 of 24. Not built: appending
+  to SigMF recordings and `.npz` members, to binary16, integer and 2-D Fortran-order files.
+  Python 21184 passed, 2 skipped; .NET 17204 passed; conformance 11602/11602 in both. Version
+  2026.12.21.0.
 
 ## Not built
 
@@ -8216,7 +8230,7 @@ Updated with every chunk of work. Dates are absolute.
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
 beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, M-ary GFSK, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, tracking time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (carrier recovery for SSB; stereo FM without RDS)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, linear frequency drift, fractional delay, block fading, sum-of-sinusoids Doppler fading, Rayleigh and Rician, time-varying and Doppler multipath (no named profiles), Middleton Class A impulsive noise (not Class B), binary symmetric and Gilbert–Elliott bit errors and binary erasures, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond BPSK, QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM, 256-QAM, 4-PAM and 8-PAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) and multimodulus forms and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
-NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames or a SigMF recording's samples (none yet of a recording's captures or of an `.npz` member), streaming writes beyond appending to a WAV file,
+NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames or a SigMF recording's samples (none yet of a recording's captures or of an `.npz` member), streaming writes beyond appending to a WAV or `.npy` file,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.
 

@@ -6308,6 +6308,18 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
     and a larger one is clipped there; `start` may be the length (or row count) but not more;
     negative or non-integer values are invalid. The header and data size are checked as above
     whatever the range. `read_npz` takes no range. **(implemented)**
+  - Appending ([ADR 0959](adr/0959-npy-append.md)): `append_npy(path, x)` (C# `AppendNpy`) adds
+    the items of a 1-D `x` to a 1-D file, or the rows of a 2-D `x` with the file's column count to
+    a 2-D C-order file. The file must be one the readers above accept, with descr `f8`, `f4`, `c16`
+    or `c8` in either byte order (not binary16, not an integer, not a 2-D Fortran-order file). The
+    values are converted to `float64` (`complex128` if complex) and then to the file's descr: a
+    binary32 part rounds to nearest, ties to even, and overflows to an infinity of its sign. A real
+    `x` fills a complex file's imaginary parts with 0; a complex `x` for a real file is invalid. The
+    header text becomes `{'descr': '<descr>', 'fortran_order': <its value>, 'shape': <new shape>, }`
+    padded with spaces to the old header length less one, then a newline; it must fit, and the
+    data does not move. A 2-D row count past 2147483591 is invalid. Every check and the encoding
+    come before the file is changed. Appending to a file `write_npy` wrote gives the bytes of
+    `write_npy` of the joined array. **(implemented)**
 - **NumPy `.npz`** ([ADR 0089](adr/0089-npz.md)): `write_npz(path, arrays)`, `read_npz(path)` (C#
   `WriteNpz`, `ReadNpz`), a ZIP archive of one `.npy` member per array, named `<key>.npy`, in the
   mapping's order. All numbers in the ZIP structures are little-endian.

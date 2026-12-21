@@ -306,6 +306,8 @@ bad2("dimension_too_big", file2("<f8", "(2147483592, 0)", False, []),
      "2147483592 rows is one beyond the 2147483591 limit, even with no data")
 bad2("product_too_big", file2("<f8", "(2147483591, 2147483591)", False, [0.0]),
      "each dimension fits, but 8 bytes are not 2147483591^2 items")
+recs2.append(("m2_rows_at_limit", file2("<f8", "(2147483591, 0)", False, []), {"shape": [2147483591, 0], "x": []},
+               "2147483591 rows, the limit, with no columns"))
 bad2("bool", file2("|b1", "(1, 1)", False, [1], "B"), "booleans are not read")
 
 for name, _, expected, why in recs2:
@@ -372,6 +374,99 @@ for op, name, start, count, why in (
     ("read_npy_2d", "m2_one_dim", 0, 0, "read_npy_2d reads 2-D files only, ranged or not"),
 ):
     range_case(op, name, start, count, None, why)
+
+# ADR 0959: append_npy on a copy of a fixture. The expected file is built here: the header text NumPy
+# writes for the new shape, padded with spaces to the fixture's header length, then the fixture's
+# data and the new items packed with struct in the file's descr.
+raws = {name: raw for name, raw, _, _ in recs + recs2}
+
+
+def grown(name, descr, order, shape, new):
+    raw = raws[name]
+    width = 2 if raw[6] == 1 else 4
+    size = int.from_bytes(raw[8:8 + width], "little")
+    text = f"{{'descr': '{descr}', 'fortran_order': {order}, 'shape': {shape}, }}"
+    assert len(text) + 1 <= size, name
+    head = raw[:8 + width] + (text.ljust(size - 1) + "\n").encode("ascii")
+    return (head + raw[8 + width + size:] + new).hex()
+
+
+def append_case(tag, name, x, expected, why, shape=None):
+    args = {"file": f"{name}.npy", "x": x}
+    if shape is not None:
+        args["shape"] = shape
+    c = {"id": f"append_npy.{tag}", "op": "append_npy", "args": args}
+    c.update({"error": "invalid_argument", "source": why} if expected is None
+             else {"expected": expected, "tol": TOL, "source": why})
+    cases.append(c)
+
+
+F32_INF = struct.pack("<I", 0x7F800000)  # struct refuses 1e39 for "f"; IEEE 754 rounds it to +inf
+for tag, name, x, exp, why, shape in (
+    ("real", "numpy_real", arg([2.0, -0.0, INF], False), grown("numpy_real", "<f8", False, "(6,)", data([2.0, -0.0, INF])),
+     "three items onto a numpy.save file: shape (6,) in the same 118-byte header", None),
+    ("nothing", "empty", [], grown("empty", "<f8", False, "(0,)", b""), "no items: the file is as it was", None),
+    ("onto_empty", "empty", [0.5], grown("empty", "<f8", False, "(1,)", data([0.5])), "one item onto shape (0,)", None),
+    ("complex", "numpy_complex", arg([1j, -2 + 0j], True),
+     grown("numpy_complex", "<c16", False, "(4,)", data([1j, -2 + 0j])), "complex items, real then imaginary part", None),
+    ("real_into_complex", "numpy_complex", [3.0], grown("numpy_complex", "<c16", False, "(3,)", data([3.0, 0.0])),
+     "a real item into a complex file has imaginary part 0", None),
+    ("version_2", "version_2", [1.0], grown("version_2", "<f8", False, "(4,)", data([1.0])),
+     "version 2.0 keeps its 32-bit header length", None),
+    ("version_3_tight", "version_3", arg([0.5j], True), grown("version_3", "<c16", False, "(3,)", data([0.5j])),
+     "a header with no padding still fits a one-digit shape", None),
+    ("fortran_1d", "fortran_order", [4.0, 5.0], grown("fortran_order", "<f8", True, "(5,)", data([4.0, 5.0])),
+     "a 1-D file keeps fortran_order True", None),
+    ("two_digits", "old_numpy_16", [float(k) for k in range(7)],
+     grown("old_numpy_16", "<f8", False, "(10,)", data([float(k) for k in range(7)])),
+     "a 70-byte header has room for a two-digit shape", None),
+    ("big_endian", "big_endian_f8", [0.1], grown("big_endian_f8", ">f8", False, "(4,)", data([0.1], ">d")),
+     "'>f8': packed big-endian", None),
+    ("float32", "float32", [0.1, 1 + 2.0**-24, 1e39],
+     grown("float32", "<f4", False, "(9,)", data([0.1, 1.0], "<f") + F32_INF),
+     "binary32: struct rounds 0.1 to nearest; 1 + 2^-24 is a tie and goes to the even 1; 1e39 overflows to inf", None),
+    ("float32_be", "float32_be", [1 + 3 * 2.0**-24, -1e-50],
+     grown("float32_be", ">f4", False, "(8,)", data([1 + 2.0**-22, -0.0], ">f")),
+     "'>f4': 1 + 3 2^-24 is a tie and goes to the even 1 + 2^-22; -1e-50 underflows to -0", None),
+    ("complex64", "complex64", arg([complex(0.1, -1.5)], True),
+     grown("complex64", "<c8", False, "(3,)", data([complex(0.1, -1.5)], "<f")), "'<c8': two binary32 parts", None),
+    ("complex64_be", "complex64_be", [1.0], grown("complex64_be", ">c8", False, "(3,)", data([1.0, 0.0], ">f")),
+     "'>c8': a real item gets imaginary part 0", None),
+    ("complex128_be", "complex128_be", arg([complex(1, -1)], True),
+     grown("complex128_be", ">c16", False, "(3,)", data([complex(1, -1)], ">d")), "'>c16': packed big-endian", None),
+    ("rows", "m2_c_order", [7.0, 8.0, 9.0], grown("m2_c_order", "<f8", False, "(3, 3)", data([7.0, 8.0, 9.0])),
+     "a row onto a C-order (2, 3) file", [1, 3]),
+    ("no_rows", "m2_c_order", [], grown("m2_c_order", "<f8", False, "(2, 3)", b""), "shape (0, 3): unchanged", [0, 3]),
+    ("onto_zero_rows", "m2_zero_rows", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+     grown("m2_zero_rows", "<f8", False, "(2, 3)", data([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])),
+     "two rows onto shape (0, 3), a tight header", [2, 3]),
+    ("complex_rows", "m2_complex", arg([1j, 2 + 0j], True),
+     grown("m2_complex", "<c16", False, "(4, 2)", data([1j, 2 + 0j])), "a complex row", [1, 2]),
+    ("real_rows_into_complex", "m2_complex", [5.0, 6.0],
+     grown("m2_complex", "<c16", False, "(4, 2)", data([5.0, 0.0, 6.0, 0.0])), "real rows get imaginary parts 0", [1, 2]),
+    ("rows_version_2", "m2_version_2", [0.0, -1.0, 1.0],
+     grown("m2_version_2", "<f8", False, "(3, 3)", data([0.0, -1.0, 1.0])), "version 2.0, 2-D", [1, 3]),
+    ("rows_at_limit", "m2_rows_at_limit", [], grown("m2_rows_at_limit", "<f8", False, "(2147483591, 0)", b""),
+     "no rows onto 2147483591 rows: still at the limit", [0, 0]),
+    ("other_writer", "other_writer", [1.0], grown("other_writer", "<f8", False, "(4,)", data([1.0])),
+     "another writer's 58-byte header is rewritten as NumPy's 57 characters and a newline", None),
+    # Invalid: the file is unchanged.
+    ("no_room", "no_newline", [1.0], None, "a 50-byte header has no room for NumPy's 57 characters and a newline", None),
+    ("float16", "float16", [1.0], None, "binary16 files are not appended to", None),
+    ("int16", "int16", [1.0], None, "integer files are not appended to", None),
+    ("data_short", "data_short", [1.0], None, "the file's data size is checked first", None),
+    ("bad_magic", "bad_magic", [1.0], None, "not a .npy file", None),
+    ("fortran_2d", "m2_fortran", [1.0, 2.0], None, "rows cannot be appended to a 2-D Fortran-order file", [1, 2]),
+    ("fortran_2d_complex", "m2_complex64_big_fortran", [1.0, 2.0], None, "a 2-D Fortran-order file, complex", [1, 2]),
+    ("1d_onto_2d", "m2_c_order", [1.0, 2.0, 3.0], None, "a 2-D file takes rows, not items", None),
+    ("2d_onto_1d", "numpy_real", [1.0], None, "a 1-D file takes items, not rows", [1, 1]),
+    ("columns", "m2_c_order", [1.0, 2.0], None, "a row of 2 onto a file of 3 columns", [1, 2]),
+    ("complex_into_real", "numpy_real", arg([1j], True), None, "complex items cannot go into a real file", None),
+    ("complex_rows_into_real", "m2_c_order", arg([1j, 0j, 0j], True), None, "complex rows into a real file", [1, 3]),
+    ("rows_past_limit", "m2_rows_at_limit", [], None, "one more row is beyond 2147483591", [1, 0]),
+    ("file_past_limit", "m2_dimension_too_big", [], None, "the file is already beyond the limit", [0, 0]),
+):
+    append_case(tag, name, x, exp, why, shape)
 
 doc = {
     "schema": 1,
