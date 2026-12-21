@@ -47,7 +47,9 @@ def term(w, s, r2):
         c = math.inf if exact else w / (math.pi * s)
     except OverflowError:
         c = math.inf
-    if math.isfinite(c) and math.exp(-r2 / s) >= sys.float_info.min:
+    # a subnormal s_m: pi s_m in doubles keeps only its few bits even where w_m/(pi s_m) is
+    # finite (a small w_m), so the term is taken in decimals (ADR 0962)
+    if math.isfinite(c) and s >= sys.float_info.min and math.exp(-r2 / s) >= sys.float_info.min:
         return c * math.exp(-r2 / s)
     with decimal.localcontext() as ctx:
         ctx.prec = 40
@@ -206,6 +208,12 @@ add("square_under_the_normal_doubles", [5.5e-160 + 0j, 5.8e-160j], 1.0, 1.0, 1e-
 # though its exponential is not (ADR 0953)
 add("subnormal_ratio_over_a_half", [1e-159 + 0j], 3.0, 1.0, 9.995e-321,
     source="the conventions sum with |z|^2 in 40-digit decimal arithmetic")  # fmt: skip
+# P = 1 and 0.75, A = 50, G = 1e-320: s_0 is subnormal but w_0 = e^-50 is small enough that
+# w_0/(pi s_0) is finite; pi s_0 rounded in the subnormals cost up to 6.5e-5 (ADR 0962)
+add("subnormal_variance_small_weight", [0j, 1e-160 + 0j], 1.0, 50.0, 1e-320,
+    source="the conventions sum, the subnormal-variance term in 40-digit decimal arithmetic")  # fmt: skip
+add("subnormal_variance_small_weight_under_one", [0j, 1e-160j], 0.75, 50.0, 1e-320,
+    source="the conventions sum, the subnormal-variance term in 40-digit decimal arithmetic")  # fmt: skip
 add("variance_under_the_normal_doubles_in_logs", [2.2e-155 + 0j], 0.25, 1.0, 4e-310,
     source="the conventions sum with s_m = P times the ratio and |z|^2 in 40-digit decimal "
     "arithmetic")  # fmt: skip

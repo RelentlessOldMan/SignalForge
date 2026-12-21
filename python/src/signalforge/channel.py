@@ -139,9 +139,10 @@ def class_a_pdf(
             c = w / (math.pi * s) if math.pi * s < math.inf else w / math.pi / s
             t = np.ldexp(r2 / s, 2 * (k - h) + lift)
             e = np.exp(-t)
-            # a subnormal s_m, or e^(-r^2/s_m) or (with h) the term under the normal doubles: the
-            # term in logs, 0 where e^(-r^2/s_m) is (ADRs 0950, 0953, 0954)
-            if math.isfinite(c) and lift == 0:
+            # a subnormal s_m (pi s_m keeps only its few bits even where c is finite), or
+            # e^(-r^2/s_m) or (with h) the term under the normal doubles: the term in logs, 0
+            # where e^(-r^2/s_m) is (ADRs 0950, 0953, 0954, 0962)
+            if math.isfinite(c) and lift == 0 and s >= sys.float_info.min:
                 term = c * e
                 low = (e < sys.float_info.min) | ((h != 0) & (term < sys.float_info.min))
                 term = np.ldexp(term, -2 * h)

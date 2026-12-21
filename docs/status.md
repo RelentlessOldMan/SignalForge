@@ -8241,6 +8241,17 @@ Updated with every chunk of work. Dates are absolute.
   where C#'s range throws).
   Python 21265 passed, 2 skipped; .NET 17282 passed; conformance 11641/11641 in both. Version
   2026.12.21.4.
+- **Class A density at a subnormal variance with a small weight** ([ADR 0962](adr/0962-class-a-subnormal-variance-small-weight.md),
+  review of ADRs 0952 to 0954), in channel / Channel: `class_a_pdf` took a term in logs only
+  where `wₘ/(π·sₘ)` overflowed, so at `P ≥ 1/2` with a large impulsive index (`w₀ = e^−A`
+  small) a subnormal `s₀` went through `π·s₀` rounded in the subnormals: up to `4·10⁻⁴`
+  relative off (`P = 1`, `A = 50`, `G = 10⁻³²⁰`: `6.13907·10²⁹⁷` for `6.13947·10²⁹⁷`), the same
+  in both languages. Now a subnormal `sₘ` always takes the log form. The generator had the same
+  test and now takes such a term in decimals. 2 vectors; mutants 2 of 2. The review found
+  ADR 0952's step and ADRs 0953 and 0954 below `P = 1/2` sound (8000 random cases within
+  `10⁻¹²`).
+  Python 21267 passed, 2 skipped; .NET 17284 passed; conformance 11643/11643 in both. Version
+  2026.12.21.5.
 
 ## Not built
 

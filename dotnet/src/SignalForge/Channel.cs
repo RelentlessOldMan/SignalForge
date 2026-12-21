@@ -1074,9 +1074,10 @@ public static class Channel
                 double s = variances[m], ps = Math.PI * s;
                 double c = double.IsInfinity(ps) ? weights[m] / Math.PI / s : weights[m] / ps;
                 double t = Math.ScaleB(r2 / s, (2 * (k - h)) + lifts[m]), e = Math.Exp(-t), term = c * e;
-                // A subnormal sₘ, or e^(−r²/sₘ) or (with h) the term under the normal doubles: the term in
-                // logs, 0 where e^(−r²/sₘ) is (ADRs 0950, 0953, 0954).
-                if (double.IsFinite(c) && lifts[m] == 0 && e >= MinNormal && (h == 0 || term >= MinNormal))
+                // A subnormal sₘ (π·sₘ keeps only its few bits even where c is finite), or e^(−r²/sₘ) or
+                // (with h) the term under the normal doubles: the term in logs, 0 where e^(−r²/sₘ) is
+                // (ADRs 0950, 0953, 0954, 0962).
+                if (double.IsFinite(c) && lifts[m] == 0 && s >= MinNormal && e >= MinNormal && (h == 0 || term >= MinNormal))
                     sum += Math.ScaleB(term, -2 * h);
                 else
                     sum += Math.Exp(Math.Log(weights[m] / Math.PI) - (Math.Log(s) + ((2 * h - lifts[m]) * Math.Log(2))) - t);
