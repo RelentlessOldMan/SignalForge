@@ -182,3 +182,12 @@ def test_struct_layout(tmp_path: Path) -> None:
     )
     append_sigmf(base, [real([0.5, 2.0], 8.0, 0.0), real([-1.0, 1e39], 8.0, 0.0)])
     assert files(base)[1] == struct.pack(">4f", 0.5, -1.0, 2.0, np.inf)
+
+
+def test_sha512_only_in_global(tmp_path: Path) -> None:
+    # A core:sha512 key inside signalforge:metadata is the user's data, not the recording's hash.
+    base = tmp_path / "x"
+    md = {"signalforge:metadata": {"core:sha512": "abc"}}
+    recording(base, {"core:datatype": "ri8", "core:sample_rate": 4, **md}, b"\x01")
+    append_sigmf(base, Signal(np.array([0.5]), 4.0))
+    assert files(base)[1] == b"\x01\x40"

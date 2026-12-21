@@ -118,6 +118,16 @@ public sealed class SigmfAppendTests : IDisposable
     }
 
     [Fact]
+    public void Sha512OnlyInGlobal()
+    {
+        // A core:sha512 key inside signalforge:metadata is the user's data, not the recording's hash.
+        string b = PathOf("x");
+        Recording(b, "\"core:datatype\": \"ri8\", \"core:sample_rate\": 4, \"signalforge:metadata\": {\"core:sha512\": \"abc\"}", [1]);
+        SignalFiles.AppendSigmf(b, new Signal<double>([0.5], 4.0));
+        Assert.Equal([1, 0x40], FilesOf(b).Data);
+    }
+
+    [Fact]
     public void StructLayout()
     {
         string b = PathOf("x");

@@ -8211,6 +8211,13 @@ Updated with every chunk of work. Dates are absolute.
   capture, annotations or a sha512 update while appending, and `.npz` members.
   Python 21230 passed, 2 skipped; .NET 17247 passed; conformance 11621/11621 in both. Version
   2026.12.21.1.
+- **SigMF append review fix** (ADR 0960): `append_sigmf` / `AppendSigmf` checked for
+  `core:sha512` in the read signal's metadata, which also holds the keys of
+  `signalforge:metadata`, so a recording with no hash but a user key of that name was refused.
+  The check now reads `global` itself, as the ADR says. Found by a review of ADRs 0955 to 0960;
+  regression tests in both languages; mutants 2 of 2.
+  Python 21231 passed, 2 skipped; .NET 17248 passed; conformance 11621/11621 in both. Version
+  2026.12.21.2.
 
 ## Not built
 

@@ -904,8 +904,6 @@ public static class SignalFiles
         var rec = ReadSigmfCore<T>(path, SigmfRead.Channels, 0, 0);
         if (channels.Count != rec.Count)
             throw new ArgumentException($"the recording has {rec.Count} channels, not {channels.Count}", nameof(channels));
-        if (rec[0].Metadata.ContainsKey("core:sha512"))
-            throw new ArgumentException("appending would leave core:sha512 wrong", nameof(path));
         foreach (var s in channels)
         {
             if (s.SampleRate != rec[0].SampleRate)
@@ -920,7 +918,12 @@ public static class SignalFiles
         var (metaPath, dataPath) = Files(path);
         string datatype;
         using (var json = JsonDocument.Parse(File.ReadAllBytes(metaPath), new JsonDocumentOptions { MaxDepth = MaxDepth }))
-            datatype = json.RootElement.GetProperty("global").GetProperty("core:datatype").GetString()!;
+        {
+            var global = json.RootElement.GetProperty("global");
+            if (global.TryGetProperty("core:sha512", out _))
+                throw new ArgumentException("appending would leave core:sha512 wrong", nameof(path));
+            datatype = global.GetProperty("core:datatype").GetString()!;
+        }
         var frames = new T[length * channels.Count];
         for (int c = 0; c < channels.Count; c++)
         {

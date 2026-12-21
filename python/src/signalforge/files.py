@@ -595,16 +595,18 @@ def append_sigmf(path: str | os.PathLike[str], channels: Signal | Sequence[Signa
     rec = _read_sigmf(path, "channels", 0, 0)
     if len(sigs) != len(rec):
         raise ValueError(f"the recording has {len(rec)} channels, not {len(sigs)}")
-    if "core:sha512" in rec[0].metadata:
-        raise ValueError("appending would leave core:sha512 wrong")
     for s in sigs:
         if s.sample_rate != rec[0].sample_rate:
             raise ValueError(f"the sample rate {s.sample_rate} is not the recording's")
         if s.center_frequency != rec[0].center_frequency:
             raise ValueError(f"the center frequency {s.center_frequency} is not the recording's")
     meta_path, data_path = _files(path)
-    datatype = json.loads(meta_path.read_text(encoding="utf-8"))["global"]["core:datatype"]
-    data = encode_samples(np.stack([s.samples for s in sigs], axis=1).reshape(-1), datatype)
+    glob = json.loads(meta_path.read_text(encoding="utf-8"))["global"]
+    if "core:sha512" in glob:
+        raise ValueError("appending would leave core:sha512 wrong")
+    data = encode_samples(
+        np.stack([s.samples for s in sigs], axis=1).reshape(-1), glob["core:datatype"]
+    )
     with data_path.open("ab") as f:
         f.write(data)
 
