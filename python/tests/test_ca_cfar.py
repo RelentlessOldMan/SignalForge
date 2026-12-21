@@ -83,8 +83,8 @@ def test_huge_threshold_of_a_scaled_down_record_is_finite() -> None:
     end = (1 / pfa - 1) * (1.9 * 2.0**-1000)
     middle = 2 * (1 / math.sqrt(pfa) - 1) * (1.9 * 2.0**-1000)
     np.testing.assert_allclose(r.thresholds, [end, middle, end], rtol=1e-13)
-    with np.errstate(over="ignore"):
-        assert sf.ca_cfar([1.9] * 3, 0, 1, pfa).thresholds[0] == math.inf
+    # +inf without a RuntimeWarning, an error under the warnings filter (ADR 0964)
+    assert sf.ca_cfar([1.9] * 3, 0, 1, pfa).thresholds[0] == math.inf
 
 
 @pytest.mark.parametrize(

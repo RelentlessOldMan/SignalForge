@@ -8268,6 +8268,13 @@ Updated with every chunk of work. Dates are absolute.
   the other, equivalent. The review's other findings are under Not built.
   Python 21268 passed, 2 skipped; .NET 17285 passed; conformance 11644/11644 in both. Version
   2026.12.21.7.
+- **CFAR threshold past the doubles without a warning** ([ADR 0964](adr/0964-cfar-infinite-threshold-without-a-warning.md),
+  deep review of the CFAR detectors): Python's six CFAR detectors gave a threshold past the
+  doubles as the documented +∞ but with `RuntimeWarning: overflow encountered in ldexp`, an error
+  under the project's warnings filter (a test hid it with `np.errstate`); the `ldexp` now ignores
+  overflow. Tests for all six; mutant 1 of 1.
+  Python 21273 passed, 2 skipped; .NET 17285 passed; conformance 11644/11644 in both. Version
+  2026.12.21.8.
 
 ## Not built
 
@@ -8278,9 +8285,6 @@ Updated with every chunk of work. Dates are absolute.
   `8.28e-301`, ...). The same in `go_cfar`, `so_cfar`, `os_cfar` and the 2-D detectors; ADRs
   0697 and 0705's guarantees hold only for cells near the largest. Fixing it means scaling per
   cell (or per window); not started.
-- **Python CFAR warns on a +∞ threshold** (same review): `ca_cfar([1.7e308]*3, 0, 1, 1e-300)`
-  gives the documented +∞ but `np.ldexp` in `_cfar_scale_back` emits `RuntimeWarning`, an error
-  under the project's warnings filter; all six detectors. C# is silent.
 - **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`
   differ in the last bit for about a quarter of multipliers, so a cell within 1 ulp of its
   threshold can be detected in one language and not the other (testing.md allows the threshold

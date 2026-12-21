@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 import pytest
@@ -171,3 +172,20 @@ def test_two_sided_means_are_summed_in_order(greatest: bool) -> None:
                 total += float(v)
             means.append(total / 16)
         assert got[n] == alpha * (max(means) if greatest else min(means)), n
+
+
+@pytest.mark.parametrize(
+    "detect",
+    [
+        lambda: sf.go_cfar([1.7e308] * 3, 0, 1, 1e-300),
+        lambda: sf.so_cfar([1.7e308] * 3, 0, 1, 1e-300),
+        lambda: sf.os_cfar([1.7e308] * 3, 0, 1, 1, 1e-300),
+        lambda: sf.ca_cfar_2d(np.full((3, 3), 1.7e308), (0, 0), (1, 1), 1e-300),
+        lambda: sf.os_cfar_2d(np.full((3, 3), 1.7e308), (0, 0), (1, 1), 1, 1e-300),
+    ],
+)
+def test_a_threshold_past_the_doubles_is_inf_without_a_warning(
+    detect: Callable[[], Any],
+) -> None:
+    # the warnings filter turns a RuntimeWarning into an error (ADR 0964)
+    assert math.inf in np.asarray(detect().thresholds)

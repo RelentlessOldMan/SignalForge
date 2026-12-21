@@ -4422,7 +4422,9 @@ def _cfar_scale_back(k: NDArray[np.float64], s: NDArray[np.float64], e: int) -> 
     where the threshold is, and a subnormal sum is not rounded there (ADRs 0706, 0708)."""
     m, j = np.frexp(k)
     ms, js = np.frexp(s)
-    return np.asarray(np.ldexp(m * ms, j + js + e), dtype=np.float64)
+    # a threshold past the doubles is +inf, without a warning (ADR 0964)
+    with np.errstate(over="ignore"):
+        return np.asarray(np.ldexp(m * ms, j + js + e), dtype=np.float64)
 
 
 def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
