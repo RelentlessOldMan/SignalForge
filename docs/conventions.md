@@ -6147,7 +6147,7 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   range. The time origin is `time_origin + start / sample_rate`. An annotation is kept when its
   `core:sample_start` is in `[start, start + count)`, or at or after `start` when the range runs
   to the end, and becomes `core:sample_start − start`; others are dropped.
-  `read_sigmf_captures` takes no range. **(implemented)**
+  `read_sigmf_captures` takes a range by the next item's rule. **(implemented)**
 - **Appending** ([ADR 0960](adr/0960-sigmf-append.md)): `append_sigmf(path, channels)` (C#
   `AppendSigmf<T>(path, signal)`, `AppendSigmf<T>(path, channels)`) adds samples to the end of the
   data file of a recording `read_sigmf_channels` reads, checked as it checks it. `channels` is one
@@ -6168,7 +6168,17 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   sample_rate`; other capture fields are not read. Rate, units, impedance and metadata are the
   recording's (each its own copy). An annotation goes to the last segment starting at or before
   its `core:sample_start`, which becomes `core:sample_start − start_j`; its other fields are
-  kept, and a span past its segment is not checked. **(implemented)**
+  kept, and a span past its segment is not checked. A zero sample rate is invalid.
+  **(implemented)**
+  Ranges ([ADR 0961](adr/0961-sigmf-capture-range-reads.md)): `read_sigmf_captures(path, *,
+  start=0, count=None)` (C# `ReadSigmfCaptures<T>(path, start, count)`) reads samples `start` to
+  `start + count`, checked and clipped as `read_sigmf` ranges are, with the captures checked
+  whole. It gives one segment per capture from the one in effect at `start` (the last with
+  `start_j ≤ start`) to the last starting before the range's end, or to the last capture when the
+  range runs to the end of the file; each is its capture cut to the range. An empty range is one
+  empty segment. A segment's time origin is `time_origin + s / sample_rate`, `s` its first sample
+  counted from the file's start. Annotations are picked and moved as for `read_sigmf` ranges, then
+  shared out as above. **(implemented)**
   Writing ([ADR 0100](adr/0100-sigmf-write-captures.md)): `write_sigmf_captures(path, segments,
   datatype=None)` (C# `WriteSigmfCaptures`) joins a non-empty list of signals of one kind.
   Segment `j` starts at `start_j`, the sum of the earlier lengths, and gives the capture

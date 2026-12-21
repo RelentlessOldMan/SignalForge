@@ -897,8 +897,9 @@ OPS: dict[str, Callable[..., Any]] = {
         _signal_record(s)
         for s in files.read_sigmf_channels(_fixture(file), start=start, count=count)
     ],
-    "read_sigmf_captures": lambda file: [
-        _signal_record(s) for s in files.read_sigmf_captures(_fixture(file))
+    "read_sigmf_captures": lambda file, start=0, count=None: [
+        _signal_record(s)
+        for s in files.read_sigmf_captures(_fixture(file), start=start, count=count)
     ],
     "write_wav": lambda channels, sample_rate, sample_format, info=None, cues=None: _write_wav(
         channels, sample_rate, sample_format, info, cues

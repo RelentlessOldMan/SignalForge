@@ -524,10 +524,14 @@ public static class SignalFiles
     /// frequency and a time origin moved to the capture's first sample.</summary>
     /// <typeparam name="T"><c>double</c> for a real recording, <see cref="Complex"/> for a complex one.</typeparam>
     /// <param name="path">The base path, or either file's name.</param>
-    /// <exception cref="ArgumentException">The recording is malformed or of the other kind.</exception>
+    /// <param name="start">The first sample to read (ADR 0961): from 0 to the number of samples.</param>
+    /// <param name="count">How many samples to read, clipped at the end; null reads to the end. The result is the
+    /// captures in effect from <paramref name="start"/> to the range's end, each cut to the range, and through the last
+    /// capture when the range runs to the end of the file.</param>
+    /// <exception cref="ArgumentException">The recording is malformed or of the other kind, or the range is outside it.</exception>
     /// <exception cref="IOException">A file is missing or unreadable.</exception>
-    public static IReadOnlyList<Signal<T>> ReadSigmfCaptures<T>(string path) where T : struct =>
-        ReadSigmfCore<T>(path, SigmfRead.Captures);
+    public static IReadOnlyList<Signal<T>> ReadSigmfCaptures<T>(string path, long start = 0, long? count = null) where T : struct =>
+        ReadSigmfCore<T>(path, SigmfRead.Captures, start, count);
 
     private enum SigmfRead
     {
@@ -606,6 +610,7 @@ public static class SignalFiles
         if (annotations is List<object?> { Count: > 0 })
             metadata[AnnotationsKey] = annotations;
         double timeOrigin = glob.TryGetValue("signalforge:time_origin", out var t0) ? Num(t0, "signalforge:time_origin", nameof(path)) : 0.0;
+        double wholeOrigin = timeOrigin;
         double frequency = freqs.Count > 0 ? freqs[0] : 0.0;
         double? ohms = impedance is null ? null : Num(impedance, "signalforge:impedance", nameof(path));
         int n = (int)channels;
@@ -650,8 +655,8 @@ public static class SignalFiles
             timeOrigin += first / rate;
         }
         if (mode == SigmfRead.Captures)
-            return Segments(samples, starts, freqs, (List<object?>)annotations!, metadata, nameof(path),
-                s => new(s.Samples, rate, s.Frequency, timeOrigin + s.Start / rate, (string?)units, ohms, s.Metadata));
+            return Segments(samples, starts, freqs, (List<object?>)annotations!, metadata, nameof(path), first, frames,
+                s => new(s.Samples, rate, s.Frequency, wholeOrigin + s.Start / rate, (string?)units, ohms, s.Metadata));
         var result = new List<Signal<T>>(n);
         for (int ch = 0; ch < n; ch++)
         {
@@ -664,9 +669,12 @@ public static class SignalFiles
         return result;
     }
 
-    /// <summary>Splits a recording's samples at its capture starts (conventions: Signal files, Captures).</summary>
+    /// <summary>Splits a recording's samples at its capture starts (conventions: Signal files, Captures): samples
+    /// <paramref name="first"/> on of its <paramref name="frames"/>, with annotations counted from
+    /// <paramref name="first"/> (ADR 0961); make gets each segment's first sample counted from the file's start.</summary>
     private static List<Signal<T>> Segments<T>(T[] samples, List<long> starts, List<double> freqs, List<object?> annotations,
-        Dictionary<string, object?> metadata, string param, Func<(T[] Samples, long Start, double Frequency, Dictionary<string, object?> Metadata), Signal<T>> make)
+        Dictionary<string, object?> metadata, string param, long first, long frames,
+        Func<(T[] Samples, long Start, double Frequency, Dictionary<string, object?> Metadata), Signal<T>> make)
         where T : struct
     {
         if (starts.Count == 0)
@@ -676,14 +684,19 @@ public static class SignalFiles
         for (int j = 1; j < starts.Count; j++)
             if (starts[j] <= starts[j - 1])
                 throw new ArgumentException("each capture must start after the one before", param);
-        if (starts[^1] > samples.Length)
-            throw new ArgumentException($"a capture starts past the last of {samples.Length} samples", param);
-        var result = new List<Signal<T>>(starts.Count);
-        for (int j = 0; j < starts.Count; j++)
+        if (starts[^1] > frames)
+            throw new ArgumentException($"a capture starts past the last of {frames} samples", param);
+        // The captures in effect from the range's start to its end, cut to it, positions counted from its start;
+        // through the last capture when the range runs to the end (ADR 0961).
+        long end = first + samples.Length;
+        int j0 = starts.FindLastIndex(a => a <= first);
+        int j1 = end == frames ? starts.Count - 1 : Math.Max(j0, starts.FindLastIndex(a => a < end));
+        var result = new List<Signal<T>>(j1 - j0 + 1);
+        for (int j = j0; j <= j1; j++)
         {
-            long a = starts[j];
-            long b = j + 1 < starts.Count ? starts[j + 1] : samples.Length;
-            bool last = j == starts.Count - 1;
+            long a = Math.Max(starts[j], first) - first;
+            long b = (j + 1 < starts.Count ? Math.Min(starts[j + 1], end) : end) - first;
+            bool last = j == j1;
             var md = (Dictionary<string, object?>)Copy(metadata)!;
             md.Remove(AnnotationsKey);
             var mine = new List<object?>();
@@ -699,7 +712,7 @@ public static class SignalFiles
             }
             if (mine.Count > 0)
                 md[AnnotationsKey] = mine;
-            result.Add(make((samples[(int)a..(int)b], a, freqs[j], md)));
+            result.Add(make((samples[(int)a..(int)b], first + a, freqs[j], md)));
         }
         return result;
     }

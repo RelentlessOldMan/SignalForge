@@ -122,4 +122,88 @@ public sealed class SigmfCapturesTests : IDisposable
         Assert.Equal((6, 0, 6 / 8.0), (segs[0].Length, segs[1].Length, segs[1].TimeOrigin));
         Assert.Equal(0L, Assert.Single(Spans(segs[1]))["core:sample_start"]);
     }
+    [Fact]
+    public void AZeroRateIsAnArgumentError()
+    {
+        // The segment's time origin is divided by the rate; Python raised ZeroDivisionError there.
+        string p = Write("z", """[{"core:sample_start": 0}]""");
+        File.WriteAllText(p + ".sigmf-meta", File.ReadAllText(p + ".sigmf-meta").Replace(
+            "\"core:sample_rate\": 8", "\"core:sample_rate\": 0", StringComparison.Ordinal));
+        Assert.ThrowsAny<ArgumentException>(() => SignalFiles.ReadSigmfCaptures<double>(p));
+    }
+
+    private IReadOnlyList<Signal<double>> Ranged(long start, long? count) => SignalFiles.ReadSigmfCaptures<double>(Write("r",
+        """[{"core:sample_start": 0, "core:frequency": 1}, {"core:sample_start": 2, "core:frequency": 2}, {"core:sample_start": 4, "core:frequency": 3}]""",
+        """[{"core:sample_start": 1}, {"core:sample_start": 3}, {"core:sample_start": 4}, {"core:sample_start": 5}, {"core:sample_start": 9}]""",
+        ", \"signalforge:time_origin\": 2"), start, count);
+
+    private static long[] Starts(Signal<double> s) =>
+        s.Metadata.ContainsKey("core:annotations") ? [.. Spans(s).Select(x => (long)x["core:sample_start"]!)] : [];
+
+    [Fact]
+    public void ARangeCutsTheCapturesItReaches()
+    {
+        var segs = Ranged(1, 2);
+        Assert.Equal([[2.0], [3.0]], segs.Select(Codes).ToArray());
+        Assert.Equal([1.0, 2.0], segs.Select(s => s.CenterFrequency));
+        Assert.Equal([2 + 1 / 8.0, 2 + 2 / 8.0], segs.Select(s => s.TimeOrigin));
+        Assert.Equal([[0L], []], segs.Select(Starts).ToArray());
+    }
+
+    [Fact]
+    public void ARangeToTheEndKeepsAnnotationsPastIt()
+    {
+        var segs = Ranged(3, null);
+        Assert.Equal([[4.0], [5.0, 6]], segs.Select(Codes).ToArray());
+        Assert.Equal([2.0, 3.0], segs.Select(s => s.CenterFrequency));
+        Assert.Equal([2 + 3 / 8.0, 2 + 4 / 8.0], segs.Select(s => s.TimeOrigin));
+        Assert.Equal([[0L], [0L, 1, 5]], segs.Select(Starts).ToArray());
+    }
+
+    public static TheoryData<long, long?, string> Edges => new()
+    {
+        { 0, 2, "1,2|1|1" },
+        { 2, 0, "|2|" },
+        { 6, null, "|3|3" },
+        { 0, null, "1,2;3,4;5,6|1,2,3|1;1;0,1,5" },
+        { 4, 9, "5,6|3|0,1,5" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Edges))]
+    public void RangeEdges(long start, long? count, string want)
+    {
+        var segs = Ranged(start, count);
+        string got = string.Join(";", segs.Select(s => string.Join(",", Codes(s)))) + "|"
+            + string.Join(",", segs.Select(s => s.CenterFrequency)) + "|"
+            + string.Join(";", segs.Select(s => string.Join(",", Starts(s))));
+        Assert.Equal(want, got);
+    }
+
+    [Fact]
+    public void ASegmentTimeOriginCountsFromTheFileStart()
+    {
+        // 1.5 + 2/1000 is not (1.5 + 1/1000) + 1/1000 in doubles.
+        string p = Write("t", """[{"core:sample_start": 0}, {"core:sample_start": 2}]""", glob: ", \"signalforge:time_origin\": 1.5");
+        File.WriteAllText(p + ".sigmf-meta", File.ReadAllText(p + ".sigmf-meta").Replace(
+            "\"core:sample_rate\": 8", "\"core:sample_rate\": 1000", StringComparison.Ordinal));
+        var segs = SignalFiles.ReadSigmfCaptures<double>(p, 1, 2);
+        Assert.Equal([1.5 + (1 / 1000.0), 1.5 + (2 / 1000.0)], segs.Select(s => s.TimeOrigin));
+        Assert.NotEqual(1.5 + (1 / 1000.0) + (1 / 1000.0), segs[1].TimeOrigin);
+    }
+
+    [Theory]
+    [InlineData(7L, null)]
+    [InlineData(-1L, null)]
+    [InlineData(0L, -1L)]
+    public void ABadRangeIsAnArgumentError(long start, long? count) =>
+        Assert.ThrowsAny<ArgumentException>(() => Ranged(start, count));
+
+    [Fact]
+    public void CapturesAreCheckedWhateverTheRange()
+    {
+        string p = Write("p", """[{"core:sample_start": 0}, {"core:sample_start": 7}]""");
+        Assert.Contains("past the last of 6", Assert.Throws<ArgumentException>(() => SignalFiles.ReadSigmfCaptures<double>(p, 0, 1)).Message,
+            StringComparison.Ordinal);
+    }
 }

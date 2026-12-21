@@ -1183,7 +1183,7 @@ public static class Conformance
             "decode_samples" => DecodeSamplesOp(Convert.FromHexString(Str(a, "data")), Str(a, "datatype")),
             "read_sigmf" => ReadSigmfOp(Str(a, "file"), list: null, a.Has("start") ? a.L("start") : 0, a.Has("count") ? a.L("count") : null),
             "read_sigmf_channels" => ReadSigmfOp(Str(a, "file"), list: "channels", a.Has("start") ? a.L("start") : 0, a.Has("count") ? a.L("count") : null),
-            "read_sigmf_captures" => ReadSigmfOp(Str(a, "file"), list: "captures"),
+            "read_sigmf_captures" => ReadSigmfOp(Str(a, "file"), list: "captures", a.Has("start") ? a.L("start") : 0, a.Has("count") ? a.L("count") : null),
             "write_wav" => WriteWavOp(Rows(a.Get("channels")), a.D("sample_rate"), Str(a, "sample_format"),
                 a.Has("info") ? a.Get("info") : null, a.Has("cues") ? a.Get("cues") : null),
             "append_wav" => AppendWavOp(Str(a, "file"), Rows(a.Get("channels")), a.D("sample_rate")),
@@ -2036,9 +2036,9 @@ public static class Conformance
         {
             bool channels = list == "channels";
             return isComplex
-                ? () => (channels ? SignalFiles.ReadSigmfChannels<Complex>(path, start, count) : SignalFiles.ReadSigmfCaptures<Complex>(path))
+                ? () => (channels ? SignalFiles.ReadSigmfChannels<Complex>(path, start, count) : SignalFiles.ReadSigmfCaptures<Complex>(path, start, count))
                     .Select(s => (object?)SignalRecord(s)).ToList()
-                : () => (channels ? SignalFiles.ReadSigmfChannels<double>(path, start, count) : SignalFiles.ReadSigmfCaptures<double>(path))
+                : () => (channels ? SignalFiles.ReadSigmfChannels<double>(path, start, count) : SignalFiles.ReadSigmfCaptures<double>(path, start, count))
                     .Select(s => (object?)SignalRecord(s)).ToList();
         }
         return isComplex

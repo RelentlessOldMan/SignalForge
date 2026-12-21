@@ -576,6 +576,53 @@ for name, captures, why in (
 caps.append(("captures_two_channels", meta(base("ri16_le", **{"core:num_channels": 2})),
              struct.pack("<2h", 1, 2), None, "read_sigmf_captures reads one channel only"))
 
+
+# --- capture range reads (ADR 0961): capture j covers [a_j, a_(j+1)), the last [a_j, frames); the
+# range [start, stop) keeps a capture when the two overlap, when the capture is the one in effect
+# at start (a_j <= start < a_(j+1), or the last), or when the range runs to the end and the
+# capture is the last. Each kept one is cut to [max(a_j, start), min(a_(j+1), stop)), its time
+# origin t0 + (its first sample) / rate, with the annotations starting in its cut (anywhere from
+# its first sample on, for the last capture when the range runs to the end), moved down to it.
+def cut_captures(whole, starts, freqs, start, count):
+    samples = whole["samples"]
+    frames = len(samples)
+    stop = frames if count is None else min(start + count, frames)
+    marks = whole["metadata"].get("core:annotations", [])
+    md = {k: v for k, v in whole["metadata"].items() if k != "core:annotations"}
+    out = []
+    for j, a in enumerate(starts):
+        last = j == len(starts) - 1
+        b = frames if last else starts[j + 1]
+        lo, hi = max(a, start), min(b, stop)
+        to_end = last and stop == frames
+        if not (lo < hi or (a <= start and (start < b or last)) or to_end):
+            continue
+        mine = [{**x, "core:sample_start": x["core:sample_start"] - lo} for x in marks
+                if lo <= x["core:sample_start"] and (x["core:sample_start"] < hi or to_end)]
+        out.append({**whole, "samples": samples[lo:hi], "center_frequency": freqs[j],
+                    "time_origin": whole["time_origin"] + lo / whole["sample_rate"],
+                    "metadata": {**md, **({"core:annotations": mine} if mine else {})}})
+    return out
+
+
+range_marks = [{"core:sample_start": k, "core:label": f"at {k}"} for k in (0, 1, 2, 4, 5, 6, 9)]
+range_caps = ([0, 2, 5], [1e6, 2e6, 3e6])
+range_whole = rec([k / 16 for k in range(1, 8)], 1000, t0=1.5,
+                  metadata={"core:annotations": range_marks})
+caps.append((
+    "captures_range_ri8",
+    meta({**base("ri8"), "core:extensions": [{"name": "signalforge", "version": "1.0.0",
+                                               "optional": True}],
+          "signalforge:time_origin": 1.5},
+         [{"core:sample_start": a, "core:frequency": f}
+                            for a, f in zip(*range_caps, strict=True)], range_marks),
+    bytes(range(8, 57, 8)),
+    cut_captures(range_whole, *range_caps, 0, None),
+    "seven samples (i8 codes 8 to 56 over 2^7) in captures at 0, 2 and 5, with annotations at 0, "
+    "1, 2, 4, 5, 6 and past the end at 9, for the capture range reads of ADR 0961; time origin "
+    "1.5 at 1000 Hz, where 1.5 + 2/1000 and (1.5 + 1/1000) + 1/1000 differ",
+))
+
 chans.append(("channels_partial_frame", meta(base("ri16_le", **{"core:num_channels": 2})),
               struct.pack("<3h", 1, 2, 3), None,
               "3 samples is not a whole number of 2-sample frames"))
@@ -706,6 +753,50 @@ for op, name, start, count, why in (
     cases.append({"id": f"{op}.range_{name}_{start}_{count}", "op": op,
                   "args": range_args(name, start, count), "error": "invalid_argument",
                   "source": why})
+
+wholes = {"captures_range_ri8": range_whole, "signalforge_rf32_be": good["signalforge_rf32_be"],
+          "two_frequencies": rec([1 / 32768], 1000)}
+for name, cap, start, count, why in (
+    ("captures_range_ri8", range_caps, 1, 3, "[1, 4): the second sample of capture 0, two of 1; "
+     "capture 1's time origin 1.5 + 2/1000 from the file's start, not 1.5 + 1/1000 + 1/1000"),
+    ("captures_range_ri8", range_caps, 3, None, "to the end: one sample of capture 1, all of 2, "
+     "the annotation past the end kept in 2"),
+    ("captures_range_ri8", range_caps, 0, 2, "[0, 2) ends where capture 1 starts: capture 0 only"),
+    ("captures_range_ri8", range_caps, 2, 0, "an empty range at capture 1's start: an empty "
+     "segment of capture 1, and the annotation at 2 is not before 2"),
+    ("captures_range_ri8", range_caps, 5, 0, "an empty range at capture 2's start, not at the end"),
+    ("captures_range_ri8", range_caps, 7, None, "start at the end: an empty segment of the last "
+     "capture, with the annotation past the end at 2"),
+    ("captures_range_ri8", range_caps, 4, 100, "count clipped at the end: one sample of capture "
+     "1 and all of 2"),
+    ("captures_range_ri8", range_caps, 6, 1, "[6, 7) runs to the end: the last sample, and the "
+     "annotations at 6 and 9"),
+    ("captures_range_ri8", range_caps, 0, 7, "a count of every sample: the whole read"),
+    ("signalforge_rf32_be", ([0, 2], [0.0, 0.0]), 1, None,
+     "time origin 1.5 + 1/2.5e6 and 1.5 + 2/2.5e6, from the file's start, not the range's"),
+    ("signalforge_rf32_be", ([0, 2], [0.0, 0.0]), 3, 0,
+     "start equal to the number of samples: an empty segment of the last capture"),
+    ("two_frequencies", ([0, 1], [1e6, 2e6]), 0, 1,
+     "a range to the end keeps the empty last capture, as the whole read does"),
+    ("two_frequencies", ([0, 1], [1e6, 2e6]), 0, 0, "count 0: an empty segment of capture 0"),
+):
+    cases.append({"id": f"read_sigmf_captures.range_{name}_{start}_{count}",
+                  "op": "read_sigmf_captures", "args": range_args(name, start, count),
+                  "expected": cut_captures(wholes[name], *cap, start, count), "tol": TOL, "source": why})
+for name, start, count, why in (
+    ("captures_range_ri8", 8, None, "start 8 is past the 7 samples"),
+    ("captures_range_ri8", -1, None, "start must be at least 0"),
+    ("captures_range_ri8", 0, -1, "count must be at least 0"),
+    ("captures_past_end", 0, 0, "the captures are checked whole, whatever the range"),
+    ("zero_sample_rate", 0, None, "the sample rate must be positive, ranged or not"),
+):
+    cases.append({"id": f"read_sigmf_captures.range_{name}_{start}_{count}",
+                  "op": "read_sigmf_captures", "args": range_args(name, start, count),
+                  "error": "invalid_argument", "source": why})
+cases.append({"id": "read_sigmf_captures.zero_sample_rate", "op": "read_sigmf_captures",
+              "args": {"file": "zero_sample_rate"}, "error": "invalid_argument",
+              "source": "the sample rate must be positive (Python divided by it first: "
+                        "ZeroDivisionError)"})
 
 fixture = {name: data for name, _, data, _, _ in recs + chans + caps}
 

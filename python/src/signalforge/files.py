@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import bisect
 import copy
 import io
 import itertools
@@ -361,10 +362,16 @@ def read_sigmf_channels(
     return _read_sigmf(path, "channels", start, count)
 
 
-def read_sigmf_captures(path: str | os.PathLike[str]) -> list[Signal]:
+def read_sigmf_captures(
+    path: str | os.PathLike[str], *, start: int = 0, count: int | None = None
+) -> list[Signal]:
     """Read a one-channel SigMF recording as one :class:`Signal` per capture, each with its
-    capture's center frequency and a time origin moved to the capture's first sample."""
-    return _read_sigmf(path, "captures")
+    capture's center frequency and a time origin moved to the capture's first sample.
+
+    ``start`` and ``count`` read samples ``start`` to ``start + count`` (ADR 0961): the captures in
+    effect from ``start`` to the range's end, each cut to the range, and through the last capture
+    when the range runs to the end of the file."""
+    return _read_sigmf(path, "captures", start, count)
 
 
 def _read_sigmf(
@@ -434,6 +441,7 @@ def _read_sigmf(
         metadata[_ANNOTATIONS] = annotations
     frequency = freqs[0] if freqs else 0.0
     time_origin = _finite(glob.get("signalforge:time_origin", 0.0), "signalforge:time_origin")
+    whole_origin = time_origin
     ohms = None if impedance is None else _finite(impedance, "signalforge:impedance")
     with data_path.open("rb") as f:
         nbytes = f.seek(0, os.SEEK_END)
@@ -470,13 +478,21 @@ def _read_sigmf(
             raise ValueError("the first capture must start at sample 0")
         if any(b <= a for a, b in itertools.pairwise(starts)):
             raise ValueError("each capture must start after the one before")
-        if starts[-1] > len(samples):
-            raise ValueError(f"a capture starts past the last of {len(samples)} samples")
+        if starts[-1] > frames:
+            raise ValueError(f"a capture starts past the last of {frames} samples")
+        if not rate:
+            raise ValueError("core:sample_rate must be positive")
+        # The captures in effect from the range's start to its end, cut to it, positions counted
+        # from its start; through the last capture when the range runs to the end (ADR 0961).
+        end = first + m
+        j0 = bisect.bisect_right(starts, first) - 1
+        j1 = len(starts) - 1 if end == frames else max(j0, bisect.bisect_left(starts, end) - 1)
         shared = {k: v for k, v in metadata.items() if k != _ANNOTATIONS}
-        ends = [*starts[1:], len(samples)]
         segments = []
-        for j, (a, b) in enumerate(zip(starts, ends, strict=True)):
-            last = j == len(starts) - 1
+        for j in range(j0, j1 + 1):
+            a = max(starts[j], first) - first
+            b = (end if j == len(starts) - 1 else min(starts[j + 1], end)) - first
+            last = j == j1
             mine = [
                 {**x, "core:sample_start": x["core:sample_start"] - a}
                 for x in annotations
@@ -490,7 +506,7 @@ def _read_sigmf(
                     samples[a:b].copy(),
                     rate,
                     center_frequency=freqs[j],
-                    time_origin=time_origin + a / rate,
+                    time_origin=whole_origin + (first + a) / rate,
                     units=units,
                     impedance=ohms,
                     metadata=md,

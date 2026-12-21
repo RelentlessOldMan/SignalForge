@@ -110,3 +110,88 @@ def test_a_start_at_the_end_is_an_empty_last_segment(tmp_path: Path) -> None:
     a, b = sf.read_sigmf_captures(_write(tmp_path / "e", caps, [{"core:sample_start": 6}]))
     assert (len(a.samples), len(b.samples), b.time_origin) == (6, 0, 6 / 8)
     assert b.metadata["core:annotations"] == [{"core:sample_start": 0}]
+
+
+def test_a_zero_rate_is_a_value_error(tmp_path: Path) -> None:
+    # The segment's time origin divided by the rate before Signal could reject it.
+    path = _write(tmp_path / "z", [{"core:sample_start": 0}], glob={"core:sample_rate": 0})
+    with pytest.raises(ValueError, match="sample_rate"):
+        sf.read_sigmf_captures(path)
+
+
+_THREE = [
+    {"core:sample_start": 0, "core:frequency": 1.0},
+    {"core:sample_start": 2, "core:frequency": 2.0},
+    {"core:sample_start": 4, "core:frequency": 3.0},
+]
+_MARKS = [{"core:sample_start": k} for k in (1, 3, 4, 5, 9)]
+
+
+def _ranged(tmp_path: Path, start: int, count: int | None) -> list[sf.Signal]:
+    path = _write(tmp_path / "r", _THREE, _MARKS, glob={"signalforge:time_origin": 2})
+    return sf.read_sigmf_captures(path, start=start, count=count)
+
+
+def _starts(s: sf.Signal) -> list[int]:
+    return [x["core:sample_start"] for x in s.metadata.get("core:annotations", [])]
+
+
+def test_a_range_cuts_the_captures_it_reaches(tmp_path: Path) -> None:
+    segs = _ranged(tmp_path, 1, 2)
+    assert [_codes(s) for s in segs] == [[2], [3]]
+    assert [s.center_frequency for s in segs] == [1.0, 2.0]
+    assert [s.time_origin for s in segs] == [2 + 1 / 8, 2 + 2 / 8]
+    assert [_starts(s) for s in segs] == [[0], []]
+
+
+def test_a_range_to_the_end_keeps_annotations_past_it(tmp_path: Path) -> None:
+    segs = _ranged(tmp_path, 3, None)
+    assert [_codes(s) for s in segs] == [[4], [5, 6]]
+    assert [s.center_frequency for s in segs] == [2.0, 3.0]
+    assert [s.time_origin for s in segs] == [2 + 3 / 8, 2 + 4 / 8]
+    assert [_starts(s) for s in segs] == [[0], [0, 1, 5]]
+
+
+@pytest.mark.parametrize(
+    ("start", "count", "codes", "freqs", "marks"),
+    [
+        (0, 2, [[1, 2]], [1.0], [[1]]),
+        (2, 0, [[]], [2.0], [[]]),
+        (6, None, [[]], [3.0], [[3]]),
+        (0, None, [[1, 2], [3, 4], [5, 6]], [1.0, 2.0, 3.0], [[1], [1], [0, 1, 5]]),
+        (4, 9, [[5, 6]], [3.0], [[0, 1, 5]]),
+    ],
+)
+def test_range_edges(
+    tmp_path: Path,
+    start: int,
+    count: int | None,
+    codes: list[list[int]],
+    freqs: list[float],
+    marks: list[list[int]],
+) -> None:
+    segs = _ranged(tmp_path, start, count)
+    assert [_codes(s) for s in segs] == codes
+    assert [s.center_frequency for s in segs] == freqs
+    assert [_starts(s) for s in segs] == marks
+
+
+def test_a_segment_time_origin_counts_from_the_file_start(tmp_path: Path) -> None:
+    # 1.5 + 2/1000 is not (1.5 + 1/1000) + 1/1000 in doubles
+    glob = {"core:sample_rate": 1000, "signalforge:time_origin": 1.5}
+    path = _write(tmp_path / "t", _THREE[:2], glob=glob)
+    segs = sf.read_sigmf_captures(path, start=1, count=2)
+    assert [s.time_origin for s in segs] == [1.5 + 1 / 1000, 1.5 + 2 / 1000]
+    assert segs[1].time_origin != (1.5 + 1 / 1000) + 1 / 1000
+
+
+@pytest.mark.parametrize(("start", "count"), [(7, None), (-1, None), (0, -1), (1.0, None)])
+def test_a_bad_range_is_a_value_error(tmp_path: Path, start: Any, count: Any) -> None:
+    with pytest.raises(ValueError):
+        _ranged(tmp_path, start, count)
+
+
+def test_captures_are_checked_whatever_the_range(tmp_path: Path) -> None:
+    path = _write(tmp_path / "p", [{"core:sample_start": 0}, {"core:sample_start": 7}])
+    with pytest.raises(ValueError, match="past the last of 6"):
+        sf.read_sigmf_captures(path, start=0, count=1)
