@@ -4659,6 +4659,12 @@ def os_cfar_2d(
     return CfarDetection2D(_cfar_scale_back(alpha_map, kth, e), detections)
 
 
+def _log_or_minus_inf(x: float) -> float:
+    """``log x``, and -inf at 0 (a ratio whose divisor passed the doubles, ADR 0963), as C#'s
+    ``Math.Log`` gives."""
+    return math.log(x) if x > 0 else -math.inf
+
+
 def _go_so_log_pfa(p: int, q: int, a: float, greatest: bool) -> float:
     """The log of greatest-of or smallest-of CFAR's false-alarm probability with ``p`` and
     ``q`` training cells a side and multiplier ``a`` (conventions: Greatest-of and smallest-of
@@ -4668,11 +4674,11 @@ def _go_so_log_pfa(p: int, q: int, a: float, greatest: bool) -> float:
         t = -u * math.log1p((v + a) / u)
         if greatest:
             for j in range(1, v + 1):
-                t += math.log((u + j - 1) * v / (j * (u + v + a)))
+                t += _log_or_minus_inf((u + j - 1) * v / (j * (u + v + a)))
             total, step, j = 1.0, 0.0, v
             while True:
                 j += 1
-                step += math.log((u + j - 1) * v / (j * (u + v + a)))
+                step += _log_or_minus_inf((u + j - 1) * v / (j * (u + v + a)))
                 grown = total + math.exp(step)
                 if grown == total:
                     break
@@ -4681,7 +4687,7 @@ def _go_so_log_pfa(p: int, q: int, a: float, greatest: bool) -> float:
         else:
             logs = [t]
             for j in range(1, v):
-                t += math.log((u + j - 1) * v / (j * (u + v + a)))
+                t += _log_or_minus_inf((u + j - 1) * v / (j * (u + v + a)))
                 logs.append(t)
             top = max(logs)
             total = 0.0

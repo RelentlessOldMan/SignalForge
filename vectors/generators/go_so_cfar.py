@@ -137,6 +137,10 @@ r = add("huge_multiplier", [1.875] * 3, 0, 1, 2e-308,
         "1.875 x 2^-1000, one cell a side: smallest-of 2/(2 + a) = pfa, a = 1e308 - 2, past "
         "2^1023, in the middle; 1/pfa - 1 at the ends (ADR 0707)", shift=-1000, ops=("so",))
 assert abs(r["so"][0][1] / (2 / Fr(2e-308) - 2) / Fr(15, 8) - 1) < 1e-15, r
+r = add("huge_multiplier_uneven", [1.875] * 7, 0, 3, 1e-308,
+        "1.875 x 2^-1000, three cells a side: at cell 1, one cell on one side and three on the "
+        "other, the smallest-of multiplier passes 2^1023 (ADR 0963)", shift=-1000, ops=("so",))
+assert r["so"][0][1] > 2**1023 * Fr(15, 8), r
 
 SUB3 = math.ldexp(3.0, -1074)
 o = add("subnormal_sum", [0.0, SUB3, 0.0, 0.0, 1.0], 0, 1, 1e-30,

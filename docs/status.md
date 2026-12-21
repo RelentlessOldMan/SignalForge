@@ -8259,8 +8259,32 @@ Updated with every chunk of work. Dates are absolute.
   `ReadSigmfCaptures` now say a cut segment's time origin is at the range's start.
   Python 21267 passed, 2 skipped; .NET 17284 passed; conformance 11643/11643 in both. Version
   2026.12.21.6.
+- **Smallest-of CFAR with a ratio's divisor past the doubles** ([ADR 0963](adr/0963-go-so-cfar-ratio-past-the-doubles.md),
+  deep review of the CFAR detectors): Python's `so_cfar` raised `ValueError: math domain error`
+  where a series ratio's divisor passed the doubles (pfa under about `1.1e-308`, one training
+  cell on one side and three or more on the other), while C# returned thresholds; the log of a 0
+  ratio is now −∞ in Python too. Vector `so_cfar.huge_multiplier_uneven`, expected from exact
+  fractions. Mutant 0 of 1: the only one, a 0 ratio's log as 0, changes a part under `e^−700` of
+  the other, equivalent. The review's other findings are under Not built.
+  Python 21268 passed, 2 skipped; .NET 17285 passed; conformance 11644/11644 in both. Version
+  2026.12.21.7.
 
 ## Not built
+
+- **CFAR on cells far below the largest** (deep review of the CFAR detectors, 2026-12-21): the
+  power-of-2 scale is chosen from the largest cell, so cells far below it are flushed or rounded
+  in the subnormals: `ca_cfar([1e-300, 3e-300, 1e-300, 0, 0, 0, 2**202], 0, 1, 0.5)` gives
+  thresholds 0 and misses cell 1 (both languages agree; the exact thresholds are `3e-300`,
+  `8.28e-301`, ...). The same in `go_cfar`, `so_cfar`, `os_cfar` and the 2-D detectors; ADRs
+  0697 and 0705's guarantees hold only for cells near the largest. Fixing it means scaling per
+  cell (or per window); not started.
+- **Python CFAR warns on a +∞ threshold** (same review): `ca_cfar([1.7e308]*3, 0, 1, 1e-300)`
+  gives the documented +∞ but `np.ldexp` in `_cfar_scale_back` emits `RuntimeWarning`, an error
+  under the project's warnings filter; all six detectors. C# is silent.
+- **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`
+  differ in the last bit for about a quarter of multipliers, so a cell within 1 ulp of its
+  threshold can be detected in one language and not the other (testing.md allows the threshold
+  difference).
 
 - C# writes and appends of more than `Array.MaxLength` (about 2 GiB) encoded bytes in one call:
   `ArgumentException`, where Python writes them; the C# range reads of ADRs 0955 to 0957 stop at
