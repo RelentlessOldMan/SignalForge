@@ -193,6 +193,19 @@ public sealed class SignalFilesTests : IDisposable
     }
 
     [Fact]
+    public void EncodedBytesPastOneArrayAreAnArgumentError()
+    {
+        // 2^28 doubles encode to 2^31 bytes, past Array.MaxLength; the 2 GiB input is never read, so it is never
+        // touched
+        double[] x = GC.AllocateUninitializedArray<double>(1 << 28);
+        var e = Assert.Throws<ArgumentException>(() => SignalFiles.EncodeSamples(x, "rf64_le"));
+        Assert.Equal("x", e.ParamName);
+        Complex[] z = GC.AllocateUninitializedArray<Complex>(1 << 27);
+        e = Assert.Throws<ArgumentException>(() => SignalFiles.EncodeSamples(z, "cf64_be"));
+        Assert.Equal("x", e.ParamName);
+    }
+
+    [Fact]
     public void ErrorsNameThePublicParameter()
     {
         // ADR 0839: the error named a helper's parameter, not the public method's

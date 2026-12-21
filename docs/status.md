@@ -8218,8 +8218,23 @@ Updated with every chunk of work. Dates are absolute.
   regression tests in both languages; mutants 2 of 2.
   Python 21231 passed, 2 skipped; .NET 17248 passed; conformance 11621/11621 in both. Version
   2026.12.21.2.
+- **C# encoded size past one array** (review of ADRs 0955 to 0960): `EncodeSamples`,
+  `WriteSigmf*`, `AppendSigmf`, `WriteWav`, `AppendWav`, `WriteNpy`, `AppendNpy` and `WriteNpz`
+  threw `OverflowException` when the encoded samples passed 2 GiB, so `AppendWav`'s documented
+  4 GiB check could not be reached through new samples. One byte-count check now raises
+  `ArgumentException` on the samples' parameter when they would take more than
+  `Array.MaxLength` bytes. This is a C# limit, not a fix for it: Python writes them (see Not
+  built). Test: `EncodeSamples` of 2^28 doubles and 2^27 complex values (2 GiB arrays, never
+  read); the other call sites need over 1 GB of input to reach and are untested. Mutants 2 of 2.
+  Python 21231 passed, 2 skipped; .NET 17249 passed; conformance 11621/11621 in both. Version
+  2026.12.21.3.
 
 ## Not built
+
+- C# writes and appends of more than `Array.MaxLength` (about 2 GiB) encoded bytes in one call:
+  `ArgumentException`, where Python writes them; the C# range reads of ADRs 0955 to 0957 stop at
+  one array too, with an overflow error as documented. Streaming the encoding in pieces would
+  lift both.
 
 - Wavelet denoising: an exact haar tie that lands in the subnormals rounds toward 0, not half to
   even (`[0, 4.68·10⁻³²¹]`, hard, threshold `BIG`: 473 units of `2^−1074` for 473.5), from three

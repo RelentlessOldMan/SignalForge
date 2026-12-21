@@ -6097,7 +6097,9 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
 - `encode_samples(x, datatype)` gives the bytes, `decode_samples(data, datatype)` the samples; the
   byte count must be a whole number of samples. A real datatype needs real samples and a complex
   one complex samples. In C# the kind is the type argument (`DecodeSamples<double>`), and a
-  datatype of the other kind is rejected. **(implemented)**
+  datatype of the other kind is rejected. In C#, encoding that would take more than
+  `Array.MaxLength` bytes (about 2 GiB) in one call, here or in any SigMF, WAV, `.npy` or `.npz`
+  write or append, is `invalid_argument`; Python has no such limit. **(implemented)**
 - **Recording** (`write_sigmf(path, signal, datatype)`, `read_sigmf(path)`): two files,
   `<base>.sigmf-meta` (UTF-8 JSON) and `<base>.sigmf-data` (the raw samples, nothing else). `path`
   is the base, or either file's name. Written meta:

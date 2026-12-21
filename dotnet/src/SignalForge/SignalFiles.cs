@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -89,7 +90,7 @@ public static class SignalFiles
     private static byte[] Encode(ReadOnlySpan<double> parts, Format f, string datatype, string name)
     {
         int w = f.PartBytes;
-        var bytes = new byte[checked(parts.Length * w)];
+        var bytes = new byte[ByteCount(parts.Length, w, name)];
         double scale = Math.ScaleB(1.0, f.Bits - 1);
         for (int i = 0; i < parts.Length; i++)
         {
@@ -1013,7 +1014,7 @@ public static class SignalFiles
     {
         int n = channels[0].Length, nch = channels.Count, w = bits / 8;
         bool isFloat = sampleFormat[0] == 'f';
-        var data = new byte[checked(n * nch * w)];
+        var data = new byte[ByteCount((long)n * nch, w, name)];
         double scale = Math.ScaleB(1.0, bits - 1);
         for (int c = 0; c < nch; c++)
         {
@@ -1415,7 +1416,7 @@ public static class SignalFiles
     public static void WriteNpy(string path, ReadOnlySpan<double> x)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        WriteNpyFile(path, "<f8", x.Length, MemoryMarshal.AsBytes(x));
+        WriteNpyFile(path, "<f8", x.Length, Bytes1D(x, nameof(x)));
     }
 
     /// <summary>Writes a complex array as a NumPy <c>.npy</c> file of <c>'&lt;c16'</c>, in the layout <c>numpy.save</c>
@@ -1425,7 +1426,7 @@ public static class SignalFiles
     public static void WriteNpy(string path, ReadOnlySpan<Complex> x)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        WriteNpyFile(path, "<c16", x.Length, MemoryMarshal.AsBytes(x));
+        WriteNpyFile(path, "<c16", x.Length, Bytes1D(x, nameof(x)));
     }
 
     /// <summary>Writes a real 2-D array as a NumPy <c>.npy</c> file of <c>'&lt;f8'</c> in C order, in the layout
@@ -1436,7 +1437,7 @@ public static class SignalFiles
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(x);
-        File.WriteAllBytes(path, NpyBytes("<f8", Shape2D(x), Bytes2D(x, 8)));
+        File.WriteAllBytes(path, NpyBytes("<f8", Shape2D(x), Bytes2D(x, 8, nameof(x))));
     }
 
     /// <summary>Writes a complex 2-D array as a NumPy <c>.npy</c> file of <c>'&lt;c16'</c> in C order, in the layout
@@ -1447,7 +1448,7 @@ public static class SignalFiles
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(x);
-        File.WriteAllBytes(path, NpyBytes("<c16", Shape2D(x), Bytes2D(x, 16)));
+        File.WriteAllBytes(path, NpyBytes("<c16", Shape2D(x), Bytes2D(x, 16, nameof(x))));
     }
 
     /// <summary>Appends items to a 1-D NumPy <c>.npy</c> file in its own descr (<c>f8</c>, <c>f4</c>, <c>c16</c> or <c>c8</c>,
@@ -1526,7 +1527,7 @@ public static class SignalFiles
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
                 $"the .npy header of {size} bytes has no room for {text}"), nameof(path));
         int perItem = isComplex ? 2 : 1, filePerItem = l.IsComplex ? 2 : 1;
-        byte[] data = new byte[checked(parts.Length / perItem * filePerItem * l.PartSize)];
+        byte[] data = new byte[ByteCount((long)parts.Length / perItem * filePerItem, l.PartSize, "x")];
         for (int i = 0, k = 0; i < parts.Length / perItem; i++)
         {
             for (int p = 0; p < filePerItem; p++, k += l.PartSize)
@@ -1552,9 +1553,25 @@ public static class SignalFiles
     private static string Shape2D(Array x) =>
         string.Create(CultureInfo.InvariantCulture, $"({x.GetLength(0)}, {x.GetLength(1)})");
 
-    /// <summary>The bytes of a rectangular array, which .NET stores row by row (C order).</summary>
-    private static ReadOnlySpan<byte> Bytes2D(Array x, int itemSize) =>
-        MemoryMarshal.CreateReadOnlySpan(ref MemoryMarshal.GetArrayDataReference(x), checked(x.Length * itemSize));
+    /// <summary>The bytes of a rectangular array, which .NET stores row by row (C order); name: the caller's parameter
+    /// for it.</summary>
+    private static ReadOnlySpan<byte> Bytes2D(Array x, int itemSize, string name) =>
+        MemoryMarshal.CreateReadOnlySpan(ref MemoryMarshal.GetArrayDataReference(x), ByteCount(x.LongLength, itemSize, name));
+
+    /// <summary>The bytes of <paramref name="x"/>; name: the caller's parameter for it.</summary>
+    private static ReadOnlySpan<byte> Bytes1D<T>(ReadOnlySpan<T> x, string name) where T : struct
+    {
+        ByteCount(x.Length, Unsafe.SizeOf<T>(), name);
+        return MemoryMarshal.AsBytes(x);
+    }
+
+    /// <summary><paramref name="count"/> values of <paramref name="width"/> bytes as a byte count; past the largest
+    /// array .NET makes, an <see cref="ArgumentException"/> on <paramref name="name"/>, the caller's parameter.</summary>
+    private static int ByteCount(long count, long width, string name) =>
+        count * width <= Array.MaxLength
+            ? (int)(count * width)
+            : throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                $"{count} values of {width} bytes take more than the {Array.MaxLength} bytes one array holds"), name);
 
     private static void WriteNpyFile(string path, string descr, int n, ReadOnlySpan<byte> native) =>
         File.WriteAllBytes(path, NpyBytes(descr, n, native));
@@ -1827,10 +1844,10 @@ public static class SignalFiles
                 throw new ArgumentException("an archive holds at most 65535 arrays", nameof(arrays));
             byte[] data = x switch
             {
-                double[] r => NpyBytes("<f8", r.Length, MemoryMarshal.AsBytes(r.AsSpan())),
-                Complex[] z => NpyBytes("<c16", z.Length, MemoryMarshal.AsBytes(z.AsSpan())),
-                double[,] r2 => NpyBytes("<f8", Shape2D(r2), Bytes2D(r2, 8)),
-                Complex[,] z2 => NpyBytes("<c16", Shape2D(z2), Bytes2D(z2, 16)),
+                double[] r => NpyBytes("<f8", r.Length, Bytes1D<double>(r, nameof(arrays))),
+                Complex[] z => NpyBytes("<c16", z.Length, Bytes1D<Complex>(z, nameof(arrays))),
+                double[,] r2 => NpyBytes("<f8", Shape2D(r2), Bytes2D(r2, 8, nameof(arrays))),
+                Complex[,] z2 => NpyBytes("<c16", Shape2D(z2), Bytes2D(z2, 16, nameof(arrays))),
                 _ => throw new ArgumentException(
                     $"arrays['{key}'] must be a double[], Complex[], double[,] or Complex[,]", nameof(arrays)),
             };
