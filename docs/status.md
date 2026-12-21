@@ -8252,6 +8252,13 @@ Updated with every chunk of work. Dates are absolute.
   `10⁻¹²`).
   Python 21267 passed, 2 skipped; .NET 17284 passed; conformance 11643/11643 in both. Version
   2026.12.21.5.
+- **Review of ADR 0961** (SigMF capture range reads): 25,866 ranged reads of 400 random
+  recordings (0 to 9 frames, 0 to 4 captures with empty and end-of-file ones, annotations past the
+  end, five rates, four time origins) agreed between Python and C#, time origins bit for bit, and
+  with an oracle written apart from both; no defects. The doc summaries of `read_sigmf_captures` /
+  `ReadSigmfCaptures` now say a cut segment's time origin is at the range's start.
+  Python 21267 passed, 2 skipped; .NET 17284 passed; conformance 11643/11643 in both. Version
+  2026.12.21.6.
 
 ## Not built
 

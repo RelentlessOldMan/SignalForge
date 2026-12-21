@@ -521,7 +521,7 @@ public static class SignalFiles
         ReadSigmfCore<T>(path, SigmfRead.Channels, start, count);
 
     /// <summary>Reads a one-channel SigMF recording as one signal per capture, each with its capture's center
-    /// frequency and a time origin moved to the capture's first sample.</summary>
+    /// frequency and a time origin moved to its first sample (the range's start where the range cuts the capture).</summary>
     /// <typeparam name="T"><c>double</c> for a real recording, <see cref="Complex"/> for a complex one.</typeparam>
     /// <param name="path">The base path, or either file's name.</param>
     /// <param name="start">The first sample to read (ADR 0961): from 0 to the number of samples.</param>

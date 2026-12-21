@@ -366,7 +366,8 @@ def read_sigmf_captures(
     path: str | os.PathLike[str], *, start: int = 0, count: int | None = None
 ) -> list[Signal]:
     """Read a one-channel SigMF recording as one :class:`Signal` per capture, each with its
-    capture's center frequency and a time origin moved to the capture's first sample.
+    capture's center frequency and a time origin moved to its first sample (the range's start
+    where the range cuts the capture).
 
     ``start`` and ``count`` read samples ``start`` to ``start + count`` (ADR 0961): the captures in
     effect from ``start`` to the range's end, each cut to the range, and through the last capture
