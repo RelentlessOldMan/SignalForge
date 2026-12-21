@@ -904,6 +904,9 @@ OPS: dict[str, Callable[..., Any]] = {
         channels, sample_rate, sample_format, info, cues
     ),
     "append_wav": lambda file, channels, sample_rate: _append_wav(file, channels, sample_rate),
+    "append_sigmf": lambda file, channels, sample_rate, center_frequency: _append_sigmf(
+        file, channels, sample_rate, center_frequency
+    ),
     "read_wav": lambda file, start=None, count=None: _wav_record(
         files.read_wav(
             _fixture(file),
@@ -1002,6 +1005,19 @@ def _write_wav(channels: Any, sample_rate: Any, sample_format: Any, info: Any, c
         path = Path(d) / "case.wav"
         files.write_wav(path, sigs, sample_format, tags, marks)
         return path.read_bytes().hex()
+
+
+def _append_sigmf(file: Any, channels: Any, sample_rate: Any, center_frequency: Any) -> str:
+    """The data file of a copy of a ``vectors/files`` SigMF recording after appending one row of
+    samples per channel, as hex bytes."""
+    sigs = [Signal(np.asarray(c), sample_rate, center_frequency=center_frequency) for c in channels]
+    meta, data = _fixture(f"{file}.sigmf-meta"), _fixture(f"{file}.sigmf-data")
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "case"
+        path.with_suffix(".sigmf-meta").write_bytes(meta.read_bytes())
+        path.with_suffix(".sigmf-data").write_bytes(data.read_bytes())
+        files.append_sigmf(path, sigs)
+        return path.with_suffix(".sigmf-data").read_bytes().hex()
 
 
 def _append_wav(file: Any, channels: Any, sample_rate: Any) -> str:

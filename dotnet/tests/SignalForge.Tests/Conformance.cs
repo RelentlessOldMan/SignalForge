@@ -1187,6 +1187,7 @@ public static class Conformance
             "write_wav" => WriteWavOp(Rows(a.Get("channels")), a.D("sample_rate"), Str(a, "sample_format"),
                 a.Has("info") ? a.Get("info") : null, a.Has("cues") ? a.Get("cues") : null),
             "append_wav" => AppendWavOp(Str(a, "file"), Rows(a.Get("channels")), a.D("sample_rate")),
+            "append_sigmf" => AppendSigmfOp(Str(a, "file"), a.Get("channels"), a.D("sample_rate"), a.D("center_frequency")),
             "read_wav" => ReadWavOp(Str(a, "file"), a.Has("start") ? a.L("start") : null, a.Has("count") ? a.L("count") : null),
             "read_wav_info" => ReadWavInfoOp(Str(a, "file")),
             "read_wav_cues" => ReadWavCuesOp(Str(a, "file")),
@@ -2119,6 +2120,34 @@ public static class Conformance
             finally
             {
                 File.Delete(path);
+            }
+        };
+    }
+
+    private static Func<object?> AppendSigmfOp(string name, object? channels, double rate, double frequency)
+    {
+        if (Path.GetFileName(name) != name)
+            throw new InvalidDataException("file must be a bare file name in vectors/files");
+        string source = Path.Combine(VectorsDir(), "..", "files", name);
+        Action<string> append = channels switch
+        {
+            Complex[][] z => path => SignalFiles.AppendSigmf(path, [.. z.Select(r => new Signal<Complex>(r, rate, frequency))]),
+            _ => path => SignalFiles.AppendSigmf(path, [.. Rows(channels).Select(r => new Signal<double>(r, rate, frequency))]),
+        };
+        return () =>
+        {
+            string path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            try
+            {
+                File.Copy(source + ".sigmf-meta", path + ".sigmf-meta");
+                File.Copy(source + ".sigmf-data", path + ".sigmf-data");
+                append(path);
+                return Convert.ToHexStringLower(File.ReadAllBytes(path + ".sigmf-data"));
+            }
+            finally
+            {
+                File.Delete(path + ".sigmf-meta");
+                File.Delete(path + ".sigmf-data");
             }
         };
     }

@@ -868,6 +868,73 @@ public static class SignalFiles
         File.WriteAllBytes(path, ms.ToArray());
     }
 
+    /// <summary>Adds samples to the end of a one-channel SigMF recording's data file, as the multi-channel overload
+    /// does (conventions: Signal files, SigMF, Appending; ADR 0960).</summary>
+    /// <typeparam name="T"><c>double</c> or <see cref="Complex"/>, the kind of the recording's datatype.</typeparam>
+    /// <param name="path">The base path, or either file's name.</param>
+    /// <param name="signal">The samples to add, at the recording's sample rate and center frequency.</param>
+    /// <exception cref="ArgumentException">The recording is not one <see cref="ReadSigmfChannels{T}"/> reads, has a
+    /// <c>core:sha512</c>, or the signal does not match it; the recording is left as it was.</exception>
+    public static void AppendSigmf<T>(string path, Signal<T> signal) where T : struct
+    {
+        ArgumentNullException.ThrowIfNull(signal);
+        AppendSigmf(path, [signal]);
+    }
+
+    /// <summary>Adds samples to the end of a SigMF recording's data file in its own datatype, one signal per channel,
+    /// interleaved as <see cref="WriteSigmfChannels{T}"/> writes them (conventions: Signal files, SigMF, Appending;
+    /// ADR 0960). The metadata file is not changed, so the samples join the last capture. Nothing is changed when a
+    /// check fails.</summary>
+    /// <typeparam name="T"><c>double</c> or <see cref="Complex"/>, the kind of the recording's datatype.</typeparam>
+    /// <param name="path">The base path, or either file's name.</param>
+    /// <param name="channels">As many signals as the recording has channels, of one length, each with the
+    /// recording's sample rate and center frequency. Their time origin, units, impedance and metadata are not
+    /// compared.</param>
+    /// <exception cref="ArgumentException">The recording is not one <see cref="ReadSigmfChannels{T}"/> reads, has a
+    /// <c>core:sha512</c>, or the channels do not match it; the recording is left as it was.</exception>
+    public static void AppendSigmf<T>(string path, IReadOnlyList<Signal<T>> channels) where T : struct
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(channels);
+        if (channels.Count == 0 || channels.Any(s => s is null))
+            throw new ArgumentException("channels must be one signal or a non-empty list of them", nameof(channels));
+        int length = channels[0].Length;
+        if (channels.Any(s => s.Length != length))
+            throw new ArgumentException("every channel must have the same length", nameof(channels));
+        var rec = ReadSigmfCore<T>(path, SigmfRead.Channels, 0, 0);
+        if (channels.Count != rec.Count)
+            throw new ArgumentException($"the recording has {rec.Count} channels, not {channels.Count}", nameof(channels));
+        if (rec[0].Metadata.ContainsKey("core:sha512"))
+            throw new ArgumentException("appending would leave core:sha512 wrong", nameof(path));
+        foreach (var s in channels)
+        {
+            if (s.SampleRate != rec[0].SampleRate)
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                    $"the sample rate {s.SampleRate} is not the recording's"), nameof(channels));
+            if (s.CenterFrequency != rec[0].CenterFrequency)
+                throw new ArgumentException(string.Create(CultureInfo.InvariantCulture,
+                    $"the center frequency {s.CenterFrequency} is not the recording's"), nameof(channels));
+        }
+        if ((long)length * channels.Count > Array.MaxLength)
+            throw new ArgumentException("the channels hold too many samples for one array", nameof(channels));
+        var (metaPath, dataPath) = Files(path);
+        string datatype;
+        using (var json = JsonDocument.Parse(File.ReadAllBytes(metaPath), new JsonDocumentOptions { MaxDepth = MaxDepth }))
+            datatype = json.RootElement.GetProperty("global").GetProperty("core:datatype").GetString()!;
+        var frames = new T[length * channels.Count];
+        for (int c = 0; c < channels.Count; c++)
+        {
+            var x = channels[c].Samples;
+            for (int k = 0; k < length; k++)
+                frames[(k * channels.Count) + c] = x[k];
+        }
+        byte[] data = typeof(T) == typeof(Complex)
+            ? EncodeSamples(MemoryMarshal.Cast<T, Complex>(frames.AsSpan()), datatype)
+            : EncodeSamples(MemoryMarshal.Cast<T, double>(frames.AsSpan()), datatype);
+        using var f = new FileStream(dataPath, FileMode.Append, FileAccess.Write);
+        f.Write(data);
+    }
+
     /// <summary>Adds frames to the end of a mono WAV file's <c>data</c> chunk (conventions: Signal files, WAV,
     /// Appending; ADR 0958), as the multi-channel overload does.</summary>
     /// <param name="path">The file to add to.</param>

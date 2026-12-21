@@ -580,6 +580,35 @@ def write_wav(
     Path(os.fspath(path)).write_bytes(b"RIFF" + struct.pack("<I", len(body)) + body)
 
 
+def append_sigmf(path: str | os.PathLike[str], channels: Signal | Sequence[Signal]) -> None:
+    """Add samples to the end of a SigMF recording's data file in its own datatype, one signal per
+    channel, each with the recording's sample rate and center frequency (conventions: Signal
+    files, SigMF, Appending; ADR 0960). The metadata file is not changed, so the samples join the
+    last capture. Nothing is changed when a check fails."""
+    sigs = [channels] if isinstance(channels, Signal) else list(channels)
+    if not sigs or not all(isinstance(s, Signal) for s in sigs):
+        raise ValueError("channels must be one signal or a non-empty list of them")
+    if any(len(s) != len(sigs[0]) for s in sigs):
+        raise ValueError("every channel must have the same length")
+    if len({s.is_complex for s in sigs}) > 1:
+        raise ValueError("the channels must be of one kind, real or complex")
+    rec = _read_sigmf(path, "channels", 0, 0)
+    if len(sigs) != len(rec):
+        raise ValueError(f"the recording has {len(rec)} channels, not {len(sigs)}")
+    if "core:sha512" in rec[0].metadata:
+        raise ValueError("appending would leave core:sha512 wrong")
+    for s in sigs:
+        if s.sample_rate != rec[0].sample_rate:
+            raise ValueError(f"the sample rate {s.sample_rate} is not the recording's")
+        if s.center_frequency != rec[0].center_frequency:
+            raise ValueError(f"the center frequency {s.center_frequency} is not the recording's")
+    meta_path, data_path = _files(path)
+    datatype = json.loads(meta_path.read_text(encoding="utf-8"))["global"]["core:datatype"]
+    data = encode_samples(np.stack([s.samples for s in sigs], axis=1).reshape(-1), datatype)
+    with data_path.open("ab") as f:
+        f.write(data)
+
+
 def append_wav(path: str | os.PathLike[str], channels: Signal | Sequence[Signal]) -> None:
     """Add frames to the end of a WAV file's ``data`` chunk in the file's own sample format, one
     real signal per channel, each with the file's sample rate (conventions: Signal files, WAV,

@@ -6146,6 +6146,16 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   `core:sample_start` is in `[start, start + count)`, or at or after `start` when the range runs
   to the end, and becomes `core:sample_start − start`; others are dropped.
   `read_sigmf_captures` takes no range. **(implemented)**
+- **Appending** ([ADR 0960](adr/0960-sigmf-append.md)): `append_sigmf(path, channels)` (C#
+  `AppendSigmf<T>(path, signal)`, `AppendSigmf<T>(path, channels)`) adds samples to the end of the
+  data file of a recording `read_sigmf_channels` reads, checked as it checks it. `channels` is one
+  signal or a non-empty list of them, as many as `core:num_channels`, of one length, each with the
+  recording's sample rate and center frequency exactly, of the datatype's kind; they are encoded
+  in the datatype and interleaved as `write_sigmf_channels` writes them. Time origin, units,
+  impedance and metadata are not compared. A recording with `core:sha512` in `global` is invalid.
+  The metadata file is not changed, so the samples join the last capture. Every check and the
+  encoding come before the data file is changed. Appending to a recording `write_sigmf_channels`
+  wrote gives the files it writes for the joined samples. **(implemented)**
 - **Captures** ([ADR 0097](adr/0097-sigmf-captures.md)): `read_sigmf_captures(path)` (C#
   `ReadSigmfCaptures`) reads a one-channel recording as one signal per capture, in file order;
   `read_sigmf` still rejects captures at different frequencies. Each capture needs

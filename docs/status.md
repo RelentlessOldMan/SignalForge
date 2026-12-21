@@ -8196,6 +8196,21 @@ Updated with every chunk of work. Dates are absolute.
   to SigMF recordings and `.npz` members, to binary16, integer and 2-D Fortran-order files.
   Python 21184 passed, 2 skipped; .NET 17204 passed; conformance 11602/11602 in both. Version
   2026.12.21.0.
+- **SigMF append** (ADR 0960): `append_sigmf(path, channels)` / `AppendSigmf<T>(path, signal)` and
+  `AppendSigmf<T>(path, channels)` add samples to the end of a recording's data file in its own
+  datatype, one signal per channel, interleaved frame by frame as `write_sigmf_channels` writes
+  them. The recording must be one `read_sigmf_channels` reads (same checks and errors), so
+  captures at two frequencies are rejected; each signal needs the recording's sample rate and
+  center frequency exactly, the datatype's kind and one length. A `core:sha512` in `global` is
+  rejected. The metadata file is not touched: the samples join the last capture, annotations
+  keep their positions, and the signals' time origin, units, impedance and metadata are not
+  compared. Every check and the encoding come before the data file is opened; the write is not
+  atomic. Appending to a `write_sigmf_channels` recording gives the files of one write. 18
+  vectors (7 appends, 11 invalid) with struct-packed expected bytes, and a new fixture
+  `sha512_ri16` with its read vector; tests in both languages; mutants 18 of 18. Not built: a new
+  capture, annotations or a sha512 update while appending, and `.npz` members.
+  Python 21230 passed, 2 skipped; .NET 17247 passed; conformance 11621/11621 in both. Version
+  2026.12.21.1.
 
 ## Not built
 
@@ -8230,7 +8245,7 @@ Updated with every chunk of work. Dates are absolute.
 Everything else in the brief: IIR designs beyond Butterworth, Chebyshev I/II, elliptic, Bessel and all-pass sections (all-pass design to a delay target), FIR design beyond windowed sinc, equiripple, least squares and frequency sampling, spectral estimators beyond Welch, the spectrogram
 and Lomb-Scargle (multiband form), the rest of modulation (PSK/QAM
 beyond QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM and 256-QAM, FSK beyond 2-, 4-, 8- and 16-FSK in the link with noncoherent detection and fixed timing (FSK timing tracking, coherent detection beyond MSK, M-ary GFSK, coherent GMSK detection), OFDM beyond the link's prefix timing, preamble estimate, common-phase and window-offset tracking (pilots, tracking time-varying channels), analog beyond AM with carrier, FM, PM and single-sideband AM at baseband (carrier recovery for SSB; stereo FM without RDS)), impairments beyond AWGN, frequency offset, IQ imbalance, DC offset, Wiener phase noise and static multipath, linear frequency drift, fractional delay, block fading, sum-of-sinusoids Doppler fading, Rayleigh and Rician, time-varying and Doppler multipath (no named profiles), Middleton Class A impulsive noise (not Class B), binary symmetric and Gilbert–Elliott bit errors and binary erasures, a constant clock offset, linear clock drift and white clock jitter, the Saleh, Rapp (with AM/PM) and Ghorbani amplifier models and the memory polynomial, plain and generalized, with a least-squares fit of the plain one, tracking loops for modulations beyond BPSK, QPSK, 8-PSK, 16-PSK, 16-QAM, 64-QAM, 256-QAM, 4-PAM and 8-PAM, equalizers beyond normalized LMS, its decision-feedback form, the least-squares start, the phase loop with its pilot slip correction, the constant-modulus (blind) and multimodulus forms and RLS with its feedback form in the link (RLS for the blind form), decision-directed equalization beyond the link's preamble-trained ones, RF measurements (IMD beyond second, third, fifth and seventh order, ACPR channel filters beyond RRC,
-NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames or a SigMF recording's samples (none yet of a recording's captures or of an `.npz` member), streaming writes beyond appending to a WAV or `.npy` file,
+NF beyond the Y-factor method with its second-stage correction and across a spectrum, the cold-source method and Friis' cascade), standards waveforms, file formats beyond SigMF, WAV and 1-D and 2-D `.npy` (`.npy` and `.npz` shapes beyond 2-D, streaming reads beyond a range of a WAV file's frames or a SigMF recording's samples (none yet of a recording's captures or of an `.npz` member), streaming writes beyond appending to a WAV, SigMF or `.npy` file,
 per-channel SigMF metadata, WAV metadata beyond `LIST`/`INFO` tags and `cue ` points with `labl` labels and `ltxt` lengths), plotting, CLI,
 packaging and publishing.
 

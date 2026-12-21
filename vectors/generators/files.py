@@ -348,6 +348,14 @@ recs.append((
      "metadata": {}},
     "unsigned 8-bit I/Q as a receiver records it: offset binary, (u - 128)/128",
 ))
+recs.append((
+    "sha512_ri16",
+    meta(base("ri16_le", **{"core:sha512": "0" * 128})),
+    struct.pack("<h", 16384),
+    {"samples": [0.5], "sample_rate": 1000, "center_frequency": 0, "time_origin": 0,
+     "units": None, "impedance": None, "metadata": {"core:sha512": "0" * 128}},
+    "core:sha512 is read as metadata; append_sigmf refuses the recording",
+))
 one = struct.pack("<h", 1)
 for name, text, why in (
     ("two_frequencies", meta(base("ri16_le"), [{"core:sample_start": 0, "core:frequency": 1e6},
@@ -699,12 +707,59 @@ for op, name, start, count, why in (
                   "args": range_args(name, start, count), "error": "invalid_argument",
                   "source": why})
 
+fixture = {name: data for name, _, data, _, _ in recs + chans + caps}
+
+
+def append_case(tag, name, rows, rate, freq, new, why):
+    """Append rows (one per channel) to a fixture; new is the packed bytes, None for an error."""
+    args = {"file": name, "channels": [arg(r) for r in rows], "sample_rate": rate,
+            "center_frequency": freq}
+    c = {"id": f"append_sigmf.{tag}", "op": "append_sigmf", "args": args}
+    c.update({"error": "invalid_argument", "source": why} if new is None
+             else {"expected": (fixture[name] + new).hex(), "tol": TOL, "source": why})
+    cases.append(c)
+
+
+F32_INF = math.inf  # struct packs inf; 1e39 itself it refuses, and binary32 rounds it to inf
+for tag, name, rows, rate, freq, new, why in (
+    ("ri8", "no_captures_ri8", [[0.5, -1.0]], 1000, 0, bytes([0x40, 0x80]),
+     "i8 codes 64 and -128 after the three samples; no captures means frequency 0"),
+    ("nothing", "no_captures_ri8", [[]], 1000, 0, b"", "no samples: the data file is as it was"),
+    ("cu8", "receiver_cu8", [[0.5 - 0.5j, -1 + 0j]], 2.048e6, 100e6, bytes([0xC0, 0x40, 0x00, 0x80]),
+     "offset binary I/Q: (x + 1) * 128"),
+    ("ci16_two_channels", "channels_ci16", [[0.5 + 0j], [-0.25j]], 2e6, 2.4e9,
+     struct.pack("<4h", 16384, 0, 0, -8192), "one frame of two complex channels: I, Q of channel 0, then 1"),
+    ("rf32_three_channels", "channels_rf32_three", [[0.25, 1.0], [-0.5, 2.0], [1e39, -0.0]], 8000, 0,
+     struct.pack("<6f", 0.25, -0.5, F32_INF, 1.0, 2.0, -0.0),
+     "two frames of three real channels; 1e39 rounds to binary32 infinity; time origin and units not compared"),
+    ("cf16_be", "receiver_cf16_be", [[0.25 + 1j]], 1e6, 433.92e6,
+     struct.pack(">2H", half_bits(0.25), half_bits(1.0)), "big-endian binary16 I/Q: 0x3400, 0x3c00"),
+    ("rf32_be_two_captures", "signalforge_rf32_be", [[0.125, -3.0]], 2.5e6, 0,
+     struct.pack(">2f", 0.125, -3.0), "the samples join the last of two captures at one frequency"),
+    ("channel_count", "channels_ci16", [[0.5 + 0j]], 2e6, 2.4e9, None, "the recording has two channels"),
+    ("lengths", "channels_ci16", [[0.5 + 0j], [0.5 + 0j, 0j]], 2e6, 2.4e9, None,
+     "the channels must have one length"),
+    ("sample_rate", "no_captures_ri8", [[0.5]], 999, 0, None, "the sample rate must be the recording's"),
+    ("center_frequency", "receiver_cu8", [[0.5 + 0j]], 2.048e6, 100e6 + 1, None,
+     "the center frequency must be the recording's, exactly"),
+    ("complex_into_real", "no_captures_ri8", [[0.5j]], 1000, 0, None, "ri8 holds real samples"),
+    ("real_into_complex", "receiver_cu8", [[0.5]], 2.048e6, 100e6, None, "cu8 holds complex samples"),
+    ("out_of_range", "no_captures_ri8", [[0.5, 1.0]], 1000, 0, None,
+     "1.0 is past ri8's largest code, 127/128: nothing is written"),
+    ("sha512", "sha512_ri16", [[0.5]], 1000, 0, None, "the hash would no longer match the data"),
+    ("two_frequencies", "two_frequencies", [[0.5]], 1000, 1e6, None,
+     "captures at two frequencies: the recording is not one read_sigmf_channels reads"),
+    ("partial_sample", "partial_sample", [[0.5]], 1000, 0, None, "3 data bytes is not whole ri16 samples"),
+    ("dataset", "dataset", [[0.5]], 1000, 0, None, "the samples are in another file"),
+):
+    append_case(tag, name, rows, rate, freq, new, why)
+
 doc = {
     "schema": 1,
     "suite": "files",
     "description": "Raw sample encoding in every supported datatype, and reading SigMF-layout "
-    "recordings of one or more channels or captures from vectors/files (conventions: Signal "
-    "files).",
+    "recordings of one or more channels or captures from vectors/files, and appending to them "
+    "(conventions: Signal files).",
     "cases": cases,
 }
 lines = ",\n".join("    " + json.dumps(c) for c in cases)

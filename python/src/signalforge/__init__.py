@@ -262,6 +262,7 @@ from .dsp import (
 )
 from .files import (
     append_npy,
+    append_sigmf,
     append_wav,
     decode_samples,
     encode_samples,
@@ -991,7 +992,7 @@ from .waveforms import (
     zadoff_chu,
 )
 
-__version__ = "2026.12.21.0"  # stamped from VERSION by build.ps1; do not edit
+__version__ = "2026.12.21.1"  # stamped from VERSION by build.ps1; do not edit
 
 __all__ = [
     "Acpr",
@@ -1124,6 +1125,7 @@ __all__ = [
     "analytic_signal",
     "anderberg_d",
     "append_npy",
+    "append_sigmf",
     "append_wav",
     "approximate_entropy",
     "ar_order_selection",
