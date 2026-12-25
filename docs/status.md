@@ -8349,12 +8349,18 @@ Updated with every chunk of work. Dates are absolute.
   4 of 4.
   Python 21323 passed, 2 skipped; .NET 17318 passed; conformance 11674/11674 in both. Version
   2026.12.24.8.
+- **OFDM blocks past the doubles** ([ADR 0974](adr/0974-ofdm-blocks-past-the-doubles.md), deep
+  review of the modulation module): `ofdm_modulate` and `ofdm_demodulate` gave NaN (C#) or
+  `RuntimeWarning` (Python) where a block's DFT sum passed the doubles but the result did not
+  (`[1e308, 1e308, 0, 0]`); now such a block is transformed at a power-of-two scale, and a result
+  past the doubles is `invalid_argument`, both languages. 4 vectors, a Python test; mutants 6 of 6.
+  Python 21328 passed, 2 skipped; .NET 17322 passed; conformance 11678/11678 in both. Version
+  2026.12.24.9.
 
 ## Not built
 
-- **Modulation review findings, open** (deep review, 2026-12-24; ADR 0971 fixed the first):
-  OFDM modulate and demodulate give inf/NaN (C#) or `RuntimeWarning` (Python) where an input
-  near the largest double has a finite transform; the check order differs between languages for
+- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971 and 0974
+  fixed the first two): the check order differs between languages for
   `*_demap_llr` (symbols vs noise variance), `fsk_modulate` (bits vs phase bound) and
   `am/fm/pm_modulate` (message vs scale), so they name different arguments; C# `SsbModulate`
   returns +inf in the real part for `[M, M, M, −M]` at the largest double (Python is exact);

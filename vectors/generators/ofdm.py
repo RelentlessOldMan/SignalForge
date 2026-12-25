@@ -125,6 +125,25 @@ add("prefix_dropped", "ofdm_demodulate",
 add("all_subcarriers", "ofdm_demodulate", {"samples": cx(raw[:12]), "nfft": 6, "cp_len": 0},
     demodulate(raw[:12], 6, 0, default(6)), "direct DFT sum, subcarriers -3 ... 2 in order")
 
+# ---- near the largest double (ADR 0974): N = 4, subcarriers -2 ... 1 on bins 2, 3, 0, 1
+A, M = 1e308, 1.7976931348623157e308
+add("near_the_largest_double", "ofdm_modulate",
+    {"symbols": cx([A, A, 0, 0]), "nfft": 4, "cp_len": 1},
+    [-A / 2 + A / 2 * 1j, A, -A / 2 - A / 2 * 1j, 0, -A / 2 + A / 2 * 1j],
+    "by hand: X[2] = X[3] = a = 1e308, x[n] = (a/2)(e^(j pi n) + e^(j 3 pi n / 2)): a, "
+    "-a/2 - ja/2, 0, -a/2 + ja/2, prefix x[3]; the sum 2a passes the doubles (ADR 0974)")
+add("near_the_largest_double", "ofdm_demodulate",
+    {"samples": cx([A, A, 0, 0]), "nfft": 4, "cp_len": 0},
+    [0, A / 2 + A / 2 * 1j, A, A / 2 - A / 2 * 1j],
+    "by hand: Y[k] = (a/2)(1 + e^(-j pi k / 2)), a = 1e308: bins 2, 3, 0, 1 are 0, "
+    "a/2 + ja/2, a, a/2 - ja/2; the sum 2a passes the doubles (ADR 0974)")
+err("sample_past_the_doubles", "ofdm_modulate",
+    {"symbols": cx([M, M, M, M]), "nfft": 4, "cp_len": 0},
+    "by hand: x[0] = (1/2)(4 M) = 2 M, M the largest double, is past the doubles (ADR 0974)")
+err("symbol_past_the_doubles", "ofdm_demodulate",
+    {"samples": cx([M, M, M, M]), "nfft": 4, "cp_len": 0},
+    "by hand: Y[0] = (1/2)(4 M) = 2 M, M the largest double, is past the doubles (ADR 0974)")
+
 # ---- bad arguments
 two = cx([1, 1])
 err("cp_too_long", "ofdm_modulate", {"symbols": two, "nfft": 2, "cp_len": 3},

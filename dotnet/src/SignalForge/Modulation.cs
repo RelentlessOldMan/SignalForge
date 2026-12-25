@@ -1129,9 +1129,9 @@ public static class Modulation
             Array.Clear(spectrum);
             for (int i = 0; i < u; i++)
                 spectrum[bins[i]] = symbols[b * u + i];
-            Complex[] x = Spectral.Ifft(spectrum);
+            Complex[] x = UnitaryBlock(spectrum, s => Spectral.Ifft(s), scale, nameof(symbols), "symbols give a sample");
             for (int n = 0; n < w; n++)
-                output[b * w + n] = x[(n + nfft - cpLen) % nfft] * scale;
+                output[b * w + n] = x[(n + nfft - cpLen) % nfft];
         }
         return output;
     }
@@ -1155,11 +1155,43 @@ public static class Modulation
         var output = new Complex[samples.Length / w * u];
         for (int b = 0; b < samples.Length / w; b++)
         {
-            Complex[] y = Spectral.Fft(samples.Slice(b * w + cpLen, nfft));
+            Complex[] y = UnitaryBlock(samples.Slice(b * w + cpLen, nfft).ToArray(), s => Spectral.Fft(s), scale, nameof(samples),
+                "samples give a symbol");
             for (int i = 0; i < u; i++)
-                output[b * u + i] = y[bins[i]] * scale;
+                output[b * u + i] = y[bins[i]];
         }
         return output;
+    }
+
+    /// <summary>A block's transform times <paramref name="gain"/>; a block with a value past the doubles is
+    /// transformed again at 2^−e, 2^e above its largest part, and scaled back (ADR 0974).</summary>
+    private static Complex[] UnitaryBlock(Complex[] block, Func<Complex[], Complex[]> transform, double gain,
+        string paramName, string what)
+    {
+        Complex[] z = transform(block);
+        bool finite = true;
+        for (int i = 0; i < z.Length; i++)
+        {
+            z[i] = new Complex(z[i].Real * gain, z[i].Imaginary * gain);
+            finite &= double.IsFinite(z[i].Real) && double.IsFinite(z[i].Imaginary);
+        }
+        if (finite)
+            return z;
+        double top = 0;
+        foreach (Complex v in block)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int e = Math.ILogB(top) + 1;
+        var scaled = new Complex[block.Length];
+        for (int i = 0; i < block.Length; i++)
+            scaled[i] = new Complex(Math.ScaleB(block[i].Real, -e), Math.ScaleB(block[i].Imaginary, -e));
+        z = transform(scaled);
+        for (int i = 0; i < z.Length; i++)
+        {
+            z[i] = new Complex(Math.ScaleB(z[i].Real * gain, e), Math.ScaleB(z[i].Imaginary * gain, e));
+            if (!double.IsFinite(z[i].Real) || !double.IsFinite(z[i].Imaginary))
+                throw new ArgumentException(what + " past the doubles", paramName);
+        }
+        return z;
     }
 
     /// <summary>The DFT bins of the subcarriers, after checking the OFDM arguments.</summary>

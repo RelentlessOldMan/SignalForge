@@ -15,6 +15,23 @@ def _qpsk(n: int) -> np.ndarray:
     return qpsk_map(RNG.integers(0, 2, 2 * n))
 
 
+def test_near_the_largest_double() -> None:
+    a = 1e308
+    x = ofdm_modulate([a, a, 0, 0], 4, 0)
+    assert np.allclose(x / a, [1, -0.5 - 0.5j, 0, -0.5 + 0.5j], rtol=0, atol=1e-15)
+    y = ofdm_demodulate([a, a, 0, 0], 4, 0)
+    assert np.allclose(y / a, [0, 0.5 + 0.5j, 1, 0.5 - 0.5j], rtol=0, atol=1e-15)
+    # 16 equal symbols at 2^1021: the block's sum passes the doubles, its samples do not
+    big = qpsk_map(np.arange(64) % 2) * 2.0**1021
+    back = ofdm_demodulate(ofdm_modulate(big, 16, 4), 16, 4)
+    assert np.allclose(back / 2.0**1021, big / 2.0**1021, rtol=0, atol=1e-14)
+    m = np.finfo(np.float64).max
+    with pytest.raises(ValueError, match="past the doubles"):
+        ofdm_modulate([m, m, m, m], 4, 0)
+    with pytest.raises(ValueError, match="past the doubles"):
+        ofdm_demodulate([m, m, m, m], 4, 0)
+
+
 def test_round_trip_and_length() -> None:
     s = _qpsk(10 * len(USED))
     x = ofdm_modulate(s, 64, 16, USED)

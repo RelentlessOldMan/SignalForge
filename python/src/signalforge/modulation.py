@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -776,6 +777,30 @@ def _finite_complex(x: ArrayLike, what: str) -> NDArray[np.complex128]:
     return z
 
 
+def _unitary_blocks(
+    blocks: NDArray[np.complex128],
+    transform: Callable[..., NDArray[np.complex128]],
+    gain: float,
+    what: str,
+) -> NDArray[np.complex128]:
+    """Each row's transform times ``gain``; a row with a value past the doubles is transformed
+    again at ``2^-e``, ``2^e`` above its largest part, and scaled back (ADR 0974)."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        out = transform(blocks, axis=1) * gain
+    bad = ~np.isfinite(out).all(axis=1)
+    if bad.any():
+        rows = blocks[bad]
+        top = np.maximum(np.abs(rows.real), np.abs(rows.imag)).max(axis=1)
+        e = np.frexp(top)[1][:, None]
+        z = transform(np.ldexp(rows.real, -e) + 1j * np.ldexp(rows.imag, -e), axis=1) * gain
+        with np.errstate(over="ignore"):
+            re, im = np.ldexp(z.real, e), np.ldexp(z.imag, e)
+        if not (np.isfinite(re).all() and np.isfinite(im).all()):
+            raise ValueError(f"{what} past the doubles")
+        out[bad] = re + 1j * im
+    return out
+
+
 def ofdm_modulate(
     symbols: ArrayLike, nfft: int, cp_len: int, subcarriers: ArrayLike | None = None
 ) -> NDArray[np.complex128]:
@@ -787,7 +812,7 @@ def ofdm_modulate(
         raise ValueError("symbols must fill a whole number of blocks")
     spectra = np.zeros((s.size // k.size, n), dtype=np.complex128)
     spectra[:, k % n] = s.reshape(-1, k.size)
-    blocks = np.fft.ifft(spectra, axis=1) * math.sqrt(n)
+    blocks = _unitary_blocks(spectra, np.fft.ifft, math.sqrt(n), "symbols give a sample")
     out: NDArray[np.complex128] = np.concatenate([blocks[:, n - cp :], blocks], axis=1).reshape(-1)
     return out
 
@@ -802,7 +827,7 @@ def ofdm_demodulate(
     if x.size % (n + cp):
         raise ValueError("samples must be a whole number of blocks of nfft + cp_len")
     blocks = x.reshape(-1, n + cp)[:, cp:]
-    spectra = np.fft.fft(blocks, axis=1) / math.sqrt(n)
+    spectra = _unitary_blocks(blocks, np.fft.fft, 1 / math.sqrt(n), "samples give a symbol")
     out: NDArray[np.complex128] = spectra[:, k % n].reshape(-1)
     return out
 

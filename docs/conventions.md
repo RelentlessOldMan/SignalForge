@@ -3599,6 +3599,9 @@ C#: `Measurements.AmAmPm`.
     multiple of `N + L`, split into blocks; each drops its first `L` samples, `Y_b[k] =
     (1/√N)·Σ_n y_b[n]·e^{−j2πkn/N}` of the remaining `N`, and gives `Y_b[subcarriers[i] mod N]`
     for each `i` in order. So `ofdm_demodulate` of `ofdm_modulate` returns the symbols.
+  - A block whose transform has a value past the doubles is transformed again from its values
+    times `2^−e`, `2^e` above its largest part, and scaled back; a value still past the doubles
+    is `invalid_argument` ([ADR 0974](adr/0974-ofdm-blocks-past-the-doubles.md)).
   **(implemented)**
 - Other constellations are normalized to unit average symbol energy unless a standard says otherwise.
   **(defined)**
