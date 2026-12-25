@@ -159,3 +159,9 @@ def test_symbol_rate_any_real() -> None:
     z = np.exp(1j * (math.pi / 4 + 0.7 * np.arange(8)))
     assert qpsk_frequency_offset(z, np.float32(1000)) == qpsk_frequency_offset(z, 1000.0)  # type: ignore[arg-type]
     assert power_frequency_offset(z, 1000, 4) == power_frequency_offset(z, 1000.0, 4)
+
+
+@pytest.mark.parametrize("y", [[0.0, 0.0, 0.0, 0.0], [1.0, 0.0, 1.0, 0.0]])
+def test_timing_offset_zero_is_positive(y: list[float]) -> None:
+    # ADR 0970: a zero or real positive sum gave -0.0, outside [0, sps) by its sign
+    assert math.copysign(1.0, timing_offset(np.array(y), 2)) == 1.0

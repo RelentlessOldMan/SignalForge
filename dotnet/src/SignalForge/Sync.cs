@@ -5,7 +5,8 @@ namespace SignalForge;
 /// <summary>What a timing loop took (conventions: Synchronization, Tracking loops).</summary>
 /// <param name="Symbols">The symbols, one per loop step.</param>
 /// <param name="Positions">Where each symbol was taken, in samples.</param>
-/// <param name="Errors">The timing detector's output at each symbol, 0 for the first.</param>
+/// <param name="Errors">The timing detector's output at each symbol: 0 for the first from Gardner's
+/// and Mueller–Müller's detectors, which need the symbol before; early-late's at every symbol.</param>
 public sealed record TimingRecovery(Complex[] Symbols, double[] Positions, double[] Errors);
 
 /// <summary>What a carrier loop gave (conventions: Synchronization, Tracking loops).</summary>
@@ -16,8 +17,10 @@ public sealed record CarrierRecovery(Complex[] Symbols, double[] Phases, double[
 
 /// <summary>What an equalizer gave (conventions: Synchronization, LMS equalizer).</summary>
 /// <param name="Symbols">The output symbols, one per <c>samples_per_symbol</c> input samples.</param>
-/// <param name="Errors">The reference minus the output at each symbol, before the update; 0 where
-/// there is no reference.</param>
+/// <param name="Errors">The error each update used, at each symbol: the reference minus the output,
+/// before the update, for the LMS and RLS equalizers (0 where there is no reference); the blind
+/// error, y(R − |y|²) or its per-axis form, for the constant-modulus and multimodulus
+/// equalizers.</param>
 /// <param name="Taps">The taps after the last output.</param>
 public sealed record Equalization(Complex[] Symbols, Complex[] Errors, Complex[] Taps);
 
@@ -1012,7 +1015,9 @@ public static class Sync
         double tau = -samplesPerSymbol * Arg(s) / (2 * Math.PI);
         if (tau < 0)
             tau += samplesPerSymbol;
-        return tau >= samplesPerSymbol ? 0 : tau;
+
+        // A zero arg gives −0.0, and a result that rounds to sps is 0: both +0.0 (ADR 0970).
+        return tau >= samplesPerSymbol || tau == 0 ? 0 : tau;
     }
 
     /// <summary>Carrier frequency offset of QPSK symbols in Hz, in (−Rs/8, Rs/8], from the mean phase

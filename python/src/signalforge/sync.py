@@ -58,7 +58,8 @@ def timing_offset(samples: ArrayLike, samples_per_symbol: int) -> float:
     tau = -sps * _arg(s) / (2 * math.pi)
     if tau < 0:
         tau += sps
-    return 0.0 if tau >= sps else tau
+    # a zero arg gives -0.0, and a result that rounds to sps is 0: both +0.0 (ADR 0970)
+    return 0.0 if tau >= sps or tau == 0 else tau
 
 
 def qpsk_frequency_offset(symbols: ArrayLike, symbol_rate: float) -> float:

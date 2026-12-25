@@ -8319,13 +8319,16 @@ Updated with every chunk of work. Dates are absolute.
   2 vectors, a test in each language; mutants 4 of 4.
   Python 21308 passed, 2 skipped; .NET 17310 passed; conformance 11668/11668 in both. Version
   2026.12.24.4.
+- **Timing offset's zero is +0.0** ([ADR 0970](adr/0970-timing-offset-positive-zero.md),
+  deep review of the synchronization module): `timing_offset` gave `−0.0` in both languages
+  where `arg(S)` is 0; now `+0.0`. C#'s `TimingRecovery.Errors` and `Equalization.Errors` XML
+  docs now describe early-late's first error and CMA/MMA's blind error. A test in each language;
+  mutants 2 of 2. That closes the synchronization review's findings.
+  Python 21310 passed, 2 skipped; .NET 17312 passed; conformance 11668/11668 in both. Version
+  2026.12.24.5.
 
 ## Not built
 
-- **Synchronization review findings, open** (deep review of the synchronization module,
-  2026-12-24): `timing_offset` returns `-0.0` where the sum is 0 or real positive; C#'s
-  `TimingRecovery.Errors` and `Equalization.Errors` XML docs misdescribe early-late's first error
-  and CMA/MMA's blind error.
 - **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`
   differ in the last bit for about a quarter of multipliers, so a cell within 1 ulp of its
   threshold can be detected in one language and not the other (testing.md allows the threshold

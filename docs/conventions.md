@@ -5467,7 +5467,8 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
 
 - **Timing offset** (`timing_offset(samples, samples_per_symbol)`), Oerder–Meyr: with
   `S = Σₙ |y[n]|²·e^{−j2πn/sps}`, `τ = −sps·arg(S)/(2π)`, wrapped into `[0, sps)` (add `sps` if
-  negative; a result that rounds to `sps` is 0). The symbol instants are at `τ + m·sps`; for
+  negative; a result that rounds to `sps` is 0, and a 0 is +0.0, never −0.0,
+  [ADR 0970](adr/0970-timing-offset-positive-zero.md)). The symbol instants are at `τ + m·sps`; for
   `|y|² = A + B·cos(2π(n − τ)/sps)` over whole symbols and `sps ≥ 3` the estimate is exactly `τ`
   (at `sps = 2` the line aliases onto its own image). `sps ≥ 2`, at least one sample.
   **(implemented)**

@@ -146,4 +146,14 @@ public class SyncTests
         Assert.Equal(Sync.PowerFrequencyOffset(u, 1000, 4), Sync.PowerFrequencyOffset(t, 1000, 4));
         Assert.Equal(Sync.TimingOffset(u, 2), Sync.TimingOffset(t, 2));
     }
+
+    [Theory]
+    [InlineData(new double[] { 0, 0, 0, 0 })]
+    [InlineData(new double[] { 1, 0, 1, 0 })]
+    public void TimingOffsetZeroIsPositive(double[] re)
+    {
+        // ADR 0970: a zero or real positive sum gave −0.0, outside [0, sps) by its sign
+        Complex[] y = [.. re.Select(v => new Complex(v, 0))];
+        Assert.False(double.IsNegative(Sync.TimingOffset(y, 2)));
+    }
 }
