@@ -8341,6 +8341,14 @@ Updated with every chunk of work. Dates are absolute.
   now exact for any `B` and `M`, both languages. 2 vectors, a Python test; mutants 6 of 6.
   Python 21321 passed, 2 skipped; .NET 17316 passed; conformance 11672/11672 in both. Version
   2026.12.24.7.
+- **Soft Viterbi costs past the doubles** ([ADR
+  0973](adr/0973-soft-viterbi-costs-past-the-doubles.md), deep review of the waveforms and coding
+  modules): `viterbi_decode_soft` with LLRs near the largest double tied two paths at +inf and
+  decided wrong (C# silently, Python with `RuntimeWarning`); now LLRs whose costs could pass the
+  doubles are scaled by a power of two first, both languages. 2 vectors, a Python test; mutants
+  4 of 4.
+  Python 21323 passed, 2 skipped; .NET 17318 passed; conformance 11674/11674 in both. Version
+  2026.12.24.8.
 
 ## Not built
 
@@ -8354,9 +8362,8 @@ Updated with every chunk of work. Dates are absolute.
   `IndexOutOfRangeException` or `OverflowException`, Python allocates gigabytes before
   returning nothing; Python `_bits` takes complex and float bits; conventions' soft demapping
   list leaves out `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
-- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADR 0972 fixed the
-  first): soft Viterbi path metrics pass the doubles for LLRs near the largest double
-  and flip the decision (Python also warns); `multitone` past the doubles warns in Python, inf
+- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972 and 0973
+  fixed the first two): `multitone` past the doubles warns in Python, inf
   in C#; Python `tone`/`multitone` don't check `sample_rate` through `real()`; Python oscillators
   compute with float32 arguments at float32 precision (`hard_sync_sawtooth`, `dpw_sawtooth`,
   PolyBLEP, `blit`); complex `tone` and `chirp` lose a `−0` imaginary part in Python;

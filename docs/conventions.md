@@ -6479,6 +6479,9 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   the generators from 0, in doubles; unreachable states start at +∞. The least-cost path maximizes
   `Σ (1 − 2c)·L`. Paths, ties and the length rules as `viterbi_decode`, with `llrs` in place of
   `bits`; the LLRs finite and checked first. With LLRs of `±1` the result is `viterbi_decode`'s.
+  Where `2^e` is above the largest `|L|`, `b` is the bit length of the number of LLRs and
+  `e + b > 1023`, every `|L|` is first multiplied by `2^−(e + b − 1023)`, so no path cost passes
+  the doubles ([ADR 0973](adr/0973-soft-viterbi-costs-past-the-doubles.md)).
   **(implemented)**
 
 - `zadoff_chu(root, length, *, q=0)`, C# `Waveforms.ZadoffChu` ([ADR 0905](adr/0905-zadoff-chu.md)):

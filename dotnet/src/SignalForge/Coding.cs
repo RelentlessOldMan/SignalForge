@@ -217,6 +217,15 @@ public static class Coding
         int steps = Steps(llrs.Length, k, n, terminate, nameof(llrs));
         byte[,] table = Outputs(k, generators);
         double[] y = llrs.ToArray();
+        double top = 0;
+        foreach (double v in y)
+            top = Math.Max(top, Math.Abs(v));
+        // every path cost is below len · 2^e, 2^e above the largest |L|: scaled to stay below 2^1023, so no
+        // cost passes the doubles; exact but in the subnormals (ADR 0973)
+        int shift = top > 0 ? Math.ILogB(top) + 1 + (32 - System.Numerics.BitOperations.LeadingZeroCount((uint)y.Length)) - 1023 : 0;
+        double[] mag = new double[y.Length];
+        for (int i = 0; i < y.Length; i++)
+            mag[i] = shift > 0 ? Math.ScaleB(Math.Abs(y[i]), -shift) : Math.Abs(y[i]);
         return Trellis(k, steps, (t, dist) =>
         {
             for (int r = 0; r < dist.Length; r++)
@@ -225,7 +234,7 @@ public static class Coding
                 for (int j = 0; j < n; j++)
                 {
                     double v = y[(t * n) + j];
-                    d += table[r, j] != (v < 0 ? 1 : 0) ? Math.Abs(v) : 0.0;
+                    d += table[r, j] != (v < 0 ? 1 : 0) ? mag[(t * n) + j] : 0.0;
                 }
                 dist[r] = d;
             }

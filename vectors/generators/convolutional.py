@@ -23,6 +23,7 @@ With --check it writes nothing and exits 1 unless the file matches what it would
 
 import itertools
 import json
+import math
 from fractions import Fraction
 import pathlib
 import random
@@ -341,6 +342,40 @@ soft_case(
     7,
     "brute force over all 2^7 messages: LLRs of 3 (1 - 2c) for a clean code word",
 )
+
+
+def huge_case(cid, llrs, e, source):
+    """LLRs times 2^e: the costs are linear in the LLRs, so the most likely message is the one
+    brute force finds for the unscaled LLRs (ADR 0973)."""
+    want = ml_soft(llrs, 3, [7, 5], len(llrs) // 2 - 2)
+    assert want is not None, cid
+    cases.append(
+        {
+            "id": f"viterbi_decode_soft.{cid}",
+            "op": "viterbi_decode_soft",
+            "args": {"llrs": [math.ldexp(v, e) for v in llrs], "constraint_length": 3,
+                     "generators": [7, 5]},
+            "expected": want,
+            "tol": {"abs": 0, "rel": 0},
+            "source": source,
+        }
+    )
+
+
+assert ml_soft([1, -1, -1, 1, 1, -1], 3, [7, 5], 1) == [1]
+huge_case("costs_past_the_doubles_by_hand", [1.0, -1.0, -1.0, 1.0, 1.0, -1.0], 1023,
+          "by hand: message [1] encodes to 111011, cost 2a; [0] to 000000, cost 3a; a = 2^1023, "
+          "whose costs pass the doubles (ADR 0973)")
+hrng = random.Random(973)
+c = encode([hrng.randrange(2) for _ in range(7)], 3, [7, 5])
+while True:
+    y = noisy(c, hrng)
+    if ml_soft(y, 3, [7, 5], 7) is not None:
+        break
+huge_case("noisy_costs_past_the_doubles", y, 1020,
+          "brute force over all 2^7 messages, exact correlation, on noisy LLRs 2 (1 - 2c) "
+          "+- k/4, then times 2^1020: their path costs pass the doubles (ADR 0973)")
+
 for i in range(3):
     c = encode([srng.randrange(2) for _ in range(7)], 3, [7, 5])
     while True:

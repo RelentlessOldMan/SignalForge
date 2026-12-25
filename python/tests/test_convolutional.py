@@ -160,7 +160,7 @@ def test_soft_scale_invariant() -> None:
     for term in (True, False):
         y = rng.normal(0.0, 2.0, 2 * 30)
         want = sf.viterbi_decode_soft(y, 4, [0o13, 0o17], terminate=term).tolist()
-        for e in (-40, 30, 900):
+        for e in (-40, 30, 900, 1020):
             got = sf.viterbi_decode_soft(np.ldexp(y, e), 4, [0o13, 0o17], terminate=term)
             assert got.tolist() == want
 

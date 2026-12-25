@@ -3,6 +3,7 @@ Convolutional codes)."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -183,6 +184,12 @@ def viterbi_decode_soft(
     y = a.reshape(steps, n)
     hard = (y < 0).astype(np.uint8)
     mag = np.abs(y)
+    if a.size and mag.max() > 0:
+        # every path cost is below len * 2^e, 2^e above the largest |L|: scaled to stay below
+        # 2^1023, so no cost passes the doubles; exact but in the subnormals (ADR 0973)
+        shift = math.frexp(float(mag.max()))[1] + a.size.bit_length() - 1023
+        if shift > 0:
+            mag = np.ldexp(mag, -shift)
 
     def branch(t: int) -> NDArray[np.float64]:
         d = np.zeros(1 << k)
