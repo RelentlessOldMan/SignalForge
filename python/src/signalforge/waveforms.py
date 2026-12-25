@@ -38,8 +38,15 @@ def tone(
     nu = math.fmod(frequency, sample_rate) / sample_rate
     arg = 2.0 * np.pi * nu * np.arange(num_samples) + phase
     if complex:
-        return np.asarray(amplitude * np.exp(1j * arg), dtype=np.complex128)
+        return _parts(amplitude * np.cos(arg), amplitude * np.sin(arg))
     return np.asarray(amplitude * np.cos(arg), dtype=np.float64)
+
+
+def _parts(re: NDArray[np.float64], im: NDArray[np.float64]) -> NDArray[np.complex128]:
+    """``re + j im`` part by part; ``1j * im`` turns an imaginary ``-0`` into ``+0`` (ADR 0980)."""
+    out = np.empty(re.shape, np.complex128)
+    out.real, out.imag = re, im
+    return out
 
 
 def _finite_vector(v: ArrayLike, what: str) -> NDArray[np.float64]:
@@ -80,11 +87,11 @@ def multitone(
         for k in range(f.size):
             t = tone(sample_rate, num_samples, f[k], a[k], p[k], complex=complex)[bad]
             part = part + (
-                np.ldexp(t.real, -b) + 1j * np.ldexp(t.imag, -b) if complex else np.ldexp(t, -b)
+                _parts(np.ldexp(t.real, -b), np.ldexp(t.imag, -b)) if complex else np.ldexp(t, -b)
             )
         with np.errstate(over="ignore"):
             out[bad] = (
-                np.ldexp(part.real, b) + 1j * np.ldexp(part.imag, b)
+                _parts(np.ldexp(part.real, b), np.ldexp(part.imag, b))
                 if complex
                 else np.ldexp(part, b)
             )
@@ -129,7 +136,7 @@ def chirp(
     if not np.isfinite(arg).all():
         raise ValueError("the phase is past the doubles")
     if complex:
-        return np.asarray(amp * np.exp(1j * arg), dtype=np.complex128)
+        return _parts(amp * np.cos(arg), amp * np.sin(arg))
     return np.asarray(amp * np.cos(arg), dtype=np.float64)
 
 

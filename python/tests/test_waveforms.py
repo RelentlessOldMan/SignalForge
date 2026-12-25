@@ -283,3 +283,16 @@ def test_oscillators_compute_float32_arguments_in_double(name: str) -> None:
     want = _OSCILLATORS[name](**{k: float(v) for k, v in f32.items()})
     assert got.dtype == np.float64
     np.testing.assert_array_equal(got, want)
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: waveforms.tone(1.0, 3, 0.0, -1.0),
+        lambda: waveforms.chirp(8.0, 3, 0.0, 0.0, -1.0),
+        lambda: waveforms.multitone(1.0, 3, [0.0, 0.0], [-1.0, -2.0]),
+    ],
+)
+def test_complex_tones_keep_a_negative_zero_imaginary_part(make: Callable[[], Any]) -> None:
+    # A sin(theta) is -0 here, as in C#'s (A cos, A sin); a complex product made it +0 (ADR 0980)
+    assert np.signbit(make().imag).all()

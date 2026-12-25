@@ -8396,6 +8396,13 @@ Updated with every chunk of work. Dates are absolute.
   now they use the checked double. Python only; mutants 8 of 8.
   Python 21513 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
   2026.12.25.4.
+- **Complex tones are formed part by part** ([ADR 0980](adr/0980-complex-tones-part-by-part.md),
+  deep review of the waveforms module): Python complex `tone`, `chirp` and `multitone` computed
+  `A·exp(jθ)` with complex products and gave `+0` where C#'s `(A cos θ, A sin θ)` gives an
+  imaginary `−0` (a negative amplitude at 0 Hz); now part by part, as in C#. Python only;
+  mutants 3 of 3.
+  Python 21516 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
+  2026.12.25.5.
 
 ## Not built
 
@@ -8406,7 +8413,7 @@ Updated with every chunk of work. Dates are absolute.
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
 - **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973,
-  0977, 0978 and 0979 fixed the first five): complex `tone` and `chirp` lose a `−0` imaginary part in Python;
+  0977, 0978, 0979 and 0980 fixed the first six):
   `newman_phases` groups `π·k·k/n` differently (1 ulp); Python block interleaving refuses an
   empty input with huge dimensions; conventions' hard-synced sawtooth formula and the C#
   `Waveforms` summary are out of date; Python bool flags take any truthy value.

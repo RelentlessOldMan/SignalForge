@@ -80,7 +80,9 @@ rule for code not written yet.
 ## Tones
 
 - `tone(...)` with `complex=True` returns `A·e^{j(2π·f·t[n] + φ)}`; with `complex=False` it returns
-  `A·cos(2π·f·t[n] + φ)`. `A` is the **peak** amplitude, `φ` is in radians. **(implemented)**
+  `A·cos(2π·f·t[n] + φ)`. `A` is the **peak** amplitude, `φ` is in radians. A complex sample of
+  `tone` and `chirp` is the pair `(A·cos θ, A·sin θ)`, part by part, so a negative `A` at `θ = 0`
+  gives an imaginary `−0` ([ADR 0980](adr/0980-complex-tones-part-by-part.md)). **(implemented)**
 - The phase is computed as `2π·ν·n + φ`, `ν = fmod(f, fs)/fs` (exact, `|ν| < 1`, `ν = f/fs` for
   `|f| < fs`; ADR 0667), with `time_origin = 0`, in double precision, so both
   languages agree to about 1e-12 for phases up to ~1e4 radians. Long tones accumulate rounding in the
