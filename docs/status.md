@@ -8444,12 +8444,16 @@ Updated with every chunk of work. Dates are absolute.
   same. Mutants 5 of 5.
   Python 21982 passed, 2 skipped; .NET 17348 passed; conformance 11692/11692 in both. Version
   2026.12.25.11.
+- **OFDM takes object arrays** ([ADR 0986](adr/0986-ofdm-takes-object-arrays.md), deep review
+  of the modulation module): Python OFDM refused an object array of numbers and took an empty
+  bool or string array, unlike every other sample input; now it uses the same `sample_values`
+  check. The conventions' soft demapping list now names `psk16_demap_llr`. That closes the
+  modulation review's findings. Python only; mutants 2 of 2.
+  Python 21983 passed, 2 skipped; .NET 17348 passed; conformance 11692/11692 in both. Version
+  2026.12.25.12.
 
 ## Not built
 
-- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974, 0975, 0976,
-  0984 and 0985 fixed the first six): conventions' soft demapping list leaves out
-  `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.
 

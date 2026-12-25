@@ -772,10 +772,10 @@ def _ofdm_args(
 
 
 def _finite_complex(x: ArrayLike, what: str) -> NDArray[np.complex128]:
-    a = np.asarray(x)
-    if a.ndim != 1 or (a.size and a.dtype.kind not in "iufc"):
-        raise ValueError(f"{what} must be a 1-D array of numbers")
-    z = a.astype(np.complex128)
+    # numbers as every other sample input, object arrays included (ADR 0986)
+    z = sample_values(np.asarray(x), what).astype(np.complex128)
+    if z.ndim != 1:
+        raise ValueError(f"{what} must be one-dimensional")
     if not np.isfinite(z).all():
         raise ValueError(f"{what} must be finite")
     return z

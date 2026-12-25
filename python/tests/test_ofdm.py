@@ -87,3 +87,16 @@ def test_rejects_non_numeric_symbols() -> None:
         ofdm_modulate(["a", "b"], 2, 0)
     with pytest.raises(ValueError):
         ofdm_demodulate([[1, 2]], 2, 0)
+
+
+def test_object_arrays_of_numbers_are_symbols_and_samples() -> None:
+    # as every other sample input: numbers.Number values, not bools (ADR 0986)
+    s = np.array([1 + 1j, -1, 2, 0.5j], dtype=object)
+    x = ofdm_modulate(s, 4, 1)
+    np.testing.assert_array_equal(x, ofdm_modulate(s.astype(complex), 4, 1))
+    np.testing.assert_array_equal(ofdm_demodulate(x.astype(object), 4, 1), ofdm_demodulate(x, 4, 1))
+    for bad in (np.array([True, False, True, True]), np.array([1, "a", 2, 3], dtype=object)):
+        with pytest.raises(ValueError, match="must be numbers"):
+            ofdm_modulate(bad, 4, 1)
+        with pytest.raises(ValueError, match="must be numbers"):
+            ofdm_demodulate(np.concatenate([bad, bad[:1]]), 4, 1)

@@ -3405,6 +3405,10 @@ C#: `Measurements.AmAmPm`.
   demappers' noise variance and the analog modulators' scales (`modulation_index`,
   `deviation`, `sample_rate`) before the symbols or message
   ([ADR 0985](adr/0985-modulation-check-order.md)). **(implemented)**
+- OFDM's symbols and samples are numbers as every other sample input (`sample_values`): real or
+  complex arrays, and in Python object arrays of numbers; bools and strings are
+  `invalid_argument`, empty or not ([ADR 0986](adr/0986-ofdm-takes-object-arrays.md)).
+  **(implemented)**
 - Bits group into symbols **MSB first**: for a symbol of `k` bits, the first bit in the stream is the
   most significant bit of the symbol index. **(implemented)**
 - **BPSK** ([ADR 0769](adr/0769-bpsk.md)): one bit `b` maps to the real symbol `1 − 2·b`, as a
@@ -3481,7 +3485,7 @@ C#: `Measurements.AmAmPm`.
   `0100`, `T₂` decides `0100`, `T₈` decides `0010`, `T₁₄` decides `0000`. A NaN in either part is
   `invalid_argument`. Soft demapping (`qam256_demap_llr`) is the max-log LLR below.
   **(implemented)**
-- **Soft demapping** (`bpsk_demap_llr`, `pam4_demap_llr`, `pam8_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, `qam256_demap_llr`, each
+- **Soft demapping** (`bpsk_demap_llr`, `pam4_demap_llr`, `pam8_demap_llr`, `qpsk_demap_llr`, `psk8_demap_llr`, `psk16_demap_llr`, `qam16_demap_llr`, `qam64_demap_llr`, `qam256_demap_llr`, each
   `(symbols, noise_variance)`, [ADR 0039](adr/0039-soft-demapping.md)): max-log LLRs, one per
   bit in the hard demapper's order. For bit `i` of a received `y`,
   `LLR = (min_{s: bᵢ=1} |y − s|² − min_{s: bᵢ=0} |y − s|²) / noise_variance` over the
