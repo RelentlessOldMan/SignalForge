@@ -8379,6 +8379,15 @@ Updated with every chunk of work. Dates are absolute.
   doubles is `invalid_argument`, both languages, complex and real. 4 vectors; mutants 6 of 6.
   Python 21341 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
   2026.12.25.2.
+- **Scalar arguments are real numbers** ([ADR 0978](adr/0978-scalar-arguments-are-real-numbers.md),
+  deep review of the waveforms module): Python `tone`, `multitone`, `frequency_offset`,
+  `frequency_drift`, `phase_noise`, `fft_frequencies`, `vrms_to_dbm`, `dbm_to_vrms`, `awgn`'s
+  `signal_power` and `Signal` compared the raw argument, so `True` was a sample rate of 1, a
+  string raised `TypeError` and `10**400` `OverflowError` (or was stored by `Signal`); `Signal`
+  did not check `center_frequency` or `time_origin`. Now each goes through `real`, refusing such
+  values with `ValueError`; `Signal` stores floats. Python only; mutants 7 of 7.
+  Python 21495 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
+  2026.12.25.3.
 
 ## Not built
 
@@ -8388,13 +8397,16 @@ Updated with every chunk of work. Dates are absolute.
   (message vs scale), so they name different arguments; Python `_bits` takes complex and float
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
-- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973 and
-  0977 fixed the first three): Python `tone`/`multitone` don't check `sample_rate` through `real()`; Python oscillators
+- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973,
+  0977 and 0978 fixed the first four): Python oscillators
   compute with float32 arguments at float32 precision (`hard_sync_sawtooth`, `dpw_sawtooth`,
   PolyBLEP, `blit`); complex `tone` and `chirp` lose a `−0` imaginary part in Python;
   `newman_phases` groups `π·k·k/n` differently (1 ulp); Python block interleaving refuses an
   empty input with huge dimensions; conventions' hard-synced sawtooth formula and the C#
   `Waveforms` summary are out of date; Python bool flags take any truthy value.
+
+- **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
+  0978 kept them matching); requiring finite values is a change to both.
 
 - **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`
   differ in the last bit for about a quarter of multipliers, so a cell within 1 ulp of its

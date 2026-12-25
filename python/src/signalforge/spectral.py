@@ -61,8 +61,7 @@ def fft_frequencies(n: int, sample_rate: float, shifted: bool = False) -> NDArra
     """Bin frequencies of an ``n``-point FFT: NumPy ``fftfreq`` order, or ``fftshift`` order."""
     if count(n, "n") < 1:
         raise ValueError("n must be at least 1")
-    if not 0 < sample_rate < math.inf:
-        raise ValueError("sample_rate must be positive and finite")
+    sample_rate = _checks.positive(sample_rate, "sample_rate")
     i = np.arange(n)
     k = i - n // 2 if shifted else np.where(i <= (n - 1) // 2, i, i - n)
     return np.asarray(k * (sample_rate / n), dtype=np.float64)

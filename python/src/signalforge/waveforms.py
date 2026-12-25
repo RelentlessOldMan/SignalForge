@@ -11,7 +11,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count as _count
-from ._checks import real, reals
+from ._checks import positive, real, reals
 
 #: ITU-T O.150 PRBS polynomials ``x^m + x^k + 1`` as ``order -> k``.
 PRBS_TAPS: dict[int, int] = {7: 6, 9: 5, 11: 9, 15: 14, 20: 3, 23: 18, 31: 28}
@@ -30,8 +30,7 @@ def tone(
 
     ``amplitude`` is the peak amplitude and ``phase`` is in radians.
     """
-    if not 0 < sample_rate < math.inf:
-        raise ValueError("sample_rate must be positive and finite")
+    sample_rate = positive(sample_rate, "sample_rate")
     num_samples = _count(num_samples, "num_samples")
     frequency, amplitude = real(frequency, "frequency"), real(amplitude, "amplitude")
     phase = real(phase, "phase")

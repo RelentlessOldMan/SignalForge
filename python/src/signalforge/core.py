@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import math
+import numbers
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
@@ -11,7 +11,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import sample_values
+from ._checks import positive, sample_values
 
 
 @dataclass(frozen=True, eq=False)
@@ -38,10 +38,18 @@ class Signal:
         a = sample_values(a, "samples")
         a.setflags(write=False)
         object.__setattr__(self, "samples", a)
-        if not 0 < self.sample_rate < math.inf:
-            raise ValueError("sample_rate must be positive and finite")
-        if self.impedance is not None and not 0 < self.impedance < math.inf:
-            raise ValueError("impedance must be positive and finite")
+        object.__setattr__(self, "sample_rate", positive(self.sample_rate, "sample_rate"))
+        if self.impedance is not None:
+            object.__setattr__(self, "impedance", positive(self.impedance, "impedance"))
+        # Any double, as in C#: a real number, not a bool, that fits in a float (ADR 0978)
+        for name in ("center_frequency", "time_origin"):
+            v = getattr(self, name)
+            if isinstance(v, bool | np.bool_) or not isinstance(v, numbers.Real):
+                raise ValueError(f"{name} must be a real number")
+            try:
+                object.__setattr__(self, name, float(v))
+            except OverflowError:  # an int too large for a float
+                raise ValueError(f"{name} must be a real number") from None
         object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
 
     @classmethod

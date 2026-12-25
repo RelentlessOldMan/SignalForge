@@ -24,12 +24,44 @@ CALLS: dict[str, Callable[[object], object]] = {
     "cepstrum_pitch.sample_rate": lambda v: sf.cepstrum_pitch(_X, v, 0.5, 2.0),  # type: ignore[arg-type]
     "cepstrum_pitch.min_frequency": lambda v: sf.cepstrum_pitch(_X, 64.0, v, 20.0),  # type: ignore[arg-type]
     "cepstrum_pitch.max_frequency": lambda v: sf.cepstrum_pitch(_X, 64.0, 1.0, v),  # type: ignore[arg-type]
+    "tone.sample_rate": lambda v: sf.tone(v, 4, 0.1),  # type: ignore[arg-type]
+    "multitone.sample_rate": lambda v: sf.multitone(v, 4, [0.1]),  # type: ignore[arg-type]
+    "frequency_offset.sample_rate": lambda v: sf.frequency_offset(_X, 0.1, v),  # type: ignore[arg-type]
+    "frequency_drift.sample_rate": lambda v: sf.frequency_drift(_X, 0.1, 0.0, v),  # type: ignore[arg-type]
+    "phase_noise.sample_rate": lambda v: sf.phase_noise(_X, 0.01, v, seed=1),  # type: ignore[arg-type]
+    "fft_frequencies.sample_rate": lambda v: sf.fft_frequencies(4, v),  # type: ignore[arg-type]
+    "awgn.signal_power": lambda v: sf.awgn(_X + 0j, 10.0, seed=1, signal_power=v),  # type: ignore[arg-type]
+    "vrms_to_dbm.impedance": lambda v: sf.vrms_to_dbm(1.0, v),  # type: ignore[arg-type]
+    "dbm_to_vrms.impedance": lambda v: sf.dbm_to_vrms(1.0, v),  # type: ignore[arg-type]
+    "Signal.sample_rate": lambda v: sf.Signal(_X, v),  # type: ignore[arg-type]
+    "Signal.impedance": lambda v: sf.Signal(_X, 1.0, impedance=v),  # type: ignore[arg-type]
+    "Signal.center_frequency": lambda v: sf.Signal(_X, 1.0, center_frequency=v),  # type: ignore[arg-type]
+    "Signal.time_origin": lambda v: sf.Signal(_X, 1.0, time_origin=v),  # type: ignore[arg-type]
 }
 
 
+#: Arguments where None means "not given".
+OPTIONAL = {"awgn.signal_power", "Signal.impedance"}
+
+
 @pytest.mark.parametrize("name", sorted(CALLS))
-@pytest.mark.parametrize("bad", ["4", b"4", True, np.True_, None, [4.0], np.array([4.0])])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "4",
+        b"4",
+        True,
+        np.True_,
+        None,
+        [4.0],
+        np.array([4.0]),
+        4 + 0j,
+        pytest.param(10**400, id="huge_int"),
+    ],
+)
 def test_rejects_non_numbers(name: str, bad: object) -> None:
+    if bad is None and name in OPTIONAL:
+        return
     with pytest.raises(ValueError):
         CALLS[name](bad)
 

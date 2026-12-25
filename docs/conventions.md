@@ -34,6 +34,14 @@ rule for code not written yet.
   `delay_samples`, `preamble_symbols`, `phase_block_symbols`) are integers ≥ 0.
   Python accepts anything with `__index__` (so NumPy integers) and rejects bools and floats, even whole
   ones like `3.0`; C# takes `int`. **(implemented)**
+- Python scalar real arguments (C# `double`) are real numbers that are not bools and fit in a
+  double; strings, bytes, complex numbers and ints too large for a double are refused, as a C#
+  `double` cannot hold them. This holds for the `sample_rate` of `tone`, `multitone`,
+  `frequency_offset`, `frequency_drift`, `phase_noise`, `fft_frequencies` and `Signal`, `Signal`'s
+  `impedance`, `center_frequency` and `time_origin`, the `impedance` of `vrms_to_dbm` and
+  `dbm_to_vrms`, and `awgn`'s `signal_power`; a `Signal` stores each as a `float`. `Signal`'s
+  `center_frequency` and `time_origin` may be any double, as in C#
+  ([ADR 0978](adr/0978-scalar-arguments-are-real-numbers.md)). **(implemented)**
 - Measurements reject non-finite input where a NaN would otherwise pass through silently
   (`power_stats` samples, PSD frequencies and values). **(implemented)**
 - Python arrays of real numbers (ADR 0621) take integer, unsigned and floating dtypes, or object

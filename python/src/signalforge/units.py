@@ -7,7 +7,7 @@ import math
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import count, real
+from ._checks import count, positive, real
 
 #: Default reference impedance in ohms.
 DEFAULT_IMPEDANCE = 50.0
@@ -18,12 +18,6 @@ def _non_negative(x: ArrayLike, what: str) -> NDArray[np.float64]:
     if np.any(np.isnan(a)) or np.any(a < 0):
         raise ValueError(f"{what} must be non-negative")
     return a
-
-
-def _positive(value: float, what: str) -> float:
-    if not 0 < value < math.inf:
-        raise ValueError(f"{what} must be positive and finite")
-    return float(value)
 
 
 def _out(a: NDArray[np.float64]) -> NDArray[np.float64] | float:
@@ -69,7 +63,7 @@ def vrms_to_dbm(
     vrms: ArrayLike, impedance: float = DEFAULT_IMPEDANCE
 ) -> NDArray[np.float64] | float:
     """RMS voltage across ``impedance`` ohms to dBm (``P = Vrms**2 / R``)."""
-    r = _positive(impedance, "impedance")
+    r = positive(impedance, "impedance")
     v = _non_negative(vrms, "RMS voltage")
     return _out(10.0 * _log10(v * v / r / 1e-3))
 
@@ -78,7 +72,7 @@ def dbm_to_vrms(
     dbm: ArrayLike, impedance: float = DEFAULT_IMPEDANCE
 ) -> NDArray[np.float64] | float:
     """Power in dBm to RMS voltage across ``impedance`` ohms."""
-    r = _positive(impedance, "impedance")
+    r = positive(impedance, "impedance")
     p = 1e-3 * np.power(10.0, np.asarray(dbm, dtype=np.float64) / 10.0)
     return _out(np.sqrt(p * r))
 

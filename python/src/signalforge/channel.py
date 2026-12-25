@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import count, real, reals, sample_values
+from ._checks import count, positive, real, reals, sample_values
 from .modulation import _bits
 
 
@@ -40,7 +40,11 @@ def awgn(
     sps = count(samples_per_symbol, "samples_per_symbol")
     if sps < 1:
         raise ValueError("samples_per_symbol must be at least 1")
-    p = float(np.mean(np.abs(x) ** 2)) if signal_power is None else signal_power
+    p = (
+        float(np.mean(np.abs(x) ** 2))
+        if signal_power is None
+        else real(signal_power, "signal_power")
+    )
     if not 0 < p < math.inf:
         raise ValueError("signal power must be positive and finite")
     rng = (
@@ -287,8 +291,7 @@ def frequency_offset(
     x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    if not 0 < sample_rate < math.inf:
-        raise ValueError("sample_rate must be positive and finite")
+    sample_rate = positive(sample_rate, "sample_rate")
     if not (math.isfinite(offset_hz) and math.isfinite(phase)):
         raise ValueError("offset_hz and phase must be finite")
     # The exact remainder first (ADR 0667): 2 pi offset and offset/fs can overflow, and n/fs does
@@ -313,8 +316,7 @@ def frequency_drift(
     x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    if not 0 < sample_rate < math.inf:
-        raise ValueError("sample_rate must be positive and finite")
+    sample_rate = positive(sample_rate, "sample_rate")
     if not (math.isfinite(offset_hz) and math.isfinite(phase)):
         raise ValueError("offset_hz and phase must be finite")
     if not math.isfinite(rate_hz_per_s):
@@ -366,8 +368,7 @@ def phase_noise(
     x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    if not 0 < sample_rate < math.inf:
-        raise ValueError("sample_rate must be positive and finite")
+    sample_rate = positive(sample_rate, "sample_rate")
     if not 0 <= linewidth_hz < math.inf:
         raise ValueError("linewidth_hz must be finite and not negative")
     rng = (

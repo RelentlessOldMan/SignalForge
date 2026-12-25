@@ -37,6 +37,14 @@ def real(value: float, what: str) -> float:
     return f
 
 
+def positive(value: float, what: str) -> float:
+    """A positive, finite real number (as ``real`` takes it) as a ``float``."""
+    f = real(value, what)
+    if not 0 < f < math.inf:
+        raise ValueError(f"{what} must be positive and finite")
+    return f
+
+
 def real_values(a: NDArray[Any], what: str) -> NDArray[np.float64]:
     """An array of real numbers as float64 (ADR 0621): integer, unsigned and floating dtypes
     pass, as do object arrays of ``numbers.Real`` values (not bools) that fit in a double;
