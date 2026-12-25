@@ -199,6 +199,13 @@ public static class Modulation
 
     private static void CheckLength(ReadOnlySpan<byte> bits, int k, string name)
     {
+        // the values before the count, as in Python (ADR 0985)
+        foreach (byte b in bits)
+        {
+            if (b > 1)
+                throw new ArgumentException("bits must be 0 or 1", nameof(bits));
+        }
+
         if (bits.Length % k != 0)
             throw new ArgumentException($"{name} needs a multiple of {k} bits", nameof(bits));
     }

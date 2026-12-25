@@ -3400,6 +3400,11 @@ C#: `Measurements.AmAmPm`.
   (ADR 0709), and a float, complex or string 0 or 1 is refused, as C#'s `byte` can't hold one
   (an empty sequence is no bits whatever its NumPy dtype;
   [ADR 0984](adr/0984-bits-are-integers.md)). **(implemented)**
+- Checks run in the same order in both languages, so a call with two bad arguments names the
+  same one: a bit's value before the bit count (the mappers, `fsk_modulate`), and the soft
+  demappers' noise variance and the analog modulators' scales (`modulation_index`,
+  `deviation`, `sample_rate`) before the symbols or message
+  ([ADR 0985](adr/0985-modulation-check-order.md)). **(implemented)**
 - Bits group into symbols **MSB first**: for a symbol of `k` bits, the first bit in the stream is the
   most significant bit of the symbol index. **(implemented)**
 - **BPSK** ([ADR 0769](adr/0769-bpsk.md)): one bit `b` maps to the real symbol `1 − 2·b`, as a

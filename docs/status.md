@@ -8437,14 +8437,19 @@ Updated with every chunk of work. Dates are absolute.
   only; mutants 9 of 9.
   Python 21971 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
   2026.12.25.10.
+- **Modulation check order** ([ADR 0985](adr/0985-modulation-check-order.md), deep review of
+  the modulation module): with two bad arguments, the soft demappers, `am/fm/pm_modulate`, the
+  bit mappers and `fsk_modulate` named a different one in each language; now scalars come
+  before samples (Python moved) and a bit's value before the count (C# moved), so both name the
+  same. Mutants 5 of 5.
+  Python 21982 passed, 2 skipped; .NET 17348 passed; conformance 11692/11692 in both. Version
+  2026.12.25.11.
 
 ## Not built
 
-- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974, 0975, 0976
-  and 0984 fixed the first five): the check order differs between languages for `*_demap_llr`
-  (symbols vs noise variance), `fsk_modulate` (bits vs phase bound) and `am/fm/pm_modulate`
-  (message vs scale), so they name different arguments; conventions' soft demapping list leaves
-  out `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
+- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974, 0975, 0976,
+  0984 and 0985 fixed the first six): conventions' soft demapping list leaves out
+  `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.
 

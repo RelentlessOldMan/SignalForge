@@ -279,14 +279,14 @@ def _label_bits(k: int) -> NDArray[np.uint8]:
 def _demap_llr(
     symbols: ArrayLike, noise_variance: float, points: NDArray[np.complex128], k: int
 ) -> NDArray[np.float64]:
+    nv = real(noise_variance, "noise_variance")  # before the symbols, as in C# (ADR 0985)
+    if not nv > 0:
+        raise ValueError("noise_variance must be positive and finite")
     s = sample_values(np.asarray(symbols), "symbols").astype(np.complex128)
     if s.ndim != 1:
         raise ValueError("symbols must be one-dimensional")
     if not np.isfinite(s).all():
         raise ValueError("symbols must be finite")
-    nv = real(noise_variance, "noise_variance")
-    if not nv > 0:
-        raise ValueError("noise_variance must be positive and finite")
     # |y - p|^2 - |y - c|^2 = 2^(e+1) f_p for c the nearest point, with y = y' 2^e and
     # f_p = ((p + c) 2^(-e-1) - y') (p - c) by parts: no overflow, and no rounding of y against
     # the points (ADR 0636)
@@ -877,9 +877,10 @@ def _cycles_per_sample(deviation: float, sample_rate: float) -> float:
 def am_modulate(message: ArrayLike, modulation_index: float) -> NDArray[np.complex128]:
     """Double-sideband AM with carrier at complex baseband, ``1 + mu*x[n]`` (conventions: Analog
     modulation; ADR 0764)."""
+    mu = _scale(modulation_index, "modulation_index")  # before the message, as in C# (ADR 0985)
     x = _message(message)
     with np.errstate(over="ignore"):
-        y = 1.0 + _scale(modulation_index, "modulation_index") * x
+        y = 1.0 + mu * x
     _finite_result(y, "1 + modulation_index*message")
     return y.astype(np.complex128)
 
@@ -899,8 +900,8 @@ def fm_modulate(message: ArrayLike, deviation: float, sample_rate: float) -> NDA
     """FM of unit amplitude: the phase in cycles is the running sum of the message times
     ``deviation/sample_rate``, reduced by its exact remainder (conventions: Analog modulation;
     ADR 0764)."""
+    r = _cycles_per_sample(deviation, sample_rate)  # before the message, as in C# (ADR 0985)
     x = _message(message)
-    r = _cycles_per_sample(deviation, sample_rate)
     with np.errstate(over="ignore", invalid="ignore"):
         nu = np.cumsum(x) * r
     _finite_result(nu, "the phase")
@@ -1160,9 +1161,10 @@ def _demultiplex(
 def pm_modulate(message: ArrayLike, deviation: float) -> NDArray[np.complex128]:
     """PM of unit amplitude, ``e^{j k x[n]}``, ``k`` in radians per unit (conventions: Analog
     modulation; ADR 0764)."""
+    k = _scale(deviation, "deviation")  # before the message, as in C# (ADR 0985)
     x = _message(message)
     with np.errstate(over="ignore"):
-        phi = _scale(deviation, "deviation") * x
+        phi = k * x
     _finite_result(phi, "the phase")
     out: NDArray[np.complex128] = np.cos(phi) + 1j * np.sin(phi)
     return out
