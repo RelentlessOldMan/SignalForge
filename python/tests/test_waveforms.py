@@ -1,7 +1,9 @@
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from signalforge import waveforms
 
@@ -235,3 +237,49 @@ def test_pulse_train_takes_any_integer_delay_and_period(
     # the definition in Python ints: amplitude where (n - delay) mod period < width
     want = [2.0 if (n - delay) % period < width else 0.0 for n in range(9)]
     assert waveforms.pulse_train(9, period, width, 2.0, delay).tolist() == want
+
+
+_F32 = {"fs": 44100.7, "f": 1000.3, "f2": 377.9, "a": 0.7, "p": 0.13, "k": 0.31, "b": 0.6}
+_DUTY = np.linspace(0.2, 0.8, 64)
+#: sample_rate/(2f) = 2^25 + 1.5 at the float32 rate: float32 rounds it down to 2^25
+_LOW = float(np.float32(44100.7)) / (2 * (2**25 + 1.5))
+_OSCILLATORS: dict[str, Callable[..., NDArray[np.float64]]] = {
+    "sawtooth": lambda fs, f, f2, a, p, k, b: waveforms.sawtooth(fs, 64, f, a, p),
+    "square": lambda fs, f, f2, a, p, k, b: waveforms.square(fs, 64, f, k, a, p),
+    "triangle": lambda fs, f, f2, a, p, k, b: waveforms.triangle(fs, 64, f, a, p),
+    "bandlimited_sawtooth": lambda fs, f, f2, a, p, k, b: waveforms.bandlimited_sawtooth(
+        fs, 64, f, a, p
+    ),
+    "bandlimited_square": lambda fs, f, f2, a, p, k, b: waveforms.bandlimited_square(
+        fs, 64, f, a, p
+    ),
+    "bandlimited_triangle": lambda fs, f, f2, a, p, k, b: waveforms.bandlimited_triangle(
+        fs, 64, f, a, p
+    ),
+    "hard_sync_sawtooth": lambda fs, f, f2, a, p, k, b: waveforms.hard_sync_sawtooth(
+        fs, 64, f, f2, a
+    ),
+    "dpw_sawtooth": lambda fs, f, f2, a, p, k, b: waveforms.dpw_sawtooth(fs, 64, f, a, p),
+    "polyblep_sawtooth": lambda fs, f, f2, a, p, k, b: waveforms.polyblep_sawtooth(fs, 64, f, a, p),
+    "polyblep_square": lambda fs, f, f2, a, p, k, b: waveforms.polyblep_square(fs, 64, f, k, a, p),
+    "polyblep_pwm": lambda fs, f, f2, a, p, k, b: waveforms.polyblep_pwm(_DUTY, fs, f, a, p),
+    "pwm": lambda fs, f, f2, a, p, k, b: waveforms.pwm(_DUTY, fs, f, a, p),
+    "polyblep_triangle": lambda fs, f, f2, a, p, k, b: waveforms.polyblep_triangle(fs, 64, f, a, p),
+    "phase_distortion": lambda fs, f, f2, a, p, k, b: waveforms.phase_distortion(
+        fs, 64, f, k, a, p
+    ),
+    "blit": lambda fs, f, f2, a, p, k, b: waveforms.blit(fs, 64, f, a, p),
+    "blit.low": lambda fs, f, f2, a, p, k, b: waveforms.blit(fs, 64, _LOW, a, p),
+    "feedback_fm": lambda fs, f, f2, a, p, k, b: waveforms.feedback_fm(fs, 64, f, b, a, p),
+    "wavetable": lambda fs, f, f2, a, p, k, b: waveforms.wavetable(_DUTY, fs, 64, f, p),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_OSCILLATORS))
+def test_oscillators_compute_float32_arguments_in_double(name: str) -> None:
+    # np.float32 arguments are the same numbers as doubles, not float32 arithmetic (ADR 0979)
+    f32 = {k: np.float32(v) for k, v in _F32.items()}
+    got = _OSCILLATORS[name](**f32)
+    want = _OSCILLATORS[name](**{k: float(v) for k, v in f32.items()})
+    assert got.dtype == np.float64
+    np.testing.assert_array_equal(got, want)

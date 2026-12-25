@@ -345,9 +345,10 @@ def hard_sync_sawtooth(
     """Naive sawtooth at ``frequency`` restarted each time a master at ``sync_frequency``
     starts a cycle (conventions: Hard-synced sawtooth; ADR 0315)."""
     m, amp = _cycle(sample_rate, num_samples, sync_frequency, amplitude, 0.0)
-    if not real(sync_frequency, "sync_frequency") > 0:
+    fm = real(sync_frequency, "sync_frequency")
+    if not fm > 0:
         raise ValueError("sync_frequency must be positive")
-    ratio = real(frequency, "frequency") / sync_frequency
+    ratio = real(frequency, "frequency") / fm  # not the raw argument: float32 (ADR 0979)
     # past the doubles it gave NaN samples (ADR 0869)
     if math.isinf(ratio):
         raise ValueError("frequency/sync_frequency is past the doubles")
@@ -366,6 +367,8 @@ def dpw_sawtooth(
     """Differentiated parabolic waveform: the scaled first difference of the squared naive
     sawtooth, ``phase`` in cycles (conventions: DPW sawtooth; ADR 0317)."""
     u, amp = _cycle(sample_rate, num_samples, frequency, amplitude, phase)
+    sample_rate = float(sample_rate)  # a float32 rate would compute in float32 (ADR 0979)
+    phase = float(phase)
     f = real(frequency, "frequency")
     if not abs(f) <= 0.5 * sample_rate:
         raise ValueError("|frequency| must be at most sample_rate/2")
@@ -396,6 +399,7 @@ def polyblep_sawtooth(
     """Naive sawtooth with the PolyBLEP residual taken off at the jump, ``phase`` in cycles
     (conventions: PolyBLEP sawtooth; ADR 0310)."""
     u, amp = _cycle(sample_rate, num_samples, frequency, amplitude, phase)
+    sample_rate = float(sample_rate)  # a float32 rate would compute in float32 (ADR 0979)
     f = real(frequency, "frequency")
     if not abs(f) <= 0.5 * sample_rate:
         raise ValueError("|frequency| must be at most sample_rate/2")
@@ -429,6 +433,7 @@ def polyblep_square(
     if not 0 <= d <= 1:
         raise ValueError("duty must be in [0, 1]")
     u, amp = _cycle(sample_rate, num_samples, frequency, amplitude, phase)
+    sample_rate = float(sample_rate)  # a float32 rate would compute in float32 (ADR 0979)
     f = real(frequency, "frequency")
     if not abs(f) <= 0.5 * sample_rate:
         raise ValueError("|frequency| must be at most sample_rate/2")
@@ -460,6 +465,7 @@ def polyblep_pwm(
     if not np.all((d >= 0) & (d <= 1)):
         raise ValueError("duty must be in [0, 1]")
     u, amp = _cycle(sample_rate, d.size, frequency, amplitude, phase)
+    sample_rate = float(sample_rate)  # a float32 rate would compute in float32 (ADR 0979)
     f = real(frequency, "frequency")
     if not abs(f) <= 0.5 * sample_rate:
         raise ValueError("|frequency| must be at most sample_rate/2")
@@ -492,6 +498,7 @@ def polyblep_triangle(
     """Naive triangle with the PolyBLAMP residual at both corners, ``phase`` in cycles
     (conventions: PolyBLEP triangle; ADR 0314)."""
     u, amp = _cycle(sample_rate, num_samples, frequency, amplitude, phase)
+    sample_rate = float(sample_rate)  # a float32 rate would compute in float32 (ADR 0979)
     f = real(frequency, "frequency")
     if not abs(f) <= 0.5 * sample_rate:
         raise ValueError("|frequency| must be at most sample_rate/2")
@@ -538,6 +545,7 @@ def blit(
     """Bandlimited impulse train: every harmonic below ``sample_rate/2`` at amplitude ``2A/M``,
     peak ``A`` (conventions: Bandlimited impulse train; ADR 0320)."""
     u, amp = _cycle(sample_rate, num_samples, frequency, amplitude, phase)
+    sample_rate = float(sample_rate)  # a float32 rate would compute in float32 (ADR 0979)
     f = abs(real(frequency, "frequency"))
     if not 0 < f <= 0.5 * sample_rate:
         raise ValueError("frequency must be non-zero with |frequency| at most sample_rate/2")

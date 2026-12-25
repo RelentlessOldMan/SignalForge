@@ -41,7 +41,10 @@ rule for code not written yet.
   `impedance`, `center_frequency` and `time_origin`, the `impedance` of `vrms_to_dbm` and
   `dbm_to_vrms`, and `awgn`'s `signal_power`; a `Signal` stores each as a `float`. `Signal`'s
   `center_frequency` and `time_origin` may be any double, as in C#
-  ([ADR 0978](adr/0978-scalar-arguments-are-real-numbers.md)). **(implemented)**
+  ([ADR 0978](adr/0978-scalar-arguments-are-real-numbers.md)). A scalar given as a NumPy
+  `float32` is the same number as a double and is computed in double precision, as C# converts a
+  `float` to `double` ([ADR 0979](adr/0979-float32-arguments-compute-in-double.md)).
+  **(implemented)**
 - Measurements reject non-finite input where a NaN would otherwise pass through silently
   (`power_stats` samples, PSD frequencies and values). **(implemented)**
 - Python arrays of real numbers (ADR 0621) take integer, unsigned and floating dtypes, or object

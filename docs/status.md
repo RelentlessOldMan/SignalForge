@@ -8388,6 +8388,14 @@ Updated with every chunk of work. Dates are absolute.
   values with `ValueError`; `Signal` stores floats. Python only; mutants 7 of 7.
   Python 21495 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
   2026.12.25.3.
+- **Float32 arguments compute in double** ([ADR 0979](adr/0979-float32-arguments-compute-in-double.md),
+  deep review of the waveforms module): Python `dpw_sawtooth`, `polyblep_sawtooth`,
+  `polyblep_square`, `polyblep_pwm`, `polyblep_triangle`, `blit` and `hard_sync_sawtooth` used the
+  raw `sample_rate`, `phase` or `sync_frequency` after checking it, so an `np.float32` argument
+  computed in float32 (NEP 50) and `blit` could pick too few harmonics past `fs/(2f) = 2^24`;
+  now they use the checked double. Python only; mutants 8 of 8.
+  Python 21513 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
+  2026.12.25.4.
 
 ## Not built
 
@@ -8398,9 +8406,7 @@ Updated with every chunk of work. Dates are absolute.
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
 - **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973,
-  0977 and 0978 fixed the first four): Python oscillators
-  compute with float32 arguments at float32 precision (`hard_sync_sawtooth`, `dpw_sawtooth`,
-  PolyBLEP, `blit`); complex `tone` and `chirp` lose a `−0` imaginary part in Python;
+  0977, 0978 and 0979 fixed the first five): complex `tone` and `chirp` lose a `−0` imaginary part in Python;
   `newman_phases` groups `π·k·k/n` differently (1 ulp); Python block interleaving refuses an
   empty input with huge dimensions; conventions' hard-synced sawtooth formula and the C#
   `Waveforms` summary are out of date; Python bool flags take any truthy value.
