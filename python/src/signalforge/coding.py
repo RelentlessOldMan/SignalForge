@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count as _count
-from ._checks import reals
+from ._checks import flag, reals
 from .modulation import _bits
 from .waveforms import _poly
 
@@ -40,6 +40,8 @@ def crc(
     CRCs; ADR 0906). ``poly`` is the generator polynomial without its ``x^width`` term; ``init``
     is the register's starting value, ``reflect_in`` reverses each byte's bits (the input must
     then be whole bytes), ``reflect_out`` reverses the register, and ``xor_out`` is XORed last."""
+    reflect_in = flag(reflect_in, "reflect_in")
+    reflect_out = flag(reflect_out, "reflect_out")
     b = _bits(bits)
     w = _count(width, "width")
     if not 1 <= w <= 64:
@@ -95,6 +97,7 @@ def convolutional_encode(
     Generator ``g``'s bit ``K - 1 - d`` taps the input ``d`` steps back; the ``n`` code bits of
     each input bit come out in the order of ``generators``. With ``terminate``, ``K - 1`` zeros
     follow the message, returning the encoder to state 0."""
+    terminate = flag(terminate, "terminate")
     b, k, gens = _code(bits, constraint_length, generators)
     if terminate:
         b = np.concatenate([b, np.zeros(k - 1, dtype=np.uint8)])
@@ -154,6 +157,7 @@ def viterbi_decode(
     ADR 0907). The path starts in state 0, and ends there with ``terminate`` (whose ``K - 1`` tail
     bits are dropped). Ties keep the predecessor state with the 0 low bit, and an unterminated
     end the lowest state."""
+    terminate = flag(terminate, "terminate")
     b, k, gens = _code(bits, constraint_length, generators)
     n = len(gens)
     steps = _length(b.size, k, n, terminate, "bits")
@@ -172,6 +176,7 @@ def viterbi_decode_soft(
     cost is the sum of ``|L|`` over the code bits that disagree with the sign of ``L``, added in
     the order of ``generators``; the least-cost path maximizes the correlation of the code word,
     mapped ``1 - 2c``, with the LLRs. Paths and ties as :func:`viterbi_decode`."""
+    terminate = flag(terminate, "terminate")
     a = reals(llrs, "llrs")
     if a.ndim != 1:
         raise ValueError("llrs must be one-dimensional")

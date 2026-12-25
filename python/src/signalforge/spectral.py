@@ -14,7 +14,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import _checks, units
-from ._checks import count, real, real_values, reals, sample_values
+from ._checks import count, flag, real, real_values, reals, sample_values
 
 _COSINE_SUMS: dict[str, tuple[float, ...]] = {
     "rectangular": (1.0,),
@@ -59,6 +59,7 @@ def ifft(spectrum: ArrayLike) -> NDArray[np.complex128]:
 
 def fft_frequencies(n: int, sample_rate: float, shifted: bool = False) -> NDArray[np.float64]:
     """Bin frequencies of an ``n``-point FFT: NumPy ``fftfreq`` order, or ``fftshift`` order."""
+    shifted = flag(shifted, "shifted")
     if count(n, "n") < 1:
         raise ValueError("n must be at least 1")
     sample_rate = _checks.positive(sample_rate, "sample_rate")
@@ -71,6 +72,7 @@ def window(
     name: str, n: int, *, symmetric: bool = False, beta: float | None = None
 ) -> NDArray[np.float64]:
     """A named window of length ``n``; periodic unless ``symmetric``. ``kaiser`` needs ``beta``."""
+    symmetric = flag(symmetric, "symmetric")
     n = count(n, "n")
     if name == "kaiser":
         if beta is None or not 0 <= beta <= KAISER_MAX_BETA:
@@ -993,6 +995,7 @@ def multitaper_psd(
     """Thomson's multitaper PSD: the mean of the periodograms of the whole input under the DPSS
     tapers, in the Welch scaling, or with ``adaptive`` Thomson's adaptive weights (conventions:
     Spectra, Multitaper PSD; ADRs 0078, 0079)."""
+    adaptive = flag(adaptive, "adaptive")
     x = _vector(samples, "samples")
     if not real(sample_rate, "sample_rate") > 0:
         raise ValueError("sample_rate must be positive and finite")
@@ -1239,6 +1242,7 @@ def covariance_method_psd(
     """The covariance-method AR PSD ``sigma^2 / (fs |A|^2)``, the coefficients fitted in least
     squares to the forward prediction errors (and the backward ones with ``modified``), folded as
     Welch (conventions: covariance-method AR PSD; ADR 0680)."""
+    modified = flag(modified, "modified")
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -1441,6 +1445,7 @@ def multitaper_line_removal(
 ) -> LineRemoval:
     """Thomson's line removal: subtract the lines the harmonic F-test finds, then the multitaper
     PSD of what remains (conventions: Spectra, Multitaper line removal; ADR 0083)."""
+    adaptive = flag(adaptive, "adaptive")
     x = _vector(samples, "samples")
     test = harmonic_f_test(x, sample_rate, half_bandwidth, num_tapers=num_tapers, nfft=nfft)
     n = x.size
@@ -1753,6 +1758,7 @@ def lomb_scargle(
 ) -> NDArray[np.float64]:
     """Lomb-Scargle periodogram of real ``values`` taken at ``times``, one value per frequency
     (Hz): Scargle's ``P``, or ``2P/sum(y^2)`` for ``"standard"`` (conventions: Spectra)."""
+    center = flag(center, "center")
     t = _finite_reals(times, "times")
     y = _finite_reals(values, "values")
     f = _finite_reals(frequencies, "frequencies")
@@ -1910,6 +1916,7 @@ def lomb_scargle_false_alarm(
 ) -> float:
     """Chance that white Gaussian noise gives a standard Lomb-Scargle value above ``power`` at any
     of ``num_frequencies`` independent frequencies (conventions: Spectra; ADR 0062)."""
+    center = flag(center, "center")
     z = real(power, "power")
     n = count(num_samples, "num_samples")
     m = count(num_frequencies, "num_frequencies")
@@ -1930,6 +1937,7 @@ def lomb_scargle_false_alarm_level(
     """The standard Lomb-Scargle value that white Gaussian noise exceeds with chance
     ``probability`` over ``num_frequencies`` independent frequencies: the inverse of
     ``lomb_scargle_false_alarm`` (conventions: Spectra; ADR 0082)."""
+    center = flag(center, "center")
     p = real(probability, "probability")
     n = count(num_samples, "num_samples")
     m = count(num_frequencies, "num_frequencies")
@@ -1954,6 +1962,7 @@ def lomb_scargle_false_alarm_baluev(
     """Baluev's alias-free estimate of the chance that white Gaussian noise gives a standard
     Lomb-Scargle value above ``power`` anywhere up to ``max_frequency`` for these sample times
     (conventions: Spectra; ADR 0098)."""
+    center = flag(center, "center")
     z = real(power, "power")
     if not 0 <= z <= 1:
         raise ValueError("power must be between 0 and 1 (the standard normalization)")
@@ -1972,6 +1981,7 @@ def lomb_scargle_bootstrap(
     """The highest standard Lomb-Scargle value over ``frequencies`` for each of ``draws``
     resamplings of ``values`` with replacement at the same ``times``, in draw order
     (conventions: Spectra; ADR 0101)."""
+    center = flag(center, "center")
     lomb_scargle(times, values, frequencies, center=center)  # checks everything else
     t = np.asarray(times, dtype=np.float64)
     y = np.asarray(values, dtype=np.float64)
@@ -2002,6 +2012,7 @@ def lomb_scargle_false_alarm_level_baluev(
     """The standard Lomb-Scargle value that white Gaussian noise exceeds with chance
     ``probability`` anywhere up to ``max_frequency``: the inverse of
     :func:`lomb_scargle_false_alarm_baluev`, by bisection (conventions: Spectra; ADR 0099)."""
+    center = flag(center, "center")
     p = real(probability, "probability")
     if not 0 <= p <= 1:
         raise ValueError("probability must be between 0 and 1")
@@ -2616,6 +2627,7 @@ def spectral_slope(
 ) -> SpectralSlope:
     """The continuous least-squares line through the PSD, taken as constant over each bin (in dB
     with ``db``), over ``band = (low, high)`` in Hz (the whole spectrum by default)."""
+    db = flag(db, "db")
     d, left, right = _densities(frequencies, psd, span)  # ADR 0816
     lo, hi = _band_edges(band, left, right)
     a, b = np.maximum(left, lo), np.minimum(right, hi)
@@ -3090,6 +3102,7 @@ def mel_filterbank(
 ) -> NDArray[np.float64]:
     """Triangular filters equally spaced in mel on the ``nfft//2 + 1`` one-sided bins, one row
     per filter (conventions: Spectra, Mel filterbank; ADR 0155)."""
+    area_normalized = flag(area_normalized, "area_normalized")
     n = count(n_filters, "n_filters")
     if n < 1:
         raise ValueError("n_filters must be at least 1")
@@ -3152,6 +3165,7 @@ def _dct_matrix(n: int) -> NDArray[np.float64]:
 def dct(samples: ArrayLike, *, orthonormal: bool = True) -> NDArray[np.float64]:
     """DCT-II: ``X[k] = s_k sum x[n] cos(pi k (2n+1) / (2N))``, orthonormal or ``s_k = 2``
     (conventions: Spectra, DCT-II; ADR 0156)."""
+    orthonormal = flag(orthonormal, "orthonormal")
     x, s = _dct_scaled(_dct_input(samples, "samples"))
     n = x.shape[0]
     out = _dct_matrix(n) @ x
@@ -3167,6 +3181,7 @@ def dct(samples: ArrayLike, *, orthonormal: bool = True) -> NDArray[np.float64]:
 def idct(coefficients: ArrayLike, *, orthonormal: bool = True) -> NDArray[np.float64]:
     """The exact inverse of ``dct`` with the same scaling, a DCT-III (conventions: Spectra,
     DCT-II; ADR 0156)."""
+    orthonormal = flag(orthonormal, "orthonormal")
     c, s = _dct_scaled(_dct_input(coefficients, "coefficients").copy())
     n = c.shape[0]
     if orthonormal:
@@ -3353,6 +3368,7 @@ def correlation_eigenvalues(
     """The ``order`` eigenvalues of the snapshot correlation matrix of the MUSIC pseudospectrum,
     largest first, in sample units squared: their spread separates signal from noise when
     choosing ``num_signals`` (conventions: correlation eigenvalues; ADR 0672)."""
+    forward_backward = flag(forward_backward, "forward_backward")
     x = _vector(samples, "samples")
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
@@ -3428,6 +3444,8 @@ def esprit_frequencies(
     shifted halves of the signal subspace of the ``order``-sample snapshot correlation matrix,
     by least squares or total least squares (conventions: ESPRIT frequencies; ADRs 0670 and
     0675)."""
+    forward_backward = flag(forward_backward, "forward_backward")
+    total_least_squares = flag(total_least_squares, "total_least_squares")
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
     lam = _esprit_poles(x, p, m, forward_backward, total_least_squares)
     f = fs * (np.arctan2(lam.imag, lam.real) / (2.0 * math.pi))
@@ -3471,6 +3489,7 @@ def root_music_frequencies(
     """Root-MUSIC: the ``num_signals`` frequencies in Hz, ascending, from the roots nearest the
     unit circle of the MUSIC denominator ``e(z)^H E E^H e(z)`` as a polynomial in ``z``
     (conventions: root-MUSIC frequencies; ADR 0674)."""
+    forward_backward = flag(forward_backward, "forward_backward")
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
     vecs = _correlation_eigenvectors(x, m, forward_backward)
     noise = vecs[:, : m - p]
@@ -3520,6 +3539,7 @@ def music_pseudospectrum(
     """The MUSIC pseudospectrum ``1 / sum |e(f)^H v_k|^2`` over the noise eigenvectors of the
     ``order``-sample snapshot correlation matrix, at each frequency (conventions: MUSIC
     pseudospectrum; ADR 0664)."""
+    forward_backward = flag(forward_backward, "forward_backward")
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
     steer = _conjugate_steering(frequencies, fs, m)
     vecs = _correlation_eigenvectors(x, m, forward_backward)
@@ -3555,6 +3575,7 @@ def min_norm_pseudospectrum(
     """The minimum-norm pseudospectrum ``1 / |e(f)^H d|^2``, ``d`` the vector of the noise
     subspace with first element 1 and the least norm (conventions: minimum-norm pseudospectrum;
     ADR 0676)."""
+    forward_backward = flag(forward_backward, "forward_backward")
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
     steer = _conjugate_steering(frequencies, fs, m)
     vecs = _correlation_eigenvectors(x, m, forward_backward)
@@ -3584,6 +3605,7 @@ def eigenvector_pseudospectrum(
     """Johnson's eigenvector-method pseudospectrum ``1 / sum |e(f)^H v_k|^2 / lambda_k`` over the
     noise eigenpairs of the ``order``-sample snapshot correlation matrix, in sample units
     squared (conventions: eigenvector pseudospectrum; ADR 0677)."""
+    forward_backward = flag(forward_backward, "forward_backward")
     x, fs, p, m = _subspace_args(samples, sample_rate, num_signals, order)
     steer = _conjugate_steering(frequencies, fs, m)
     r, e = _scaled_correlation(x, m, forward_backward)
@@ -3609,6 +3631,7 @@ def capon_spectrum(
     """Capon's minimum-variance spectrum ``1 / (e(f)^H R^-1 e(f))``, ``R`` the mean
     ``order``-sample snapshot correlation, in sample units squared (conventions: Capon spectrum;
     ADR 0678)."""
+    forward_backward = flag(forward_backward, "forward_backward")
     x, fs, _, m = _subspace_args(samples, sample_rate, 1, order)
     k = (x.size - m + 1) * (2 if forward_backward else 1)
     if k < m:
@@ -3711,6 +3734,7 @@ def esprit_model(
     """The ``num_signals`` poles and complex amplitudes of the sum of exponentials that fits the
     samples, the poles from ESPRIT's rotation and the amplitudes as in Prony's method
     (conventions: ESPRIT model; ADR 0712)."""
+    total_least_squares = flag(total_least_squares, "total_least_squares")
     x, _, p, m = _subspace_args(samples, 1.0, num_signals, order)
     poles = _esprit_poles(x, p, m, False, total_least_squares)
     z, e = _power_scaled(x)
@@ -3973,6 +3997,8 @@ def spectral_flux(
     (low, high)`` in Hz (the whole spectrum by default); each frame scaled to unit power with
     ``normalize``, only rises counted with ``rectify`` (conventions: Spectra, Spectral flux; ADR
     0129)."""
+    normalize = flag(normalize, "normalize")
+    rectify = flag(rectify, "rectify")
     # The widths over 2^v, v even, the exponent of the widest rounded down; with normalize the
     # densities over 2^e of their largest before the power, both exactly, so the power and the
     # unit-power densities stay inside the doubles; then the rises over 2^r of the largest, so

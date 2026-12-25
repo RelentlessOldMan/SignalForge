@@ -8422,6 +8422,13 @@ Updated with every chunk of work. Dates are absolute.
   envelopes. Docs only.
   Python 21519 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
   2026.12.25.8.
+- **Flags are bools** ([ADR 0983](adr/0983-flags-are-bools.md), deep review of the waveforms and
+  coding modules): Python's 41 flag parameters in 38 public functions (`complex`, `shifted`,
+  `terminate`, `center`, `forward_backward` …) took any value by its truth, so `complex="no"`
+  was true; now each takes only a `bool` or NumPy bool, checked first, as C#'s `bool`. Python
+  only; mutants 5 of 5.
+  Python 21890 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
+  2026.12.25.9.
 
 ## Not built
 
@@ -8431,9 +8438,6 @@ Updated with every chunk of work. Dates are absolute.
   (message vs scale), so they name different arguments; Python `_bits` takes complex and float
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
-- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973,
-  0977, 0978, 0979, 0980, 0981 and 0982 fixed the first eight, the docs the ninth): Python bool flags take any truthy value.
-
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.
 

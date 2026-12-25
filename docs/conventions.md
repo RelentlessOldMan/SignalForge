@@ -45,6 +45,10 @@ rule for code not written yet.
   `float32` is the same number as a double and is computed in double precision, as C# converts a
   `float` to `double` ([ADR 0979](adr/0979-float32-arguments-compute-in-double.md)).
   **(implemented)**
+- Python flags (C# `bool`: `complex`, `shifted`, `terminate`, `center`, `forward_backward` and
+  the rest) are `True` or `False`, a `bool` or NumPy bool; anything else, `0`, `1`, a string or
+  `None` included, is `invalid_argument`, checked before the other arguments
+  ([ADR 0983](adr/0983-flags-are-bools.md)). **(implemented)**
 - Measurements reject non-finite input where a NaN would otherwise pass through silently
   (`power_stats` samples, PSD frequencies and values). **(implemented)**
 - Python arrays of real numbers (ADR 0621) take integer, unsigned and floating dtypes, or object

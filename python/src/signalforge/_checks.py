@@ -45,6 +45,13 @@ def positive(value: float, what: str) -> float:
     return f
 
 
+def flag(value: bool, what: str) -> bool:
+    """True or False, a ``bool`` or NumPy bool, as C#'s ``bool`` (ADR 0983)."""
+    if not isinstance(value, bool | np.bool_):
+        raise ValueError(f"{what} must be True or False")
+    return bool(value)
+
+
 def real_values(a: NDArray[Any], what: str) -> NDArray[np.float64]:
     """An array of real numbers as float64 (ADR 0621): integer, unsigned and floating dtypes
     pass, as do object arrays of ``numbers.Real`` values (not bools) that fit in a double;

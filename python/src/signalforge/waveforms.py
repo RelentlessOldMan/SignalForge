@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ._checks import count as _count
-from ._checks import positive, real, reals
+from ._checks import flag, positive, real, reals
 
 #: ITU-T O.150 PRBS polynomials ``x^m + x^k + 1`` as ``order -> k``.
 PRBS_TAPS: dict[int, int] = {7: 6, 9: 5, 11: 9, 15: 14, 20: 3, 23: 18, 31: 28}
@@ -31,6 +31,7 @@ def tone(
 
     ``amplitude`` is the peak amplitude and ``phase`` is in radians.
     """
+    complex = flag(complex, "complex")
     sample_rate = positive(sample_rate, "sample_rate")
     num_samples = _count(num_samples, "num_samples")
     frequency, amplitude = real(frequency, "frequency"), real(amplitude, "amplitude")
@@ -70,6 +71,7 @@ def multitone(
     complex: bool = True,
 ) -> NDArray[np.complex128] | NDArray[np.float64]:
     """The sum of one :func:`tone` per frequency (conventions: Tones, Multitone)."""
+    complex = flag(complex, "complex")
     f = _finite_vector(frequencies, "frequencies")
     if f.size == 0:
         raise ValueError("frequencies needs at least one value")
@@ -122,6 +124,7 @@ def chirp(
 ) -> NDArray[np.complex128] | NDArray[np.float64]:
     """Linear chirp from ``start`` Hz at the first sample to ``stop`` Hz at ``num_samples/fs``
     (conventions: Tones, Linear chirp)."""
+    complex = flag(complex, "complex")
     fs = real(sample_rate, "sample_rate")
     if fs <= 0:
         raise ValueError("sample_rate must be positive")
@@ -690,6 +693,7 @@ def prbs(
     The sequence satisfies ``a[i] = a[i-m] XOR a[i-k]`` for ``x^m + x^k + 1``. ``seed`` gives the
     first ``m`` bits, first bit in the most significant position; the default is all ones.
     """
+    invert = flag(invert, "invert")
     order = _count(order, "order")
     num_bits = _count(num_bits, "num_bits")
     if order not in PRBS_TAPS:

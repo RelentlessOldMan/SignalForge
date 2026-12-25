@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import dsp, spectral, units
-from ._checks import count, real, real_values, reals, sample_values
+from ._checks import count, flag, real, real_values, reals, sample_values
 
 
 @dataclass(frozen=True)
@@ -8975,6 +8975,7 @@ def hurlbert_niche_breadth(
     ``available`` above 0 everywhere: 1/sum(p*p/r) on their shares, from the smallest share of
     availability to 1, or with ``standardized`` from 0 to 1 (conventions: Hurlbert's niche
     breadth; ADR 0601)."""
+    standardized = flag(standardized, "standardized")
     rows = []
     for name, v in (("x", x), ("available", available)):
         a = np.asarray(v)
@@ -11670,6 +11671,7 @@ def sound_strength(impulse_response: ArrayLike, reference: ArrayLike) -> float:
 def stage_support(impulse_response: ArrayLike, sample_rate: float, *, late: bool = False) -> float:
     """The stage support ``ST_early`` (20-100 ms) or ``ST_late`` (100-1000 ms) against the
     direct 0-10 ms, in dB (conventions: Stage support; ADR 0179)."""
+    late = flag(late, "late")
     h = np.asarray(impulse_response)
     if h.ndim != 1 or h.shape[0] == 0:
         raise ValueError("impulse_response must be a non-empty one-dimensional array")

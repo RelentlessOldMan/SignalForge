@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import units
-from ._checks import count, real, real_values, reals, sample_values
+from ._checks import count, flag, real, real_values, reals, sample_values
 from .spectral import window as _window
 
 
@@ -2585,6 +2585,7 @@ def wavelet_denoise(
     magnitude in [2^960, 2^961), scaled back once; a denoised sample past the doubles is inf,
     without a warning (conventions: Wavelet denoising; ADRs 0744, 0745, 0747, 0749, 0758 and
     0766)."""
+    stationary = flag(stationary, "stationary")
     x = _mono(samples)
     # on the samples scaled so their largest magnitude is in [2^960, 2^961): no coefficient,
     # at most sqrt(N) times it, nor the median or threshold, leaves the doubles, and a sample
@@ -2667,6 +2668,7 @@ def wavelet_denoise2(
     ``1.4826 median(|d_1|)`` over the finest diagonal detail; the threshold, unless given,
     ``noise sqrt(2 ln N)``, ``N`` the number of samples; scaled as ``wavelet_denoise``
     (conventions: Two-dimensional wavelet denoising; ADR 0763)."""
+    stationary = flag(stationary, "stationary")
     x = _matrix_coefficients(samples, "samples")
     s = _denoise_exponent(x)
     # the 2-D transforms are orthonormal too: every coefficient is at most sqrt(N) times the top
@@ -5231,6 +5233,7 @@ def comb_filter(
     """Feedforward ``y[n] = x[n] + gain x[n - delay]`` or feedback
     ``y[n] = x[n] + gain y[n - delay]`` comb, zero before the start (conventions: Comb filter;
     ADR 0237)."""
+    feedback = flag(feedback, "feedback")
     d = count(delay, "delay")
     if d < 1:
         raise ValueError("delay must be at least 1")
@@ -6109,6 +6112,7 @@ def compressor_gain(
 def rectify(samples: ArrayLike, *, full: bool = True) -> NDArray[np.float64]:
     """Full-wave ``|x|`` or half-wave ``max(x, 0)`` rectifier (conventions: Rectifier;
     ADR 0253)."""
+    full = flag(full, "full")
     x = _vector(samples, "samples")
     if np.iscomplexobj(x):
         raise ValueError("samples must be real")
