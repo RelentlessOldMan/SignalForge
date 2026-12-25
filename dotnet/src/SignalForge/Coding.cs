@@ -568,10 +568,13 @@ public static class Coding
         for (int t = 0; t < values.Length; t++)
         {
             int branch = t % branches;
-            // branch i holds i·M cells going in and (B − 1 − i)·M coming out; each cell is B values long
-            long source = t - ((long)(forward ? branch : branches - 1 - branch) * delay * branches);
-            if (source >= 0)
-                output[t] = values[(int)source];
+            // branch i holds i·M cells going in and (B − 1 − i)·M coming out; each cell is B values long;
+            // i·M·B can pass 64 bits, so test M ≤ t / (i·B) first (ADR 0972)
+            long cells = (long)(forward ? branch : branches - 1 - branch) * branches;
+            if (cells == 0)
+                output[t] = values[t];
+            else if (delay <= t / cells)
+                output[t] = values[(int)(t - (delay * cells))];
         }
         return output;
     }

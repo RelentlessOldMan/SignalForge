@@ -393,11 +393,19 @@ def _commutate(values: ArrayLike, branches: int, delay: int, forward: bool) -> N
     if b < 1:
         raise ValueError("branches must be at least 1")
     m = _count(delay, "delay")
+    step = m * b  # Python ints: B and M may be any size (ADR 0972)
+    if step == 0:
+        return a.copy()
     i = np.arange(a.size)
-    branch = i % b
-    # branch i holds i*M cells going in and (B - 1 - i)*M coming out; each cell is B values long
-    source = i - (branch if forward else b - 1 - branch) * m * b
     out = np.zeros_like(a)
+    if step >= a.size:  # every branch with a cell reaches before the start
+        ok = (i % b == (0 if forward else b - 1)) if b <= a.size else (i == 0) & forward
+        out[ok] = a[ok]
+        return out
+    branch = i % b
+    # branch i holds i*M cells going in and (B - 1 - i)*M coming out; each cell is B values long;
+    # here B <= M*B < len, so the product fits int64
+    source = i - (branch if forward else b - 1 - branch) * step
     ok = source >= 0
     out[ok] = a[source[ok]]
     return out

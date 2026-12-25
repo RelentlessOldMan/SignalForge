@@ -13,6 +13,20 @@ def test_by_hand() -> None:
     assert got.dtype == x.dtype
 
 
+def test_index_past_64_bits() -> None:
+    x = np.arange(1, 6)
+    big = 2**31 - 1
+    assert sf.convolutional_interleave(x, big, big).tolist() == [1, 0, 0, 0, 0]
+    assert sf.convolutional_deinterleave(x, big, big).tolist() == [0] * 5
+    assert sf.convolutional_interleave(np.arange(4), 3, 2**62).tolist() == [0, 0, 0, 3]
+    assert sf.convolutional_interleave(np.arange(4), 2, 2**63).tolist() == [0, 0, 2, 0]
+    assert sf.convolutional_deinterleave(np.arange(4), 3, 2**62).tolist() == [0, 0, 2, 0]
+    assert sf.convolutional_deinterleave(np.arange(4), 2, 2**63).tolist() == [0, 1, 0, 3]
+    assert sf.convolutional_interleave(np.arange(4), 10**30, 0).tolist() == [0, 1, 2, 3]
+    assert sf.convolutional_deinterleave(np.arange(4), 10**30, 0).tolist() == [0, 1, 2, 3]
+    assert sf.convolutional_interleave(np.arange(4), 10**30, 1).tolist() == [0, 0, 0, 0]
+
+
 @pytest.mark.parametrize(("b", "m"), [(1, 3), (2, 2), (3, 1), (4, 3), (12, 17), (5, 0)])
 def test_round_trip_delay(b: int, m: int) -> None:
     rng = np.random.default_rng(b * 100 + m)

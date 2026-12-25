@@ -98,6 +98,34 @@ for cid, b, m, n in (
             f"{SRC}; the interleaved values come back after (B - 1)*M*B = {d}",
         )
 
+
+
+def run_lazy(values, length):
+    """run() with branch i's FIFO built when the commutator first reaches it, length(i) cells, at
+    most len(values): a FIFO at least that long outputs only its starting zeros over the input."""
+    fifos = {}
+    out = []
+    for t, v in enumerate(values):
+        f = fifos.setdefault(t % B, collections.deque([0] * min(length(t % B), len(values))))
+        f.append(v)
+        out.append(f.popleft())
+    return out
+
+
+# B and M so large that i*M*B passes 64 bits (ADR 0972)
+B = M = 2**31 - 1
+x = [1.0, 2.0, 3.0, 4.0, 5.0]
+SRC_BIG = ("commutator and FIFOs simulated, each FIFO's cells capped at the input length (it "
+           "outputs only zeros either way); i*M*B passes 64 bits (ADR 0972)")
+y = run_lazy(x, lambda i: i * M)
+assert y == [1.0, 0.0, 0.0, 0.0, 0.0]
+case("huge_branches_and_delay", "convolutional_interleave",
+     {"values": x, "branches": B, "delay": M}, y, SRC_BIG)
+y = run_lazy(x, lambda i: (B - 1 - i) * M)
+assert y == [0.0] * 5
+case("huge_branches_and_delay", "convolutional_deinterleave",
+     {"values": x, "branches": B, "delay": M}, y, SRC_BIG)
+
 for op in ("convolutional_interleave", "convolutional_deinterleave"):
     for cid, args, source in (
         (

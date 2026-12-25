@@ -6520,6 +6520,8 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
   through. The length is unchanged; `B ≥ 1`, `M ≥ 0`; any 1-D array, dtype kept. **(implemented)**
 - `convolutional_deinterleave(values, branches, delay)` uses `(B − 1 − i)·M` cells with the
   **same** `B` and `M`; the pair delays everything by `(B − 1)·M·B`. **(implemented)**
+- The source index is exact for any `B` and `M`: `i·M·B` is never formed where it could pass
+  64 bits ([ADR 0972](adr/0972-convolutional-interleaver-index-overflow.md)).
 
 ## Hamming codes
 

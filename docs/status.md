@@ -8334,6 +8334,13 @@ Updated with every chunk of work. Dates are absolute.
   languages. 2 vectors, Python tests; mutants 5 of 5.
   Python 21318 passed, 2 skipped; .NET 17314 passed; conformance 11670/11670 in both. Version
   2026.12.24.6.
+- **Convolutional interleaver index past 64 bits** ([ADR
+  0972](adr/0972-convolutional-interleaver-index-overflow.md), deep review of the waveforms and
+  coding modules): `i·M·B` wrapped at `B = M = 2³¹ − 1`, so C# interleaved `[1, 2, 3, 4, 5]` to
+  `[1, 0, 0, 1, 1]` silently and Python raised `IndexError` or `OverflowError` (even for `M = 0`);
+  now exact for any `B` and `M`, both languages. 2 vectors, a Python test; mutants 6 of 6.
+  Python 21321 passed, 2 skipped; .NET 17316 passed; conformance 11672/11672 in both. Version
+  2026.12.24.7.
 
 ## Not built
 
@@ -8347,9 +8354,8 @@ Updated with every chunk of work. Dates are absolute.
   `IndexOutOfRangeException` or `OverflowException`, Python allocates gigabytes before
   returning nothing; Python `_bits` takes complex and float bits; conventions' soft demapping
   list leaves out `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
-- **Waveforms and coding review findings, open** (deep review, 2026-12-24): the convolutional
-  interleaver's source index `i·M·B` overflows (C# silently wrong, Python `IndexError` or
-  `OverflowError`); soft Viterbi path metrics pass the doubles for LLRs near the largest double
+- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADR 0972 fixed the
+  first): soft Viterbi path metrics pass the doubles for LLRs near the largest double
   and flip the decision (Python also warns); `multitone` past the doubles warns in Python, inf
   in C#; Python `tone`/`multitone` don't check `sample_rate` through `real()`; Python oscillators
   compute with float32 arguments at float32 precision (`hard_sync_sawtooth`, `dpw_sawtooth`,
