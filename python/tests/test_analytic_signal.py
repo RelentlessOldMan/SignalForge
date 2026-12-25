@@ -11,7 +11,9 @@ import signalforge as sf
 @pytest.mark.parametrize("n", [1, 2, 7, 64, 99])
 def test_the_real_part_is_the_input(n: int) -> None:
     x = np.random.default_rng(n).standard_normal(n)
-    assert np.allclose(sf.analytic_signal(x).real, x, atol=1e-12)
+    # exactly, not to the FFT's rounding, so it cannot round past the doubles (ADR 0975)
+    assert np.array_equal(sf.analytic_signal(x).real, x)
+    assert np.array_equal(sf.ssb_modulate(x, "lower").real, x)
 
 
 def test_an_am_tone_has_its_envelope() -> None:

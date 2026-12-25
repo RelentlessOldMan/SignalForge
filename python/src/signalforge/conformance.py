@@ -1171,7 +1171,11 @@ def _close(actual: complex | float, expected: complex | float, tol: dict[str, fl
         return isinstance(actual, float | np.floating) and math.isnan(actual)
     if isinstance(expected, float) and math.isinf(expected):
         return bool(actual == expected)
-    if isinstance(expected, complex) and not cmath.isfinite(expected):  # parts must match exactly
+    # inf parts must match exactly; a magnitude past the doubles would make rel * |expected|
+    # accept anything, so such a value is compared part by part too (ADR 0975)
+    if isinstance(expected, complex) and not (
+        cmath.isfinite(expected) and max(abs(expected.real), abs(expected.imag)) <= 2.0**1022
+    ):
         a = complex(actual)
         return _close(a.real, expected.real, tol) and _close(a.imag, expected.imag, tol)
     return bool(abs(actual - expected) <= tol["abs"] + tol["rel"] * abs(expected))

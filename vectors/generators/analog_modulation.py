@@ -421,6 +421,12 @@ ssb_add("dc_and_half_rate", DCNY, "DC and fs/2 have weight 1 and no Hilbert part
 GEN = [0.25, -1.5, 2.0, 0.75, -0.5, 1.25, 3.0, -2.25, 0.125, 1.0]
 ssb_add("general", GEN, "a general message of 10; decimal DFT", sideband="lower")
 ssb_add("odd_length", GEN[:7], "7 samples: no half-rate bin; decimal DFT")
+UNIT = ssb([1.0, 1.0, 1.0, -1.0], "upper")
+assert UNIT == {"re": [1.0, 1.0, 1.0, -1.0], "im": [-1.0, 0.0, 1.0, 0.0]}
+add("largest_double", "ssb_modulate", {"message": [BIG, BIG, BIG, -BIG]},
+    {k: [BIG * v for v in vs] for k, vs in UNIT.items()},
+    "BIG(1, 1, 1, -1), BIG the largest double: the upper sideband BIG(1 - j, 1, 1 + j, -1) "
+    "(decimal DFT of (1, 1, 1, -1), times BIG), its real part the message exactly (ADR 0975)")
 add("empty", "ssb_modulate", {"message": []}, {"re": [], "im": []},
     "an empty message gives no samples (analytic_signal itself refuses one)")
 SQ = [0.9 * BIG if (m // 32) % 2 == 0 else -0.9 * BIG for m in range(64)]

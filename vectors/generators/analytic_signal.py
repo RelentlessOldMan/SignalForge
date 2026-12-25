@@ -51,6 +51,10 @@ assert all(v * 2.0**1020 / 2.0**1020 == v for v in x)
 add("huge", [v * 2.0**1020 for v in x], [v * 2.0**1020 for v in z],
     "sin_even times 2^1020: the bin-3 term 8 x 2^1020, doubled, overflows a double, but the "
     "analytic signal is linear and a power of 2 scales exactly: -j e^{j theta} times 2^1020")
+M = 1.7976931348623157e308
+add("largest_double", [M, M, M, -M], [complex(M, -M), M, complex(M, M), -M],
+    "M(d0 + d1 + d2 - d3), M the largest double: impulse4 shifted and summed gives "
+    "M(1 - j, 1, 1 + j, -1); the real part is the input exactly, so it stays M (ADR 0975)")
 
 
 def err(cid, x, why):

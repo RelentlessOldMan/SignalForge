@@ -8356,15 +8356,21 @@ Updated with every chunk of work. Dates are absolute.
   past the doubles is `invalid_argument`, both languages. 4 vectors, a Python test; mutants 6 of 6.
   Python 21328 passed, 2 skipped; .NET 17322 passed; conformance 11678/11678 in both. Version
   2026.12.24.9.
+- **The analytic signal's real part is the input** ([ADR 0975](adr/0975-analytic-signal-real-part-exact.md),
+  deep review of the modulation module): C# `AnalyticSignal` and `SsbModulate` gave `+∞` in the
+  real part for `[M, M, M, −M]` at the largest double; now `Re z = x` exactly, both languages.
+  Both conformance runners accepted any result where a complex expected value's magnitude passed
+  the doubles (`rel·∞`); now such values are compared part by part. 2 vectors, a selftest case, a
+  Python test made exact; mutants 4 of 4.
+  Python 21331 passed, 2 skipped; .NET 17325 passed; conformance 11680/11680 in both. Version
+  2026.12.25.0.
 
 ## Not built
 
-- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971 and 0974
-  fixed the first two): the check order differs between languages for
+- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974 and
+  0975 fixed the first three): the check order differs between languages for
   `*_demap_llr` (symbols vs noise variance), `fsk_modulate` (bits vs phase bound) and
-  `am/fm/pm_modulate` (message vs scale), so they name different arguments; C# `SsbModulate`
-  returns +inf in the real part for `[M, M, M, −M]` at the largest double (Python is exact);
-  huge `samples_per_symbol` with no input: C# `fsk_demod_noncoherent` throws
+  `am/fm/pm_modulate` (message vs scale), so they name different arguments; huge `samples_per_symbol` with no input: C# `fsk_demod_noncoherent` throws
   `IndexOutOfRangeException` or `OverflowException`, Python allocates gigabytes before
   returning nothing; Python `_bits` takes complex and float bits; conventions' soft demapping
   list leaves out `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.

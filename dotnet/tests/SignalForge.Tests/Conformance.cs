@@ -2670,8 +2670,13 @@ public static class Conformance
         return Math.Abs(a - e) <= abs + rel * Math.Abs(e);
     }
 
+    // 2^1022: a complex value with a larger part may have a magnitude past the doubles.
+    private const double LargestWholePart = 4.4942328371557898e307;
+
+    // Part by part where e has an inf part, so inf matches inf, or a magnitude past the doubles,
+    // which would make rel·|e| accept anything (ADR 0975).
     private static bool Close(Complex a, Complex e, double abs, double rel) =>
-        double.IsFinite(e.Real) && double.IsFinite(e.Imaginary)
+        Math.Max(Math.Abs(e.Real), Math.Abs(e.Imaginary)) <= LargestWholePart
             ? Complex.Abs(a - e) <= abs + rel * Complex.Abs(e)
-            : Close(a.Real, e.Real, abs, rel) && Close(a.Imaginary, e.Imaginary, abs, rel); // part by part, so inf matches inf
+            : Close(a.Real, e.Real, abs, rel) && Close(a.Imaginary, e.Imaginary, abs, rel);
 }

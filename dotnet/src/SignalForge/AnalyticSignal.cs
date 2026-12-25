@@ -8,8 +8,7 @@ public static partial class Spectral
     /// N/2, 2 for the positive bins, 0 for the negative (conventions: Analytic signal;
     /// ADR 0185).</summary>
     /// <param name="samples">Real samples, finite, not empty.</param>
-    /// <returns>The analytic signal, as long as the input; its real part is the input up to
-    /// rounding.</returns>
+    /// <returns>The analytic signal, as long as the input; its real part is the input.</returns>
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static Complex[] AnalyticSignal(ReadOnlySpan<double> samples) =>
         AnalyticSignal(samples, nameof(samples));
@@ -36,8 +35,9 @@ public static partial class Spectral
         for (int k = 1; k < n; k++)
             x[k] *= 2 * k < n ? 2 : 2 * k == n ? 1 : 0;
         Complex[] z = Ifft(x);
+        // Re z = x exactly, so it cannot round past the doubles (ADR 0975)
         for (int i = 0; i < n; i++)
-            z[i] = new Complex(Math.ScaleB(z[i].Real, e), Math.ScaleB(z[i].Imaginary, e));
+            z[i] = new Complex(samples[i], Math.ScaleB(z[i].Imaginary, e));
         return z;
     }
 

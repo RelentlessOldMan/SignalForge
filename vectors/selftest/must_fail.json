@@ -308,6 +308,20 @@
       },
       "error": "invalid_argument",
       "source": "deliberately wrong"
+    },
+    {
+      "id": "complex_magnitude_past_the_doubles",
+      "why": "an expected value M - Mj, M the largest double, whose magnitude passes the doubles: the runner compares it part by part, so rel times its magnitude cannot accept any result (ADR 0975)",
+      "op": "analytic_signal",
+      "args": {
+        "samples": [1.0, 0.0, 0.0, 0.0]
+      },
+      "expected": {
+        "re": [1.7976931348623157e+308, 0.0, 0.0, 0.0],
+        "im": [-1.7976931348623157e+308, 0.5, 0.0, -0.5]
+      },
+      "tol": {"abs": 1e-12, "rel": 1e-12},
+      "source": "deliberately wrong"
     }
   ]
 }

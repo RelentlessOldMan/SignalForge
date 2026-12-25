@@ -3063,8 +3063,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   inverse. **(implemented)**
 - **Analytic signal** (`analytic_signal(samples)`, C# `Spectral.AnalyticSignal`,
   [ADR 0185](adr/0185-analytic-signal.md)): `z = ifft(fft(x)·W)` with `W[0] = 1`, `W[k] = 2`
-  for `0 < 2k < N`, `W[N/2] = 1` for even `N`, `W[k] = 0` for `2k > N` (Marple); `Re z = x` up
-  to rounding. Input real, 1-D, finite, not empty; complex input is invalid. A record whose
+  for `0 < 2k < N`, `W[N/2] = 1` for even `N`, `W[k] = 0` for `2k > N` (Marple); `Re z = x`
+  exactly: the real part is the input, not the transform's rounding of it, so it cannot pass the
+  doubles ([ADR 0975](adr/0975-analytic-signal-real-part-exact.md)). Input real, 1-D, finite, not empty; complex input is invalid. A record whose
   largest magnitude is 2 or more is scaled down by the power of 2 that brings it into [1, 2)
   before the FFT, and the result scaled back, so the FFT cannot overflow where `z` does not
   ([ADR 0633](adr/0633-phase-steps-at-a-power-of-2-scale.md)). **(implemented)**
@@ -3708,8 +3709,8 @@ finite. A result or an intermediate value past the doubles is `invalid_argument`
     **(implemented)**
 - **SSB** (single sideband, suppressed carrier, [ADR 0765](adr/0765-single-sideband.md)):
   - `ssb_modulate(message, sideband="upper")` (C# `Sideband.Upper` or `Sideband.Lower`):
-    `y = analytic_signal(x)` for `"upper"`, its conjugate for `"lower"`, so `Re y = x` (to
-    rounding) and the spectrum holds only the message's positive (upper) or negative (lower)
+    `y = analytic_signal(x)` for `"upper"`, its conjugate for `"lower"`, so `Re y = x`
+    exactly and the spectrum holds only the message's positive (upper) or negative (lower)
     frequencies. Circular, as the analytic signal's FFT is. An empty message gives no samples;
     a Hilbert part past the doubles is `invalid_argument`.
   - `ssb_demodulate(samples, phase=0.0)`: coherent detection of either sideband,
