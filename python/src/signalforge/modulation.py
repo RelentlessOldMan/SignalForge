@@ -515,6 +515,8 @@ def fsk_modulate(
     k, sps, h = _fsk_args(order, samples_per_symbol, modulation_index)
     g = _groups(bits, k, f"{order}-FSK")
     _phase_bound(h, (int(order) - 1) * g.shape[0])
+    if g.shape[0] == 0:  # no symbols: nothing as long as one symbol is made (ADR 0976)
+        return np.zeros(0, np.complex128)
     m = g @ (1 << np.arange(k - 1, -1, -1))
     a = 2 * m - (int(order) - 1)
     start = np.concatenate(([0], np.cumsum(a)[:-1])) if a.size else a
@@ -538,6 +540,8 @@ def fsk_demod_noncoherent(
         raise ValueError("samples must be a multiple of samples_per_symbol")
     if not np.isfinite(x).all():
         raise ValueError("samples must be finite")
+    if x.size == 0:  # no symbols: the sps-long tone references are not made (ADR 0976)
+        return np.zeros(0, np.uint8)
     levels = 2 * np.arange(int(order)) - (int(order) - 1)
     psi = np.pi * h * ((levels[:, None] * np.arange(sps)[None, :]) / sps)
     ref = np.cos(psi) - 1j * np.sin(psi)
@@ -671,6 +675,8 @@ def msk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.ui
         raise ValueError("samples must be a multiple of samples_per_symbol")
     if not np.isfinite(x).all():
         raise ValueError("samples must be finite")
+    if x.size == 0:  # no symbols: the matched filter is not made (ADR 0976)
+        return np.zeros(0, np.uint8)
     n = x.size // sps
     j = np.arange(-(sps - 1), sps)
     w = np.cos(np.pi * j / (2 * sps))

@@ -86,6 +86,19 @@ for order, sps, h, n in ((4, 8, 1.0, 24), (8, 16, 1.0, 30), (16, 4, 0.5, 32), (2
 add("fsk_modulate.empty", "fsk_modulate",
     {"bits": [], "order": 4, "samples_per_symbol": 8, "modulation_index": 1.0},
     {"re": [], "im": []}, "by hand: no bits, no samples")
+add("fsk_modulate.empty_largest_samples_per_symbol", "fsk_modulate",
+    {"bits": [], "order": 16, "samples_per_symbol": 2147483647, "modulation_index": 1.0},
+    {"re": [], "im": []}, "by hand: no bits, no samples, whatever samples_per_symbol is; "
+    "nothing as long as one symbol is made (ADR 0976)")
+add("fsk_demod_noncoherent.empty_largest_samples_per_symbol", "fsk_demod_noncoherent",
+    {"samples": {"re": [], "im": []}, "order": 16, "samples_per_symbol": 2147483647,
+     "modulation_index": 1.0},
+    [], "by hand: no samples, no bits; the 16 tone references of 2^31 - 1 samples are not "
+    "made (ADR 0976)")
+add("fsk_demod_noncoherent.empty_largest_samples_per_symbol_binary", "fsk_demod_noncoherent",
+    {"samples": {"re": [], "im": []}, "order": 2, "samples_per_symbol": 2147483647,
+     "modulation_index": 0.5},
+    [], "by hand: no samples, no bits (ADR 0976)")
 err("fsk_modulate.order_3", "fsk_modulate",
     {"bits": [0, 1], "order": 3, "samples_per_symbol": 8, "modulation_index": 1.0}, "order must be 2, 4, 8 or 16")
 err("fsk_modulate.odd_bits", "fsk_modulate",

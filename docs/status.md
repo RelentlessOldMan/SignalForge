@@ -8364,16 +8364,23 @@ Updated with every chunk of work. Dates are absolute.
   Python test made exact; mutants 4 of 4.
   Python 21331 passed, 2 skipped; .NET 17325 passed; conformance 11680/11680 in both. Version
   2026.12.25.0.
+- **No symbols, nothing per symbol** ([ADR 0976](adr/0976-empty-input-at-a-huge-samples-per-symbol.md),
+  deep review of the modulation module): with no input and a huge `samples_per_symbol`, C#
+  `FskDemodNoncoherent` threw `OverflowException` or `IndexOutOfRangeException`, and Python
+  `fsk_modulate`, `msk_modulate`, `fsk_demod_noncoherent` and `msk_demodulate` allocated
+  gigabytes before returning nothing; now an empty input gives an empty result once the
+  arguments are checked, both languages. 5 vectors, a Python test; mutants 4 of 4.
+  Python 21337 passed, 2 skipped; .NET 17330 passed; conformance 11685/11685 in both. Version
+  2026.12.25.1.
 
 ## Not built
 
-- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974 and
-  0975 fixed the first three): the check order differs between languages for
-  `*_demap_llr` (symbols vs noise variance), `fsk_modulate` (bits vs phase bound) and
-  `am/fm/pm_modulate` (message vs scale), so they name different arguments; huge `samples_per_symbol` with no input: C# `fsk_demod_noncoherent` throws
-  `IndexOutOfRangeException` or `OverflowException`, Python allocates gigabytes before
-  returning nothing; Python `_bits` takes complex and float bits; conventions' soft demapping
-  list leaves out `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
+- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974, 0975 and
+  0976 fixed the first four): the check order differs between languages for `*_demap_llr`
+  (symbols vs noise variance), `fsk_modulate` (bits vs phase bound) and `am/fm/pm_modulate`
+  (message vs scale), so they name different arguments; Python `_bits` takes complex and float
+  bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
+  object arrays of numbers.
 - **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972 and 0973
   fixed the first two): `multitone` past the doubles warns in Python, inf
   in C#; Python `tone`/`multitone` don't check `sample_rate` through `real()`; Python oscillators

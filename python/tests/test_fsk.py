@@ -4,6 +4,7 @@ EVM and BER; ADR 0054)."""
 from __future__ import annotations
 
 import math
+import tracemalloc
 
 import numpy as np
 import pytest
@@ -14,6 +15,8 @@ from signalforge import (
     fsk_demod_noncoherent,
     fsk_modulate,
     fsk_ser_theory,
+    msk_demodulate,
+    msk_modulate,
 )
 
 ORDERS = [(2, 1, 4), (4, 2, 8), (8, 3, 16), (16, 4, 32)]
@@ -122,3 +125,18 @@ def test_noncoherent_any_level(k: int) -> None:
     bits = np.random.default_rng(7).integers(0, 2, 200 * 2)
     x = fsk_modulate(bits, 4, 8, 1.0) * 0.3 * np.exp(1.1j)
     assert np.array_equal(fsk_demod_noncoherent(x * 2.0**k, 4, 8, 1.0), bits)
+
+
+def test_empty_input_makes_nothing_per_symbol() -> None:
+    # no symbols, so nothing as long as one symbol: not sps-long references or phases (ADR 0976)
+    sps = 2**20
+    tracemalloc.start()
+    try:
+        assert fsk_modulate([], 16, sps, 1.0).size == 0
+        assert msk_modulate([], sps).size == 0
+        assert fsk_demod_noncoherent([], 16, sps, 1.0).size == 0
+        assert msk_demodulate([], sps).size == 0
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak < 2**20

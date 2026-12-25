@@ -78,6 +78,10 @@ for sps, n in ((8, 20), (3, 15), (1, 12)):
         cx(modulate(b, sps)), MOD_SRC, {"abs": 1e-12, "rel": 0})
 add("msk_modulate.empty", "msk_modulate", {"bits": [], "samples_per_symbol": 4},
     {"re": [], "im": []}, "by hand: no bits, no samples")
+add("msk_modulate.empty_largest_samples_per_symbol", "msk_modulate",
+    {"bits": [], "samples_per_symbol": 2147483647},
+    {"re": [], "im": []}, "by hand: no bits, no samples, nothing as long as one symbol is made "
+    "(ADR 0976)")
 err("msk_modulate.sps_0", "msk_modulate", {"bits": [0], "samples_per_symbol": 0},
     "samples_per_symbol must be at least 1")
 err("msk_modulate.bit_2", "msk_modulate", {"bits": [0, 2], "samples_per_symbol": 4},
@@ -121,6 +125,10 @@ add("msk_demodulate.sums_past_the_doubles", "msk_demodulate",
     "the sums pass the doubles in sample order (ADR 0971)")
 add("msk_demodulate.empty", "msk_demodulate", {"samples": {"re": [], "im": []}, "samples_per_symbol": 4},
     [], "by hand: no samples, no bits")
+add("msk_demodulate.empty_largest_samples_per_symbol", "msk_demodulate",
+    {"samples": {"re": [], "im": []}, "samples_per_symbol": 2147483647},
+    [], "by hand: no samples, no bits; the matched filter of 2^32 - 3 taps is not made "
+    "(ADR 0976)")
 err("msk_demodulate.sps_1", "msk_demodulate", {"samples": [1.0, 1.0], "samples_per_symbol": 1},
     "samples_per_symbol must be at least 2")
 err("msk_demodulate.sps_0", "msk_demodulate", {"samples": [1.0, 1.0], "samples_per_symbol": 0},

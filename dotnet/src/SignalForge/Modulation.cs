@@ -778,6 +778,9 @@ public static class Modulation
         foreach (Complex x in samples)
             if (!double.IsFinite(x.Real) || !double.IsFinite(x.Imaginary))
                 throw new ArgumentException("samples must be finite", nameof(samples));
+        // no symbols: the samplesPerSymbol-long tone references are not made (ADR 0976)
+        if (samples.IsEmpty)
+            return [];
         var cosRef = new double[order * sps];
         var sinRef = new double[order * sps];
         for (int m = 0; m < order; m++)

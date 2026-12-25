@@ -3503,7 +3503,10 @@ C#: `Measurements.AmAmPm`.
   neighboring tones are `h` symbol rates apart. The phase never exceeds `(π·h)·B` in size, `B`
   being `(M − 1)·N` for `N` symbols in the modulator and `M − 1` in the detector, so where that
   product (`π·h` rounded first, `B` exact) overflows, `h` is rejected as `invalid_argument`
-  rather than giving NaN samples ([ADR 0865](adr/0865-fsk-phase-overflow.md)).
+  rather than giving NaN samples ([ADR 0865](adr/0865-fsk-phase-overflow.md)). No bits (or no
+  samples) give an empty result once the arguments are checked, without making anything
+  `sps` long, so a huge `sps` costs nothing then
+  ([ADR 0976](adr/0976-empty-input-at-a-huge-samples-per-symbol.md)); MSK too.
   - `fsk_modulate(bits, order, samples_per_symbol, modulation_index)`: continuous-phase FSK of
     unit amplitude, `len(bits)/k · sps` samples. Sample `n` (0 … sps − 1) of symbol `i` is
     `e^{jφ}` with `φ = π·h·(S_i + a_i·n/sps)`, where `S_i = a_0 + … + a_{i−1}` (an exact
