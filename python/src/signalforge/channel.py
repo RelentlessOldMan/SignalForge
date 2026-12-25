@@ -12,7 +12,7 @@ import sys
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import count, positive, real, reals, sample_values
+from ._checks import complex_value, count, positive, real, reals, sample_values
 from .modulation import _bits
 
 
@@ -35,8 +35,7 @@ def awgn(
     x = np.asarray(x, dtype=np.complex128)
     if not np.all(np.isfinite(x)):
         raise ValueError("samples must be finite")
-    if not math.isfinite(es_n0_db):
-        raise ValueError("es_n0_db must be finite")
+    es_n0_db = real(es_n0_db, "es_n0_db")  # a float32 would compute in float32 (ADR 0987)
     sps = count(samples_per_symbol, "samples_per_symbol")
     if sps < 1:
         raise ValueError("samples_per_symbol must be at least 1")
@@ -292,8 +291,8 @@ def frequency_offset(
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     sample_rate = positive(sample_rate, "sample_rate")
-    if not (math.isfinite(offset_hz) and math.isfinite(phase)):
-        raise ValueError("offset_hz and phase must be finite")
+    offset_hz = real(offset_hz, "offset_hz")  # a float32 would compute in float32 (ADR 0987)
+    phase = real(phase, "phase")
     # The exact remainder first (ADR 0667): 2 pi offset and offset/fs can overflow, and n/fs does
     # at a subnormal rate.
     nu = math.fmod(offset_hz, sample_rate) / sample_rate
@@ -317,10 +316,9 @@ def frequency_drift(
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     sample_rate = positive(sample_rate, "sample_rate")
-    if not (math.isfinite(offset_hz) and math.isfinite(phase)):
-        raise ValueError("offset_hz and phase must be finite")
-    if not math.isfinite(rate_hz_per_s):
-        raise ValueError("rate_hz_per_s must be finite")
+    offset_hz = real(offset_hz, "offset_hz")  # a float32 would compute in float32 (ADR 0987)
+    phase = real(phase, "phase")
+    rate_hz_per_s = real(rate_hz_per_s, "rate_hz_per_s")
     half = rate_hz_per_s / sample_rate / sample_rate / 2.0
     if not math.isfinite(half):
         raise ValueError("rate_hz_per_s/sample_rate^2 must be finite")
@@ -369,7 +367,8 @@ def phase_noise(
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
     sample_rate = positive(sample_rate, "sample_rate")
-    if not 0 <= linewidth_hz < math.inf:
+    linewidth_hz = real(linewidth_hz, "linewidth_hz")  # float32 computes in float32 (ADR 0987)
+    if not linewidth_hz >= 0:
         raise ValueError("linewidth_hz must be finite and not negative")
     rng = (
         seed
@@ -846,8 +845,8 @@ def _interpolate(y: list[complex], t: float, half_width: int) -> complex:
 
 
 def _imbalance_gain(gain_db: float, phase: float) -> float:
-    if not (math.isfinite(gain_db) and math.isfinite(phase)):
-        raise ValueError("gain_db and phase must be finite")
+    gain_db = real(gain_db, "gain_db")  # a float32 would compute in float32 (ADR 0987)
+    phase = real(phase, "phase")
     try:
         g = float(10.0 ** (gain_db / 20.0))
     except OverflowError:
@@ -1204,7 +1203,6 @@ def dc_offset(samples: ArrayLike, offset: complex) -> NDArray[np.complex128]:
     x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    c = complex(offset)
-    if not (math.isfinite(c.real) and math.isfinite(c.imag)):
-        raise ValueError("offset must be finite")
-    return np.asarray(x + c, dtype=np.complex128)
+    c = complex_value(offset, "offset")
+    # in double: float32 or complex64 samples would add in single precision (ADR 0987)
+    return np.asarray(x.astype(np.complex128) + c, dtype=np.complex128)

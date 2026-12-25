@@ -39,7 +39,10 @@ rule for code not written yet.
   `double` cannot hold them. This holds for the `sample_rate` of `tone`, `multitone`,
   `frequency_offset`, `frequency_drift`, `phase_noise`, `fft_frequencies` and `Signal`, `Signal`'s
   `impedance`, `center_frequency` and `time_origin`, the `impedance` of `vrms_to_dbm` and
-  `dbm_to_vrms`, and `awgn`'s `signal_power`; a `Signal` stores each as a `float`. `Signal`'s
+  `dbm_to_vrms`, `awgn`'s `signal_power` and `es_n0_db`, the `offset_hz`, `phase` and
+  `rate_hz_per_s` of `frequency_offset` and `frequency_drift`, `phase_noise`'s `linewidth_hz`,
+  and the `gain_db` and `phase` of `iq_imbalance` and `iq_image_rejection_db`
+  ([ADR 0987](adr/0987-channel-scalars-are-real-numbers.md)); a `Signal` stores each as a `float`. `Signal`'s
   `center_frequency` and `time_origin` may be any double, as in C#
   ([ADR 0978](adr/0978-scalar-arguments-are-real-numbers.md)). A scalar given as a NumPy
   `float32` is the same number as a double and is computed in double precision, as C# converts a
@@ -5263,7 +5266,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   ([ADR 0637](adr/0637-color-noise-at-a-power-of-2-scale.md)); an output past the largest
   double is ±inf. **(implemented)**
 - **DC offset** (`dc_offset(samples, offset)`): `y = x + offset`, `offset` a complex number (a real
-  one is `offset + 0j`), finite in both parts. **(implemented)**
+  one is `offset + 0j`), finite in both parts; a bool, string, `None` or an int too large for a
+  double is `invalid_argument`, and the sum is in double precision whatever the samples' dtype
+  ([ADR 0987](adr/0987-channel-scalars-are-real-numbers.md)). **(implemented)**
 - **Multipath** (`multipath(samples, delays, gains)`, [ADR 0038](adr/0038-multipath.md)): a static
   tapped delay line, `y[n] = Σᵢ gains[i]·x[n − delays[i]]` with `x[m] = 0` for `m < 0`, for
   `n = 0 … N−1`: the output is as long as the input and the tail past the last sample is dropped

@@ -8451,8 +8451,40 @@ Updated with every chunk of work. Dates are absolute.
   modulation review's findings. Python only; mutants 2 of 2.
   Python 21983 passed, 2 skipped; .NET 17348 passed; conformance 11692/11692 in both. Version
   2026.12.25.12.
+- **Channel scalars are real numbers** ([ADR 0987](adr/0987-channel-scalars-are-real-numbers.md),
+  deep review of the channel module): Python's channel scalars (`awgn`'s `es_n0_db`, the offsets,
+  phases and drift rate of `frequency_offset` and `frequency_drift`, `phase_noise`'s linewidth,
+  the I/Q imbalance gain and phase) were checked with `math.isfinite` alone, so a bool was taken,
+  a string or a huge int raised `TypeError` or `OverflowError`, and a `float32` computed in
+  single precision; `dc_offset` took a string or bool offset and added float32 samples in single
+  precision. Now each goes through `real`, and `dc_offset` through a new `complex_value`, adding
+  in double. Python only; mutants 9 of 9.
+  Python 22114 passed, 2 skipped; .NET 17348 passed; conformance 11692/11692 in both. Version
+  2026.12.25.13.
 
 ## Not built
+
+- **Channel review findings, open** (deep review of the channel module), worst first:
+  - C#'s int-seed overloads of `awgn`, `phase_noise`, `rician_fading`, `doppler_fading`,
+    `rician_doppler_fading`, `doppler_multipath`, `clock_jitter` and `class_a_noise` check the
+    seed first; Python checks it last. C# should check it last, as `BinarySymmetric` does
+    (ADR 0834).
+  - The amplifier models (`saleh`, `rapp`, `ghorbani`, `modified_rapp`): Python checks every
+    parameter for finiteness, then the ranges; C# checks each parameter in turn, so two bad
+    arguments name different ones.
+  - Check order also differs in `multipath` (delays and gains), `clock_drift` (`ppm_start` and
+    `ppm_end`) and `memory_polynomial_fit` (orders and delays).
+  - The `channel.py` module docstring and the architecture table's Channel row ("later
+    continuous fading") are out of date.
+  - `iq_image_rejection_db` cancels catastrophically in both languages: (0, 1e-9) gives inf where
+    the value is about 186.02 dB, and (3100, 0) gives NaN. Writing the denominator as
+    (1−g)² + 4g·sin²(φ/2) and the numerator as (1+g)² − 4g·sin²(φ/2) avoids it.
+  - Saleh overflows to NaN at r = 1e155 in both languages; the 1/(r⁻² + β) form does not.
+  - `phase_noise` with linewidth 1 and sample rate 5e-324 gives [1, NaN, NaN] in both: a
+    non-finite step σ should be refused.
+  - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);
+    non-finite samples through `fractional_delay` and `multipath` give different NaN and inf
+    patterns.
 
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.

@@ -37,6 +37,19 @@ def real(value: float, what: str) -> float:
     return f
 
 
+def complex_value(value: complex, what: str) -> complex:
+    """A finite complex number (any ``numbers.Number`` but a bool) as a ``complex`` (ADR 0987)."""
+    if isinstance(value, bool | np.bool_) or not isinstance(value, numbers.Number):
+        raise ValueError(f"{what} must be a finite complex number")
+    try:
+        c = complex(value)
+    except (OverflowError, TypeError):  # an int too large, or a Number with no conversion
+        raise ValueError(f"{what} must be a finite complex number") from None
+    if not (math.isfinite(c.real) and math.isfinite(c.imag)):
+        raise ValueError(f"{what} must be a finite complex number")
+    return c
+
+
 def positive(value: float, what: str) -> float:
     """A positive, finite real number (as ``real`` takes it) as a ``float``."""
     f = real(value, what)

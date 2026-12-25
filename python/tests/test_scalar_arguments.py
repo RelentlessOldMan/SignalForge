@@ -37,7 +37,35 @@ CALLS: dict[str, Callable[[object], object]] = {
     "Signal.impedance": lambda v: sf.Signal(_X, 1.0, impedance=v),  # type: ignore[arg-type]
     "Signal.center_frequency": lambda v: sf.Signal(_X, 1.0, center_frequency=v),  # type: ignore[arg-type]
     "Signal.time_origin": lambda v: sf.Signal(_X, 1.0, time_origin=v),  # type: ignore[arg-type]
+    # the channel's own scalars (ADR 0987)
+    "awgn.es_n0_db": lambda v: sf.awgn(_X + 0j, v, seed=1),  # type: ignore[arg-type]
+    "frequency_offset.offset_hz": lambda v: sf.frequency_offset(_X, v, 8.0),  # type: ignore[arg-type]
+    "frequency_offset.phase": lambda v: sf.frequency_offset(_X, 0.1, 8.0, v),  # type: ignore[arg-type]
+    "frequency_drift.offset_hz": lambda v: sf.frequency_drift(_X, v, 0.0, 8.0),  # type: ignore[arg-type]
+    "frequency_drift.rate_hz_per_s": lambda v: sf.frequency_drift(_X, 0.1, v, 8.0),  # type: ignore[arg-type]
+    "frequency_drift.phase": lambda v: sf.frequency_drift(_X, 0.1, 0.0, 8.0, v),  # type: ignore[arg-type]
+    "phase_noise.linewidth_hz": lambda v: sf.phase_noise(_X, v, 8.0, seed=1),  # type: ignore[arg-type]
+    "iq_imbalance.gain_db": lambda v: sf.iq_imbalance(_X, v, 0.1),  # type: ignore[arg-type]
+    "iq_imbalance.phase": lambda v: sf.iq_imbalance(_X, 1.0, v),  # type: ignore[arg-type]
+    "iq_image_rejection_db.gain_db": lambda v: sf.iq_image_rejection_db(v, 0.1),  # type: ignore[arg-type]
+    "iq_image_rejection_db.phase": lambda v: sf.iq_image_rejection_db(1.0, v),  # type: ignore[arg-type]
 }
+
+#: The channel scalars, each computed in double from an np.float32 (ADR 0987).
+CHANNEL = [
+    n
+    for n in CALLS
+    if n.split(".")[0]
+    in {
+        "awgn",
+        "frequency_offset",
+        "frequency_drift",
+        "phase_noise",
+        "iq_imbalance",
+        "iq_image_rejection_db",
+    }
+    and n.split(".")[1] != "sample_rate"
+]
 
 
 #: Arguments where None means "not given".
@@ -70,3 +98,25 @@ def test_rejects_non_numbers(name: str, bad: object) -> None:
 def test_accepts_numbers(name: str) -> None:
     for good in [4, 4.0, np.float32(4.0), np.int64(4)]:
         CALLS[name](good)
+
+
+@pytest.mark.parametrize("name", CHANNEL)
+def test_channel_float32_scalars_compute_in_double(name: str) -> None:
+    v = np.float32(0.3)
+    np.testing.assert_array_equal(CALLS[name](v), CALLS[name](float(v)))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    ["1", b"1", True, np.True_, None, [1.0], np.array([1.0]), pytest.param(10**400, id="huge")],
+)
+def test_dc_offset_refuses_non_numbers(bad: object) -> None:
+    with pytest.raises(ValueError, match="offset"):
+        sf.dc_offset(_X, bad)  # type: ignore[arg-type]
+
+
+def test_dc_offset_takes_complex_numbers_and_adds_in_double() -> None:
+    for good in (1, 0.5, np.float32(0.5), 1 + 2j, np.complex64(1 + 2j)):
+        sf.dc_offset(_X, good)  # type: ignore[arg-type]
+    y = sf.dc_offset(np.array([1.0], dtype=np.float32), 0.1)
+    assert y[0] == 1.1 + 0j
