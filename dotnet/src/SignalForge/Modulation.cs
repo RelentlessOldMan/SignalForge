@@ -1001,6 +1001,7 @@ public static class Modulation
         int n = samples.Length / sps;
         var d = new double[n + 1];
         d[0] = 1;
+        int scale = -BitLength(2 * sps - 1);
         for (int k = 1; k <= n; k++)
         {
             double z = 0;
@@ -1009,6 +1010,16 @@ public static class Modulation
                 Complex x = samples[k * sps + j];
                 z += Math.Cos(Math.PI * j / (2 * sps)) * (k % 2 == 0 ? x.Real : x.Imaginary);
             }
+            if (!double.IsFinite(z))
+            {
+                // past the doubles: the window times 2^-k, 2^k above 2·sps − 1, so no sum can (ADR 0971)
+                z = 0;
+                for (int j = -(sps - 1); j < sps && k * sps + j < samples.Length; j++)
+                {
+                    Complex x = samples[k * sps + j];
+                    z += Math.Cos(Math.PI * j / (2 * sps)) * Math.ScaleB(k % 2 == 0 ? x.Real : x.Imaginary, scale);
+                }
+            }
             d[k] = z < 0 ? -1 : 1;
         }
         var bits = new byte[n];
@@ -1016,6 +1027,8 @@ public static class Modulation
             bits[k] = d[k + 1] * d[k] * (k % 2 == 0 ? 1 : -1) > 0 ? (byte)1 : (byte)0;
         return bits;
     }
+
+    private static int BitLength(int value) => 32 - System.Numerics.BitOperations.LeadingZeroCount((uint)value);
 
     private static int OqpskSps(int samplesPerSymbol) =>
         samplesPerSymbol < 2 || samplesPerSymbol % 2 != 0
@@ -1073,6 +1086,19 @@ public static class Modulation
             {
                 zi += samples[i * sps + n].Real;
                 zq += samples[half + i * sps + n].Imaginary;
+            }
+            // past the doubles: that rail's samples times 2^-k, 2^k above sps, so no sum can (ADR 0971)
+            if (!double.IsFinite(zi))
+            {
+                zi = 0;
+                for (int n = 0; n < sps; n++)
+                    zi += Math.ScaleB(samples[i * sps + n].Real, -BitLength(sps));
+            }
+            if (!double.IsFinite(zq))
+            {
+                zq = 0;
+                for (int n = 0; n < sps; n++)
+                    zq += Math.ScaleB(samples[half + i * sps + n].Imaginary, -BitLength(sps));
             }
             bits[2 * i] = zi < 0 ? (byte)1 : (byte)0;
             bits[2 * i + 1] = zq < 0 ? (byte)1 : (byte)0;

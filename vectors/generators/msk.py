@@ -111,6 +111,14 @@ add("msk_demodulate.real_input", "msk_demodulate",
     {"samples": [1.0, 1.0, 1.0, 1.0], "samples_per_symbol": 2}, [1, 0],
     "by hand: Q is 0 at boundary 1 (a tie, +1) and I is positive at boundary 2, so bit 0 is "
     "(+1)(+1) = 1 and bit 1 is -(+1)(+1), a 0")
+A = 1.7e308
+add("msk_demodulate.sums_past_the_doubles", "msk_demodulate",
+    {"samples": cx([complex(A if 5 <= i <= 7 else -A if i >= 8 else 0.0, A)
+                    for i in range(12)]), "samples_per_symbol": 4}, [1, 1, 0],
+    "by hand, sps 4, a = 1.7e308: boundary 1 (Q, all a) is +1; boundary 2 reads I over samples "
+    "5 ... 11, a(c3 + c2 + c1) - a(1 + c1 + c2 + c3) = -a with c_j = cos(pi j / 8), so -1; boundary 3 "
+    "(Q, all a) is +1; bits (+1)(+1), -(-1)(+1), (+1)(-1): 1, 1, 0, the same at any a, though "
+    "the sums pass the doubles in sample order (ADR 0971)")
 add("msk_demodulate.empty", "msk_demodulate", {"samples": {"re": [], "im": []}, "samples_per_symbol": 4},
     [], "by hand: no samples, no bits")
 err("msk_demodulate.sps_1", "msk_demodulate", {"samples": [1.0, 1.0], "samples_per_symbol": 1},

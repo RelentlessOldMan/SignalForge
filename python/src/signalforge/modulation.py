@@ -674,10 +674,15 @@ def msk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.ui
     j = np.arange(-(sps - 1), sps)
     w = np.cos(np.pi * j / (2 * sps))
     d = np.ones(n + 1)
+    scale = -(2 * sps - 1).bit_length()
     for k in range(1, n + 1):
         lo, hi = k * sps - (sps - 1), min(k * sps + sps, x.size)
         part = x.real[lo:hi] if k % 2 == 0 else x.imag[lo:hi]
-        if np.dot(w[: hi - lo], part) < 0:
+        with np.errstate(over="ignore", invalid="ignore"):
+            z = np.dot(w[: hi - lo], part)
+        if not np.isfinite(z):  # past the doubles: the window times 2^-k, no sum can (ADR 0971)
+            z = np.dot(w[: hi - lo], np.ldexp(part, scale))
+        if z < 0:
             d[k] = -1.0
     a = d[1:] * d[:-1] * np.where(np.arange(n) % 2 == 0, 1.0, -1.0)
     return (a > 0).astype(np.uint8)
@@ -705,6 +710,18 @@ def oqpsk_modulate(bits: ArrayLike, samples_per_symbol: int) -> NDArray[np.compl
     return out
 
 
+def _rail_sums(rail: NDArray[np.float64], n: int, sps: int) -> NDArray[np.float64]:
+    """Each symbol's sum; where one passes the doubles, that symbol's samples times 2^-k, ``2^k``
+    above ``sps``, so no sum can (ADR 0971)."""
+    blocks = rail.reshape(n, sps)
+    with np.errstate(over="ignore", invalid="ignore"):
+        z = blocks.sum(axis=1)
+    bad = ~np.isfinite(z)
+    if bad.any():
+        z[bad] = np.ldexp(blocks[bad], -sps.bit_length()).sum(axis=1)
+    return z
+
+
 def oqpsk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.uint8]:
     """Offset QPSK integrate-and-dump: each symbol's I summed over its ``sps`` samples and Q over
     its offset ones, bit 1 where a sum is negative (conventions: Bits and symbols, OQPSK; ADR
@@ -719,8 +736,8 @@ def oqpsk_demodulate(samples: ArrayLike, samples_per_symbol: int) -> NDArray[np.
     if not np.isfinite(x).all():
         raise ValueError("samples must be finite")
     n = (x.size - half) // sps if x.size else 0
-    zi = x.real[: n * sps].reshape(n, sps).sum(axis=1)
-    zq = x.imag[half : half + n * sps].reshape(n, sps).sum(axis=1)
+    zi = _rail_sums(x.real[: n * sps], n, sps)
+    zq = _rail_sums(x.imag[half : half + n * sps], n, sps)
     out = np.empty(2 * n, np.uint8)
     out[0::2] = zi < 0
     out[1::2] = zq < 0

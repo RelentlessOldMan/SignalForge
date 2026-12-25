@@ -93,6 +93,13 @@ add("oqpsk_demodulate.by_hand", "oqpsk_demodulate", {"samples": cx(H), "samples_
     "by hand, sps 2: I over samples 0, 1 is 3 - 2 = 1 (bit 0) and over 2, 3 is -0.5 + 1 = 0.5 "
     "(bit 0); Q over samples 1, 2 is -1 + 2 = 1 (bit 0) and over 3, 4 is -1.5 + 0.25 = -1.25 "
     "(bit 1); the first Q (9) and the last I (-4) are not read")
+A = 1.7e308
+add("oqpsk_demodulate.sums_past_the_doubles", "oqpsk_demodulate",
+    {"samples": cx([complex(r, q) for r, q in zip([A, A, -A, -A, -A, -A, 0, 0, 0],
+                                                   [0, 0, 0, A, A, -A, -A, -A, -A])]),
+     "samples_per_symbol": 6}, [1, 1],
+    "by hand, sps 6, a = 1.7e308: I over samples 0 ... 5 is 2a - 4a < 0 (bit 1) and Q over "
+    "3 ... 8 is 2a - 4a < 0 (bit 1), though summed in order each passes +inf first (ADR 0971)")
 add("oqpsk_demodulate.zeros", "oqpsk_demodulate", {"samples": cx([0j] * 10), "samples_per_symbol": 4},
     [0, 0, 0, 0], "by hand: two symbols, every sum 0, and 0 decides bit 0 as QPSK does")
 add("oqpsk_demodulate.real_input", "oqpsk_demodulate",

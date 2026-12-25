@@ -44,6 +44,13 @@ def test_ties_and_empty() -> None:
     assert oqpsk_demodulate(np.zeros(0, np.complex128), 4).size == 0
 
 
+@pytest.mark.parametrize("a", [1.7, 1.7e308, 1.7e-300])
+def test_sums_past_the_doubles(a: float) -> None:
+    re = np.array([1, 1, -1, -1, -1, -1, 0, 0, 0]) * a
+    im = np.array([0, 0, 0, 1, 1, -1, -1, -1, -1]) * a
+    assert oqpsk_demodulate(re + 1j * im, 6).tolist() == [1, 1]
+
+
 # About 950 errors at 6 dB: 3 sigma is under 10 %.
 def test_monte_carlo_is_qpsk_ber() -> None:
     sps, db = 4, 6.0

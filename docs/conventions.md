@@ -3530,7 +3530,9 @@ C#: `Measurements.AmAmPm`.
     `k·sps + j` inside the samples, where `u` is the real part for even `k` and the imaginary part
     for odd `k`; `d_k = −1` if `z_k < 0`, else `+1`, and `d_0 = +1`. Bit `k` (0-based) is 1 when
     `d_k·d_{k+1}·(−1)^k > 0`, else 0. One wrong decision makes two bit errors. The sample count
-    must be a multiple of `sps`; samples must be finite.
+    must be a multiple of `sps`; samples must be finite. A `z_k` that passes the doubles is
+    computed again over its samples times `2^−b`, `b` the bit length of `2·sps − 1`
+    ([ADR 0971](adr/0971-msk-oqpsk-sums-past-the-doubles.md)).
   **(implemented)**
 - **GMSK** ([ADR 0861](adr/0861-gmsk-modulator.md)): MSK whose frequency pulse, a rectangle one symbol long,
   is first smoothed by a Gaussian filter of 3 dB bandwidth `BT` symbol rates.
@@ -3579,7 +3581,9 @@ C#: `Measurements.AmAmPm`.
     parts set directly.
   - `oqpsk_demodulate(samples, samples_per_symbol)`: no samples, or `n·sps + d` with `n ≥ 1`;
     finite. Bit `2i` is 1 when `Σ Re x[i·sps + m] < 0` and bit `2i + 1` when
-    `Σ Im x[d + i·sps + m] < 0`, `m = 0 … sps − 1`; a sum of 0 is bit 0. Its BER in AWGN is
+    `Σ Im x[d + i·sps + m] < 0`, `m = 0 … sps − 1`; a sum of 0 is bit 0. A sum that passes the
+    doubles is computed again over its samples times `2^−b`, `b` the bit length of `sps`
+    ([ADR 0971](adr/0971-msk-oqpsk-sums-past-the-doubles.md)). Its BER in AWGN is
     `qpsk_ber_theory`.
   **(implemented)**
 - **OFDM** ([ADR 0060](adr/0060-ofdm.md)): `nfft` `N ≥ 1`, `cp_len` `L` with `0 ≤ L ≤ N`.

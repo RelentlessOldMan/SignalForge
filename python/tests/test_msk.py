@@ -61,6 +61,12 @@ def test_ties_decide_plus_one() -> None:
 
 
 # About 960 errors at 6 dB: 3 sigma is under 10 %.
+@pytest.mark.parametrize("a", [1.7, 1.7e308, 1.7e-300])
+def test_sums_past_the_doubles(a: float) -> None:
+    re = np.array([0, 0, 0, 0, 0, 1, 1, 1, -1, -1, -1, -1]) * a
+    assert msk_demodulate(re + 1j * a, 4).tolist() == [1, 1, 0]
+
+
 def test_monte_carlo_matches_theory() -> None:
     sps, db = 4, 6.0
     bits = np.random.default_rng(80).integers(0, 2, 200000)

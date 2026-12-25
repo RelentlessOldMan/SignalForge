@@ -8326,8 +8326,37 @@ Updated with every chunk of work. Dates are absolute.
   mutants 2 of 2. That closes the synchronization review's findings.
   Python 21310 passed, 2 skipped; .NET 17312 passed; conformance 11668/11668 in both. Version
   2026.12.24.5.
+- **MSK and OQPSK sums past the doubles** ([ADR
+  0971](adr/0971-msk-oqpsk-sums-past-the-doubles.md), deep review of the modulation module):
+  `msk_demodulate` and `oqpsk_demodulate` summed samples near the largest double past +inf before
+  the negative terms, so C# decided wrong bits silently and Python raised `RuntimeWarning`; now a
+  sum that passes the doubles is computed again over its samples times a power of two, in both
+  languages. 2 vectors, Python tests; mutants 5 of 5.
+  Python 21318 passed, 2 skipped; .NET 17314 passed; conformance 11670/11670 in both. Version
+  2026.12.24.6.
 
 ## Not built
+
+- **Modulation review findings, open** (deep review, 2026-12-24; ADR 0971 fixed the first):
+  OFDM modulate and demodulate give inf/NaN (C#) or `RuntimeWarning` (Python) where an input
+  near the largest double has a finite transform; the check order differs between languages for
+  `*_demap_llr` (symbols vs noise variance), `fsk_modulate` (bits vs phase bound) and
+  `am/fm/pm_modulate` (message vs scale), so they name different arguments; C# `SsbModulate`
+  returns +inf in the real part for `[M, M, M, −M]` at the largest double (Python is exact);
+  huge `samples_per_symbol` with no input: C# `fsk_demod_noncoherent` throws
+  `IndexOutOfRangeException` or `OverflowException`, Python allocates gigabytes before
+  returning nothing; Python `_bits` takes complex and float bits; conventions' soft demapping
+  list leaves out `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
+- **Waveforms and coding review findings, open** (deep review, 2026-12-24): the convolutional
+  interleaver's source index `i·M·B` overflows (C# silently wrong, Python `IndexError` or
+  `OverflowError`); soft Viterbi path metrics pass the doubles for LLRs near the largest double
+  and flip the decision (Python also warns); `multitone` past the doubles warns in Python, inf
+  in C#; Python `tone`/`multitone` don't check `sample_rate` through `real()`; Python oscillators
+  compute with float32 arguments at float32 precision (`hard_sync_sawtooth`, `dpw_sawtooth`,
+  PolyBLEP, `blit`); complex `tone` and `chirp` lose a `−0` imaginary part in Python;
+  `newman_phases` groups `π·k·k/n` differently (1 ulp); Python block interleaving refuses an
+  empty input with huge dimensions; conventions' hard-synced sawtooth formula and the C#
+  `Waveforms` summary are out of date; Python bool flags take any truthy value.
 
 - **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`
   differ in the last bit for about a quarter of multipliers, so a cell within 1 ulp of its
