@@ -35,7 +35,7 @@ def test_gilbert_elliott_rate_and_bursts() -> None:
 
 def test_gilbert_elliott_matches_its_rate() -> None:
     gb, bg, eg, eb = 0.05, 0.2, 0.01, 0.5
-    e = sf.gilbert_elliott(np.ones(300_000), gb, bg, eg, eb, seed=7) == 0
+    e = sf.gilbert_elliott(np.ones(300_000, dtype=np.uint8), gb, bg, eg, eb, seed=7) == 0
     assert abs(e.mean() - sf.gilbert_elliott_error_rate(gb, bg, eg, eb)) < 0.006
 
 
@@ -49,17 +49,17 @@ def test_first_state_is_stationary() -> None:
 def test_errors_flip_bits() -> None:
     bits = np.random.default_rng(3).integers(0, 2, 1000)
     a = sf.gilbert_elliott(bits, 0.1, 0.3, 0.05, 0.5, seed=11)
-    b = sf.gilbert_elliott(np.zeros(1000), 0.1, 0.3, 0.05, 0.5, seed=11)
+    b = sf.gilbert_elliott(np.zeros(1000, dtype=np.uint8), 0.1, 0.3, 0.05, 0.5, seed=11)
     np.testing.assert_array_equal(a ^ bits, b)
     c = sf.binary_symmetric(bits, 0.2, seed=11)
-    d = sf.binary_symmetric(np.zeros(1000), 0.2, seed=11)
+    d = sf.binary_symmetric(np.zeros(1000, dtype=np.uint8), 0.2, seed=11)
     np.testing.assert_array_equal(c ^ bits, d)
 
 
 def test_seeded_runs_repeat() -> None:
     np.testing.assert_array_equal(
-        sf.gilbert_elliott(np.zeros(60), 0.2, 0.3, 0.1, 0.6, seed=6),
-        sf.gilbert_elliott(np.zeros(60), 0.2, 0.3, 0.1, 0.6, seed=6),
+        sf.gilbert_elliott(np.zeros(60, dtype=np.uint8), 0.2, 0.3, 0.1, 0.6, seed=6),
+        sf.gilbert_elliott(np.zeros(60, dtype=np.uint8), 0.2, 0.3, 0.1, 0.6, seed=6),
     )
 
 

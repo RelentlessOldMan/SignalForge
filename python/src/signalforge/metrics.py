@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._checks import count, sample_values
+from ._checks import bit_values, count, sample_values
 
 
 @dataclass(frozen=True)
@@ -28,9 +28,8 @@ def bit_errors(reference: ArrayLike, received: ArrayLike) -> ErrorCount:
         raise ValueError("bit sequences must be one-dimensional")
     if a.shape != b.shape:
         raise ValueError(f"length mismatch: {a.shape[0]} reference vs {b.shape[0]} received")
-    for v, what in ((a, "reference"), (b, "received")):
-        if v.size and not np.all((v == 0) | (v == 1)):
-            raise ValueError(f"{what} bits must be 0 or 1")
+    a = bit_values(a, "reference bits")
+    b = bit_values(b, "received bits")
     errors = int(np.count_nonzero(a != b))
     n = int(a.shape[0])
     return ErrorCount(errors, n, errors / n if n else float("nan"))

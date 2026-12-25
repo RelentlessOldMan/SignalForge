@@ -8429,15 +8429,22 @@ Updated with every chunk of work. Dates are absolute.
   only; mutants 5 of 5.
   Python 21890 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
   2026.12.25.9.
+- **Bits are integers** ([ADR 0984](adr/0984-bits-are-integers.md), deep review of the
+  modulation module): Python's four bit checks (`_bits` for the mappers, modulators, coding and
+  bit channels; `bit_errors`; `lempel_ziv_complexity`; the puncture `pattern`) took a float,
+  complex or object `1.0` as bit 1, where the conventions and C#'s `byte` have integers; now
+  one `bit_values` check takes only integers and bools, and no values of any dtype. Python
+  only; mutants 9 of 9.
+  Python 21971 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
+  2026.12.25.10.
 
 ## Not built
 
-- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974, 0975 and
-  0976 fixed the first four): the check order differs between languages for `*_demap_llr`
+- **Modulation review findings, open** (deep review, 2026-12-24; ADRs 0971, 0974, 0975, 0976
+  and 0984 fixed the first five): the check order differs between languages for `*_demap_llr`
   (symbols vs noise variance), `fsk_modulate` (bits vs phase bound) and `am/fm/pm_modulate`
-  (message vs scale), so they name different arguments; Python `_bits` takes complex and float
-  bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
-  object arrays of numbers.
+  (message vs scale), so they name different arguments; conventions' soft demapping list leaves
+  out `psk16_demap_llr`; Python OFDM refuses object arrays of numbers.
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.
 

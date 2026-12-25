@@ -11,8 +11,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from ._checks import bit_values, flag, reals
 from ._checks import count as _count
-from ._checks import flag, reals
 from .modulation import _bits
 from .waveforms import _poly
 
@@ -209,8 +209,7 @@ def _pattern(pattern: ArrayLike) -> NDArray[np.bool_]:
     p = np.asarray(pattern)
     if p.ndim != 1:
         raise ValueError("pattern must be one-dimensional")
-    if not np.all((p == 0) | (p == 1)):
-        raise ValueError("pattern must be 0 or 1")
+    p = bit_values(p, "pattern")
     if not p.any():
         raise ValueError("pattern must keep at least one position")
     return p.astype(bool)

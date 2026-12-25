@@ -3397,7 +3397,9 @@ C#: `Measurements.AmAmPm`.
 
 - Bits are integers 0 or 1 (`uint8` / `byte`). Every bit argument, `bit_errors`'s two
   sequences included, refuses any other value; in Python `True` and `False` count as 1 and 0
-  (ADR 0709). **(implemented)**
+  (ADR 0709), and a float, complex or string 0 or 1 is refused, as C#'s `byte` can't hold one
+  (an empty sequence is no bits whatever its NumPy dtype;
+  [ADR 0984](adr/0984-bits-are-integers.md)). **(implemented)**
 - Bits group into symbols **MSB first**: for a symbol of `k` bits, the first bit in the stream is the
   most significant bit of the symbol index. **(implemented)**
 - **BPSK** ([ADR 0769](adr/0769-bpsk.md)): one bit `b` maps to the real symbol `1 − 2·b`, as a

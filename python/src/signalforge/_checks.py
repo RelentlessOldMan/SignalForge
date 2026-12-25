@@ -45,6 +45,22 @@ def positive(value: float, what: str) -> float:
     return f
 
 
+def bit_values(values: NDArray[Any], what: str) -> NDArray[np.uint8]:
+    """Integers or bools that are 0 or 1, as ``uint8``; a float, complex or string 0 or 1 is
+    refused, as C#'s ``byte`` bits can't be one (ADR 0984). No values, ``[]`` being float64 to
+    NumPy, are no bits."""
+    if values.size == 0:
+        return np.zeros(0, dtype=np.uint8)
+    k = values.dtype.kind
+    if k == "O":
+        ok = all(isinstance(v, int | np.integer | np.bool_) for v in values.flat)
+    else:
+        ok = k in "biu"
+    if not ok or not np.all((values == 0) | (values == 1)):
+        raise ValueError(f"{what} must be 0 or 1")
+    return values.astype(np.uint8)
+
+
 def flag(value: bool, what: str) -> bool:
     """True or False, a ``bool`` or NumPy bool, as C#'s ``bool`` (ADR 0983)."""
     if not isinstance(value, bool | np.bool_):

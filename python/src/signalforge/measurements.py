@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from . import dsp, spectral, units
-from ._checks import count, flag, real, real_values, reals, sample_values
+from ._checks import bit_values, count, flag, real, real_values, reals, sample_values
 
 
 @dataclass(frozen=True)
@@ -911,9 +911,7 @@ def lempel_ziv_complexity(bits: ArrayLike) -> int:
     b = np.asarray(bits)
     if b.ndim != 1 or b.shape[0] < 1:
         raise ValueError("bits must be a one-dimensional array of at least 1")
-    if not np.all((b == 0) | (b == 1)):
-        raise ValueError("bits must be 0 or 1")
-    s = b.astype(np.uint8).tolist()
+    s = bit_values(b, "bits").tolist()
     n = len(s)
     if n == 1:
         return 1
