@@ -71,8 +71,26 @@ def multitone(
     if a.size != f.size or p.size != f.size:
         raise ValueError("amplitudes and phases need one value per frequency")
     out = tone(sample_rate, num_samples, f[0], a[0], p[0], complex=complex)
-    for k in range(1, f.size):
-        out = out + tone(sample_rate, num_samples, f[k], a[k], p[k], complex=complex)
+    with np.errstate(over="ignore", invalid="ignore"):  # past the doubles: again below
+        for k in range(1, f.size):
+            out = out + tone(sample_rate, num_samples, f[k], a[k], p[k], complex=complex)
+    bad = ~np.isfinite(out)
+    if bad.any():  # those samples summed again at 2^-b, 2^b above the tone count (ADR 0977)
+        b = f.size.bit_length()
+        part = np.zeros(int(bad.sum()), out.dtype)
+        for k in range(f.size):
+            t = tone(sample_rate, num_samples, f[k], a[k], p[k], complex=complex)[bad]
+            part = part + (
+                np.ldexp(t.real, -b) + 1j * np.ldexp(t.imag, -b) if complex else np.ldexp(t, -b)
+            )
+        with np.errstate(over="ignore"):
+            out[bad] = (
+                np.ldexp(part.real, b) + 1j * np.ldexp(part.imag, b)
+                if complex
+                else np.ldexp(part, b)
+            )
+        if not np.isfinite(out).all():
+            raise ValueError("the sum of the tones is past the doubles")
     return out
 
 

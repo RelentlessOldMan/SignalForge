@@ -8372,6 +8372,13 @@ Updated with every chunk of work. Dates are absolute.
   arguments are checked, both languages. 5 vectors, a Python test; mutants 4 of 4.
   Python 21337 passed, 2 skipped; .NET 17330 passed; conformance 11685/11685 in both. Version
   2026.12.25.1.
+- **Multitone sums past the doubles** ([ADR 0977](adr/0977-multitone-sums-past-the-doubles.md),
+  deep review of the waveforms module): `multitone` gave `+∞` (C# silently, Python with
+  `RuntimeWarning`) where a sum in order passed the doubles but the whole sum did not (`M`,
+  `M/2`, `−M`); now such samples are summed again at a power-of-two scale, and a sum past the
+  doubles is `invalid_argument`, both languages, complex and real. 4 vectors; mutants 6 of 6.
+  Python 21341 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
+  2026.12.25.2.
 
 ## Not built
 
@@ -8381,9 +8388,8 @@ Updated with every chunk of work. Dates are absolute.
   (message vs scale), so they name different arguments; Python `_bits` takes complex and float
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
-- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972 and 0973
-  fixed the first two): `multitone` past the doubles warns in Python, inf
-  in C#; Python `tone`/`multitone` don't check `sample_rate` through `real()`; Python oscillators
+- **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973 and
+  0977 fixed the first three): Python `tone`/`multitone` don't check `sample_rate` through `real()`; Python oscillators
   compute with float32 arguments at float32 precision (`hard_sync_sawtooth`, `dpw_sawtooth`,
   PolyBLEP, `blit`); complex `tone` and `chirp` lose a `−0` imaginary part in Python;
   `newman_phases` groups `π·k·k/n` differently (1 ulp); Python block interleaving refuses an

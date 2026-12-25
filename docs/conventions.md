@@ -78,7 +78,10 @@ rule for code not written yet.
   complex=True)`; C# `Multitone` and `RealMultitone`): the sum, in the order given, of
   `tone(sample_rate, num_samples, f_k, A_k, φ_k)` over the tones `k`. `amplitudes` (peak, default
   all 1) and `phases` (radians, default all 0) have one value per frequency; at least one
-  frequency; every value finite.
+  frequency; every value finite. A sample whose sum in order passes the doubles is summed again,
+  in the same order, over its tones times `2^−b`, `2^b` just above the tone count, and scaled
+  back by `2^b`; a sum still past the doubles is `invalid_argument`
+  ([ADR 0977](adr/0977-multitone-sums-past-the-doubles.md)).
 - **Newman phases** (`newman_phases(count)`): `φ_k = π·k²/K` for `k = 0 … K − 1`, `K = count ≥ 1`.
   Newman's rule for a multitone of equally spaced, equal-amplitude tones with a low crest factor.
 - **Linear chirp** (`chirp(sample_rate, num_samples, start, stop, amplitude=1, phase=0,

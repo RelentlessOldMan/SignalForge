@@ -74,6 +74,24 @@ public static class Waveforms
             for (int n = 0; n < x.Length; n++)
                 x[n] += t[n];
         }
+        int[] bad = [.. Enumerable.Range(0, x.Length).Where(n => !double.IsFinite(x[n].Real) || !double.IsFinite(x[n].Imaginary))];
+        if (bad.Length == 0)
+            return x;
+        // those samples summed again at 2^-b, 2^b above the tone count (ADR 0977)
+        int b = BitLength(frequencies.Length);
+        var part = new Complex[bad.Length];
+        for (int k = 0; k < frequencies.Length; k++)
+        {
+            Complex[] t = Tone(sampleRate, numSamples, frequencies[k], a[k], p[k]);
+            for (int i = 0; i < bad.Length; i++)
+                part[i] += new Complex(Math.ScaleB(t[bad[i]].Real, -b), Math.ScaleB(t[bad[i]].Imaginary, -b));
+        }
+        for (int i = 0; i < bad.Length; i++)
+        {
+            x[bad[i]] = new Complex(Math.ScaleB(part[i].Real, b), Math.ScaleB(part[i].Imaginary, b));
+            if (!double.IsFinite(x[bad[i]].Real) || !double.IsFinite(x[bad[i]].Imaginary))
+                throw new ArgumentException("the sum of the tones is past the doubles", nameof(amplitudes));
+        }
         return x;
     }
 
@@ -95,8 +113,28 @@ public static class Waveforms
             for (int n = 0; n < x.Length; n++)
                 x[n] += t[n];
         }
+        int[] bad = [.. Enumerable.Range(0, x.Length).Where(n => !double.IsFinite(x[n]))];
+        if (bad.Length == 0)
+            return x;
+        // those samples summed again at 2^-b, 2^b above the tone count (ADR 0977)
+        int b = BitLength(frequencies.Length);
+        var part = new double[bad.Length];
+        for (int k = 0; k < frequencies.Length; k++)
+        {
+            double[] t = RealTone(sampleRate, numSamples, frequencies[k], a[k], p[k]);
+            for (int i = 0; i < bad.Length; i++)
+                part[i] += Math.ScaleB(t[bad[i]], -b);
+        }
+        for (int i = 0; i < bad.Length; i++)
+        {
+            x[bad[i]] = Math.ScaleB(part[i], b);
+            if (!double.IsFinite(x[bad[i]]))
+                throw new ArgumentException("the sum of the tones is past the doubles", nameof(amplitudes));
+        }
         return x;
     }
+
+    private static int BitLength(int value) => 32 - System.Numerics.BitOperations.LeadingZeroCount((uint)value);
 
     /// <summary>Newman's low-crest-factor phases π·k²/count for k = 0 … count − 1 (conventions:
     /// Tones, Newman phases).</summary>

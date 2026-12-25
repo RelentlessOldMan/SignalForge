@@ -17,6 +17,8 @@ import sys
 TOL = {"abs": 1e-12, "rel": 1e-12}
 SRC = "vectors/generators/stimuli.py (stdlib only): "
 
+BIG = 1.7976931348623157e308
+
 
 def multitone(fs, n, freqs, amps, phases, cplx_out):
     out = []
@@ -89,6 +91,23 @@ cases = [
     mt("multitone.three_tones_real", 1000.0, 33, [50.0, 123.4, 377.0], [1.0, 0.25, 2.0],
        [0.3, -1.0, 2.5], cplx_out=False),
     mt("multitone.empty", 10.0, 0, [1.0], expected=[], src="zero samples"),
+    mt("multitone.sum_past_the_doubles_in_order", 1.0, 2, [0.0, 0.0, 0.0],
+       [BIG, BIG / 2, -BIG], expected=[complex(BIG / 2)] * 2,
+       src="by hand: three tones at 0 Hz of BIG, BIG/2 and -BIG, BIG the largest double, sum to "
+           "BIG/2, though BIG + BIG/2 passes the doubles (ADR 0977)"),
+    mt("multitone.sum_past_the_doubles_in_order_real", 1.0, 2, [0.0, 0.0, 0.0],
+       [BIG, BIG, -BIG], cplx_out=False, expected=[BIG] * 2,
+       src="by hand: real tones at 0 Hz of BIG, BIG and -BIG sum to BIG, though BIG + BIG "
+           "passes the doubles (ADR 0977)"),
+    err("multitone.sum_past_the_doubles", "multitone",
+        {"sample_rate": 1.0, "num_samples": 2, "frequencies": [0.0, 0.0],
+         "amplitudes": [BIG, BIG]},
+        "two tones at 0 Hz of BIG, the largest double: the sum 2 BIG is past the doubles "
+        "(ADR 0977)"),
+    err("multitone.sum_past_the_doubles_real", "multitone",
+        {"sample_rate": 1.0, "num_samples": 2, "frequencies": [0.0, 0.0],
+         "amplitudes": [-BIG, -BIG], "complex": False},
+        "two real tones at 0 Hz of -BIG: the sum -2 BIG is past the doubles (ADR 0977)"),
     err("multitone.no_frequencies", "multitone",
         {"sample_rate": 1.0, "num_samples": 4, "frequencies": []}, "at least one frequency"),
     err("multitone.amplitudes_length", "multitone",
