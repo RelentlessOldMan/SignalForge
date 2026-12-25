@@ -5473,7 +5473,10 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   **(implemented)**
 - **QPSK frequency offset** (`qpsk_frequency_offset(symbols, symbol_rate)`): with `w = z⁴`,
   `S = Σₖ₌₁ w[k]·conj(w[k−1])`, `Δf = arg(S)·symbol_rate / (8π)`, in `(−Rs/8, Rs/8]`. At least two
-  symbols. Correct with `frequency_offset(symbols, −Δf, symbol_rate)`. **(implemented)**
+  symbols. Where `arg(S)·symbol_rate` is past the doubles it is computed as
+  `arg(S)·(symbol_rate/8)/π`, the same value, so a symbol rate up to the largest double gives a
+  finite offset ([ADR 0967](adr/0967-sync-symbol-rate.md)); `symbol_rate` is a real number, not a
+  bool, positive and finite. Correct with `frequency_offset(symbols, −Δf, symbol_rate)`. **(implemented)**
 - **Power-spectrum frequency offset** (`power_frequency_offset(symbols, symbol_rate, power)`,
   [ADR 0049](adr/0049-power-frequency-offset.md)): the frequency of the strongest line in the
   spectrum of `w = zᵖ`, divided by `p`. For any constellation whose `p`-th power has a non-zero

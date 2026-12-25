@@ -1030,7 +1030,10 @@ public static class Sync
             s += w * Complex.Conjugate(prev);
             prev = w;
         }
-        return Arg(s) * symbolRate / (8 * Math.PI);
+        double a = Arg(s), t = a * symbolRate;
+
+        // The offset is at most Rs/8: where arg(S)·Rs is past the doubles, scale first (ADR 0967).
+        return double.IsInfinity(t) ? a * (symbolRate / 8) / Math.PI : t / (8 * Math.PI);
     }
 
     /// <summary>Carrier frequency offset in Hz, in (−Rs/(2p), Rs/(2p)], from the peak of the

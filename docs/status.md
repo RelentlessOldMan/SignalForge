@@ -8288,7 +8288,6 @@ Updated with every chunk of work. Dates are absolute.
   left side alone had survived).
   Python 21282 passed, 2 skipped; .NET 17294 passed; conformance 11653/11653 in both. Version
   2026.12.24.0.
-
 - **PSK block phases scale each block** ([ADR 0966](adr/0966-sync-block-scale.md), deep review
   of the synchronization module): Python's `qpsk_block_phases`, `psk8_block_phases` and
   `psk16_block_phases` scaled the whole record by one power of two before cutting it into
@@ -8298,15 +8297,21 @@ Updated with every chunk of work. Dates are absolute.
   The review's other findings are under Not built.
   Python 21288 passed, 2 skipped; .NET 17300 passed; conformance 11659/11659 in both. Version
   2026.12.24.1.
+- **Frequency offset at any symbol rate** ([ADR 0967](adr/0967-sync-symbol-rate.md), deep
+  review of the synchronization module): `qpsk_frequency_offset` returned +∞ in both languages
+  where `arg(S)·Rs` passed the doubles (at `Rs = 10³⁰⁸`, for `1.114·10³⁰⁷`); now it scales first
+  there, with the same bits elsewhere. Python's `symbol_rate` now goes through `real()` in both
+  frequency estimators: a string, `None`, `1j`, `10**400` or `True` is `invalid_argument`, and
+  a float32 rate no longer gives a float32 result. 4 vectors, Python tests; mutants 5 of 5.
+  Python 21302 passed, 2 skipped; .NET 17304 passed; conformance 11663/11663 in both. Version
+  2026.12.24.2.
+
 ## Not built
 
 - **Synchronization review findings, open** (deep review of the synchronization module,
-  2026-12-24): `qpsk_frequency_offset` returns +∞ in both languages at a symbol rate near the
-  largest double (`arg(S)·Rs` overflows before the division by `8π`); Python's
-  `dfe_least_squares` emits `RuntimeWarning` from `np.ldexp` where the taps pass the doubles
-  (an error under the warnings filter; C# gives ±∞); Python's `symbol_rate` is not checked with
-  `real()` (a string, `None` or `1j` raises `TypeError`, `10**400` `OverflowError`, `True` is
-  taken as 1); an RLS `delta` so small that `1/delta` is +∞ gives NaN outputs in both languages;
+  2026-12-24): Python's `dfe_least_squares` emits `RuntimeWarning` from `np.ldexp` where the
+  taps pass the doubles (an error under the warnings filter; C# gives ±∞); an RLS `delta` so
+  small that `1/delta` is +∞ gives NaN outputs in both languages;
   `timing_offset` returns `-0.0` where the sum is 0 or real positive; C#'s
   `TimingRecovery.Errors` and `Equalization.Errors` XML docs misdescribe early-late's first error
   and CMA/MMA's blind error.

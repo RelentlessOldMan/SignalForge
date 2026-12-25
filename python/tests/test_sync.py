@@ -13,6 +13,7 @@ from signalforge import (
     convolve,
     fractional_delay,
     frequency_offset,
+    power_frequency_offset,
     prbs,
     pulse_shape,
     qpsk_ber_theory,
@@ -142,3 +143,19 @@ def test_subnormal_symbols() -> None:
     assert psk8_phase_offset(t) == psk8_phase_offset(z * 2.0**-10)
     assert qpsk_frequency_offset(t, 1000) == qpsk_frequency_offset(z * 2.0**-10, 1000)
     assert timing_offset(t, 2) == timing_offset(z * 2.0**-10, 2)
+
+
+@pytest.mark.parametrize("rate", ["5", None, 1j, True, np.True_, 10**400, math.nan, -1.0, 0])
+def test_symbol_rate_must_be_a_positive_finite_real(rate: object) -> None:
+    # ADR 0967: a string, None or 1j raised TypeError, 10**400 OverflowError, and True was 1
+    z = np.exp(1j * (math.pi / 4 + 0.7 * np.arange(8)))
+    with pytest.raises(ValueError, match="symbol_rate"):
+        qpsk_frequency_offset(z, rate)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="symbol_rate"):
+        power_frequency_offset(z, rate, 4)  # type: ignore[arg-type]
+
+
+def test_symbol_rate_any_real() -> None:
+    z = np.exp(1j * (math.pi / 4 + 0.7 * np.arange(8)))
+    assert qpsk_frequency_offset(z, np.float32(1000)) == qpsk_frequency_offset(z, 1000.0)  # type: ignore[arg-type]
+    assert power_frequency_offset(z, 1000, 4) == power_frequency_offset(z, 1000.0, 4)

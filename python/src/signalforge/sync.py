@@ -63,13 +63,18 @@ def timing_offset(samples: ArrayLike, samples_per_symbol: int) -> float:
 
 def qpsk_frequency_offset(symbols: ArrayLike, symbol_rate: float) -> float:
     """Carrier frequency offset of QPSK symbols in Hz, in ``(-Rs/8, Rs/8]``."""
-    if not 0 < symbol_rate < math.inf:
+    symbol_rate = real(symbol_rate, "symbol_rate")
+    if not symbol_rate > 0:
         raise ValueError("symbol_rate must be positive and finite")
     z = _complex(symbols, "symbols", 2)
     z2 = z * z
     w = z2 * z2
     s = complex(np.sum(w[1:] * np.conj(w[:-1])))
-    return _arg(s) * symbol_rate / (8 * math.pi)
+    a = _arg(s)
+    t = a * symbol_rate
+    if math.isinf(t):  # the offset is at most Rs/8: scale first (ADR 0967)
+        return a * (symbol_rate / 8) / math.pi
+    return t / (8 * math.pi)
 
 
 def power_frequency_offset(symbols: ArrayLike, symbol_rate: float, power: int) -> float:
@@ -78,7 +83,8 @@ def power_frequency_offset(symbols: ArrayLike, symbol_rate: float, power: int) -
     In ``(-Rs/(2p), Rs/(2p)]``. Works for any constellation whose ``power``-th power has a non-zero
     mean: QPSK and 16-QAM at 4, 8-PSK at 8.
     """
-    if not 0 < symbol_rate < math.inf:
+    symbol_rate = real(symbol_rate, "symbol_rate")
+    if not symbol_rate > 0:
         raise ValueError("symbol_rate must be positive and finite")
     p = count(power, "power")
     if not 1 <= p <= 16:
