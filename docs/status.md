@@ -8415,6 +8415,13 @@ Updated with every chunk of work. Dates are absolute.
   as in C#. 2 vectors; mutants 2 of 2.
   Python 21519 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
   2026.12.25.7.
+- **Waveforms docs brought up to date** (deep review of the waveforms module): the conventions'
+  hard-synced sawtooth gave the master phase as `frac(sync_frequency·(n/fs))`, where both
+  languages use the exact remainder `fmod(sync_frequency, fs)/fs` (ADR 0668); the C# `Waveforms`
+  summary, the Python module docstring and the architecture table left out the oscillators and
+  envelopes. Docs only.
+  Python 21519 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
+  2026.12.25.8.
 
 ## Not built
 
@@ -8425,8 +8432,7 @@ Updated with every chunk of work. Dates are absolute.
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
 - **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973,
-  0977, 0978, 0979, 0980, 0981 and 0982 fixed the first eight): conventions' hard-synced sawtooth formula and the C#
-  `Waveforms` summary are out of date; Python bool flags take any truthy value.
+  0977, 0978, 0979, 0980, 0981 and 0982 fixed the first eight, the docs the ninth): Python bool flags take any truthy value.
 
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.

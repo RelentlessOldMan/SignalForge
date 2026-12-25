@@ -2,7 +2,9 @@ using System.Numerics;
 
 namespace SignalForge;
 
-/// <summary>Waveform generators: tones, multitones, chirps, pulse trains and PRBS. Definitions in
+/// <summary>Waveform generators: tones, multitones, chirps, oscillators (naive, band-limited,
+/// PolyBLEP, DPW, BLIT, hard-synced, phase distortion, feedback FM, wavetable, supersaw), pulse
+/// trains, ADSR envelopes, PRBS, LFSR sequences, Gold, Barker and Zadoff–Chu codes. Definitions in
 /// docs/conventions.md.</summary>
 public static class Waveforms
 {

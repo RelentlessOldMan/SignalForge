@@ -151,7 +151,8 @@ rule for code not written yet.
   `invalid_argument`, [ADR 0872](adr/0872-supersaw-voice-overflow.md)). **(implemented)**
 - **Hard-synced sawtooth** (`hard_sync_sawtooth(sample_rate, num_samples, frequency,
   sync_frequency, amplitude=1)`, C# `Waveforms.HardSyncSawtooth`,
-  [ADR 0315](adr/0315-hard-sync-sawtooth.md)): `m = frac(sync_frequency·(n/fs))`;
+  [ADR 0315](adr/0315-hard-sync-sawtooth.md)): the master phase `m = frac(ν·n)`,
+  `ν = fmod(sync_frequency, fs)/fs` as in the oscillators (ADR 0668);
   `u = frac((frequency / sync_frequency)·m)`; `y = A·(2·u − 1)`. Positive finite
   `sample_rate` and `sync_frequency`; finite `frequency`, `amplitude`; the ratio
   `frequency / sync_frequency` finite, else `invalid_argument`

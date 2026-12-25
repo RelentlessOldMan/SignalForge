@@ -1,5 +1,6 @@
-"""Waveform generators: tones, multitones, chirps, oscillators, pulse trains, envelopes
-and PRBS. Definitions in
+"""Waveform generators: tones, multitones, chirps, oscillators (naive, band-limited, PolyBLEP,
+DPW, BLIT, hard-synced, phase distortion, feedback FM, wavetable, supersaw), pulse trains, ADSR
+envelopes, PRBS, LFSR sequences, Gold, Barker and Zadoff-Chu codes. Definitions in
 docs/conventions.md."""
 
 from __future__ import annotations
