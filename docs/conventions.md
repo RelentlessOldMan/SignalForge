@@ -61,7 +61,10 @@ rule for code not written yet.
 - A bad argument raises `ValueError` (Python) or `ArgumentException` or a subclass (C#).
   Both languages check the arguments in the same order, so with several bad arguments the
   first one Python reports is the one the C# `ParamName` names
-  ([ADR 0834](adr/0834-csharp-checks-in-pythons-order.md)). The C# `ParamName` is always a
+  ([ADR 0834](adr/0834-csharp-checks-in-pythons-order.md)). A channel's seed is checked after
+  the arguments its first draw needs and before the rest, as Python makes the generator there; the
+  C# int-seed overloads check it at the same point
+  ([ADR 0988](adr/0988-channel-seeds-checked-where-python-checks-them.md)). The C# `ParamName` is always a
   parameter of the public method called, never a private helper's
   ([ADR 0838](adr/0838-errors-name-the-public-parameter.md)). **(implemented)**
 - A result that rounding alone decides is not specified beyond being what IEEE arithmetic gives in

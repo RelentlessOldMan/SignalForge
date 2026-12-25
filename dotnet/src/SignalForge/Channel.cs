@@ -13,6 +13,20 @@ public static class Channel
         return new Random(seed);
     }
 
+    // A seed not checked yet: the int-seed overloads pass one down so that the seed is checked where
+    // Python reads it, after the arguments the first draw needs (ADR 0988). It never draws.
+    private sealed class PendingSeed(int seed) : Random
+    {
+        internal int Seed { get; } = seed;
+
+        protected override double Sample() => throw new InvalidOperationException("the seed has not been checked");
+
+        public override double NextDouble() => Sample();
+    }
+
+    // The generator to draw from: a pending seed checked and seeded, any other generator as it is.
+    private static Random Ready(Random rng) => rng is PendingSeed p ? Seeded(p.Seed) : rng;
+
     /// <summary>
     /// Adds circular complex Gaussian noise of total variance P·sps / 10^(Es/N0 / 10), where P is
     /// <paramref name="signalPower"/> or, if null, the measured mean |x|².
@@ -24,7 +38,7 @@ public static class Channel
     /// <param name="signalPower">Reference power per sample, positive and finite; null to measure it.</param>
     public static Complex[] Awgn(ReadOnlySpan<Complex> samples, double esN0Db, int samplesPerSymbol, int seed,
         double? signalPower = null) =>
-        Awgn(samples, esN0Db, samplesPerSymbol, Seeded(seed), signalPower);
+        Awgn(samples, esN0Db, samplesPerSymbol, new PendingSeed(seed), signalPower);
 
     /// <summary>As <see cref="Awgn(ReadOnlySpan{Complex}, double, int, int, double?)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
@@ -50,6 +64,7 @@ public static class Channel
             sum += x.Real * x.Real + x.Imaginary * x.Imaginary;
         }
         double p = Check.PositiveFinite(signalPower ?? sum / samples.Length, nameof(signalPower));
+        rng = Ready(rng);
         double variance = p * samplesPerSymbol * Math.Pow(10, -esN0Db / 10);
         if (!double.IsFinite(variance))
             throw new ArgumentOutOfRangeException(nameof(esN0Db), esN0Db, "so low that the noise variance overflows");
@@ -136,7 +151,7 @@ public static class Channel
     /// <param name="sampleRate">Sample rate in Hz, positive and finite.</param>
     /// <param name="seed">Seed for the phase walk, at least 0; the stream differs from the Python one.</param>
     public static Complex[] PhaseNoise(ReadOnlySpan<Complex> samples, double linewidthHz, double sampleRate, int seed) =>
-        PhaseNoise(samples, linewidthHz, sampleRate, Seeded(seed));
+        PhaseNoise(samples, linewidthHz, sampleRate, new PendingSeed(seed));
 
     /// <summary>As <see cref="PhaseNoise(ReadOnlySpan{Complex}, double, double, int)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
@@ -150,6 +165,7 @@ public static class Channel
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         if (!(linewidthHz >= 0 && double.IsFinite(linewidthHz)))
             throw new ArgumentOutOfRangeException(nameof(linewidthHz), linewidthHz, "must be finite and not negative");
+        rng = Ready(rng);
         double sigma = Math.Sqrt(2 * Math.PI * (linewidthHz / sampleRate)); // 2π·linewidth can overflow
         var y = new Complex[samples.Length];
         double phi = 0;
@@ -587,7 +603,7 @@ public static class Channel
     /// <param name="blockLength">Samples per gain, at least 1; the last block may be short.</param>
     /// <param name="seed">Seed for the gains, at least 0.</param>
     public static Complex[] RicianFading(ReadOnlySpan<Complex> samples, double kFactor, int blockLength, int seed) =>
-        RicianFading(samples, kFactor, blockLength, Seeded(seed));
+        RicianFading(samples, kFactor, blockLength, new PendingSeed(seed));
 
     /// <summary>As <see cref="RicianFading(ReadOnlySpan{Complex}, double, int, int)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
@@ -601,6 +617,7 @@ public static class Channel
         if (!(kFactor >= 0))
             throw new ArgumentOutOfRangeException(nameof(kFactor), kFactor, "must not be negative or NaN");
         ArgumentOutOfRangeException.ThrowIfLessThan(blockLength, 1);
+        rng = Ready(rng);
         if (double.IsPositiveInfinity(kFactor))
             return samples.ToArray();
         double los = Math.Sqrt(kFactor / (kFactor + 1)), spread = Math.Sqrt(1 / (kFactor + 1) / 2);
@@ -677,7 +694,7 @@ public static class Channel
     /// <returns>The faded samples.</returns>
     public static Complex[] DopplerFading(ReadOnlySpan<Complex> samples, double dopplerHz, double sampleRate, int seed,
         int numSinusoids = 16) =>
-        DopplerFading(samples, dopplerHz, sampleRate, Seeded(seed), numSinusoids);
+        DopplerFading(samples, dopplerHz, sampleRate, new PendingSeed(seed), numSinusoids);
 
     /// <summary>As <see cref="DopplerFading(ReadOnlySpan{Complex}, double, double, int, int)"/>, drawing
     /// from <paramref name="rng"/>.</summary>
@@ -692,6 +709,7 @@ public static class Channel
     {
         ArgumentNullException.ThrowIfNull(rng);
         CheckSinusoids(numSinusoids);
+        rng = Ready(rng);
         double theta = Math.PI * ((2 * rng.NextDouble()) - 1);
         var phases = new double[numSinusoids];
         for (int m = 0; m < numSinusoids; m++)
@@ -726,7 +744,7 @@ public static class Channel
     /// <returns>The faded samples.</returns>
     public static Complex[] RicianDopplerFading(ReadOnlySpan<Complex> samples, double dopplerHz, double sampleRate,
         double kFactor, int seed, double losAngle = 0, int numSinusoids = 16) =>
-        RicianDopplerFading(samples, dopplerHz, sampleRate, kFactor, Seeded(seed), losAngle, numSinusoids);
+        RicianDopplerFading(samples, dopplerHz, sampleRate, kFactor, new PendingSeed(seed), losAngle, numSinusoids);
 
     /// <summary>As <see cref="RicianDopplerFading(ReadOnlySpan{Complex}, double, double, double, int, double, int)"/>,
     /// drawing from <paramref name="rng"/>.</summary>
@@ -747,6 +765,7 @@ public static class Channel
         if (!double.IsFinite(losAngle))
             throw new ArgumentOutOfRangeException(nameof(losAngle), losAngle, "must be finite");
         CheckSinusoids(numSinusoids);
+        rng = Ready(rng);
         Complex[] y = SinusoidFading(samples, dopplerHz, sampleRate, [losAngle], [0.0]);
         if (double.IsPositiveInfinity(kFactor))
             return y;
@@ -806,7 +825,7 @@ public static class Channel
     /// <returns>The output, as long as the input.</returns>
     public static Complex[] DopplerMultipath(ReadOnlySpan<Complex> samples, ReadOnlySpan<int> delays, ReadOnlySpan<double> powers,
         double dopplerHz, double sampleRate, int seed, int numSinusoids = 16) =>
-        DopplerMultipath(samples, delays, powers, dopplerHz, sampleRate, Seeded(seed), numSinusoids);
+        DopplerMultipath(samples, delays, powers, dopplerHz, sampleRate, new PendingSeed(seed), numSinusoids);
 
     /// <summary>As <see cref="DopplerMultipath(ReadOnlySpan{Complex}, ReadOnlySpan{int}, ReadOnlySpan{double}, double, double, int, int)"/>,
     /// drawing from <paramref name="rng"/>.</summary>
@@ -830,6 +849,7 @@ public static class Channel
                 throw new ArgumentOutOfRangeException(nameof(powers), p, "must be finite and not negative");
         // Before the row of ones (ADR 0947).
         CheckSinusoids(numSinusoids);
+        rng = Ready(rng);
         Complex[] ones = new Complex[samples.Length];
         Array.Fill(ones, Complex.One);
         var rows = new Complex[delays.Length][];
@@ -1100,7 +1120,7 @@ public static class Channel
     /// <returns>The samples with the noise added.</returns>
     public static Complex[] ClassANoise(ReadOnlySpan<Complex> samples, double noisePower, double impulsiveIndex,
         double gaussianRatio, int seed) =>
-        ClassANoise(samples, noisePower, impulsiveIndex, gaussianRatio, Seeded(seed));
+        ClassANoise(samples, noisePower, impulsiveIndex, gaussianRatio, new PendingSeed(seed));
 
     /// <summary>As <see cref="ClassANoise(ReadOnlySpan{Complex}, double, double, double, int)"/>, drawing
     /// from <paramref name="rng"/>.</summary>
@@ -1115,6 +1135,7 @@ public static class Channel
     {
         ArgumentNullException.ThrowIfNull(rng);
         (List<double> weights, List<double> variances) = ClassATerms(noisePower, impulsiveIndex, gaussianRatio);
+        rng = Ready(rng);
         var cumulative = new double[weights.Count];
         double total = 0;
         for (int m = 0; m < cumulative.Length; m++)
@@ -1333,7 +1354,7 @@ public static class Channel
     /// <returns>One sample per input sample.</returns>
     /// <exception cref="ArgumentOutOfRangeException">An argument is out of range.</exception>
     public static Complex[] ClockJitter(ReadOnlySpan<Complex> samples, double rms, int seed, int halfWidth = 16) =>
-        ClockJitter(samples, rms, Seeded(seed), halfWidth);
+        ClockJitter(samples, rms, new PendingSeed(seed), halfWidth);
 
     /// <summary>As <see cref="ClockJitter(ReadOnlySpan{Complex}, double, int, int)"/>, drawing from
     /// <paramref name="rng"/>.</summary>
@@ -1349,6 +1370,7 @@ public static class Channel
         if (!(rms >= 0 && rms <= 0.5))
             throw new ArgumentOutOfRangeException(nameof(rms), rms, "must be between 0 and 0.5 samples");
         ArgumentOutOfRangeException.ThrowIfLessThan(halfWidth, 1);
+        rng = Ready(rng);
         var y = new Complex[samples.Length];
         for (int n = 0; n < y.Length; n++)
         {

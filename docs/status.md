@@ -8461,14 +8461,18 @@ Updated with every chunk of work. Dates are absolute.
   in double. Python only; mutants 9 of 9.
   Python 22114 passed, 2 skipped; .NET 17348 passed; conformance 11692/11692 in both. Version
   2026.12.25.13.
+- **Channel seeds checked where Python checks them**
+  ([ADR 0988](adr/0988-channel-seeds-checked-where-python-checks-them.md), deep review of the
+  channel module): C#'s int-seed overloads of eight channels (`Awgn`, `PhaseNoise`, the fading
+  models, `ClassANoise`, `ClockJitter`) checked the seed before every other argument; Python
+  checks it after the arguments the first draw needs. Now C# passes the seed down unchecked and
+  checks it at the same point. C# only; mutants 9 of 9.
+  Python 22115 passed, 2 skipped; .NET 17349 passed; conformance 11692/11692 in both. Version
+  2026.12.25.14.
 
 ## Not built
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
-  - C#'s int-seed overloads of `awgn`, `phase_noise`, `rician_fading`, `doppler_fading`,
-    `rician_doppler_fading`, `doppler_multipath`, `clock_jitter` and `class_a_noise` check the
-    seed first; Python checks it last. C# should check it last, as `BinarySymmetric` does
-    (ADR 0834).
   - The amplifier models (`saleh`, `rapp`, `ghorbani`, `modified_rapp`): Python checks every
     parameter for finiteness, then the ranges; C# checks each parameter in turn, so two bad
     arguments name different ones.

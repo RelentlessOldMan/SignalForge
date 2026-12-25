@@ -1,11 +1,13 @@
 """Modulation checks its arguments in the same order in both languages, so a call with two bad
 arguments names the same one: the scalars before the samples, a bit's value before the bit
-count (ADR 0985)."""
+count (ADR 0985); the channels check a seed after the arguments the first draw needs (ADR 0988)."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
+import numpy as np
 import pytest
 
 import signalforge as sf
@@ -33,3 +35,33 @@ def test_bit_values_are_checked_before_the_bit_count() -> None:
         sf.psk8_map([2])
     with pytest.raises(ValueError, match="bits must be 0 or 1"):
         sf.fsk_modulate([2, 0], 4, 8, 2.0**60)
+
+
+def test_channel_seeds_are_checked_after_the_arguments_the_first_draw_needs() -> None:
+    """The order C# matches (ADR 0988)."""
+    x = np.ones(2, dtype=np.complex128)
+    m0 = {"num_sinusoids": 0}
+    cases: list[tuple[str, Callable[[], object]]] = [
+        ("signal", lambda: sf.awgn(x, 10.0, seed=-1, signal_power=-1.0)),
+        ("seed", lambda: sf.awgn(x, -1e10, seed=-1)),
+        ("linewidth", lambda: sf.phase_noise(x, -1.0, 8.0, seed=-1)),
+        ("block_length", lambda: sf.rician_fading(x, 1.0, 0, seed=-1)),
+        ("seed", lambda: sf.rician_fading(x, math.inf, 1, seed=-1)),
+        ("num_sinusoids", lambda: sf.doppler_fading(x, 1.0, 8.0, seed=-1, **m0)),
+        ("seed", lambda: sf.doppler_fading(x, -1.0, 8.0, seed=-1)),
+        (
+            "num_sinusoids",
+            lambda: sf.rician_doppler_fading(x, 1.0, 8.0, 1.0, seed=-1, **m0),
+        ),
+        ("seed", lambda: sf.rician_doppler_fading(x, -1.0, 8.0, 1.0, seed=-1)),
+        (
+            "num_sinusoids",
+            lambda: sf.doppler_multipath(x, [0], [1.0], 1.0, 8.0, seed=-1, **m0),
+        ),
+        ("seed", lambda: sf.doppler_multipath(x, [0], [1.0], -1.0, 8.0, seed=-1)),
+        ("noise_power", lambda: sf.class_a_noise(x, -1.0, 0.1, 0.1, seed=-1)),
+        ("half_width", lambda: sf.clock_jitter(x, 0.1, seed=-1, half_width=0)),
+    ]
+    for word, call in cases:
+        with pytest.raises(ValueError, match=word):
+            call()
