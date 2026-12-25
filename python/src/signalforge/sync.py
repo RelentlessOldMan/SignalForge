@@ -1007,7 +1007,8 @@ def dfe_least_squares(
         th[k] = acc / g[k][k]
     th_a = np.array(th, dtype=np.complex128)
     w = th_a[:taps]
-    w.real, w.imag = np.ldexp(w.real, et - ex), np.ldexp(w.imag, et - ex)
+    with np.errstate(over="ignore"):  # a tap past the doubles is +-inf (ADR 0968)
+        w.real, w.imag = np.ldexp(w.real, et - ex), np.ldexp(w.imag, et - ex)
     return DfeTaps(w, th_a[taps:])
 
 

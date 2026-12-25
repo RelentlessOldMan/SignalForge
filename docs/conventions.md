@@ -5749,7 +5749,8 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
     `G[r][l] ← G[r][l] − f·G[k][l]` for `l = k + 1 … K − 1` and `h[r] ← h[r] − f·h[k]`;
   - for `k = K − 1` down to 0: `θ_k = (h[k] − Σ_{l=k+1}^{K−1} G[k][l]·θ_l)/G[k][k]`, the sum in
     order of `l` and subtracted from `h[k]` term by term.
-  `taps` are `θ_0 … θ_{L−1}` times `2^(e_t − e_x)`, `feedback_taps` the rest. On a channel a finite DFE inverts exactly
+  `taps` are `θ_0 … θ_{L−1}` times `2^(e_t − e_x)` (a part past the doubles is ±∞, without a
+  warning, [ADR 0968](adr/0968-dfe-taps-past-the-doubles.md)), `feedback_taps` the rest. On a channel a finite DFE inverts exactly
   (no noise), the taps are the inverse: for `x_n = a_n + h·a_{n−1}` with `L = 1`, `M = 1`, `w = 1`
   and `b = −h`. **(implemented)**
 - **QPSK phase offset** (`qpsk_phase_offset(symbols)`): `φ = arg(−Σ z⁴) / 4`, in `(−π/4, π/4]`;

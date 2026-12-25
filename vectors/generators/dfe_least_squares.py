@@ -188,6 +188,22 @@ for name, args, why in (
     cases.append({"id": f"{OP}.{name}", "op": OP, "args": base | args,
                   "error": "invalid_argument", "source": why})
 
+# Taps past the doubles (ADR 0968): one tap, no feedback, one training symbol, so w = t / x by
+# hand; a part past the doubles is +-inf, the other part keeps its value.
+for name, t, w, why in (
+    ("taps_past_the_doubles", 1e300, {"re": ["inf"], "im": [0.0]},
+     "w = 1e300 / 1e-300 = 1e600, past the doubles: +inf"),
+    ("negative_taps_past_the_doubles", -1e300, {"re": ["-inf"], "im": [0.0]},
+     "w = -1e300 / 1e-300 = -1e600: -inf"),
+    ("one_part_past_the_doubles", complex(1e300, 1.0), {"re": ["inf"], "im": [1e300]},
+     "w = (1e300 + 1j) / 1e-300 = 1e600 + 1e300 j: the real part +inf, the imaginary 1e300"),
+):
+    cases.append({"id": f"{OP}.{name}", "op": OP,
+                  "args": {"samples": C([1e-300]), "training": C([t]), "num_taps": 1,
+                           "num_feedback": 0},
+                  "expected": {"taps": w, "feedback_taps": {"re": [], "im": []}},
+                  "tol": {"abs": 0, "rel": 1e-15}, "source": why})
+
 doc = {
     "schema": 1,
     "suite": "dfe_least_squares",

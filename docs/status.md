@@ -8305,13 +8305,18 @@ Updated with every chunk of work. Dates are absolute.
   a float32 rate no longer gives a float32 result. 4 vectors, Python tests; mutants 5 of 5.
   Python 21302 passed, 2 skipped; .NET 17304 passed; conformance 11663/11663 in both. Version
   2026.12.24.2.
+- **Least-squares taps past the doubles without a warning** ([ADR
+  0968](adr/0968-dfe-taps-past-the-doubles.md), deep review of the synchronization module):
+  Python's `dfe_least_squares` emitted `RuntimeWarning` from `np.ldexp` where a tap passed the
+  doubles (an error under the warnings filter), where C# gave ±∞; now ignored, the part is ±∞.
+  3 vectors by hand; the regression vectors failed before the fix (the only mutant).
+  Python 21305 passed, 2 skipped; .NET 17307 passed; conformance 11666/11666 in both. Version
+  2026.12.24.3.
 
 ## Not built
 
 - **Synchronization review findings, open** (deep review of the synchronization module,
-  2026-12-24): Python's `dfe_least_squares` emits `RuntimeWarning` from `np.ldexp` where the
-  taps pass the doubles (an error under the warnings filter; C# gives ±∞); an RLS `delta` so
-  small that `1/delta` is +∞ gives NaN outputs in both languages;
+  2026-12-24): an RLS `delta` so small that `1/delta` is +∞ gives NaN outputs in both languages;
   `timing_offset` returns `-0.0` where the sum is 0 or real positive; C#'s
   `TimingRecovery.Errors` and `Equalization.Errors` XML docs misdescribe early-late's first error
   and CMA/MMA's blind error.
