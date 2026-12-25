@@ -8409,6 +8409,12 @@ Updated with every chunk of work. Dates are absolute.
   mutants 2 of 2.
   Python 21517 passed, 2 skipped; .NET 17335 passed; conformance 11690/11690 in both. Version
   2026.12.25.6.
+- **Empty block interleave** ([ADR 0982](adr/0982-empty-block-interleave.md), deep review of
+  the coding module): Python `block_interleave` and `block_deinterleave` refused an empty input
+  when a block of `rows·columns` passed NumPy's array size limit; now no values give no values,
+  as in C#. 2 vectors; mutants 2 of 2.
+  Python 21519 passed, 2 skipped; .NET 17337 passed; conformance 11692/11692 in both. Version
+  2026.12.25.7.
 
 ## Not built
 
@@ -8419,9 +8425,7 @@ Updated with every chunk of work. Dates are absolute.
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
 - **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973,
-  0977, 0978, 0979, 0980 and 0981 fixed the first seven):
-  Python block interleaving refuses an
-  empty input with huge dimensions; conventions' hard-synced sawtooth formula and the C#
+  0977, 0978, 0979, 0980, 0981 and 0982 fixed the first eight): conventions' hard-synced sawtooth formula and the C#
   `Waveforms` summary are out of date; Python bool flags take any truthy value.
 
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR

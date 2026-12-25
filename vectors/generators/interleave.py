@@ -134,6 +134,13 @@ for op, f in (("block_interleave", interleave), ("block_deinterleave", deinterle
         "rows filled and columns read for each of 3 blocks of 20",
     )
     case("empty", op, {"values": [], "rows": 3, "columns": 5}, [], "no blocks")
+    case(
+        "empty_huge_blocks",
+        op,
+        {"values": [], "rows": 2147483647, "columns": 2147483647},
+        [],
+        "no blocks, though one block of (2^31 - 1)^2 values could not be held (ADR 0982)",
+    )
     for cid, args, source in (
         ("rows_zero", {"values": [0.0, 1.0], "rows": 0, "columns": 2}, "rows of 0"),
         (

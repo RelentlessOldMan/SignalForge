@@ -6536,7 +6536,9 @@ Decided in [ADR 0012](adr/0012-signal-files.md). Python: `signalforge.files`; C#
 - `block_interleave(values, rows, columns)` writes each block of `R·C` values into an `R × C`
   array row by row and reads it column by column: `out[c·R + r] = in[r·C + c]`
   ([ADR 0911](adr/0911-block-interleaving.md)). The length must be a whole number of blocks; `R`
-  and `C` are at least 1. Any 1-D array; the element type is kept. **(implemented)**
+  and `C` are at least 1. Any 1-D array; the element type is kept. An empty input is an empty
+  result for any `R` and `C` (up to `2^31 − 1` each, the C# `int`), however large a block
+  ([ADR 0982](adr/0982-empty-block-interleave.md)). **(implemented)**
 - `block_deinterleave(values, rows, columns)` undoes it with the **same** `R` and `C`; it equals
   `block_interleave` with the two swapped. **(implemented)**
 

@@ -260,6 +260,8 @@ def block_interleave(values: ArrayLike, rows: int, columns: int) -> NDArray[Any]
     out column by column, ``out[c * rows + r] = in[r * columns + c]`` within the block. The length
     must be a whole number of blocks; any 1-D array, its dtype kept."""
     a, r, c = _blocks(values, rows, columns)
+    if a.size == 0:  # no blocks: an R x C block may be too big to shape (ADR 0982)
+        return a.copy()
     return a.reshape(-1, r, c).transpose(0, 2, 1).flatten()
 
 
@@ -268,6 +270,8 @@ def block_deinterleave(values: ArrayLike, rows: int, columns: int) -> NDArray[An
     (conventions: Block interleaving; ADR 0911), which is :func:`block_interleave` with the two
     swapped."""
     a, r, c = _blocks(values, rows, columns)
+    if a.size == 0:  # no blocks: an R x C block may be too big to shape (ADR 0982)
+        return a.copy()
     return a.reshape(-1, c, r).transpose(0, 2, 1).flatten()
 
 
