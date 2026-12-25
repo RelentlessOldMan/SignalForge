@@ -8403,6 +8403,12 @@ Updated with every chunk of work. Dates are absolute.
   mutants 3 of 3.
   Python 21516 passed, 2 skipped; .NET 17334 passed; conformance 11689/11689 in both. Version
   2026.12.25.5.
+- **Newman phases grouping** ([ADR 0981](adr/0981-newman-phases-grouping.md), deep review of the
+  waveforms module): Python `newman_phases` computed `(π·k)·k/K` and C# `π·(k·k)/K`, 1 ulp apart
+  for most counts above 11; now both `π·(k·k)/K`, as the conventions state. An exact vector;
+  mutants 2 of 2.
+  Python 21517 passed, 2 skipped; .NET 17335 passed; conformance 11690/11690 in both. Version
+  2026.12.25.6.
 
 ## Not built
 
@@ -8413,8 +8419,8 @@ Updated with every chunk of work. Dates are absolute.
   bits; conventions' soft demapping list leaves out `psk16_demap_llr`; Python OFDM refuses
   object arrays of numbers.
 - **Waveforms and coding review findings, open** (deep review, 2026-12-24; ADRs 0972, 0973,
-  0977, 0978, 0979 and 0980 fixed the first six):
-  `newman_phases` groups `π·k·k/n` differently (1 ulp); Python block interleaving refuses an
+  0977, 0978, 0979, 0980 and 0981 fixed the first seven):
+  Python block interleaving refuses an
   empty input with huge dimensions; conventions' hard-synced sawtooth formula and the C#
   `Waveforms` summary are out of date; Python bool flags take any truthy value.
 

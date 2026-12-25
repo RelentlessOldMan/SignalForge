@@ -126,6 +126,10 @@ cases = [
     {"id": "newman_phases.seven", "op": "newman_phases", "args": {"count": 7},
      "expected": [math.pi * k * k / 7 for k in range(7)], "tol": TOL,
      "source": SRC + "pi k^2 / 7"},
+    {"id": "newman_phases.grouping", "op": "newman_phases", "args": {"count": 12},
+     "expected": [math.pi * (k * k) / 12 for k in range(12)], "tol": {"abs": 0.0, "rel": 0.0},
+     "source": SRC + "pi (k k) / 12, k k exact, as the conventions group it (ADR 0981); "
+     "(pi k) k / 12 is 1 ulp off at k = 11"},
     err("newman_phases.zero", "newman_phases", {"count": 0}, "count >= 1"),
     ch("chirp.quarter_turns", 4.0, 4, 0.0, 4.0,
        expected=[1 + 0j, complex(h, h), -1 + 0j, complex(h, h)],

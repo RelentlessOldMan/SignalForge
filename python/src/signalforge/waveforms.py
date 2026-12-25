@@ -106,7 +106,7 @@ def newman_phases(count: int) -> NDArray[np.float64]:
     if n < 1:
         raise ValueError("count must be at least 1")
     k = np.arange(n, dtype=np.float64)
-    return np.asarray(np.pi * k * k / n, dtype=np.float64)
+    return np.asarray(np.pi * (k * k) / n, dtype=np.float64)  # grouped as in C# (ADR 0981)
 
 
 def chirp(

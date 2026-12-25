@@ -95,7 +95,9 @@ rule for code not written yet.
   in the same order, over its tones times `2^−b`, `2^b` just above the tone count, and scaled
   back by `2^b`; a sum still past the doubles is `invalid_argument`
   ([ADR 0977](adr/0977-multitone-sums-past-the-doubles.md)).
-- **Newman phases** (`newman_phases(count)`): `φ_k = π·k²/K` for `k = 0 … K − 1`, `K = count ≥ 1`.
+- **Newman phases** (`newman_phases(count)`): `φ_k = π·k²/K` for `k = 0 … K − 1`, `K = count ≥ 1`,
+  computed as `π·(k·k)/K` with `k·k` in double (exact below `2^26`)
+  ([ADR 0981](adr/0981-newman-phases-grouping.md)).
   Newman's rule for a multitone of equally spaced, equal-amplitude tones with a low crest factor.
 - **Linear chirp** (`chirp(sample_rate, num_samples, start, stop, amplitude=1, phase=0,
   complex=True)`; C# `Chirp` and `RealChirp`): the instantaneous frequency rises (or falls)
