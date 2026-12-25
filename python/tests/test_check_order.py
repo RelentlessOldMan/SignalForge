@@ -87,3 +87,18 @@ def test_amplifiers_check_each_parameter_in_turn() -> None:
     for word, call in cases:
         with pytest.raises(ValueError, match=f"^{word} "):
             call()
+
+
+def test_multipath_clock_drift_and_fit_check_in_turn() -> None:
+    """Every delay before every gain; each ppm, then each count, in full (ADR 0990)."""
+    x = np.ones(4, dtype=np.complex128)
+    cases: list[tuple[str, Callable[[], object]]] = [
+        ("delays", lambda: sf.multipath(x, [0, -1], [math.nan, 1.0])),
+        ("ppm_start", lambda: sf.clock_drift(x, 2e5, math.nan)),
+        ("orders", lambda: sf.memory_polynomial_fit(x, x, 0, -1)),
+        ("orders", lambda: sf.memory_polynomial_fit(x, x, 0, 1)),
+        ("delays", lambda: sf.memory_polynomial_fit(x, x, 1, 0)),
+    ]
+    for word, call in cases:
+        with pytest.raises(ValueError, match=f"^{word} "):
+            call()

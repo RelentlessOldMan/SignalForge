@@ -556,9 +556,10 @@ def clock_drift(
     x = sample_values(x, "samples")
     if x.ndim != 1:
         raise ValueError("samples must be one-dimensional")
-    p0, p1 = real(ppm_start, "ppm_start"), real(ppm_end, "ppm_end")
+    p0 = real(ppm_start, "ppm_start")  # each in full, as in C# (ADR 0990)
     if abs(p0) > 1e5:
         raise ValueError("ppm_start must be within 1e5")
+    p1 = real(ppm_end, "ppm_end")
     if abs(p1) > 1e5:
         raise ValueError("ppm_end must be within 1e5")
     h = count(half_width, "half_width")
@@ -1076,9 +1077,12 @@ def memory_polynomial_fit(
         raise ValueError("output must be one-dimensional")
     if y.size != x.size:
         raise ValueError("output must have the same length as samples")
-    k, d = count(orders, "orders"), count(delays, "delays")
-    if k < 1 or d < 1:
-        raise ValueError("orders and delays must be at least 1")
+    k = count(orders, "orders")  # each in full, as in C# (ADR 0990)
+    if k < 1:
+        raise ValueError("orders must be at least 1")
+    d = count(delays, "delays")
+    if d < 1:
+        raise ValueError("delays must be at least 1")
     if k * d > x.size:
         raise ValueError("there must be at least orders * delays samples")
     if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):

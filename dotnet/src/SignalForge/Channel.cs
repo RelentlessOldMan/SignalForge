@@ -584,13 +584,13 @@ public static class Channel
     {
         if (delays.Length == 0 || delays.Length != gains.Length)
             throw new ArgumentException("delays and gains must have equal non-zero length", nameof(gains));
-        for (int i = 0; i < delays.Length; i++)
-        {
-            if (delays[i] < 0)
-                throw new ArgumentOutOfRangeException(nameof(delays), delays[i], "must not be negative");
-            if (!double.IsFinite(gains[i].Real) || !double.IsFinite(gains[i].Imaginary))
-                throw new ArgumentOutOfRangeException(nameof(gains), gains[i], "must be finite");
-        }
+        // Every delay before every gain, as in Python (ADR 0990).
+        foreach (int d in delays)
+            if (d < 0)
+                throw new ArgumentOutOfRangeException(nameof(delays), d, "must not be negative");
+        foreach (Complex g in gains)
+            if (!double.IsFinite(g.Real) || !double.IsFinite(g.Imaginary))
+                throw new ArgumentOutOfRangeException(nameof(gains), g, "must be finite");
         var y = new Complex[samples.Length];
         for (int i = 0; i < delays.Length; i++)
             for (int n = delays[i]; n < y.Length; n++)

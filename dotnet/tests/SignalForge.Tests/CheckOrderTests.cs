@@ -75,4 +75,17 @@ public class CheckOrderTests
         Assert.Equal("y1", Name(() => Channel.GhorbaniAmplifier(x, 1, 1, 1, 1, nan, 0, 1, 1)));
         Assert.Equal("y3", Name(() => Channel.GhorbaniAmplifier(x, 1, 1, 1, 1, 1, 1, -1, nan)));
     }
+
+    /// <summary>Every delay before every gain; each ppm, then each count, in full (ADR 0990).</summary>
+    [Fact]
+    public void MultipathClockDriftAndFitCheckInTurn()
+    {
+        Complex[] x = [Complex.One, Complex.One, Complex.One, Complex.One];
+        static string? Name(Action f) => Assert.ThrowsAny<ArgumentException>(f).ParamName;
+        Assert.Equal("delays", Name(() => Channel.Multipath(x, [0, -1], [new Complex(double.NaN, 0), Complex.One])));
+        Assert.Equal("ppmStart", Name(() => Channel.ClockDrift(x, 2e5, double.NaN)));
+        Assert.Equal("orders", Name(() => Channel.MemoryPolynomialFit(x, x, 0, -1)));
+        Assert.Equal("orders", Name(() => Channel.MemoryPolynomialFit(x, x, 0, 1)));
+        Assert.Equal("delays", Name(() => Channel.MemoryPolynomialFit(x, x, 1, 0)));
+    }
 }

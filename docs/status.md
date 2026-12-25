@@ -8476,12 +8476,17 @@ Updated with every chunk of work. Dates are absolute.
   message names one parameter. Mutants 10 of 10.
   Python 22116 passed, 2 skipped; .NET 17350 passed; conformance 11692/11692 in both. Version
   2026.12.25.15.
+- **Channel check order** ([ADR 0990](adr/0990-channel-check-order.md), deep review of the channel
+  module): C#'s `Multipath` checked each path's delay and gain together, where Python checks
+  every delay first; Python's `clock_drift` and `memory_polynomial_fit` read both scalars before
+  checking either range. Now both languages check in the same order, and each Python message
+  names one argument. Mutants 4 of 4.
+  Python 22117 passed, 2 skipped; .NET 17351 passed; conformance 11692/11692 in both. Version
+  2026.12.25.16.
 
 ## Not built
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
-  - Check order also differs in `multipath` (delays and gains), `clock_drift` (`ppm_start` and
-    `ppm_end`) and `memory_polynomial_fit` (orders and delays).
   - The `channel.py` module docstring and the architecture table's Channel row ("later
     continuous fading") are out of date.
   - `iq_image_rejection_db` cancels catastrophically in both languages: (0, 1e-9) gives inf where
