@@ -8275,16 +8275,22 @@ Updated with every chunk of work. Dates are absolute.
   overflow. Tests for all six; mutant 1 of 1.
   Python 21273 passed, 2 skipped; .NET 17285 passed; conformance 11644/11644 in both. Version
   2026.12.21.8.
+- **CFAR at each window's own scale, compared exactly** ([ADR 0965](adr/0965-cfar-per-window-scale.md),
+  deep review of the CFAR detectors): past `2^±200` the record was taken at the scale of its
+  largest cell, so cells far below it were flushed: `ca_cfar([1e-300, 3e-300, 1e-300, 0, 0, 0,
+  2**202], 0, 1, 0.5)` gave thresholds 0 and missed cell 1, and one appended cell could change
+  another's subnormal detection. Now cell-averaging CFAR scales each window by its own largest
+  cell, greatest-of and smallest-of each side (the means compared exactly), ordered-statistic
+  CFAR not at all, and every detector compares the cell exactly with the threshold before it is
+  rounded. In both languages, 1-D and 2-D. 9 vectors, expected from exact fractions; the CA
+  generators now round `S` and `k·S` to 53 bits, not the subnormal grid. No existing vector
+  changed. Mutants 20 of 20, one after adding `ca_cfar.huge_right_side` (a scale from the
+  left side alone had survived).
+  Python 21282 passed, 2 skipped; .NET 17294 passed; conformance 11653/11653 in both. Version
+  2026.12.24.0.
 
 ## Not built
 
-- **CFAR on cells far below the largest** (deep review of the CFAR detectors, 2026-12-21): the
-  power-of-2 scale is chosen from the largest cell, so cells far below it are flushed or rounded
-  in the subnormals: `ca_cfar([1e-300, 3e-300, 1e-300, 0, 0, 0, 2**202], 0, 1, 0.5)` gives
-  thresholds 0 and misses cell 1 (both languages agree; the exact thresholds are `3e-300`,
-  `8.28e-301`, ...). The same in `go_cfar`, `so_cfar`, `os_cfar` and the 2-D detectors; ADRs
-  0697 and 0705's guarantees hold only for cells near the largest. Fixing it means scaling per
-  cell (or per window); not started.
 - **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`
   differ in the last bit for about a quarter of multipliers, so a cell within 1 ulp of its
   threshold can be detected in one language and not the other (testing.md allows the threshold

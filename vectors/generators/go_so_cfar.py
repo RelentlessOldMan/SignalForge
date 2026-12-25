@@ -149,6 +149,12 @@ o = add("subnormal_sum", [0.0, SUB3, 0.0, 0.0, 1.0], 0, 1, 1e-30,
 assert abs(o['go'][0][0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, o['go'][0][0]
 assert abs(o['so'][0][0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, o['so'][0][0]
 
+# ADR 0965: each side at its own scale, so smallest-of keeps the small side's mean
+r = add("far_below_the_largest", [1e-300] * 4 + [2.0**202] * 4, 0, 2, 0.1,
+        "the left sides of cells 2 to 5 are 1e-300s, the right 2^202s: smallest-of takes the "
+        "1e-300 mean, and cell 4 is above it; scaled by the record's largest it flushed to 0 (ADR 0965)")
+assert all(v > 0 for v in r["so"][0]) and r["so"][1] == [4], r["so"]
+
 
 def err(cid, why, **args):
     base = {"power": [1.0] * 5, "guard": 0, "train": 2, "pfa": 0.1}

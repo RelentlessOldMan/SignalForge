@@ -5066,10 +5066,14 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   indices in order.
 
   Rules: integers `guard ≥ 0` and `train ≥ 1`; finite `0 < pfa < 1`; power real, finite and
-  `≥ 0`, with at least `2·(guard + train) + 1` cells, so every cell has `N ≥ train`. When the
-  largest power has an exponent `e` with `|e| > 200`, the sums and thresholds are taken with the
-  power times `2^−e`, and the comparisons made there. The thresholds are then scaled back by
-  `2^e`, and `+∞` past the doubles: with `k = m·2^j` and `S = m_S·2^(j_S)`, the mantissas in the
+  `≥ 0`, with at least `2·(guard + train) + 1` cells, so every cell has `N ≥ train`. Each cell's
+  training cells are taken at their own power-of-2 scale: when the largest of them has an
+  exponent `e` with `|e| > 200`, its sum is taken with them times `2^−e` (else `e = 0`), so a cell
+  far below the largest of the whole record keeps its threshold
+  ([ADR 0965](adr/0965-cfar-per-window-scale.md)). The cell itself is never scaled: it is compared
+  exactly with `m·m_S·2^(j+j_S+e)` below, by exponents and then mantissas, so a threshold that is
+  subnormal, or past the doubles, decides the detection as the rounded product `m·m_S` does. The
+  thresholds are scaled back by `2^e`, and `+∞` past the doubles: with `k = m·2^j` and `S = m_S·2^(j_S)`, the mantissas in the
   same binade (`[1/2, 1)` or `[1, 2)`, the result is the same), a threshold is `m·m_S` times
   `2^(j+j_S+e)`, so one that fits is finite even where `k·S` at that scale is not, a subnormal `S`
   is not rounded there, and it is `k·S` times `2^e` wherever `k·S` is a normal double; it rounds
@@ -5097,8 +5101,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `0 < pfa < 1`; power two-dimensional, real, finite and `≥ 0`, with at least
   `2·(guard_r + train_r) + 1` rows and `2·(guard_c + train_c) + 1` columns, so every cell has
   `N ≥ 1`. A map of one row with `guard = (0, g)` and `train = (0, t)` gives `ca_cfar` with `g`
-  and `t`, bit for bit. The power-of-2 scale past `2^±200`, the thresholds' scaling back and the
-  `pfa` too small for the doubles are as for cell-averaging CFAR. **(implemented)**
+  and `t`, bit for bit. Each cell's power-of-2 scale past `2^±200`, from its own training cells,
+  the exact comparison, the thresholds' scaling back and the `pfa` too small for the doubles are
+  as for cell-averaging CFAR. **(implemented)**
 - **Ordered-statistic CFAR** (`os_cfar(power, guard, train, rank, pfa)`, C# `Dsp.OsCfar`,
   [ADR 0699](adr/0699-os-cfar.md)): the training cells of cell-averaging CFAR, `N` of them.
   The rank used is `k = ⌈rank·N/(2·train)⌉`, which is `rank` wherever both sides are full. The
@@ -5113,8 +5118,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   does.
 
   Rules: those of cell-averaging CFAR, and an integer `1 ≤ rank ≤ 2·train`. A `pfa` so small
-  that `α` passes the doubles is `invalid_argument`. The power-of-2 scale past `2^±200` and the
-  thresholds' scaling back are as for cell-averaging CFAR. **(implemented)**
+  that `α` passes the doubles is `invalid_argument`. `x₍ₖ₎` is taken unscaled (`e = 0`): order does
+  not depend on scale. The exact comparison and the thresholds' scaling back are as for
+  cell-averaging CFAR (ADR 0965). **(implemented)**
 - **Two-dimensional ordered-statistic CFAR** (`os_cfar_2d(power, guard, train, rank, pfa)`,
   C# `Dsp.OsCfar2D`, [ADR 0705](adr/0705-os-cfar-2d.md)): the training cells of
   two-dimensional cell-averaging CFAR, `N` of them, of `N_full = (2(g_r + t_r) + 1)(2(g_c + t_c)
@@ -5125,8 +5131,9 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `guard = (0, g)` and `train = (0, t)` is `os_cfar(power, g, t, rank, pfa)` exactly.
 
   Rules: those of two-dimensional cell-averaging CFAR, and an integer `1 ≤ rank ≤ N_full`. A
-  `pfa` so small that `α` passes the doubles is `invalid_argument`. The power-of-2 scale past
-  `2^±200` and the thresholds' scaling back are as for cell-averaging CFAR. **(implemented)**
+  `pfa` so small that `α` passes the doubles is `invalid_argument`. `x₍ₖ₎`, the exact comparison
+  and the thresholds' scaling back are as for ordered-statistic CFAR (ADR 0965).
+  **(implemented)**
 - **Greatest-of and smallest-of CFAR** (`go_cfar(power, guard, train, pfa)` and
   `so_cfar(power, guard, train, pfa)`, C# `Dsp.GoCfar` and `Dsp.SoCfar`,
   [ADR 0700](adr/0700-go-so-cfar.md)): the training cells of cell-averaging CFAR, `p` on one
@@ -5148,8 +5155,12 @@ Decided in [ADR 0011](adr/0011-resampling.md). Python: `signalforge.dsp`; C#: `S
   `x[n] > T`. Gives `CfarDetection` as cell-averaging CFAR does.
 
   Rules: those of cell-averaging CFAR. A `pfa` so small that `α`, or a one-sided cell's
-  `expm1(−ln(pfa)/q)`, passes the doubles is `invalid_argument`. The power-of-2 scale past
-  `2^±200` and the thresholds' scaling back are as for cell-averaging CFAR. **(implemented)**
+  `expm1(−ln(pfa)/q)`, passes the doubles is `invalid_argument`. Each side is summed at its own
+  power-of-2 scale, the rule of cell-averaging CFAR applied to that side's cells alone, so the
+  smaller side's mean is kept beside a far larger one; the two means `m·2^e` are compared
+  exactly, by exponents and then mantissas, the greater (greatest-of) or the smaller
+  (smallest-of) taken (at a tie they are the same number). The exact comparison and the thresholds'
+  scaling back are as for cell-averaging CFAR (ADR 0965). **(implemented)**
 
 ## Channel
 

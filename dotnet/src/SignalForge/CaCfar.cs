@@ -31,7 +31,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static CfarDetection CaCfar(ReadOnlySpan<double> power, int guard, int train, double pfa)
     {
-        double[] y = CfarPower(power, guard, train, pfa, out int exponent);
+        double[] y = CfarPower(power, guard, train, pfa);
         int size = y.Length;
         var thresholds = new double[size];
         var detections = new List<int>();
@@ -39,16 +39,14 @@ public static partial class Dsp
         {
             int leftStart = Math.Max(n - guard - train, 0), leftEnd = Math.Max(n - guard, 0);
             int rightStart = Math.Min(n + guard + 1, size), rightEnd = Math.Min(n + guard + train + 1, size);
-            double left = 0, right = 0;
-            for (int i = leftStart; i < leftEnd; i++)
-                left += y[i];
-            for (int i = rightStart; i < rightEnd; i++)
-                right += y[i];
+            // the training cells at the scale of their own largest (ADR 0965)
+            int exponent = CfarExponent(Math.Max(CfarTop(y, leftStart, leftEnd), CfarTop(y, rightStart, rightEnd)));
+            double left = CfarSum(y, leftStart, leftEnd, exponent), right = CfarSum(y, rightStart, rightEnd, exponent);
             int count = leftEnd - leftStart + (rightEnd - rightStart);
             double multiplier = Spectral.ExpM1(-Math.Log(pfa) / count);
             if (double.IsInfinity(multiplier))
                 throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
-            if (y[n] > multiplier * (left + right))
+            if (CfarAbove(y[n], multiplier, left + right, exponent))
                 detections.Add(n);
             thresholds[n] = CfarScaleBack(multiplier, left + right, exponent);
         }
@@ -73,7 +71,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static CfarDetection OsCfar(ReadOnlySpan<double> power, int guard, int train, int rank, double pfa)
     {
-        double[] y = CfarPower(power, guard, train, pfa, out int exponent);
+        double[] y = CfarPower(power, guard, train, pfa);
         if (rank < 1 || rank > 2 * train)
             throw new ArgumentOutOfRangeException(nameof(rank), "rank must be in [1, 2 train]");
         int size = y.Length;
@@ -99,9 +97,10 @@ public static partial class Dsp
                 multipliers[count] = m;
             }
             cells.Sort();
-            if (y[n] > m.Alpha * cells[m.K - 1])
+            // the k-th cell unscaled, as order does not depend on scale (ADR 0965)
+            if (CfarAbove(y[n], m.Alpha, cells[m.K - 1], 0))
                 detections.Add(n);
-            thresholds[n] = CfarScaleBack(m.Alpha, cells[m.K - 1], exponent);
+            thresholds[n] = CfarScaleBack(m.Alpha, cells[m.K - 1], 0);
         }
         return new CfarDetection(thresholds, [.. detections]);
     }
@@ -177,7 +176,7 @@ public static partial class Dsp
 
     private static CfarDetection GoSoCfar(ReadOnlySpan<double> power, int guard, int train, double pfa, bool greatest)
     {
-        double[] y = CfarPower(power, guard, train, pfa, out int exponent);
+        double[] y = CfarPower(power, guard, train, pfa);
         int size = y.Length;
         double logPfa = Math.Log(pfa);
         var multipliers = new Dictionary<(int, int), double>();
@@ -187,11 +186,11 @@ public static partial class Dsp
         {
             int leftStart = Math.Max(n - guard - train, 0), leftEnd = Math.Max(n - guard, 0);
             int rightStart = Math.Min(n + guard + 1, size), rightEnd = Math.Min(n + guard + train + 1, size);
-            double left = 0, right = 0;
-            for (int i = leftStart; i < leftEnd; i++)
-                left += y[i];
-            for (int i = rightStart; i < rightEnd; i++)
-                right += y[i];
+            // each side at the scale of its own largest cell, so a small side's mean is kept
+            // beside a far larger one (ADR 0965)
+            int leftExponent = CfarExponent(CfarTop(y, leftStart, leftEnd));
+            int rightExponent = CfarExponent(CfarTop(y, rightStart, rightEnd));
+            double left = CfarSum(y, leftStart, leftEnd, leftExponent), right = CfarSum(y, rightStart, rightEnd, rightExponent);
             int p = leftEnd - leftStart, q = rightEnd - rightStart;
             var key = (Math.Min(p, q), Math.Max(p, q));
             if (!multipliers.TryGetValue(key, out double alpha))
@@ -204,16 +203,22 @@ public static partial class Dsp
                 multipliers[key] = alpha;
             }
             double value;
+            int exponent;
             if (key.Item1 == 0)
             {
-                value = left + right;
+                (value, exponent) = p > 0 ? (left, leftExponent) : (right, rightExponent);
             }
             else
             {
                 double leftMean = left / p, rightMean = right / q;
-                value = greatest ? Math.Max(leftMean, rightMean) : Math.Min(leftMean, rightMean);
+                // the right side where its mean is the greater (greatest-of) or the smaller
+                // (smallest-of); at a tie the two are the same number
+                bool rightWins = greatest
+                    ? CfarGreater(rightMean, rightExponent, leftMean, leftExponent)
+                    : CfarGreater(leftMean, leftExponent, rightMean, rightExponent);
+                (value, exponent) = rightWins ? (rightMean, rightExponent) : (leftMean, leftExponent);
             }
-            if (y[n] > alpha * value)
+            if (CfarAbove(y[n], alpha, value, exponent))
                 detections.Add(n);
             thresholds[n] = CfarScaleBack(alpha, value, exponent);
         }
@@ -269,9 +274,8 @@ public static partial class Dsp
     private static double GoSoMultiplier(int p, int q, double logPfa, bool greatest) =>
         CfarBisect(a => GoSoLogPfa(p, q, a, greatest) < logPfa);
 
-    /// <summary>A CFAR detector's checked power at its power-of-2 scale, and the exponent it was
-    /// scaled by (conventions: Cell-averaging CFAR).</summary>
-    private static double[] CfarPower(ReadOnlySpan<double> power, int guard, int train, double pfa, out int exponent)
+    /// <summary>A CFAR detector's checked power (conventions: Cell-averaging CFAR).</summary>
+    private static double[] CfarPower(ReadOnlySpan<double> power, int guard, int train, double pfa)
     {
         if (guard < 0)
             throw new ArgumentOutOfRangeException(nameof(guard), "guard must be non-negative");
@@ -282,24 +286,61 @@ public static partial class Dsp
         int size = power.Length;
         if (size < (2 * ((long)guard + train)) + 1) // guard + train may pass int
             throw new ArgumentException("power must have at least 2 (guard + train) + 1 cells", nameof(power));
-        double top = 0;
         foreach (double v in power)
         {
             if (!double.IsFinite(v))
                 throw new ArgumentException("power must be finite", nameof(power));
             if (v < 0)
                 throw new ArgumentException("power must be non-negative", nameof(power));
-            top = Math.Max(top, v);
         }
-        exponent = CfarExponent(top);
-        var y = new double[size];
-        for (int i = 0; i < size; i++)
-            y[i] = Math.ScaleB(power[i], -exponent);
-        return y;
+        return power.ToArray();
     }
 
-    /// <summary>The power-of-2 exponent a CFAR detector's power is taken at, from its largest
-    /// value (conventions: Cell-averaging CFAR).</summary>
+    /// <summary>The largest of <c>y[start … end − 1]</c>, 0 when there are none.</summary>
+    private static double CfarTop(double[] y, int start, int end)
+    {
+        double top = 0;
+        for (int i = start; i < end; i++)
+            top = Math.Max(top, y[i]);
+        return top;
+    }
+
+    /// <summary>The sum of <c>y[start … end − 1]</c> times <c>2^−exponent</c>, first to
+    /// last.</summary>
+    private static double CfarSum(double[] y, int start, int end, int exponent)
+    {
+        double sum = 0;
+        for (int i = start; i < end; i++)
+            sum += Math.ScaleB(y[i], -exponent);
+        return sum;
+    }
+
+    /// <summary>Whether <paramref name="x"/> is above <c>m·m_S·2^(j + j_S + e)</c>, the threshold
+    /// of <see cref="CfarScaleBack"/> before it is rounded to the doubles, compared exactly (ADR
+    /// 0965).</summary>
+    private static bool CfarAbove(double x, double multiplier, double sum, int exponent)
+    {
+        if (x == 0)
+            return false;
+        if (sum == 0)
+            return true;
+        int j = Math.ILogB(multiplier), js = Math.ILogB(sum), jx = Math.ILogB(x);
+        // m·m_S is in [1, 4) and x's mantissa in [1, 2): two binades apart decides, and inside
+        // that the shifted mantissa is exact
+        int d = Math.Clamp(jx - j - js - exponent, -3, 3);
+        return Math.ScaleB(Math.ScaleB(x, -jx), d) > Math.ScaleB(multiplier, -j) * Math.ScaleB(sum, -js);
+    }
+
+    /// <summary>Whether <c>a·2^ea &gt; b·2^eb</c>, exactly, for <c>a, b ≥ 0</c> (ADR
+    /// 0965).</summary>
+    private static bool CfarGreater(double a, int ea, double b, int eb)
+    {
+        if (a == 0 || b == 0)
+            return a > b;
+        int ja = Math.ILogB(a) + ea, jb = Math.ILogB(b) + eb;
+        return ja != jb ? ja > jb : Math.ScaleB(a, -Math.ILogB(a)) > Math.ScaleB(b, -Math.ILogB(b));
+    }
+
     /// <summary>The threshold <c>k·s·2^e</c> from a multiplier and a training sum taken at the
     /// scale <c>2^−e</c>: both exponents join <c>e</c>, so a product past the doubles at that scale
     /// is finite where the threshold is, and a subnormal sum is not rounded there (ADRs 0706,
@@ -312,17 +353,20 @@ public static partial class Dsp
         return Math.ScaleB(Math.ScaleB(multiplier, -j) * Math.ScaleB(sum, -js), j + js + exponent);
     }
 
+    /// <summary>The power-of-2 exponent training cells are taken at, from their largest value:
+    /// its exponent past <c>2^±200</c>, else 0 (conventions: Cell-averaging CFAR; ADRs 0697,
+    /// 0965).</summary>
     private static int CfarExponent(double top)
     {
-        // past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
-        // comparisons are made there and the thresholds scaled back, exactly
+        // past 2^±200 the cells are taken at a power-of-2 scale, so no training sum overflows or
+        // loses its bits, and the thresholds scaled back, exactly
         int exponent = top > 0 ? Math.ILogB(top) : 0;
         return Math.Abs(exponent) <= 200 ? 0 : exponent;
     }
 
-    /// <summary>Checked 2-D CFAR power at its power-of-2 scale, and the exponent it was scaled by
-    /// (conventions: Two-dimensional cell-averaging CFAR).</summary>
-    private static double[][] CfarMap(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, double pfa, out int exponent)
+    /// <summary>Checked 2-D CFAR power (conventions: Two-dimensional cell-averaging
+    /// CFAR).</summary>
+    private static double[][] CfarMap(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, double pfa)
     {
         ArgumentNullException.ThrowIfNull(power);
         var (gr, gc) = guard;
@@ -336,7 +380,6 @@ public static partial class Dsp
         if (!(pfa > 0 && pfa < 1))
             throw new ArgumentOutOfRangeException(nameof(pfa), "pfa must be in (0, 1)");
         int rows = power.Length, cols = rows > 0 ? power[0]?.Length ?? 0 : 0;
-        double top = 0;
         foreach (double[] row in power)
         {
             if (row is null || row.Length != cols)
@@ -347,19 +390,13 @@ public static partial class Dsp
                     throw new ArgumentException("power must be finite", nameof(power));
                 if (v < 0)
                     throw new ArgumentException("power must be non-negative", nameof(power));
-                top = Math.Max(top, v);
             }
         }
         if (rows < (2 * ((long)gr + tr)) + 1 || cols < (2 * ((long)gc + tc)) + 1) // as may the windows
             throw new ArgumentException("power must have at least 2 (guard + train) + 1 rows and as many columns, each way", nameof(power));
-        exponent = CfarExponent(top);
         var y = new double[rows][];
         for (int r = 0; r < rows; r++)
-        {
-            y[r] = new double[cols];
-            for (int c = 0; c < cols; c++)
-                y[r][c] = Math.ScaleB(power[r][c], -exponent);
-        }
+            y[r] = (double[])power[r].Clone();
         return y;
     }
 
@@ -381,7 +418,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static CfarDetection2D CaCfar2D(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, double pfa)
     {
-        double[][] y = CfarMap(power, guard, train, pfa, out int exponent);
+        double[][] y = CfarMap(power, guard, train, pfa);
         var (gr, gc) = guard;
         var (tr, tc) = train;
         int rows = y.Length, cols = y[0].Length;
@@ -404,6 +441,14 @@ public static partial class Dsp
             thresholds[r] = new double[cols];
             for (int c = 0; c < cols; c++)
             {
+                // the training cells at the scale of their own largest (ADR 0965)
+                double top = 0;
+                foreach (var (r0, h, c0, w) in parts)
+                {
+                    for (int i = Math.Max(r + r0, 0); i < Math.Min(r + r0 + h, rows); i++)
+                        top = Math.Max(top, CfarTop(y[i], Math.Max(c + c0, 0), Math.Min(c + c0 + w, cols)));
+                }
+                int exponent = CfarExponent(top);
                 double sum = 0;
                 int count = 0;
                 foreach (var (r0, h, c0, w) in parts)
@@ -414,7 +459,7 @@ public static partial class Dsp
                     for (int i = i0; i < i1; i++)
                     {
                         for (int j = j0; j < j1; j++)
-                            part += y[i][j];
+                            part += Math.ScaleB(y[i][j], -exponent);
                     }
                     sum += part;
                     count += Math.Max(i1 - i0, 0) * Math.Max(j1 - j0, 0);
@@ -426,7 +471,7 @@ public static partial class Dsp
                         throw new ArgumentOutOfRangeException(nameof(pfa), "pfa is too small: the threshold multiplier passes the doubles");
                     multipliers[count] = multiplier;
                 }
-                if (y[r][c] > multiplier * sum)
+                if (CfarAbove(y[r][c], multiplier, sum, exponent))
                     detections.Add((r, c));
                 thresholds[r][c] = CfarScaleBack(multiplier, sum, exponent);
             }
@@ -455,7 +500,7 @@ public static partial class Dsp
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static CfarDetection2D OsCfar2D(double[][] power, (int Rows, int Columns) guard, (int Rows, int Columns) train, int rank, double pfa)
     {
-        double[][] y = CfarMap(power, guard, train, pfa, out int exponent);
+        double[][] y = CfarMap(power, guard, train, pfa);
         var (gr, gc) = guard;
         var (tr, tc) = train;
         int rows = y.Length, cols = y[0].Length;
@@ -493,9 +538,10 @@ public static partial class Dsp
                     multipliers[count] = m;
                 }
                 cells.Sort();
-                if (y[r][c] > m.Alpha * cells[m.K - 1])
+                // the k-th cell unscaled and compared exactly, as in OsCfar (ADR 0965)
+                if (CfarAbove(y[r][c], m.Alpha, cells[m.K - 1], 0))
                     detections.Add((r, c));
-                thresholds[r][c] = CfarScaleBack(m.Alpha, cells[m.K - 1], exponent);
+                thresholds[r][c] = CfarScaleBack(m.Alpha, cells[m.K - 1], 0);
             }
         }
         return new CfarDetection2D(thresholds, [.. detections]);

@@ -4,8 +4,8 @@ Two-dimensional cell-averaging CFAR (conventions: Two-dimensional cell-averaging
 for cell (r, c), the training cells are those of the map with |i - r| <= guard_r + train_r and
 |j - c| <= guard_c + train_c, but not both |i - r| <= guard_r and |j - c| <= guard_c, found here
 cell by cell from that rule. With N of them summing to S (exact, in rationals, from dyadic
-powers), the threshold is expm1(-ln(pfa) / N) * S in float, and the cell is detected when its
-power is above it. The hand cases take pfa = 2^-8, where 256^(1/N) - 1 is 1 at N = 8.
+powers), the threshold is expm1(-ln(pfa) / N) * S, S and the product rounded to 53 significant
+bits (not the subnormal grid, ADR 0965), and the cell is detected when its power is above that. The hand cases take pfa = 2^-8, where 256^(1/N) - 1 is 1 at N = 8.
 
 Run from the repo root: python vectors/generators/ca_cfar_2d.py [--check]
 With --check it writes nothing and exits 1 unless the file matches what it would write.
@@ -21,6 +21,14 @@ TOL = {"abs": 0.0, "rel": 1e-14}
 cases = []
 
 
+def round53(v):
+    """v rounded to 53 significant bits, not to the subnormal grid (ADR 0965)."""
+    if v == 0:
+        return v
+    shift = 60 - (v.numerator.bit_length() - v.denominator.bit_length())
+    return Fr(float(v * Fr(2) ** shift)) / Fr(2) ** shift
+
+
 def cfar(x, guard, train, pfa):
     q = [[Fr(v) for v in row] for row in x]
     rows, cols = len(q), len(q[0])
@@ -31,9 +39,10 @@ def cfar(x, guard, train, pfa):
             cells = [q[i][j] for i in range(rows) for j in range(cols)
                      if abs(i - r) <= guard[0] + train[0] and abs(j - c) <= guard[1] + train[1]
                      and not (abs(i - r) <= guard[0] and abs(j - c) <= guard[1])]
-            t = math.expm1(-math.log(pfa) / len(cells)) * sum(cells, Fr(0))
+            # the sum and k S at 53 bits, and the cell compared with that exactly (ADR 0965)
+            t = round53(Fr(math.expm1(-math.log(pfa) / len(cells))) * round53(sum(cells, Fr(0))))
             out.append(float(t))
-            if q[r][c] > Fr(t):
+            if q[r][c] > t:
                 detections.append([r, c])
         thresholds.append(out)
     return thresholds, detections
@@ -128,6 +137,15 @@ t, d = add("subnormal_sum", [[0.0, SUB3, 0.0, 0.0, 1.0]], (0, 0), (0, 1), 1e-30,
     "cell 0's one training cell is 3 x 2^-1074: its threshold is (1/pfa - 1) 3 x 2^-1074, "
     "about 1.5e-293, a normal double; the sum is subnormal (ADR 0708)")
 assert abs(t[0][0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, t[0][0]
+
+# ADR 0965: each cell's training cells at their own scale
+x = [[1e-300] * 5 for _ in range(4)]
+x[1][2] = 4e-300
+x[3][4] = 2.0**202
+t, d = add("far_below_the_largest", x, (0, 0), (1, 1), 0.5,
+           "1e-300s with a 4e-300 at (1, 2) and 2^202 at (3, 4): the 2^202 sets no scale but its "
+           "neighbours'; scaled by the map's largest the small sums flushed to 0 (ADR 0965)")
+assert [1, 2] in [list(v) for v in d] and t[0][0] > 0, (t, d)
 
 
 def err(cid, why, **args):

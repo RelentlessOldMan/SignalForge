@@ -181,6 +181,16 @@ t, d = add("subnormal_sum", [0.0, SUB3, 0.0, 0.0, 1.0], 0, 1, 1, 1e-30,
     "about 1.5e-293, a normal double; the sum is subnormal (ADR 0708)")
 assert abs(t[0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, t[0]
 
+# ADR 0965: the k-th cell unscaled, and the cell compared exactly
+add("far_below_the_largest", [1e-300, 3e-300, 1e-300, 0.0, 0.0, 0.0, 2.0**202], 0, 1, 1, 0.5,
+    "the 2^202 sets no other cell's threshold: cell 1's is 2 (1/0.5 - 1) 1e-300 / 1, the "
+    "smaller of its two training cells times alpha = 2; scaled by the record's largest it "
+    "flushed to 0 (ADR 0965)")
+U = math.ldexp(1.0, -1074)
+add("subnormal_against_its_threshold", [4 * U, 5 * U, 4 * U, 0.0, 0.0, 0.0, 0.0, 1.0], 0, 1, 1,
+    0.625, "rank 1 of 2: alpha = 2 (1/0.625 - 1) = 1.2, so cell 1's threshold is 4.8 x 2^-1074, "
+    "below its 5 x 2^-1074, though it rounds to 5 x 2^-1074 as a double (ADR 0965)")
+
 
 def err(cid, why, **args):
     base = {"power": [1.0] * 5, "guard": 0, "train": 2, "rank": 2, "pfa": 0.1}

@@ -141,6 +141,14 @@ t, d = add("subnormal_sum", [[0.0, SUB3, 0.0, 0.0, 1.0]], (0, 0), (0, 1), 1, 1e-
     "about 1.5e-293, a normal double; the sum is subnormal (ADR 0708)")
 assert abs(t[0][0] / ((1 / 1e-30 - 1) * SUB3) - 1) < 1e-14, t[0][0]
 
+# ADR 0965: the k-th cell unscaled
+x = [[1e-300] * 5 for _ in range(4)]
+x[1][2] = 4e-300
+x[3][4] = 2.0**202
+add("far_below_the_largest", x, (0, 0), (1, 1), 4, 0.5,
+    "1e-300s with a 4e-300 at (1, 2) and 2^202 at (3, 4): scaled by the map's largest the "
+    "k-th cells flushed to 0 (ADR 0965)")
+
 
 def err(cid, why, **args):
     base = {"power": grid(3, 3), "guard": [0, 0], "train": [1, 1], "rank": 1, "pfa": 0.1}

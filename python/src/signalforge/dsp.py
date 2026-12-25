@@ -4382,9 +4382,9 @@ class CfarDetection:
 
 def _cfar_power(
     power: ArrayLike, guard: int, train: int, pfa: float
-) -> tuple[NDArray[np.float64], int, int, float, int]:
-    """A CFAR detector's checked power at its power-of-2 scale, with ``guard``, ``train``,
-    ``pfa`` and the exponent ``e`` it was scaled by (conventions: Cell-averaging CFAR)."""
+) -> tuple[NDArray[np.float64], int, int, float]:
+    """A CFAR detector's checked power, ``guard``, ``train`` and ``pfa`` (conventions:
+    Cell-averaging CFAR)."""
     g = count(guard, "guard")
     t = count(train, "train")
     if t < 1:
@@ -4401,22 +4401,25 @@ def _cfar_power(
         raise ValueError("power must be non-negative")
     if x.size < 2 * (g + t) + 1:
         raise ValueError("power must have at least 2 (guard + train) + 1 cells")
-    y, e = _cfar_scale(np.asarray(x, dtype=np.float64))
-    return y, g, t, p, e
+    return np.asarray(x, dtype=np.float64), g, t, p
 
 
-def _cfar_scale(x: NDArray[np.float64]) -> tuple[NDArray[np.float64], int]:
-    """Checked CFAR power at its power-of-2 scale, and the exponent ``e`` it was scaled by."""
-    # past 2^±200 the power is taken at a power-of-2 scale, so no training sum overflows; the
-    # comparisons are made there and the thresholds scaled back, exactly (ADR 0697)
-    top = float(np.max(x))
-    e = math.frexp(top)[1] - 1 if top > 0 else 0
-    if abs(e) <= 200:
-        e = 0
-    return np.ldexp(x, -e), e
+def _cfar_exponents(top: NDArray[np.float64]) -> NDArray[np.int64]:
+    """The power-of-2 scale ``e`` of training cells whose largest is ``top``: its exponent past
+    ``2^±200``, else 0, so no training sum overflows or loses its bits (ADRs 0697, 0965)."""
+    e = np.frexp(top)[1].astype(np.int64) - 1
+    e[(top == 0) | (np.abs(e) <= 200)] = 0
+    return e
 
 
-def _cfar_scale_back(k: NDArray[np.float64], s: NDArray[np.float64], e: int) -> NDArray[np.float64]:
+def _cfar_exponent(cells: NDArray[np.float64]) -> int:
+    """The power-of-2 scale ``e`` of one window's or one side's training cells (ADR 0965)."""
+    return int(_cfar_exponents(np.array([np.max(cells) if cells.size else 0.0]))[0])
+
+
+def _cfar_scale_back(
+    k: NDArray[np.float64], s: NDArray[np.float64], e: int | NDArray[np.int64]
+) -> NDArray[np.float64]:
     """Thresholds ``k s 2^e`` from multipliers ``k`` and training sums ``s`` taken at the scale
     ``2^-e``: both exponents join ``e``, so a product past the doubles at that scale is finite
     where the threshold is, and a subnormal sum is not rounded there (ADRs 0706, 0708)."""
@@ -4427,14 +4430,32 @@ def _cfar_scale_back(k: NDArray[np.float64], s: NDArray[np.float64], e: int) -> 
         return np.asarray(np.ldexp(m * ms, j + js + e), dtype=np.float64)
 
 
+def _cfar_above(
+    x: NDArray[np.float64],
+    k: NDArray[np.float64],
+    s: NDArray[np.float64],
+    e: int | NDArray[np.int64],
+) -> NDArray[np.bool_]:
+    """Whether each cell ``x`` is above ``m m_S 2^(j + j_S + e)``, the threshold before it is
+    rounded to the doubles, compared exactly (ADR 0965)."""
+    m, j = np.frexp(k)
+    ms, js = np.frexp(s)
+    mx, jx = np.frexp(x)
+    # m m_S is in [1/4, 1) (0 for a 0 sum) and mx in [1/2, 1) (0 for a 0 cell): two binades
+    # apart decides, and inside that the shifted mantissa is exact
+    d = np.clip(jx.astype(np.int64) - j - js - e, -3, 3)
+    return np.asarray(np.ldexp(mx, d) > m * ms)
+
+
 def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
     """Cell-averaging CFAR: each cell's threshold is ``expm1(-ln(pfa) / N)`` times the sum of its
     ``N`` training cells, up to ``train`` on each side beyond ``guard`` guard cells, those inside
     the record (conventions: Cell-averaging CFAR; ADR 0697)."""
-    y, g, t, p, e = _cfar_power(power, guard, train, pfa)
+    y, g, t, p = _cfar_power(power, guard, train, pfa)
     size = y.size
     k = np.empty(size)
     sums = np.empty(size)
+    e = np.empty(size, dtype=np.int64)
     for n in range(size):
         left = y[max(n - g - t, 0) : max(n - g, 0)]
         right = y[n + g + 1 : n + g + t + 1]
@@ -4444,10 +4465,11 @@ def ca_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetecti
             raise ValueError(
                 "pfa is too small: the threshold multiplier passes the doubles"
             ) from None
-        # each side in order, as ca_cfar_2d sums its rectangles (ADR 0704)
-        sums[n] = _sum_in_order(left) + _sum_in_order(right)
-    with np.errstate(over="ignore"):
-        detections = np.flatnonzero(y > k * sums).astype(np.int64)
+        # each side in order, as ca_cfar_2d sums its rectangles (ADR 0704), at the scale of
+        # this cell's own training cells (ADR 0965)
+        e[n] = _cfar_exponent(np.concatenate((left, right)))
+        sums[n] = _sum_in_order(np.ldexp(left, -e[n])) + _sum_in_order(np.ldexp(right, -e[n]))
+    detections = np.flatnonzero(_cfar_above(y, k, sums, e)).astype(np.int64)
     return CfarDetection(_cfar_scale_back(k, sums, e), detections)
 
 
@@ -4479,9 +4501,9 @@ def _pair(value: tuple[int, int], what: str) -> tuple[int, int]:
 
 def _cfar_map(
     power: ArrayLike, guard: tuple[int, int], train: tuple[int, int], pfa: float
-) -> tuple[NDArray[np.float64], int, tuple[int, int], tuple[int, int], float]:
-    """Checked 2-D CFAR power at its power-of-2 scale, the exponent ``e`` it was scaled by, the
-    checked ``guard``, ``train`` and ``pfa`` (conventions: Two-dimensional cell-averaging CFAR)."""
+) -> tuple[NDArray[np.float64], tuple[int, int], tuple[int, int], float]:
+    """Checked 2-D CFAR power, ``guard``, ``train`` and ``pfa`` (conventions: Two-dimensional
+    cell-averaging CFAR)."""
     gr, gc = _pair(guard, "guard")
     tr, tc = _pair(train, "train")
     if tr == 0 and tc == 0:
@@ -4504,8 +4526,7 @@ def _cfar_map(
         raise ValueError(
             "power must have at least 2 (guard + train) + 1 rows and as many columns, each way"
         )
-    y, e = _cfar_scale(x)
-    return y, e, (gr, gc), (tr, tc), p
+    return x, (gr, gc), (tr, tc), p
 
 
 def ca_cfar_2d(
@@ -4515,7 +4536,7 @@ def ca_cfar_2d(
     times the sum of its ``N`` training cells, a window of ``guard + train`` cells a side, rows
     and columns, with the ``guard`` rectangle round the cell cut out, those inside the map
     (conventions: Two-dimensional cell-averaging CFAR; ADR 0704)."""
-    y, e, (gr, gc), (tr, tc), p = _cfar_map(power, guard, train, pfa)
+    y, (gr, gc), (tr, tc), p = _cfar_map(power, guard, train, pfa)
     rows, cols = y.shape
     pr, pc = gr + tr, gc + tc
     # rectangles as (first row, rows, first column, columns) from the cell: the rows above the
@@ -4527,7 +4548,7 @@ def ca_cfar_2d(
         (-gr, 2 * gr + 1, gc + 1, tc),
     ]
 
-    def boxes(z: NDArray[np.float64]) -> NDArray[np.float64]:
+    def boxes(z: NDArray[np.float64], e: NDArray[np.int64]) -> NDArray[np.float64]:
         padded = np.pad(z, ((pr, pr), (pc, pc)))
         total = np.zeros((rows, cols))
         for r0, h, c0, w in parts:
@@ -4535,12 +4556,21 @@ def ca_cfar_2d(
             part = np.zeros((rows, cols))
             for a in range(r0 + pr, r0 + pr + h):
                 for b in range(c0 + pc, c0 + pc + w):
-                    part += padded[a : a + rows, b : b + cols]
+                    part += np.ldexp(padded[a : a + rows, b : b + cols], -e)
             total += part
         return total
 
-    sums = boxes(y)
-    counts = boxes(np.ones((rows, cols))).astype(np.int64)
+    # each cell's training cells at the scale of their own largest (ADR 0965)
+    padded = np.pad(y, ((pr, pr), (pc, pc)))
+    top = np.zeros((rows, cols))
+    for r0, h, c0, w in parts:
+        for a in range(r0 + pr, r0 + pr + h):
+            for b in range(c0 + pc, c0 + pc + w):
+                top = np.maximum(top, padded[a : a + rows, b : b + cols])
+    e = _cfar_exponents(top)
+    sums = boxes(y, e)
+    ones = np.ones((rows, cols))
+    counts = boxes(ones, np.zeros((rows, cols), dtype=np.int64)).astype(np.int64)
     k = np.empty((rows, cols))
     for n in np.unique(counts):
         try:
@@ -4549,8 +4579,7 @@ def ca_cfar_2d(
             raise ValueError(
                 "pfa is too small: the threshold multiplier passes the doubles"
             ) from None
-    with np.errstate(over="ignore"):
-        detections = np.argwhere(y > k * sums).astype(np.int64).reshape(-1, 2)
+    detections = np.argwhere(_cfar_above(y, k, sums, e)).astype(np.int64).reshape(-1, 2)
     return CfarDetection2D(_cfar_scale_back(k, sums, e), detections)
 
 
@@ -4594,7 +4623,7 @@ def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> 
     its ``N`` training cells, ``k = ceil(rank N / (2 train))``, with ``alpha`` set so that
     exponential noise crosses it with probability ``pfa`` (conventions: Ordered-statistic CFAR;
     ADR 0699)."""
-    y, g, t, p, e = _cfar_power(power, guard, train, pfa)
+    y, g, t, p = _cfar_power(power, guard, train, pfa)
     r = count(rank, "rank")
     if not 1 <= r <= 2 * t:
         raise ValueError("rank must be in [1, 2 train]")
@@ -4611,9 +4640,9 @@ def os_cfar(power: ArrayLike, guard: int, train: int, rank: int, pfa: float) -> 
             multipliers[big_n] = (k, _os_multiplier(big_n, k, target))
         k, alphas[n] = multipliers[big_n]
         ordered[n] = float(np.partition(cells, k - 1)[k - 1])
-    with np.errstate(over="ignore"):
-        detections = np.flatnonzero(y > alphas * ordered).astype(np.int64)
-    return CfarDetection(_cfar_scale_back(alphas, ordered, e), detections)
+    # the k-th cell unscaled, as order does not depend on scale, and compared exactly (ADR 0965)
+    detections = np.flatnonzero(_cfar_above(y, alphas, ordered, 0)).astype(np.int64)
+    return CfarDetection(_cfar_scale_back(alphas, ordered, 0), detections)
 
 
 def os_cfar_2d(
@@ -4623,7 +4652,7 @@ def os_cfar_2d(
     ``k``-th smallest of its ``N`` training cells, those of :func:`ca_cfar_2d`, with
     ``k = ceil(rank N / N_full)`` and ``alpha`` as in :func:`os_cfar` (conventions:
     Two-dimensional ordered-statistic CFAR; ADR 0705)."""
-    y, e, (gr, gc), (tr, tc), p = _cfar_map(power, guard, train, pfa)
+    y, (gr, gc), (tr, tc), p = _cfar_map(power, guard, train, pfa)
     rows, cols = y.shape
     pr, pc = gr + tr, gc + tc
     full = (2 * pr + 1) * (2 * pc + 1) - (2 * gr + 1) * (2 * gc + 1)
@@ -4656,9 +4685,9 @@ def os_cfar_2d(
                 ks[counts == big_n], alphas[counts == big_n] = multipliers[n]
             alpha_map[i, c : c + block] = alphas
             kth[i, c : c + block] = ordered[np.arange(counts.size), ks - 1]
-    with np.errstate(over="ignore"):
-        detections = np.argwhere(y > alpha_map * kth).astype(np.int64).reshape(-1, 2)
-    return CfarDetection2D(_cfar_scale_back(alpha_map, kth, e), detections)
+    # the k-th cell unscaled and compared exactly, as in os_cfar (ADR 0965)
+    detections = np.argwhere(_cfar_above(y, alpha_map, kth, 0)).astype(np.int64).reshape(-1, 2)
+    return CfarDetection2D(_cfar_scale_back(alpha_map, kth, 0), detections)
 
 
 def _log_or_minus_inf(x: float) -> float:
@@ -4709,12 +4738,13 @@ def _go_so_multiplier(p: int, q: int, log_pfa: float, greatest: bool) -> float:
 def _go_so_cfar(
     power: ArrayLike, guard: int, train: int, pfa: float, greatest: bool
 ) -> CfarDetection:
-    y, g, t, p, e = _cfar_power(power, guard, train, pfa)
+    y, g, t, p = _cfar_power(power, guard, train, pfa)
     size = y.size
     log_pfa = math.log(p)
     multipliers: dict[tuple[int, int], float] = {}
     alphas = np.empty(size)
     values = np.empty(size)
+    e = np.empty(size, dtype=np.int64)
     for n in range(size):
         left = y[max(n - g - t, 0) : max(n - g, 0)]
         right = y[n + g + 1 : n + g + t + 1]
@@ -4730,14 +4760,31 @@ def _go_so_cfar(
             else:
                 multipliers[key] = _go_so_multiplier(key[0], key[1], log_pfa, greatest)
         alphas[n] = multipliers[key]
+        # each side at the scale of its own largest cell, so a small side's mean is kept beside a
+        # far larger one (ADR 0965)
+        el, er = _cfar_exponent(left), _cfar_exponent(right)
+        sl, sr = _sum_in_order(np.ldexp(left, -el)), _sum_in_order(np.ldexp(right, -er))
         if key[0] == 0:
-            values[n] = _sum_in_order(left) + _sum_in_order(right)
+            values[n], e[n] = (sl, el) if left.size else (sr, er)
         else:
-            means = (_sum_in_order(left) / left.size, _sum_in_order(right) / right.size)
-            values[n] = max(means) if greatest else min(means)
-    with np.errstate(over="ignore"):
-        detections = np.flatnonzero(y > alphas * values).astype(np.int64)
+            ml, mr = sl / left.size, sr / right.size
+            # the right side where its mean is the greater (greatest-of) or the smaller
+            # (smallest-of); at a tie the two are the same number
+            if greatest:
+                right_wins = _cfar_greater(mr, er, ml, el)
+            else:
+                right_wins = _cfar_greater(ml, el, mr, er)
+            values[n], e[n] = (mr, er) if right_wins else (ml, el)
+    detections = np.flatnonzero(_cfar_above(y, alphas, values, e)).astype(np.int64)
     return CfarDetection(_cfar_scale_back(alphas, values, e), detections)
+
+
+def _cfar_greater(a: float, ea: int, b: float, eb: int) -> bool:
+    """Whether ``a 2^ea > b 2^eb``, exactly, for ``a, b >= 0`` (ADR 0965)."""
+    if a == 0 or b == 0:
+        return a > b
+    (ma, ja), (mb, jb) = math.frexp(a), math.frexp(b)
+    return (ja + ea, ma) > (jb + eb, mb)
 
 
 def go_cfar(power: ArrayLike, guard: int, train: int, pfa: float) -> CfarDetection:
