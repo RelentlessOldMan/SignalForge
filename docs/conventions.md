@@ -5757,7 +5757,10 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   `qpsk_phase_offset`. Unwrapped: `φ₀ = θ₀`, and `φ_b = θ_b + (π/2)·round((φ_{b−1} − θ_b)/(π/2))`,
   rounding half to even. Returns one value per block. `block_symbols ≥ 1`, at least one symbol.
   On `z_k = a_k·e^{j(θ + ωk)}` each block gives the phase at its middle, `θ + ω·(first + last)/2`,
-  as long as consecutive blocks differ by less than π/4. **(implemented)**
+  as long as consecutive blocks differ by less than π/4. Each block is scaled by its own power
+  of two, not the record's, so a block far below another keeps its phase
+  ([ADR 0966](adr/0966-sync-block-scale.md)); so are the 8-PSK and 16-PSK block phases.
+  **(implemented)**
 - **8-PSK phase offset and block phases** (`psk8_phase_offset(symbols)`,
   `psk8_block_phases(symbols, block_symbols)`, [ADR 0051](adr/0051-psk8-link.md)): the same with
   the eighth power. 8-PSK points are at multiples of π/4, so `z⁸` of each is 1: `φ = arg(Σ z⁸)/8`

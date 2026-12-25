@@ -21,7 +21,7 @@ from .channel import _interpolate
 from .modulation import _INV_SQRT10, _QAM16_THRESHOLD
 
 
-def _complex(x: ArrayLike, what: str, minimum: int) -> NDArray[np.complex128]:
+def _complex(x: ArrayLike, what: str, minimum: int, scale: bool = True) -> NDArray[np.complex128]:
     a = np.asarray(x)
     if a.ndim != 1:
         raise ValueError(f"{what} must be one-dimensional")
@@ -31,9 +31,9 @@ def _complex(x: ArrayLike, what: str, minimum: int) -> NDArray[np.complex128]:
     if not np.all(np.isfinite(a)):
         raise ValueError(f"{what} must be finite")
     # The estimates do not depend on scale. Scaling by a power of two is exact and keeps |z|^4
-    # from overflowing or underflowing.
+    # from overflowing or underflowing. Block phases scale each block, not the record (ADR 0966).
     m = float(np.max(np.maximum(np.abs(a.real), np.abs(a.imag)), initial=0.0))
-    if m > 0:
+    if scale and m > 0:
         e = -math.frexp(m)[1]
         a = np.ldexp(a.real, e) + 1j * np.ldexp(a.imag, e)
     return np.asarray(a, dtype=np.complex128)
@@ -139,7 +139,7 @@ def qpsk_block_phases(symbols: ArrayLike, block_symbols: int) -> NDArray[np.floa
     b = count(block_symbols, "block_symbols")
     if b < 1:
         raise ValueError("block_symbols must be at least 1")
-    z = _complex(symbols, "symbols", 1)
+    z = _complex(symbols, "symbols", 1, scale=False)
     out = np.empty((z.size + b - 1) // b)
     for i in range(out.size):
         phi = qpsk_phase_offset(z[i * b : (i + 1) * b])
@@ -166,7 +166,7 @@ def psk8_block_phases(symbols: ArrayLike, block_symbols: int) -> NDArray[np.floa
     b = count(block_symbols, "block_symbols")
     if b < 1:
         raise ValueError("block_symbols must be at least 1")
-    z = _complex(symbols, "symbols", 1)
+    z = _complex(symbols, "symbols", 1, scale=False)
     out = np.empty((z.size + b - 1) // b)
     for i in range(out.size):
         phi = psk8_phase_offset(z[i * b : (i + 1) * b])
@@ -196,7 +196,7 @@ def psk16_block_phases(symbols: ArrayLike, block_symbols: int) -> NDArray[np.flo
     b = count(block_symbols, "block_symbols")
     if b < 1:
         raise ValueError("block_symbols must be at least 1")
-    z = _complex(symbols, "symbols", 1)
+    z = _complex(symbols, "symbols", 1, scale=False)
     out = np.empty((z.size + b - 1) // b)
     for i in range(out.size):
         phi = psk16_phase_offset(z[i * b : (i + 1) * b])

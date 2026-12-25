@@ -8289,8 +8289,27 @@ Updated with every chunk of work. Dates are absolute.
   Python 21282 passed, 2 skipped; .NET 17294 passed; conformance 11653/11653 in both. Version
   2026.12.24.0.
 
+- **PSK block phases scale each block** ([ADR 0966](adr/0966-sync-block-scale.md), deep review
+  of the synchronization module): Python's `qpsk_block_phases`, `psk8_block_phases` and
+  `psk16_block_phases` scaled the whole record by one power of two before cutting it into
+  blocks, so a block far below another flushed: `[1e300, 1e-300·e^{0.3j}]` in blocks of one gave
+  `[π/4, 0]` where C# gives `[π/4, 0.3 + π/4]`. Now each block scales itself, as in C#. 6 vectors
+  from `atan2` and the unwrap rule; mutants 3 of 3 (each function's whole-record scale back).
+  The review's other findings are under Not built.
+  Python 21288 passed, 2 skipped; .NET 17300 passed; conformance 11659/11659 in both. Version
+  2026.12.24.1.
 ## Not built
 
+- **Synchronization review findings, open** (deep review of the synchronization module,
+  2026-12-24): `qpsk_frequency_offset` returns +∞ in both languages at a symbol rate near the
+  largest double (`arg(S)·Rs` overflows before the division by `8π`); Python's
+  `dfe_least_squares` emits `RuntimeWarning` from `np.ldexp` where the taps pass the doubles
+  (an error under the warnings filter; C# gives ±∞); Python's `symbol_rate` is not checked with
+  `real()` (a string, `None` or `1j` raises `TypeError`, `10**400` `OverflowError`, `True` is
+  taken as 1); an RLS `delta` so small that `1/delta` is +∞ gives NaN outputs in both languages;
+  `timing_offset` returns `-0.0` where the sum is 0 or real positive; C#'s
+  `TimingRecovery.Errors` and `Equalization.Errors` XML docs misdescribe early-late's first error
+  and CMA/MMA's blind error.
 - **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`
   differ in the last bit for about a quarter of multipliers, so a cell within 1 ulp of its
   threshold can be detected in one language and not the other (testing.md allows the threshold
