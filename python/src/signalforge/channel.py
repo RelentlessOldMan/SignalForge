@@ -901,14 +901,17 @@ def saleh_amplifier(
     """Saleh's travelling-wave tube model ``A(r) = aa r/(1 + ba r^2)``,
     ``Phi(r) = ap r^2/(1 + bp r^2)`` (conventions: Channel, Amplifier models; ADR 0114)."""
     x = _envelope(samples)
+    # each parameter in full, in the order of the parameters, as in C# (ADR 0989)
     aa = real(alpha_a, "alpha_a")
-    ba = real(beta_a, "beta_a")
-    ap = real(alpha_phi, "alpha_phi")
-    bp = real(beta_phi, "beta_phi")
     if aa <= 0:
         raise ValueError("alpha_a must be positive")
-    if ba < 0 or bp < 0:
-        raise ValueError("beta_a and beta_phi must not be negative")
+    ba = real(beta_a, "beta_a")
+    if ba < 0:
+        raise ValueError("beta_a must not be negative")
+    ap = real(alpha_phi, "alpha_phi")
+    bp = real(beta_phi, "beta_phi")
+    if bp < 0:
+        raise ValueError("beta_phi must not be negative")
     r2 = np.abs(x) ** 2
     return np.asarray(x * (aa / (1 + ba * r2)) * np.exp(1j * (ap * r2 / (1 + bp * r2))))
 
@@ -919,11 +922,16 @@ def rapp_amplifier(
     """Rapp's solid-state model ``A(r) = g r/(1 + (g r/A_sat)^(2p))^(1/(2p))``, no phase shift
     (conventions: Channel, Amplifier models; ADR 0114)."""
     x = _envelope(samples)
+    # each parameter in full, in the order of the parameters, as in C# (ADR 0989)
     g = real(gain, "gain")
+    if g <= 0:
+        raise ValueError("gain must be positive")
     a_sat = real(saturation, "saturation")
+    if a_sat <= 0:
+        raise ValueError("saturation must be positive")
     p = real(smoothness, "smoothness")
-    if g <= 0 or a_sat <= 0 or p <= 0:
-        raise ValueError("gain, saturation and smoothness must be positive")
+    if p <= 0:
+        raise ValueError("smoothness must be positive")
     r = np.abs(x)
     u = g * r / a_sat
     y = np.empty_like(x)
@@ -987,6 +995,17 @@ def _saturating(
     return out
 
 
+def _ghorbani_term(value: float, what: str) -> float:
+    """One Ghorbani parameter: ``x1``, ``x2`` and ``y2`` positive, ``x3`` and ``y3`` not negative,
+    ``x4``, ``y1`` and ``y4`` any finite number."""
+    v = real(value, what)
+    if what in ("x1", "x2", "y2") and v <= 0:
+        raise ValueError(f"{what} must be positive")
+    if what in ("x3", "y3") and v < 0:
+        raise ValueError(f"{what} must not be negative")
+    return v
+
+
 def ghorbani_amplifier(
     samples: ArrayLike,
     x1: float,
@@ -1002,14 +1021,20 @@ def ghorbani_amplifier(
     ``Phi(r) = y1 r^y2/(1 + y3 r^y2) + y4 r`` (conventions: Channel, Amplifier models;
     ADR 0646)."""
     x = _envelope(samples)
-    a1, a2, a3, a4 = (real(v, k) for v, k in ((x1, "x1"), (x2, "x2"), (x3, "x3"), (x4, "x4")))
-    p1, p2, p3, p4 = (real(v, k) for v, k in ((y1, "y1"), (y2, "y2"), (y3, "y3"), (y4, "y4")))
-    if a1 <= 0:
-        raise ValueError("x1 must be positive")
-    if a2 <= 0 or p2 <= 0:
-        raise ValueError("x2 and y2 must be positive")
-    if a3 < 0 or p3 < 0:
-        raise ValueError("x3 and y3 must not be negative")
+    # each parameter in full, in the order of the parameters, as in C# (ADR 0989)
+    a1, a2, a3, a4, p1, p2, p3, p4 = (
+        _ghorbani_term(v, k)
+        for v, k in (
+            (x1, "x1"),
+            (x2, "x2"),
+            (x3, "x3"),
+            (x4, "x4"),
+            (y1, "y1"),
+            (y2, "y2"),
+            (y3, "y3"),
+            (y4, "y4"),
+        )
+    )
     r = np.abs(x)
     y = np.zeros_like(x)
     on = r != 0  # not r > 0: a NaN sample must come out NaN, not 0

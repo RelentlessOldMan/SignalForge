@@ -5432,7 +5432,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   **(implemented)**
 - **Amplifier models** ([ADR 0114](adr/0114-amplifier-models.md)): memoryless, on the complex
   envelope; a real input is `x + 0j`. With `r = |x|`, `y = (x/r)·A(r)·e^{jΦ(r)}` and `x = 0`
-  gives 0. Output complex, as long as the input; samples are not checked. **(implemented)**
+  gives 0. Output complex, as long as the input; samples are not checked. Each model checks its
+  parameters one at a time, in the order of the parameters, each in full (finite and in range)
+  before the next ([ADR 0989](adr/0989-amplifier-check-order.md)). **(implemented)**
   - **Saleh** (`saleh_amplifier(samples, alpha_a, beta_a, alpha_phi, beta_phi)`):
     `A(r) = α_a r/(1 + β_a r²)`, `Φ(r) = α_φ r²/(1 + β_φ r²)` radians, computed as
     `y = x·α_a/(1 + β_a r²)·e^{jΦ(r)}`. `α_a > 0`, `β_a ≥ 0`, `β_φ ≥ 0`, `α_φ` any sign, all

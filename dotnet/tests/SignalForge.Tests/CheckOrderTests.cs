@@ -55,4 +55,24 @@ public class CheckOrderTests
         Assert.Equal("noisePower", Name(() => Channel.ClassANoise(x, -1, 0.1, 0.1, -1)));
         Assert.Equal("halfWidth", Name(() => Channel.ClockJitter(x, 0.1, -1, 0)));
     }
+
+    /// <summary>The amplifiers check each parameter in full, in the order of the parameters (ADR 0989).</summary>
+    [Fact]
+    public void AmplifiersCheckEachParameterInTurn()
+    {
+        Complex[] x = [Complex.One, Complex.One];
+        const double nan = double.NaN;
+        static string? Name(Action f) => Assert.ThrowsAny<ArgumentException>(f).ParamName;
+        Assert.Equal("alphaA", Name(() => Channel.SalehAmplifier(x, 0, 1, 1, nan)));
+        Assert.Equal("betaA", Name(() => Channel.SalehAmplifier(x, 1, -1, nan, 1)));
+        Assert.Equal("alphaPhi", Name(() => Channel.SalehAmplifier(x, 1, 1, nan, -1)));
+        Assert.Equal("gain", Name(() => Channel.RappAmplifier(x, 0, 1, nan)));
+        Assert.Equal("gain", Name(() => Channel.RappAmplifier(x, 0, nan, 1)));
+        Assert.Equal("saturation", Name(() => Channel.RappAmplifier(x, 1, 0, nan)));
+        Assert.Equal("x1", Name(() => Channel.GhorbaniAmplifier(x, 0, 1, 1, 1, 1, 1, 1, nan)));
+        Assert.Equal("x3", Name(() => Channel.GhorbaniAmplifier(x, 1, 1, -1, nan, 1, 1, 1, 1)));
+        Assert.Equal("x4", Name(() => Channel.GhorbaniAmplifier(x, 1, 1, 1, nan, 1, 0, 1, 1)));
+        Assert.Equal("y1", Name(() => Channel.GhorbaniAmplifier(x, 1, 1, 1, 1, nan, 0, 1, 1)));
+        Assert.Equal("y3", Name(() => Channel.GhorbaniAmplifier(x, 1, 1, 1, 1, 1, 1, -1, nan)));
+    }
 }

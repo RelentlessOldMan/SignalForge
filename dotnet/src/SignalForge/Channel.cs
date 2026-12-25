@@ -219,10 +219,11 @@ public static class Channel
     /// <exception cref="ArgumentOutOfRangeException">A parameter is out of range.</exception>
     public static Complex[] SalehAmplifier(ReadOnlySpan<Complex> samples, double alphaA, double betaA, double alphaPhi, double betaPhi)
     {
+        // Each parameter in full, in the order of the parameters (ADR 0989).
         Check.PositiveFinite(alphaA, nameof(alphaA));
-        Check.Finite(alphaPhi, nameof(alphaPhi));
         if (!(betaA >= 0) || !double.IsFinite(betaA))
             throw new ArgumentOutOfRangeException(nameof(betaA), betaA, "must be finite and not negative");
+        Check.Finite(alphaPhi, nameof(alphaPhi));
         if (!(betaPhi >= 0) || !double.IsFinite(betaPhi))
             throw new ArgumentOutOfRangeException(nameof(betaPhi), betaPhi, "must be finite and not negative");
         var y = new Complex[samples.Length];
@@ -312,16 +313,17 @@ public static class Channel
     public static Complex[] GhorbaniAmplifier(ReadOnlySpan<Complex> samples, double x1, double x2, double x3, double x4,
         double y1, double y2, double y3, double y4)
     {
+        // Each parameter in full, in the order of the parameters (ADR 0989).
         Check.PositiveFinite(x1, nameof(x1));
         Check.PositiveFinite(x2, nameof(x2));
-        Check.PositiveFinite(y2, nameof(y2));
-        Check.Finite(x4, nameof(x4));
-        Check.Finite(y1, nameof(y1));
-        Check.Finite(y4, nameof(y4));
         if (!(x3 >= 0) || !double.IsFinite(x3))
             throw new ArgumentOutOfRangeException(nameof(x3), x3, "must be finite and not negative");
+        Check.Finite(x4, nameof(x4));
+        Check.Finite(y1, nameof(y1));
+        Check.PositiveFinite(y2, nameof(y2));
         if (!(y3 >= 0) || !double.IsFinite(y3))
             throw new ArgumentOutOfRangeException(nameof(y3), y3, "must be finite and not negative");
+        Check.Finite(y4, nameof(y4));
         var y = new Complex[samples.Length];
         for (int n = 0; n < y.Length; n++)
         {

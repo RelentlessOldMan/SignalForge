@@ -8469,13 +8469,17 @@ Updated with every chunk of work. Dates are absolute.
   checks it at the same point. C# only; mutants 9 of 9.
   Python 22115 passed, 2 skipped; .NET 17349 passed; conformance 11692/11692 in both. Version
   2026.12.25.14.
+- **Amplifier check order** ([ADR 0989](adr/0989-amplifier-check-order.md), deep review of the
+  channel module): Python's Saleh, Rapp and Ghorbani amplifiers checked every parameter for
+  finiteness, then the ranges; C#'s Saleh and Ghorbani checked each in full but out of parameter
+  order. Now both check each parameter in full, in the order of the parameters, and each Python
+  message names one parameter. Mutants 10 of 10.
+  Python 22116 passed, 2 skipped; .NET 17350 passed; conformance 11692/11692 in both. Version
+  2026.12.25.15.
 
 ## Not built
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
-  - The amplifier models (`saleh`, `rapp`, `ghorbani`, `modified_rapp`): Python checks every
-    parameter for finiteness, then the ranges; C# checks each parameter in turn, so two bad
-    arguments name different ones.
   - Check order also differs in `multipath` (delays and gains), `clock_drift` (`ppm_start` and
     `ppm_end`) and `memory_polynomial_fit` (orders and delays).
   - The `channel.py` module docstring and the architecture table's Channel row ("later

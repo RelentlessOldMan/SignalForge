@@ -65,3 +65,25 @@ def test_channel_seeds_are_checked_after_the_arguments_the_first_draw_needs() ->
     for word, call in cases:
         with pytest.raises(ValueError, match=word):
             call()
+
+
+def test_amplifiers_check_each_parameter_in_turn() -> None:
+    """In the order of the parameters, each in full, as C# does (ADR 0989)."""
+    x = np.ones(2, dtype=np.complex128)
+    nan = math.nan
+    cases: list[tuple[str, Callable[[], object]]] = [
+        ("alpha_a", lambda: sf.saleh_amplifier(x, 0.0, 1.0, 1.0, nan)),
+        ("beta_a", lambda: sf.saleh_amplifier(x, 1.0, -1.0, nan, 1.0)),
+        ("alpha_phi", lambda: sf.saleh_amplifier(x, 1.0, 1.0, nan, -1.0)),
+        ("gain", lambda: sf.rapp_amplifier(x, 0.0, 1.0, nan)),
+        ("gain", lambda: sf.rapp_amplifier(x, 0.0, nan, 1.0)),
+        ("saturation", lambda: sf.rapp_amplifier(x, 1.0, 0.0, nan)),
+        ("x1", lambda: sf.ghorbani_amplifier(x, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, nan)),
+        ("x3", lambda: sf.ghorbani_amplifier(x, 1.0, 1.0, -1.0, nan, 1.0, 1.0, 1.0, 1.0)),
+        ("x4", lambda: sf.ghorbani_amplifier(x, 1.0, 1.0, 1.0, nan, 1.0, 0.0, 1.0, 1.0)),
+        ("y1", lambda: sf.ghorbani_amplifier(x, 1.0, 1.0, 1.0, 1.0, nan, 0.0, 1.0, 1.0)),
+        ("y3", lambda: sf.ghorbani_amplifier(x, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -1.0, nan)),
+    ]
+    for word, call in cases:
+        with pytest.raises(ValueError, match=f"^{word} "):
+            call()
