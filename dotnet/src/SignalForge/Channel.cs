@@ -2,7 +2,10 @@ using System.Numerics;
 
 namespace SignalForge;
 
-/// <summary>Channel impairments. Definitions in docs/conventions.md (Channel).</summary>
+/// <summary>Channel impairments: AWGN, Middleton Class A and colored noise, bit channels, frequency
+/// offset and drift, phase noise, static, time-varying and Doppler multipath, fractional and Farrow
+/// delay, clock offset, drift and jitter, block and Doppler fading, I/Q imbalance, DC offset and
+/// amplifier models. Definitions in docs/conventions.md (Channel).</summary>
 public static class Channel
 {
     // A generator from an integer seed, which is a count (conventions: Counts): new Random(−1)

@@ -1,4 +1,8 @@
-"""Channel impairments: AWGN at a given Es/N0, frequency offset.
+"""Channel impairments: AWGN at a given Es/N0, Middleton Class A and colored noise, bit channels
+(binary symmetric, erasure, Gilbert-Elliott), frequency offset and drift, phase noise, static,
+time-varying and Doppler multipath, fractional and Farrow delay, clock offset, drift and jitter,
+Rician block fading and sum-of-sinusoids Doppler fading, I/Q imbalance and DC offset, and
+amplifier models (Saleh, Rapp, Ghorbani, memory polynomials).
 
 Definitions are in docs/conventions.md (Channel) and docs/adr/0007-pulse-shaping-channel-evm.md.
 """

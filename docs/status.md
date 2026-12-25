@@ -8483,12 +8483,17 @@ Updated with every chunk of work. Dates are absolute.
   names one argument. Mutants 4 of 4.
   Python 22117 passed, 2 skipped; .NET 17351 passed; conformance 11692/11692 in both. Version
   2026.12.25.16.
+- **Channel docs brought up to date** (deep review of the channel module): the Python module
+  docstring said only "AWGN at a given Es/N0, frequency offset", the C# class summary listed
+  nothing, and the architecture table's Channel row still ended "later continuous fading"; now
+  all three list the noise models, bit channels, drift, fading, delay, clock and amplifier
+  models, and the row links the ADRs since 0930. Docs only.
+  Python 22117 passed, 2 skipped; .NET 17351 passed; conformance 11692/11692 in both. Version
+  2026.12.25.17.
 
 ## Not built
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
-  - The `channel.py` module docstring and the architecture table's Channel row ("later
-    continuous fading") are out of date.
   - `iq_image_rejection_db` cancels catastrophically in both languages: (0, 1e-9) gives inf where
     the value is about 186.02 dB, and (3100, 0) gives NaN. Writing the denominator as
     (1−g)² + 4g·sin²(φ/2) and the numerator as (1+g)² − 4g·sin²(φ/2) avoids it.
