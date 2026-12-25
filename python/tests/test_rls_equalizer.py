@@ -90,3 +90,17 @@ def test_rejects(kw: dict[str, Any], match: str) -> None:
     }
     with pytest.raises(ValueError, match=match):
         sf.rls_equalizer(**{**base, **kw})
+
+
+def test_delta_with_reciprocal_past_the_doubles() -> None:
+    # ADR 0969: 1/delta = +inf started P at infinity; the outputs were NaN, or the DFE blamed
+    # the samples
+    x = np.array([1, 1j, -1, -1j])
+    with pytest.raises(ValueError, match="delta"):
+        sf.rls_equalizer(x, np.array([1]), 2, 0.99, delta=1e-320)
+    with pytest.raises(ValueError, match="delta"):
+        sf.dfe_equalizer(
+            x, np.array([1]), 3, 2, 0.5, decision="qpsk", forgetting=0.99, delta=1e-320
+        )
+    # a delta whose reciprocal is finite, though near the largest double, is taken
+    sf.rls_equalizer(x, np.array([1]), 2, 0.99, delta=1e-308)

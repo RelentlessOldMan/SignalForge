@@ -149,4 +149,16 @@ public sealed class RlsEqualizerTests
         Assert.ThrowsAny<ArgumentException>(() => Sync.RlsEqualizer(x, t, 3, 0.99, decision: "bpsk"));
         Assert.ThrowsAny<ArgumentException>(() => Sync.RlsEqualizer(x, t, 3, 0.99, initialTaps: [1, 0]));
     }
+
+    [Fact]
+    public void RejectsDeltaWithReciprocalPastTheDoubles()
+    {
+        // ADR 0969: 1/δ = +∞ started P at infinity; the outputs were NaN, or the DFE blamed the samples
+        Complex[] x = [1, Complex.ImaginaryOne, -1, -Complex.ImaginaryOne];
+        Complex[] t = [1];
+        Assert.Equal("delta", Assert.ThrowsAny<ArgumentException>(() => Sync.RlsEqualizer(x, t, 2, 0.99, 1e-320)).ParamName);
+        Assert.Equal("delta", Assert.ThrowsAny<ArgumentException>(
+            () => Sync.DfeEqualizer(x, t, 3, 2, 0.5, decision: "qpsk", forgetting: 0.99, delta: 1e-320)).ParamName);
+        Sync.RlsEqualizer(x, t, 2, 0.99, 1e-308);
+    }
 }

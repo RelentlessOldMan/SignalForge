@@ -232,6 +232,8 @@ for name, args, why in (
     ("forgetting_not_finite", {"forgetting": "nan"}, "forgetting must be finite"),
     ("delta_zero", {"delta": 0.0}, "delta must be above 0"),
     ("delta_not_finite", {"delta": "inf"}, "delta must be finite"),
+    ("delta_reciprocal_past_the_doubles", {"delta": 1e-320},
+     "1/delta = 1e320 is past the doubles, so P would start at infinity (ADR 0969)"),
     ("unknown_decision", {"decision": "qam32"}, "decision must be a known modulation"),
     ("initial_taps_wrong_length", {"initial_taps": C([1, 0])}, "initial_taps must hold num_taps"),
     ("center_past_the_taps", {"center": 3}, "center must be below num_taps"),

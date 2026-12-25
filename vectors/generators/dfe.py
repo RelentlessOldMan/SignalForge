@@ -485,6 +485,8 @@ for name, args, why in (
     ("rls_forgetting_not_finite", {"forgetting": "nan"}, "forgetting must be finite"),
     ("rls_delta_zero", {"forgetting": 0.99, "delta": 0.0}, "delta must be above 0"),
     ("rls_delta_not_finite", {"forgetting": 0.99, "delta": "inf"}, "delta must be finite"),
+    ("rls_delta_reciprocal_past_the_doubles", {"forgetting": 0.99, "delta": 1e-320},
+     "1/delta = 1e320 is past the doubles, so P would start at infinity (ADR 0969)"),
     ("no_taps", {"num_taps": 0}, "num_taps must be at least 1"),
     ("training_too_long", {"training": C([1] * 5)}, "training is at most the output count (4)"),
 ):

@@ -353,7 +353,7 @@ public static class Sync
     /// <param name="numTaps">Number of taps, at least 1.</param>
     /// <param name="forgetting">The forgetting factor λ, in (0, 1]; 1 is growing-window least
     /// squares.</param>
-    /// <param name="delta">δ, finite and above 0: the inverse correlation starts at I/δ.</param>
+    /// <param name="delta">δ, finite and above 0, with 1/δ finite: the inverse correlation starts at I/δ.</param>
     /// <param name="samplesPerSymbol">Input samples per output symbol, at least 1.</param>
     /// <param name="center">The tap that starts at 1, in [0, numTaps); null for (numTaps − 1)/2.</param>
     /// <param name="decision">After training, adapt to the hard decision of this modulation
@@ -367,8 +367,8 @@ public static class Sync
         int c = CheckEqualizer(samples, training, numTaps, 0, samplesPerSymbol, center);
         if (!(forgetting > 0 && forgetting <= 1))
             throw new ArgumentOutOfRangeException(nameof(forgetting), forgetting, "must be in (0, 1]");
-        if (!(double.IsFinite(delta) && delta > 0))
-            throw new ArgumentOutOfRangeException(nameof(delta), delta, "must be finite and above 0");
+        if (!(double.IsFinite(delta) && delta > 0 && double.IsFinite(1 / delta)))
+            throw new ArgumentOutOfRangeException(nameof(delta), delta, "must be finite and above 0, with 1/delta finite");
         Func<Complex, Complex>? decide = Decider(decision);
         Complex[] w;
         if (initialTaps is null)
@@ -553,7 +553,7 @@ public static class Sync
     /// <param name="forgetting">λ in (0, 1]: train the forward and feedback taps by recursive least
     /// squares instead of LMS (<paramref name="step"/> is then not used); null for LMS (ADR
     /// 0077).</param>
-    /// <param name="delta">δ for <paramref name="forgetting"/>, finite and above 0: the inverse
+    /// <param name="delta">δ for <paramref name="forgetting"/>, finite and above 0, with 1/δ finite: the inverse
     /// correlation starts at I/δ.</param>
     public static DfeEqualization DfeEqualizer(ReadOnlySpan<Complex> samples, ReadOnlySpan<Complex> training, int numTaps,
         int numFeedback, double step, int samplesPerSymbol = 1, int? center = null, string? decision = null,
@@ -783,8 +783,8 @@ public static class Sync
         {
             if (!(lam0 > 0 && lam0 <= 1))
                 throw new ArgumentOutOfRangeException(nameof(forgetting), lam0, "must be in (0, 1]");
-            if (!(double.IsFinite(delta) && delta > 0))
-                throw new ArgumentOutOfRangeException(nameof(delta), delta, "must be finite and above 0");
+            if (!(double.IsFinite(delta) && delta > 0 && double.IsFinite(1 / delta)))
+                throw new ArgumentOutOfRangeException(nameof(delta), delta, "must be finite and above 0, with 1/delta finite");
             qm = new Complex[all, all];
             for (int i = 0; i < all; i++)
                 qm[i, i] = 1 / delta;

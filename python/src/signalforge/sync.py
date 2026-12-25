@@ -696,8 +696,8 @@ def rls_equalizer(
     if not 0 < lam <= 1:
         raise ValueError("forgetting must be in (0, 1]")
     dl = real(delta, "delta")
-    if not dl > 0:
-        raise ValueError("delta must be above 0")
+    if not dl > 0 or math.isinf(1 / dl):  # P starts at I/delta (ADR 0969)
+        raise ValueError("delta must be above 0, with 1/delta finite")
     if decision is not None and decision not in _DECISIONS:
         raise ValueError(f"decision must be None or one of {sorted(_DECISIONS)}")
     w = [0j] * taps
@@ -1088,8 +1088,8 @@ def _equalize(
         if not 0 < lam <= 1:
             raise ValueError("forgetting must be in (0, 1]")
         dl = real(delta, "delta")
-        if not dl > 0:
-            raise ValueError("delta must be above 0")
+        if not dl > 0 or math.isinf(1 / dl):  # Q starts at I/delta (ADR 0969)
+            raise ValueError("delta must be above 0, with 1/delta finite")
         k_all = taps + m
         q_m = [[(1 / dl) + 0j if i == j else 0j for j in range(k_all)] for i in range(k_all)]
     s_p = 0j

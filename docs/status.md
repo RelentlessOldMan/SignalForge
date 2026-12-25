@@ -8312,12 +8312,18 @@ Updated with every chunk of work. Dates are absolute.
   3 vectors by hand; the regression vectors failed before the fix (the only mutant).
   Python 21305 passed, 2 skipped; .NET 17307 passed; conformance 11666/11666 in both. Version
   2026.12.24.3.
+- **RLS delta with its reciprocal past the doubles** ([ADR
+  0969](adr/0969-rls-delta-reciprocal.md), deep review of the synchronization module):
+  `rls_equalizer` and the RLS `dfe_equalizer` took `δ = 10⁻³²⁰`, whose `1/δ` is +∞, and gave NaN
+  outputs, or blamed the samples; now `invalid_argument` naming `delta`, in both languages.
+  2 vectors, a test in each language; mutants 4 of 4.
+  Python 21308 passed, 2 skipped; .NET 17310 passed; conformance 11668/11668 in both. Version
+  2026.12.24.4.
 
 ## Not built
 
 - **Synchronization review findings, open** (deep review of the synchronization module,
-  2026-12-24): an RLS `delta` so small that `1/delta` is +∞ gives NaN outputs in both languages;
-  `timing_offset` returns `-0.0` where the sum is 0 or real positive; C#'s
+  2026-12-24): `timing_offset` returns `-0.0` where the sum is 0 or real positive; C#'s
   `TimingRecovery.Errors` and `Equalization.Errors` XML docs misdescribe early-late's first error
   and CMA/MMA's blind error.
 - **CFAR detections at a 1-ulp tie differ between languages**: `math.expm1` and C#'s `ExpM1`

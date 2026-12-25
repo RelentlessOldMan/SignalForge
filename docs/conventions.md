@@ -5657,7 +5657,8 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   `c`, `sps`, the start, the training, `decision`, the regressor `u` and the output
   `y_n = Σ_i w_i·u_i` are those of the LMS equalizer; the reference `d_n` is the training symbol
   for `n < T`, then the decision, else none. `λ = forgetting` is in `(0, 1]` and `δ = delta` is
-  finite and above 0. `P` is an `L × L` complex matrix that starts at `I/δ`. For each output with
+  finite and above 0, with `1/δ` finite (a smaller `δ` is `invalid_argument`, [ADR
+  0969](adr/0969-rls-delta-reciprocal.md)). `P` is an `L × L` complex matrix that starts at `I/δ`. For each output with
   a reference and `Σ_i |u_i|² > 0`, `e_n = d_n − y_n` and, every sum in order of its index:
   - `q_i = Σ_j P_ij·conj(u_j)`; `s = λ + Σ_i u_i·q_i`; `g_i = q_i / s`;
   - `w_i ← w_i + g_i·e_n`;
@@ -5723,7 +5724,7 @@ the doubles when the largest part is subnormal ([ADR 0887](adr/0887-sync-subnorm
   - after the loop step, `s ← s + y_n·conj(g_j)` (`s` starts at 0) and one more pilot is counted;
     when the count reaches `W`, `θ ← θ + k·σ` with `k` the integer nearest `atan2(Im s, Re s)/σ`
     (ties to even), and `s` and the count go back to 0.
-  With `forgetting = λ` in `(0, 1]` (and `delta = δ`, finite and above 0; [ADR
+  With `forgetting = λ` in `(0, 1]` (and `delta = δ`, finite and above 0 with `1/δ` finite; [ADR
   0077](adr/0077-rls-decision-feedback.md)) the tap update is RLS in place of LMS (`step` is
   checked but not used). The regressor is `z = (u_0·r, …, u_{L−1}·r, p_1, …, p_M)`, `K = L + M`
   values, with `r` as above (`z_i = u_i` without the loop), and the coefficients `θ = (w, b)`;
