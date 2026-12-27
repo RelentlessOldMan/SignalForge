@@ -591,8 +591,9 @@ public static class Link
         if (c.EqualizerStart is not ("impulse" or "least_squares"))
             throw new ArgumentException("EqualizerStart must be impulse or least_squares", name);
         Gains(c.EqualizerLoopGains, nameof(c.EqualizerLoopGains), name);
-        if (c.PilotInterval is < 1)
-            throw new ArgumentOutOfRangeException(name, c.PilotInterval, "PilotInterval must be at least 1");
+        // at 1 every data symbol is a pilot (ADR 1008)
+        if (c.PilotInterval is < 2)
+            throw new ArgumentOutOfRangeException(name, c.PilotInterval, "PilotInterval must be at least 2");
         if (c.EqualizerForgetting is { } lf && !(lf > 0 && lf <= 1))
             throw new ArgumentOutOfRangeException(name, lf, "EqualizerForgetting must be in (0, 1]");
         return (mod, subcarriers, paths);

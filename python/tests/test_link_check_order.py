@@ -115,6 +115,14 @@ def test_unpaired_multipath_lists_are_named(delays: Any, gains: Any) -> None:
     )
 
 
+def test_a_pilot_at_every_symbol_is_named() -> None:
+    # every data symbol a pilot would leave none to compare (ADR 1008)
+    pilots: dict[str, Any] = {"equalizer_taps": 3, "equalizer_loop_gains": (0.1, 0.0)}
+    assert _error({**pilots, "pilot_interval": 1}) == "pilot_interval must be at least 2"
+    r = qpsk_link(QpskLinkConfig(num_symbols=64, **pilots, pilot_interval=2))
+    assert r.bit_errors.compared == 2 * (32 - 16)  # 32 data symbols after the preamble, 16 pilots
+
+
 @pytest.mark.parametrize("chain", CHAINS, ids=["qpsk", "fsk2", "ofdm"])
 @pytest.mark.parametrize(
     ("fields", "name"),

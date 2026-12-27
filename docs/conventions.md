@@ -5994,7 +5994,8 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   `"least_squares"`; anything else only with `equalizer_taps`; [ADR
   0072](adr/0072-least-squares-equalizer-start.md)) and `equalizer_loop_gains` [none] (none or a
   pair `[kp, ki]` of numbers `≥ 0`, only with `equalizer_taps`; [ADR
-  0073](adr/0073-equalizer-phase-loop.md)) and `pilot_interval` [none] (an integer `≥ 1`, only
+  0073](adr/0073-equalizer-phase-loop.md)) and `pilot_interval` [none] (an integer `≥ 2`, as at 1 every data symbol
+  is a pilot, [ADR 1008](adr/1008-link-pilot-interval-at-least-2.md); only
   with `equalizer_loop_gains`; [ADR 0075](adr/0075-pilot-slip-correction.md)) and
   `equalizer_forgetting` [none] (a number in `(0, 1]`, only with `equalizer_taps`; [ADR
   0077](adr/0077-rls-decision-feedback.md)). Numbers must be finite; `rolloff` is in `[0, 1]`,

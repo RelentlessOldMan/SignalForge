@@ -8653,15 +8653,18 @@ Updated with every chunk of work. Dates are absolute.
   starts with a field name: it names the fields it relates.
   Python 23238 passed, 2 skipped; .NET 17998 passed; conformance 11833/11833 in both. Version
   2026.12.27.9.
+- **The link's pilot interval is at least 2** ([ADR 1008](adr/1008-link-pilot-interval-at-least-2.md),
+  deep review of the link module): at `pilot_interval = 1` every data symbol is a pilot and
+  nothing is left to compare, so both languages failed inside `bit_errors` under its own name;
+  `K = 1` never ran, and from 2 at least one data symbol remains. Now it is a field check in both
+  languages; one test each (failed before) and the vector `qpsk_link_config.pilot_1`; mutants 2 of 2.
+  Python 23240 passed, 2 skipped; .NET 18000 passed; conformance 11834/11834 in both. Version
+  2026.12.27.10.
 
 ## Not built
 
 - **Metrics review findings, open** (deep review of the metrics module), worst first:
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
-
-- **Link review findings, open** (deep review of the link module), worst first:
-  - `pilot_interval = 1` makes every data symbol a pilot, so nothing is left to compare:
-    both languages fail inside `bit_errors` with its own message.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

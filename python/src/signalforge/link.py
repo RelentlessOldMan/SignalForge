@@ -315,8 +315,8 @@ def _config(config: QpskLinkConfig) -> QpskLinkConfig:
     eg = _gains(config.equalizer_loop_gains, "equalizer_loop_gains")
     pi = config.pilot_interval
     pilot = None if pi is None else count(pi, "pilot_interval")
-    if pilot is not None and pilot < 1:
-        raise ValueError("pilot_interval must be at least 1")
+    if pilot is not None and pilot < 2:  # at 1 every data symbol is a pilot (ADR 1008)
+        raise ValueError("pilot_interval must be at least 2")
     lf = config.equalizer_forgetting
     forgetting = None if lf is None else real(lf, "equalizer_forgetting")
     if forgetting is not None and not 0 < forgetting <= 1:

@@ -135,6 +135,16 @@ public class LinkCheckOrderTests
     public void TheFirstBadFieldIsNamed(int i, int j) =>
         Assert.StartsWith(BadFields[i].Name + " ", Error(BadFields[i].Bad(BadFields[j].Bad(Base))), StringComparison.Ordinal);
 
+    [Fact]
+    public void APilotAtEverySymbolIsNamed()
+    {
+        // every data symbol a pilot would leave none to compare (ADR 1008)
+        var pilots = Base with { EqualizerTaps = 3, EqualizerLoopGains = [0.1, 0.0] };
+        Assert.StartsWith("PilotInterval must be at least 2 ", Error(pilots with { PilotInterval = 1 }), StringComparison.Ordinal);
+        // 32 data symbols after the preamble, 16 of them pilots
+        Assert.Equal(2 * (32 - 16), Link.QpskLink(pilots with { PilotInterval = 2 }).BitErrors.Compared);
+    }
+
     [Theory]
     [MemberData(nameof(ChainsAndUnheld))]
     public void WhatTheChannelCannotHoldIsNamed(int i, int j) =>
