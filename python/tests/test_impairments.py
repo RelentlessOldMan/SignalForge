@@ -39,6 +39,13 @@ def test_no_imbalance_is_the_identity_and_has_no_image() -> None:
     assert sf.iq_image_rejection_db(0.0, 0.0) == math.inf
 
 
+@pytest.mark.parametrize("phase", [5e-324, -5e-324, 1.5e-323, 2.5e-323, 1e-310, 3e-308])
+def test_image_rejection_at_a_subnormal_phase(phase: float) -> None:
+    # at 0 dB the ratio is cot^2(phase/2), 20 log10(2/|phase|) here, though phase/2 rounds or is 0
+    expected = 20 * (math.log10(2) - math.log10(abs(phase)))
+    assert sf.iq_image_rejection_db(0.0, phase) == pytest.approx(expected, abs=1e-9)
+
+
 def test_image_rejection_does_not_depend_on_the_sign_of_the_gain_error() -> None:
     for phase in (0.0, 0.1, -0.4):
         assert sf.iq_image_rejection_db(1.2, phase) == pytest.approx(

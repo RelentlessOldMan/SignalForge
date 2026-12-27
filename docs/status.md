@@ -8666,6 +8666,14 @@ Updated with every chunk of work. Dates are absolute.
   passed them. The conventions now define `bit_errors`, which they had only used.
   Python 23245 passed, 2 skipped; .NET 18005 passed; conformance 11839/11839 in both. Version
   2026.12.27.11.
+- **Image rejection at a subnormal phase** ([ADR 1009](adr/1009-image-rejection-at-a-subnormal-phase.md),
+  the item ADR 0991 left open): at 0 dB the value rests on `sin(φ/2)`, and for a subnormal `φ`
+  with an odd last bit `φ/2` rounds, to 0 at 5e-324, so both languages gave `+inf` where it is
+  about 6472 dB, and 2.5 dB too little at three times that; now below `|φ|` 1e-300 the part is
+  `√h·φ`, the same to the bit; six phases tested in each language (four failed before), two
+  analytical vectors; mutants 4 of 4.
+  Python 23253 passed, 2 skipped; .NET 18013 passed; conformance 11841/11841 in both. Version
+  2026.12.27.12.
 
 ## Not built
 
@@ -8673,9 +8681,6 @@ Updated with every chunk of work. Dates are absolute.
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);
     non-finite samples through `fractional_delay` and `multipath` give different NaN and inf
     patterns.
-
-- **`iq_image_rejection_db` at a phase of 5e-324** with 0 dB gives `+inf` in both languages:
-  `φ/2` rounds to 0, where the value is about 6472 dB (ADR 0991).
 
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.

@@ -54,6 +54,20 @@ public class ImpairmentTests
         Assert.Equal(double.PositiveInfinity, Channel.IqImageRejectionDb(0, 0));
     }
 
+    [Theory]
+    [InlineData(5e-324)]
+    [InlineData(-5e-324)]
+    [InlineData(1.5e-323)]
+    [InlineData(2.5e-323)]
+    [InlineData(1e-310)]
+    [InlineData(3e-308)]
+    public void ImageRejectionAtASubnormalPhase(double phase)
+    {
+        // at 0 dB the ratio is cot²(phase/2), 20 log10(2/|phase|) here, though phase/2 rounds or is 0
+        double expected = 20 * (Math.Log10(2) - Math.Log10(Math.Abs(phase)));
+        Assert.Equal(expected, Channel.IqImageRejectionDb(0, phase), 1e-9);
+    }
+
     [Fact]
     public void ImageRejectionDoesNotDependOnTheSignOfTheGainError()
     {

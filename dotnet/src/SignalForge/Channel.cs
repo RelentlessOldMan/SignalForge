@@ -215,7 +215,8 @@ public static class Channel
         double h = Math.Pow(10, -Math.Abs(gainDb) / 20);
         double a = 1 - h, t = 2 * Math.Sqrt(h), half = phase / 2;
         double num = Norm(a, t * Math.Cos(half));
-        double den = Norm(a, t * Math.Sin(half));
+        // t·sin(phase/2) is √h·phase where phase/2 can round or reach 0 (ADR 1009).
+        double den = Norm(a, Math.Abs(phase) < 1e-300 ? Math.Sqrt(h) * phase : t * Math.Sin(half));
         if (den == 0)
             return double.PositiveInfinity;
         // Near 0 dB from the exact difference num² − den² = 4h·cos(phase), which 1 − h can round away.

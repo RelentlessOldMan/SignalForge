@@ -888,7 +888,8 @@ def iq_image_rejection_db(gain_db: float, phase: float) -> float:
     h = 10.0 ** (-abs(float(gain_db)) / 20.0)
     a, t, half = 1.0 - h, 2.0 * math.sqrt(h), float(phase) / 2.0
     num = _norm(a, t * math.cos(half))
-    den = _norm(a, t * math.sin(half))
+    # t*sin(phase/2) is sqrt(h)*phase where phase/2 can round or reach 0 (ADR 1009)
+    den = _norm(a, math.sqrt(h) * float(phase) if abs(phase) < 1e-300 else t * math.sin(half))
     if den == 0:
         return math.inf
     # near 0 dB from the exact difference num^2 - den^2 = 4h cos(phase), which 1 - h can round away
