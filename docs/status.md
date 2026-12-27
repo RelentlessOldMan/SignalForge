@@ -8506,12 +8506,17 @@ Updated with every chunk of work. Dates are absolute.
   `αφ/(r⁻² + βφ)`, from `|x/2|`; eight vectors. Mutants 14 of 14.
   Python 22132 passed, 2 skipped; .NET 17366 passed; conformance 11707/11707 in both. Version
   2026.12.26.1.
+- **Phase noise steps past the doubles** ([ADR
+  0993](adr/0993-phase-noise-steps-past-the-doubles.md), deep review of the channel module):
+  `phase_noise` with a linewidth of 1 Hz at a sample rate of 5e-324 gave `[1, NaN, NaN]` in both
+  languages, its step `σ` past the doubles. Now a `σ` that is not finite is an error, checked
+  before the seed. Mutants 2 of 2.
+  Python 22133 passed, 2 skipped; .NET 17367 passed; conformance 11708/11708 in both. Version
+  2026.12.26.2.
 
 ## Not built
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
-  - `phase_noise` with linewidth 1 and sample rate 5e-324 gives [1, NaN, NaN] in both: a
-    non-finite step σ should be refused.
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);
     non-finite samples through `fractional_delay` and `multipath` give different NaN and inf
     patterns.

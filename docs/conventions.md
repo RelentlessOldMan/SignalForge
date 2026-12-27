@@ -5262,8 +5262,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   `φ[0] = 0` and `φ[n] = φ[n−1] + Δ[n]`, the `Δ[n]` independent Gaussian of mean 0 and variance
   `σ² = 2π·(linewidth_hz/sample_rate)` (the ratio first). That is the oscillator whose spectrum
   is a Lorentzian of full 3 dB width `linewidth_hz`; `E[e^{jφ[n]}] = e^{−nσ²/2}`.
-  `linewidth_hz` finite and `≥ 0` (0 is the identity); seeded as for AWGN, with streams that
-  differ between languages.
+  `linewidth_hz` finite and `≥ 0` (0 is the identity); a `σ` past the doubles is an error,
+  checked before the seed ([ADR 0993](adr/0993-phase-noise-steps-past-the-doubles.md)); seeded
+  as for AWGN, with streams that differ between languages.
   **(implemented)**
 - **Colored noise** (`color_noise(white, exponent)`, C# `Channel.ColorNoise`,
   [ADR 0318](adr/0318-color-noise.md)): `X = DFT(white)`; bin `k` scaled by

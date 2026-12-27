@@ -45,6 +45,7 @@ def test_channel_seeds_are_checked_after_the_arguments_the_first_draw_needs() ->
         ("signal", lambda: sf.awgn(x, 10.0, seed=-1, signal_power=-1.0)),
         ("seed", lambda: sf.awgn(x, -1e10, seed=-1)),
         ("linewidth", lambda: sf.phase_noise(x, -1.0, 8.0, seed=-1)),
+        ("past the doubles", lambda: sf.phase_noise(x, 1.0, 5e-324, seed=-1)),
         ("block_length", lambda: sf.rician_fading(x, 1.0, 0, seed=-1)),
         ("seed", lambda: sf.rician_fading(x, math.inf, 1, seed=-1)),
         ("num_sinusoids", lambda: sf.doppler_fading(x, 1.0, 8.0, seed=-1, **m0)),

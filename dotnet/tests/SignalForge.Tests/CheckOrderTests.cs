@@ -44,6 +44,7 @@ public class CheckOrderTests
         Assert.Equal("signalPower", Name(() => Channel.Awgn(x, 10, 1, -1, -1.0)));
         Assert.Equal("seed", Name(() => Channel.Awgn(x, -1e10, 1, -1)));
         Assert.Equal("linewidthHz", Name(() => Channel.PhaseNoise(x, -1, 8, -1)));
+        Assert.Equal("linewidthHz", Name(() => Channel.PhaseNoise(x, 1, double.Epsilon, -1)));
         Assert.Equal("blockLength", Name(() => Channel.RicianFading(x, 1, 0, -1)));
         Assert.Equal("seed", Name(() => Channel.RicianFading(x, double.PositiveInfinity, 1, -1)));
         Assert.Equal("numSinusoids", Name(() => Channel.DopplerFading(x, 1, 8, -1, 0)));

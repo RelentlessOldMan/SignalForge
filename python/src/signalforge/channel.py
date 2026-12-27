@@ -374,12 +374,14 @@ def phase_noise(
     linewidth_hz = real(linewidth_hz, "linewidth_hz")  # float32 computes in float32 (ADR 0987)
     if not linewidth_hz >= 0:
         raise ValueError("linewidth_hz must be finite and not negative")
+    sigma = math.sqrt(2 * math.pi * (linewidth_hz / sample_rate))  # 2 pi linewidth can overflow
+    if not math.isfinite(sigma):  # a step past the doubles would make every phase NaN (ADR 0993)
+        raise ValueError("linewidth_hz/sample_rate is past the doubles")
     rng = (
         seed
         if isinstance(seed, np.random.Generator)
         else np.random.default_rng(count(seed, "seed"))
     )
-    sigma = math.sqrt(2 * math.pi * (linewidth_hz / sample_rate))  # 2 pi linewidth can overflow
     steps = sigma * rng.standard_normal(max(x.size - 1, 0))
     phi = np.concatenate([[0.0], np.cumsum(steps)])[: x.size]
     return np.asarray(x * np.exp(1j * phi), dtype=np.complex128)

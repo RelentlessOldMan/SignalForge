@@ -168,8 +168,11 @@ public static class Channel
         Check.PositiveFinite(sampleRate, nameof(sampleRate));
         if (!(linewidthHz >= 0 && double.IsFinite(linewidthHz)))
             throw new ArgumentOutOfRangeException(nameof(linewidthHz), linewidthHz, "must be finite and not negative");
-        rng = Ready(rng);
         double sigma = Math.Sqrt(2 * Math.PI * (linewidthHz / sampleRate)); // 2π·linewidth can overflow
+        // A step past the doubles would make every phase NaN (ADR 0993).
+        if (!double.IsFinite(sigma))
+            throw new ArgumentException("linewidthHz/sampleRate is past the doubles", nameof(linewidthHz));
+        rng = Ready(rng);
         var y = new Complex[samples.Length];
         double phi = 0;
         for (int n = 0; n < y.Length; n++)
