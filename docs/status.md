@@ -8528,13 +8528,17 @@ Updated with every chunk of work. Dates are absolute.
   vectors from 60-digit decimals. Mutants 4 of 4.
   Python 22146 passed, 2 skipped; .NET 17380 passed; conformance 11721/11721 in both. Version
   2026.12.26.4.
+- **`eb_n0_db` is a real number** ([ADR 0996](adr/0996-eb-n0-db-is-a-real-number.md), deep
+  review of the metrics module): Python's theory functions computed an `np.float32` Eb/N0 in single
+  precision (7th digit, and 0 for Rayleigh at 390 dB), took `True`, and raised `OverflowError` or
+  `TypeError` for a huge int or a string. Now `eb_n0_db` follows the scalar rule of ADR 0987,
+  infinities allowed. Python only; mutants 6 of 6.
+  Python 22374 passed, 2 skipped; .NET 17380 passed; conformance 11721/11721 in both. Version
+  2026.12.26.5.
 
 ## Not built
 
 - **Metrics review findings, open** (deep review of the metrics module), worst first:
-  - Python only: `eb_n0_db` of the theory functions is not checked by the scalar rule (ADRs 0978,
-    0987): `np.float32` is computed in single precision, `True` is taken, a huge int raises
-    `OverflowError` and a string `TypeError`.
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`, the
     overflow region above about 3080 dB for the theory functions other than QPSK and DBPSK.
 
@@ -8615,6 +8619,9 @@ make them agree; the conventions entry says so. Closed 2026-12-01 rather than fi
 
 ## Lessons
 
+- 2026-12-26: A test that a float32 argument is computed in double must also check the result
+  type: `np.float32(0) == 2.5e-311` is True, since NumPy casts the Python float to float32 for the
+  comparison (ADR 0996).
 - 2026-12-17: Run Python mutants with `PYTHONDONTWRITEBYTECODE=1` (or clear `__pycache__` after
   each): a `.pyc` is trusted while the source's size and whole-second write time match, so a
   same-length mutant restored within the same second leaves the mutant's bytecode in place, and

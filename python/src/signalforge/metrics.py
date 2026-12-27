@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import bit_values, count, sample_values
+from ._checks import bit_values, count, extended_real, sample_values
 
 
 @dataclass(frozen=True)
@@ -103,8 +103,7 @@ def _ldexp(x: float, k: int) -> float:
 
 
 def _eb_n0(eb_n0_db: float) -> float:
-    if math.isnan(eb_n0_db):
-        raise ValueError("eb_n0_db must not be NaN")
+    eb_n0_db = extended_real(eb_n0_db, "eb_n0_db")  # in double, as C# converts (ADR 0996)
     try:
         return float(10 ** (eb_n0_db / 10))
     except OverflowError:  # above about 3080 dB; C# gets infinity here
@@ -143,7 +142,7 @@ def qpsk_ber_rayleigh_theory(eb_n0_db: float) -> float:
     ``0.5 * (1 - sqrt(g / (1 + g)))`` (conventions: EVM and BER)."""
     g = _eb_n0(eb_n0_db)
     if math.isinf(g):  # past the doubles 1/(4 g), to a part in 1e300 (ADR 0995)
-        return 0.25 * 10 ** (-eb_n0_db / 10)
+        return 0.25 * 10 ** (-float(eb_n0_db) / 10)
     # divided in turn: the product of the two factors overflows past about 9e307 (ADR 0995)
     return 0.5 / (1 + g) / (1 + math.sqrt(g / (1 + g)))
 

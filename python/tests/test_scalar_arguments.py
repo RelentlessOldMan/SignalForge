@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 import numpy as np
@@ -104,6 +105,44 @@ def test_accepts_numbers(name: str) -> None:
 def test_channel_float32_scalars_compute_in_double(name: str) -> None:
     v = np.float32(0.3)
     np.testing.assert_array_equal(CALLS[name](v), CALLS[name](float(v)))
+
+
+THEORY = sorted(n for n in sf.__all__ if n.endswith("_theory"))
+
+
+@pytest.mark.parametrize("name", THEORY)
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "4",
+        b"4",
+        True,
+        np.True_,
+        None,
+        [4.0],
+        np.array([4.0]),
+        4 + 0j,
+        math.nan,
+        pytest.param(10**400, id="huge_int"),
+        pytest.param(-(10**400), id="huge_negative_int"),
+    ],
+)
+def test_theory_eb_n0_db_refuses_what_a_double_cannot_hold(name: str, bad: object) -> None:
+    """As C#'s double: no bools, strings, complex numbers, NaN or huge ints (ADR 0996)."""
+    with pytest.raises(ValueError, match="eb_n0_db"):
+        getattr(sf, name)(bad)
+
+
+@pytest.mark.parametrize("name", THEORY)
+def test_theory_eb_n0_db_is_computed_in_double(name: str) -> None:
+    """A float32 is the same number as a double, and is computed as one (ADR 0996); the result
+    is a Python float, since a float32 compares equal to a double it rounds to."""
+    f = getattr(sf, name)
+    for v in (np.float32(7.3), np.float32(390.0), np.float32(3100.0), np.float32(-np.inf)):
+        r = f(v)
+        assert type(r) is float and r == f(float(v))
+    for w in (4, np.int64(4), np.inf, -np.inf):
+        f(w)
 
 
 @pytest.mark.parametrize(

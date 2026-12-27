@@ -37,6 +37,19 @@ def real(value: float, what: str) -> float:
     return f
 
 
+def extended_real(value: float, what: str) -> float:
+    """A real number other than NaN, an infinity allowed, as ``real`` takes it (ADR 0996)."""
+    if isinstance(value, bool | np.bool_) or not isinstance(value, numbers.Real):
+        raise ValueError(f"{what} must be a number")
+    try:
+        f = float(value)
+    except OverflowError:  # an int too large for a float
+        raise ValueError(f"{what} must be a number a double can hold") from None
+    if math.isnan(f):
+        raise ValueError(f"{what} must not be NaN")
+    return f
+
+
 def complex_value(value: complex, what: str) -> complex:
     """A finite complex number (any ``numbers.Number`` but a bool) as a ``complex`` (ADR 0987)."""
     if isinstance(value, bool | np.bool_) or not isinstance(value, numbers.Number):

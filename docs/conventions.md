@@ -46,7 +46,9 @@ rule for code not written yet.
   `center_frequency` and `time_origin` may be any double, as in C#
   ([ADR 0978](adr/0978-scalar-arguments-are-real-numbers.md)). A scalar given as a NumPy
   `float32` is the same number as a double and is computed in double precision, as C# converts a
-  `float` to `double` ([ADR 0979](adr/0979-float32-arguments-compute-in-double.md)).
+  `float` to `double` ([ADR 0979](adr/0979-float32-arguments-compute-in-double.md)). The
+  `eb_n0_db` of the error-rate theory functions follows the same rule but may be infinite; only
+  NaN is refused there ([ADR 0996](adr/0996-eb-n0-db-is-a-real-number.md)).
   **(implemented)**
 - Python flags (C# `bool`: `complex`, `shifted`, `terminate`, `center`, `forward_backward` and
   the rest) are `True` or `False`, a `bool` or NumPy bool; anything else, `0`, `1`, a string or
