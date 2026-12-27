@@ -8584,6 +8584,15 @@ Updated with every chunk of work. Dates are absolute.
   mutants 7 of 7.
   Python 22614 passed, 2 skipped; .NET 17428 passed; conformance 11764/11764 in both. Version
   2026.12.27.2.
+- **Units review, last items** (deep review of the units module): the conventions' list of ADR
+  0987 scalars now names the `min_frequency` and `max_frequency` of `erb_space` and
+  `octave_bands`. These already went through `real`, so the change pins existing behaviour, and
+  `test_scalar_arguments.py` now covers all four. The Bark finding is a limitation, not fixed:
+  from about 1.4e19 Hz `hz_to_bark` gives one of its last two doubles, mostly the top one, which
+  `bark_to_hz` refuses. No inverse can recover a frequency there, and the conventions now say
+  so. This closes the units review's findings.
+  Python 22654 passed, 2 skipped; .NET 17428 passed; conformance 11764/11764 in both. Version
+  2026.12.27.3.
 
 ## Not built
 
@@ -8591,11 +8600,6 @@ Updated with every chunk of work. Dates are absolute.
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`, the
     overflow region above about 3080 dB for the theory functions other than QPSK, DBPSK, 8-PSK
     and 16-PSK.
-
-- **Units review findings, open** (deep review of the units module), worst first:
-  - Minor: `bark_to_hz` refuses `hz_to_bark` of anything above about 1.8e79 (27.6396 rounds to
-    the limit); the conventions' list of ADR 0987 scalars leaves out `erb_space` and
-    `octave_bands`.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

@@ -39,7 +39,8 @@ rule for code not written yet.
   `double` cannot hold them. This holds for the `sample_rate` of `tone`, `multitone`,
   `frequency_offset`, `frequency_drift`, `phase_noise`, `fft_frequencies` and `Signal`, `Signal`'s
   `impedance`, `center_frequency` and `time_origin`, the `impedance` of `vrms_to_dbm` and
-  `dbm_to_vrms`, `awgn`'s `signal_power` and `es_n0_db`, the `offset_hz`, `phase` and
+  `dbm_to_vrms`, the `min_frequency` and `max_frequency` of `erb_space` and `octave_bands`,
+  `awgn`'s `signal_power` and `es_n0_db`, the `offset_hz`, `phase` and
   `rate_hz_per_s` of `frequency_offset` and `frequency_drift`, `phase_noise`'s `linewidth_hz`,
   and the `gain_db` and `phase` of `iq_imbalance` and `iq_image_rejection_db`
   ([ADR 0987](adr/0987-channel-scalars-are-real-numbers.md)); a `Signal` stores each as a `float`. `Signal`'s
@@ -2156,7 +2157,10 @@ rule for code not written yet.
   0.3)/0.85`, above 20.1 `z = (b + 4.422)/1.22`, then `f = 1960 (z + 0.53)/(26.28 − z)`, clamped
   at 0. `hz` finite and `≥ 0`; `bark` finite, `≥ −0.53 + 0.15 (2 + 0.53)` (computed in floating
   point) and with `z < 26.28`. Above `f = 1e300`, `26.81/(1960/f + 1)`, the same value with no
-  overflow of `26.81 f` (ADR 0842). **(implemented)**
+  overflow of `26.81 f` (ADR 0842). `hz_to_bark` saturates at 27.6396: from about `1.4e19` Hz
+  it gives one of its last two doubles, mostly the top one, `27.639599999999998`, which has
+  `z = 26.28` in floating point, so `bark_to_hz` refuses it. The inverse cannot recover a
+  frequency there; this is a limitation of the scale, not fixed. **(implemented)**
 - **Frequency weightings** (`a_weighting(frequency)`, `c_weighting(frequency)`, C#
   `Units.AWeighting`, `Units.CWeighting`, [ADR 0164](adr/0164-frequency-weightings.md)): IEC
   61672-1 curves in dB from the poles `f1 = 20.598997`, `f2 = 107.65265`, `f3 = 737.86223`,
