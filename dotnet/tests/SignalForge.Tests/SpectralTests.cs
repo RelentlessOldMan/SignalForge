@@ -23,6 +23,22 @@ public class SpectralTests
 
     private static double MaxError(Complex[] a, Complex[] b) => a.Zip(b, (x, y) => Complex.Abs(x - y)).Max();
 
+    [Fact]
+    public void TwiddlesAtQuarterTurnsAreExact()
+    {
+        // j^n over 4 points is 4 at bin 1 and exactly 0 elsewhere, as in NumPy: the twiddle at −π/2
+        // is −j exactly (ADR 1011)
+        Complex j = Complex.ImaginaryOne;
+        Assert.Equal([0, 4, 0, 0], Spectral.Fft([1, j, -1, -j]));
+        // an exact 0 stays 0 under a scale that makes the other bins infinite
+        Complex[] x = [1e300, 1e300 * j, -1e300, -1e300 * j];
+        Assert.Equal([0, 0, 0, double.PositiveInfinity], Spectral.WelchPsd(x, 4, nperseg: 4, window: WindowType.Rectangular).Psd);
+        // at the odd eighth turns both parts are √(1/2), correctly rounded, as in NumPy
+        double h = Math.Sqrt(0.5);
+        Complex[] y = Spectral.Fft([0, 1, 0, 0, 0, 0, 0, 0]);
+        Assert.Equal([new(h, -h), new(-h, -h), new(-h, h), new(h, h)], [y[1], y[3], y[5], y[7]]);
+    }
+
     [Theory]
     [InlineData(2)]
     [InlineData(3)]

@@ -21,6 +21,15 @@ def test_fft_matches_direct_dft_and_inverts(n: int) -> None:
     assert np.allclose(spectral.ifft(spectral.fft(x)), x, atol=1e-12)
 
 
+def test_twiddles_at_quarter_and_eighth_turns_are_exact() -> None:
+    # the C# twiddles match NumPy's here to the bit (ADR 1011)
+    assert np.array_equal(spectral.fft([1, 1j, -1, -1j]), [0, 4, 0, 0])
+    h = math.sqrt(0.5)
+    y = spectral.fft([0, 1, 0, 0, 0, 0, 0, 0])
+    assert np.array_equal(y.real[1::2], [h, -h, -h, h])
+    assert np.array_equal(y.imag[1::2], [-h, -h, h, h])
+
+
 @pytest.mark.parametrize("n", [2, 3, 5, 6, 8, 1009])
 def test_fft_near_the_top_of_the_doubles(n: int) -> None:
     # by hand: an impulse transforms to itself in every bin, a constant inverts to an impulse;

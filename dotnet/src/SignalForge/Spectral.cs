@@ -4046,10 +4046,7 @@ public static partial class Spectral
         }
         var tw = new Complex[n / 2]; // tw[k] = e^{−j2πk/n}, each computed directly for accuracy
         for (int k = 0; k < tw.Length; k++)
-        {
-            var (sin, cos) = Math.SinCos(-2.0 * Math.PI * k / n);
-            tw[k] = new Complex(cos, sin);
-        }
+            tw[k] = UnitRoot(2L * k, n);
         for (int len = 2; len <= n; len <<= 1)
         {
             int half = len >> 1, stride = n / len;
@@ -4074,11 +4071,7 @@ public static partial class Spectral
         var chirp = new Complex[n]; // e^{−jπk²/n}, with k² reduced mod 2n so the angle stays small
         long twoN = 2L * n;
         for (int k = 0; k < n; k++)
-        {
-            long k2 = (long)k * k % twoN;
-            var (sin, cos) = Math.SinCos(-Math.PI * k2 / n);
-            chirp[k] = new Complex(cos, sin);
-        }
+            chirp[k] = UnitRoot((long)k * k % twoN, n);
         var a = new Complex[m];
         var b = new Complex[m];
         for (int k = 0; k < n; k++)
@@ -4093,6 +4086,30 @@ public static partial class Spectral
         Radix2(a); // inverse via conjugation: conv = conj(FFT(conj(A·B))) / m
         for (int k = 0; k < n; k++)
             x[k] = Complex.Conjugate(a[k]) / m * chirp[k];
+    }
+
+    /// <summary>
+    /// e^{−jπp/q} for 0 ≤ p &lt; 2q, from an angle reduced by symmetry to [0, π/4]: exact at every
+    /// multiple of π/2, and equal parts at the odd multiples of π/4 (ADR 1011).
+    /// </summary>
+    private static Complex UnitRoot(long p, long q)
+    {
+        if (p > q)
+            return Complex.Conjugate(UnitRoot((2 * q) - p, q));
+        if (2 * p > q)
+        {
+            Complex w = UnitRoot(q - p, q);
+            return new Complex(-w.Real, w.Imaginary);
+        }
+        if (4 * p == q)
+            return new Complex(Math.Sqrt(0.5), -Math.Sqrt(0.5));
+        if (4 * p > q)
+        {
+            var (s, c) = Math.SinCos(Math.PI * (q - (2 * p)) / (2.0 * q));
+            return new Complex(s, -c);
+        }
+        var (sin, cos) = Math.SinCos(Math.PI * p / q);
+        return new Complex(cos, -sin);
     }
 
     /// <summary>Modified Bessel function of the first kind, order 0, by its power series.</summary>

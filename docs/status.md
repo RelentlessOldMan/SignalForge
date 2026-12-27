@@ -8686,14 +8686,24 @@ Updated with every chunk of work. Dates are absolute.
   The review's other findings are open items.
   Python 23266 passed, 2 skipped; .NET 18026 passed; conformance 11847/11847 in both. Version
   2026.12.27.13.
+- **Exact twiddles at quarter turns** ([ADR 1011](adr/1011-exact-twiddles-at-quarter-turns.md),
+  deep review of the spectral module): C# took each twiddle as `SinCos` of the angle as given,
+  inexact at multiples of π/2. So `fft([1, j, −1, −j])` had parts of 1.2e-16 where NumPy's are
+  exact, and `welch_psd` of it at 1e300 found `inf` at a bin that is 0. Now the angle is reduced
+  by symmetry to [0, π/4], exact at quarter turns and `√(1/2)` in both parts at the odd eighth
+  turns. A test in each language (C# failed before) and vectors `fft.quarter_turns` and
+  `fft.eighth_turns` with no tolerance. Mutants 2 of 5: the survivors change only a rounding
+  on this runtime (ADR). Bluestein lengths stay open.
+  Python 23269 passed, 2 skipped; .NET 18029 passed; conformance 11849/11849 in both. Version
+  2026.12.27.14.
 
 ## Not built
 
 - **Spectral review findings, open** (deep review of the spectral module), worst first:
-  - C# twiddles from `SinCos(−2πk/n)` are inexact at multiples of π/2: `fft([1, 1j, −1, −1j])`
-    has residuals of 1e-16 where NumPy's bins are exact, and they flip results. For example,
-    `coherence` gives 1 where `Sxx = 0` makes it NaN, and `welch_psd` of 1e300 gives a spurious
-    `inf` at a bin that is exactly 0.
+  - C#'s Bluestein FFT (lengths that are not a power of 2) leaves rounding residuals where
+    NumPy's mixed-radix bins are exactly 0, and they flip results: `coherence` at `nperseg = 3`
+    gives 0.9999999999999998 where `Sxx = 0` makes it NaN. ADR 1011 made the power-of-2
+    lengths exact at quarter turns.
   - `generalized_lomb_scargle` of constant values at 4e300 gives `inf` where the power is 0: a
     rounding residual in `⟨yy⟩` is rescaled past the doubles. Python gives it at one frequency,
     C# at both.
