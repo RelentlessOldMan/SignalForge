@@ -54,26 +54,44 @@ public static class Metrics
             top = Math.Max(Math.Max(top, Math.Max(Math.Abs(m.Real), Math.Abs(m.Imaginary))),
                 Math.Max(Math.Abs(r.Real), Math.Abs(r.Imaginary)));
         }
-        // both records at one power of 2, exactly: EVM is a ratio (ADR 0634)
-        int k = top > 0 ? -Math.ILogB(top) : 0;
+        // the error and the reference each at their own power of 2, exactly, so that neither set of
+        // squares leaves the doubles unless the EVM does (ADR 0634, ADR 0994); m - r could overflow
+        // past 2^1023, halved it cannot, and the halving is exact
+        bool half = top >= Math.ScaleB(1.0, 1023);
+        var e = new Complex[measured.Length];
+        double errTop = 0, refTop = 0;
+        for (int i = 0; i < e.Length; i++)
+        {
+            Complex m = measured[i], r = reference[i];
+            e[i] = half ? new Complex((m.Real * 0.5) - (r.Real * 0.5), (m.Imaginary * 0.5) - (r.Imaginary * 0.5)) : m - r;
+            errTop = Math.Max(errTop, Math.Max(Math.Abs(e[i].Real), Math.Abs(e[i].Imaginary)));
+            refTop = Math.Max(refTop, Math.Max(Math.Abs(r.Real), Math.Abs(r.Imaginary)));
+        }
+        if (!(refTop > 0))
+            throw new ArgumentException("reference power must be positive", nameof(reference));
+        if (!(errTop > 0))
+            return new Evm(0, 0, double.NegativeInfinity, 0, 0, measured.Length);
+        int ke = -Math.ILogB(errTop), kr = -Math.ILogB(refTop);
         double refPower = 0, errPower = 0, peak = -1;
         int peakIndex = 0;
-        for (int i = 0; i < measured.Length; i++)
+        for (int i = 0; i < e.Length; i++)
         {
-            Complex m = new(Math.ScaleB(measured[i].Real, k), Math.ScaleB(measured[i].Imaginary, k));
-            Complex r = new(Math.ScaleB(reference[i].Real, k), Math.ScaleB(reference[i].Imaginary, k));
-            refPower += r.Real * r.Real + r.Imaginary * r.Imaginary;
-            double e = Complex.Abs(m - r);
-            errPower += e * e;
-            if (e > peak)
-                (peak, peakIndex) = (e, i);
+            Complex r = new(Math.ScaleB(reference[i].Real, kr), Math.ScaleB(reference[i].Imaginary, kr));
+            Complex d = new(Math.ScaleB(e[i].Real, ke), Math.ScaleB(e[i].Imaginary, ke));
+            refPower += (r.Real * r.Real) + (r.Imaginary * r.Imaginary);
+            errPower += (d.Real * d.Real) + (d.Imaginary * d.Imaginary);
+            double a = Complex.Abs(d);
+            if (a > peak)
+                (peak, peakIndex) = (a, i);
         }
-        if (!(refPower > 0))
-            throw new ArgumentException("reference power must be positive", nameof(reference));
-        double rms = Math.Sqrt(errPower / refPower);
-        return new Evm(rms, 100 * rms, rms > 0 ? 20 * Math.Log10(rms) : double.NegativeInfinity,
-            peak / Math.Sqrt(refPower / measured.Length), peakIndex, measured.Length);
+        // |e|/|r| = sqrt(errPower/refPower) 2^shift
+        int shift = kr - ke + (half ? 1 : 0);
+        double rms = Math.ScaleB(Math.Sqrt(errPower / refPower), shift);
+        return new Evm(rms, 100 * rms, (10 * Math.Log10(errPower / refPower)) + (shift * DbPerOctave),
+            Math.ScaleB(peak / Math.Sqrt(refPower / measured.Length), shift), peakIndex, measured.Length);
     }
+
+    private static readonly double DbPerOctave = 20 * Math.Log10(2);
 
     /// <summary>Bit error rate of Gray-coded QPSK in AWGN: ½·erfc(√(Eb/N0)), Eb/N0 in dB.</summary>
     /// <param name="ebN0Db">Eb/N0 in dB, not NaN.</param>

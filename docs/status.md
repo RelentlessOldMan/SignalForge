@@ -8513,8 +8513,25 @@ Updated with every chunk of work. Dates are absolute.
   before the seed. Mutants 2 of 2.
   Python 22133 passed, 2 skipped; .NET 17367 passed; conformance 11708/11708 in both. Version
   2026.12.26.2.
+- **EVM error and reference at their own scales** ([ADR
+  0994](adr/0994-evm-error-and-reference-at-their-own-scales.md), deep review of the metrics
+  module): `evm` scaled both records by one power of 2, so an error far below the signal lost
+  precision or gave rms 0 and `−∞` dB, and a reference far below the measured symbols gave `inf`
+  or was refused. Now the error and the reference are each scaled to their own largest part and
+  the power of 2 put back exactly; seven vectors from exact rationals. Mutants 13 of 13.
+  Python 22140 passed, 2 skipped; .NET 17374 passed; conformance 11715/11715 in both. Version
+  2026.12.26.3.
 
 ## Not built
+
+- **Metrics review findings, open** (deep review of the metrics module), worst first:
+  - `qpsk_ber_rayleigh_theory` gives 0 from about 3077 dB, where the value is a subnormal near
+    `1/(4γ)`: its denominator `2(1 + γ)(1 + √(γ/(1 + γ)))` overflows.
+  - Python only: `eb_n0_db` of the theory functions is not checked by the scalar rule (ADRs 0978,
+    0987): `np.float32` is computed in single precision, `True` is taken, a huge int raises
+    `OverflowError` and a string `TypeError`.
+  - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`, the
+    overflow region above about 3080 dB for the theory functions other than QPSK and DBPSK.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

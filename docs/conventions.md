@@ -5852,10 +5852,14 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
 - **EVM** (`evm(measured, reference)`): with `e = measured − reference`,
   `rms = √(Σ|e|² / Σ|reference|²)`, `rms_percent = 100·rms`, `rms_db = 20·log10(rms)` (−∞ for a
   perfect match), `peak = max|e| / √(mean |reference|²)`, `peak_index` its first index, and
-  `num_symbols`. Equal non-zero lengths, finite values, reference power `> 0`. Both records are
-  first multiplied by the power of 2 that brings their largest real or imaginary magnitude into
-  [1, 2), so the squares stay in range; EVM is a ratio, so nothing changes
-  ([ADR 0634](adr/0634-moving-rms-and-evm-at-a-power-of-2-scale.md)). **(implemented)**
+  `num_symbols`. Equal non-zero lengths, finite values, a reference not all zeros. The error and
+  the reference are each multiplied by the power of 2 that brings their own largest real or
+  imaginary magnitude into [1, 2), the squares summed there, and the power of 2 put back exactly:
+  `rms` and `peak` underflow or overflow (to `inf`) only where the true values do, and `rms_db`,
+  taken as `10·log10` of the scaled ratio plus the shift times `20·log10 2`, is finite unless the
+  match is perfect. Where a part reaches 2^1023 the error is taken as `measured/2 − reference/2`
+  ([ADR 0634](adr/0634-moving-rms-and-evm-at-a-power-of-2-scale.md),
+  [ADR 0994](adr/0994-evm-error-and-reference-at-their-own-scales.md)). **(implemented)**
 - **QPSK BER theory** (`qpsk_ber_theory(eb_n0_db)`): Gray-coded QPSK in AWGN,
   `Pb = ½·erfc(√(Eb/N0))`, Eb/N0 linear from dB; where that overflows (above about 3080 dB) it
   is infinite and `Pb = 0`. `−∞` dB gives ½, NaN is rejected. For QPSK `Es = 2·Eb`, so

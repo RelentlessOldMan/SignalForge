@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 
 from ._checks import bit_values, count, sample_values
 
@@ -55,28 +55,51 @@ def evm(measured: ArrayLike, reference: ArrayLike) -> Evm:
         raise ValueError("measured and reference must be non-empty 1-D arrays of the same length")
     if not (np.all(np.isfinite(m)) and np.all(np.isfinite(r))):
         raise ValueError("symbols must be finite")
-    # both records at one power of 2, exactly: EVM is a ratio (ADR 0634)
+    # the error and the reference each at their own power of 2, exactly, so that neither set of
+    # squares leaves the doubles unless the EVM does (ADR 0634, ADR 0994)
     top = max(float(np.max(np.abs(p))) for p in (m.real, m.imag, r.real, r.imag))
-    if top > 0:
-        k = -(math.frexp(top)[1] - 1)
-        ms, rs = np.empty_like(m), np.empty_like(r)
-        ms.real, ms.imag = np.ldexp(m.real, k), np.ldexp(m.imag, k)
-        rs.real, rs.imag = np.ldexp(r.real, k), np.ldexp(r.imag, k)
-        m, r = ms, rs
-    ref_power = float(np.sum(np.abs(r) ** 2))
-    if not ref_power > 0:
+    half = top >= 2.0**1023  # m - r could overflow; halved it cannot, and the halving is exact
+    e = m * 0.5 - r * 0.5 if half else m - r
+    se, ke, es = _scaled_power(e)
+    sr, kr, _ = _scaled_power(r)
+    if not sr > 0:
         raise ValueError("reference power must be positive")
-    e = np.abs(m - r)
-    rms = math.sqrt(float(np.sum(e * e)) / ref_power)
-    k = int(np.argmax(e))
+    if not se > 0:
+        return Evm(0.0, 0.0, -math.inf, 0.0, 0, int(m.size))
+    shift = kr - ke + int(half)  # |e|/|r| = sqrt(se/sr) 2^shift
+    q = math.sqrt(se / sr)
+    rms = _ldexp(q, shift)
+    a = np.abs(es)
+    k = int(np.argmax(a))
     return Evm(
         rms=rms,
         rms_percent=100 * rms,
-        rms_db=20 * math.log10(rms) if rms > 0 else -math.inf,
-        peak=float(e[k]) / math.sqrt(ref_power / m.size),
+        rms_db=10 * math.log10(se / sr) + shift * _DB_PER_OCTAVE,
+        peak=_ldexp(float(a[k]) / math.sqrt(sr / m.size), shift),
         peak_index=k,
         num_symbols=int(m.size),
     )
+
+
+_DB_PER_OCTAVE = 20 * math.log10(2)
+
+
+def _scaled_power(z: NDArray[np.complex128]) -> tuple[float, int, NDArray[np.complex128]]:
+    """z at the power of 2 2^k that brings its largest part into [1, 2), its power there, and k."""
+    top = max(float(np.max(np.abs(z.real))), float(np.max(np.abs(z.imag))))
+    if top == 0:
+        return 0.0, 0, z
+    k = -(math.frexp(top)[1] - 1)
+    zs = np.empty_like(z)
+    zs.real, zs.imag = np.ldexp(z.real, k), np.ldexp(z.imag, k)
+    return float(np.sum(zs.real * zs.real + zs.imag * zs.imag)), k, zs
+
+
+def _ldexp(x: float, k: int) -> float:
+    try:
+        return math.ldexp(x, k)
+    except OverflowError:  # past the doubles; C#'s ScaleB gives infinity
+        return math.inf
 
 
 def _eb_n0(eb_n0_db: float) -> float:

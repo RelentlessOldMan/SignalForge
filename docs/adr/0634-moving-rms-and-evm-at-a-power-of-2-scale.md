@@ -28,6 +28,8 @@ not overflow or underflow before are unchanged, bit for bit.
 
 - Limitation: EVM uses one scale for both records, so a reference more than about 2^500 smaller
   than the measured symbols still underflows. Such a record has an EVM near 2^500 anyway.
+  (Removed by [ADR 0994](0994-evm-error-and-reference-at-their-own-scales.md), which scales the
+  error and the reference separately.)
 - New vectors: `moving_rms.huge` and `.tiny` (case mixed times 2^±1000), `moving_rms.wide`
   (windows 2^2000 apart in size, which no one scale can hold), and `evm.huge` and `.tiny`
   (single_error times 2^±1000). These use a relative tolerance only: with the usual absolute
