@@ -880,10 +880,30 @@ def iq_imbalance(samples: ArrayLike, gain_db: float, phase: float) -> NDArray[np
 def iq_image_rejection_db(gain_db: float, phase: float) -> float:
     """Tone-to-image power ratio in dB of ``iq_imbalance(gain_db, phase)``; ``inf`` with no
     imbalance (conventions: Channel, Image rejection)."""
-    g = _imbalance_gain(gain_db, phase)
-    num = 1 + g * g + 2 * g * math.cos(phase)
-    den = 1 + g * g - 2 * g * math.cos(phase)
-    return math.inf if den <= 0 else 10.0 * math.log10(num / den)
+    _imbalance_gain(gain_db, phase)
+    # (1 + g^2 ± 2g cos) as (1 - h)^2 + 4h cos^2 or sin^2 of phase/2, h = min(g, 1/g): the ratio is
+    # the same for g and 1/g, and neither cancels nor overflows (ADR 0991)
+    h = 10.0 ** (-abs(float(gain_db)) / 20.0)
+    a, t, half = 1.0 - h, 2.0 * math.sqrt(h), float(phase) / 2.0
+    num = _norm(a, t * math.cos(half))
+    den = _norm(a, t * math.sin(half))
+    if den == 0:
+        return math.inf
+    # near 0 dB from the exact difference num^2 - den^2 = 4h cos(phase), which 1 - h can round away
+    x = 4.0 * h * math.cos(float(phase)) / den / den
+    if abs(x) < 0.5:
+        return 10.0 * math.log1p(x) / math.log(10.0)
+    # num > 0: a = 0 only at h = 1, and cos(phase/2) is never 0 at a double
+    return 20.0 * (math.log10(num) - math.log10(den))
+
+
+def _norm(u: float, v: float) -> float:
+    """``sqrt(u^2 + v^2)``, scaled by the larger so that neither square underflows (ADR 0991)."""
+    m = max(abs(u), abs(v))
+    if m == 0:
+        return 0.0
+    p, q = u / m, v / m
+    return m * math.sqrt(p * p + q * q)
 
 
 def _unit(x: NDArray[np.complex128], r: NDArray[np.float64]) -> NDArray[np.complex128]:

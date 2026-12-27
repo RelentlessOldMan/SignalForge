@@ -8490,19 +8490,27 @@ Updated with every chunk of work. Dates are absolute.
   models, and the row links the ADRs since 0930. Docs only.
   Python 22117 passed, 2 skipped; .NET 17351 passed; conformance 11692/11692 in both. Version
   2026.12.25.17.
+- **Image rejection without cancellation** ([ADR
+  0991](adr/0991-image-rejection-without-cancellation.md), deep review of the channel module):
+  `iq_image_rejection_db` cancelled in both languages, (0 dB, 1e-9) giving `inf` for about
+  186.02 dB, gains of 3100 dB NaN, and the float π a Python "math domain error".
+  Now both write the ratio as sums of squares in `h = min(g, 1/g)` and `φ/2`, as scaled norms,
+  with `log1p` near 0 dB; seven analytical vectors. Mutants 6 of 6.
+  Python 22124 passed, 2 skipped; .NET 17358 passed; conformance 11699/11699 in both. Version
+  2026.12.26.0.
 
 ## Not built
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
-  - `iq_image_rejection_db` cancels catastrophically in both languages: (0, 1e-9) gives inf where
-    the value is about 186.02 dB, and (3100, 0) gives NaN. Writing the denominator as
-    (1−g)² + 4g·sin²(φ/2) and the numerator as (1+g)² − 4g·sin²(φ/2) avoids it.
   - Saleh overflows to NaN at r = 1e155 in both languages; the 1/(r⁻² + β) form does not.
   - `phase_noise` with linewidth 1 and sample rate 5e-324 gives [1, NaN, NaN] in both: a
     non-finite step σ should be refused.
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);
     non-finite samples through `fractional_delay` and `multipath` give different NaN and inf
     patterns.
+
+- **`iq_image_rejection_db` at a phase of 5e-324** with 0 dB gives `+inf` in both languages:
+  `φ/2` rounds to 0, where the value is about 6472 dB (ADR 0991).
 
 - **`Signal` takes a non-finite `center_frequency` or `time_origin`** in both languages (ADR
   0978 kept them matching); requiring finite values is a change to both.

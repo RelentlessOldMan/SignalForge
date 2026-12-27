@@ -206,10 +206,31 @@ public static class Channel
     /// <param name="phase">Q-branch phase error in radians, finite.</param>
     public static double IqImageRejectionDb(double gainDb, double phase)
     {
-        double g = ImbalanceGain(gainDb, phase);
-        double num = 1 + g * g + 2 * g * Math.Cos(phase);
-        double den = 1 + g * g - 2 * g * Math.Cos(phase);
-        return den <= 0 ? double.PositiveInfinity : 10 * Math.Log10(num / den);
+        ImbalanceGain(gainDb, phase);
+        // (1 + g² ± 2g·cos) as (1 − h)² + 4h·cos² or sin² of phase/2, h = min(g, 1/g): the ratio is
+        // the same for g and 1/g, and neither cancels nor overflows (ADR 0991).
+        double h = Math.Pow(10, -Math.Abs(gainDb) / 20);
+        double a = 1 - h, t = 2 * Math.Sqrt(h), half = phase / 2;
+        double num = Norm(a, t * Math.Cos(half));
+        double den = Norm(a, t * Math.Sin(half));
+        if (den == 0)
+            return double.PositiveInfinity;
+        // Near 0 dB from the exact difference num² − den² = 4h·cos(phase), which 1 − h can round away.
+        double x = 4 * h * Math.Cos(phase) / den / den;
+        if (Math.Abs(x) < 0.5)
+            return 10 * Spectral.LogP1(x) / Math.Log(10);
+        // num > 0: a = 0 only at h = 1, and cos(phase/2) is never 0 at a double.
+        return 20 * (Math.Log10(num) - Math.Log10(den));
+    }
+
+    // √(u² + v²), scaled by the larger so that neither square underflows (ADR 0991).
+    private static double Norm(double u, double v)
+    {
+        double m = Math.Max(Math.Abs(u), Math.Abs(v));
+        if (m == 0)
+            return 0;
+        double p = u / m, q = v / m;
+        return m * Math.Sqrt((p * p) + (q * q));
     }
 
     /// <summary>Saleh's travelling-wave tube model, A(r) = αa·r/(1 + βa·r²) and

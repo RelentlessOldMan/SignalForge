@@ -5254,7 +5254,9 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   overflows to ±inf. **(implemented)**
 - **Image rejection** (`iq_image_rejection_db(gain_db, phase)`): `10·log10(|μ|²/|ν|²) =
   10·log10((1 + g² + 2g·cos φ)/(1 + g² − 2g·cos φ))`, the tone-to-image power ratio of that
-  imbalance; `+inf` with no imbalance (`g = 1`, `φ = 0`). **(implemented)**
+  imbalance; `+inf` with no imbalance (`g = 1`, `φ = 0`). Computed with `h = min(g, 1/g)` as
+  `(1 − h)² + 4h·cos²(φ/2)` over `(1 − h)² + 4h·sin²(φ/2)`, scaled norms, and `log1p` near 0 dB
+  ([ADR 0991](adr/0991-image-rejection-without-cancellation.md)). **(implemented)**
 - **Phase noise** (`phase_noise(samples, linewidth_hz, sample_rate, *, seed)`,
   [ADR 0036](adr/0036-phase-noise.md)): Wiener (random-walk) phase, `y[n] = x[n]·e^{jφ[n]}` with
   `φ[0] = 0` and `φ[n] = φ[n−1] + Δ[n]`, the `Δ[n]` independent Gaussian of mean 0 and variance
