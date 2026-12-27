@@ -75,6 +75,7 @@ public static class Units
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double HzToMel(double hz, MelScale scale = MelScale.Htk)
     {
+        MelScaleKnown(scale);
         FiniteNonNegative(hz, nameof(hz));
         // HTK through log1p, so a tiny hz keeps its digits (ADR 0831)
         return scale switch
@@ -93,6 +94,7 @@ public static class Units
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double MelToHz(double mel, MelScale scale = MelScale.Htk)
     {
+        MelScaleKnown(scale);
         FiniteNonNegative(mel, nameof(mel));
         // HTK through expm1, so a tiny mel keeps its digits (ADR 0831)
         return scale switch
@@ -169,8 +171,10 @@ public static class Units
     /// <exception cref="ArgumentException">An argument is out of range.</exception>
     public static double[] ErbSpace(double minFrequency, double maxFrequency, int nFrequencies)
     {
-        if (!(double.IsFinite(minFrequency) && double.IsFinite(maxFrequency) && minFrequency >= 0 && minFrequency < maxFrequency))
-            throw new ArgumentException("need 0 <= minFrequency < maxFrequency, both finite", nameof(maxFrequency));
+        if (!(double.IsFinite(minFrequency) && minFrequency >= 0))
+            throw new ArgumentOutOfRangeException(nameof(minFrequency), minFrequency, "must be finite and at least 0");
+        if (!(double.IsFinite(maxFrequency) && maxFrequency > minFrequency))
+            throw new ArgumentOutOfRangeException(nameof(maxFrequency), maxFrequency, "must be finite and above minFrequency");
         if (nFrequencies < 1)
             throw new ArgumentOutOfRangeException(nameof(nFrequencies), "nFrequencies must be at least 1");
         if (nFrequencies == 1)
@@ -248,8 +252,10 @@ public static class Units
     {
         if (fraction < 1)
             throw new ArgumentOutOfRangeException(nameof(fraction), fraction, "must be at least 1");
-        if (!(double.IsFinite(minFrequency) && double.IsFinite(maxFrequency) && minFrequency > 0 && minFrequency <= maxFrequency))
-            throw new ArgumentException("need 0 < minFrequency <= maxFrequency, both finite", nameof(maxFrequency));
+        if (!(double.IsFinite(minFrequency) && minFrequency > 0))
+            throw new ArgumentOutOfRangeException(nameof(minFrequency), minFrequency, "must be finite and positive");
+        if (!(double.IsFinite(maxFrequency) && maxFrequency >= minFrequency))
+            throw new ArgumentOutOfRangeException(nameof(maxFrequency), maxFrequency, "must be finite and at least minFrequency");
         double shift = fraction % 2 == 0 ? 0.5 : 0.0;
         // below 2^-1012, log10 f - 3 and one power of 10: f / 1000 and a subnormal power of 10 lose
         // the low frequencies (ADR 0894)
@@ -289,6 +295,13 @@ public static class Units
 
     private const double SlaneyHzPerMel = 200.0 / 3.0;
     private static readonly double SlaneyLogStep = Math.Log(6.4) / 27.0;
+
+    /// <summary>The scale is checked before the value, as Python does (ADR 1001).</summary>
+    private static void MelScaleKnown(MelScale scale)
+    {
+        if (scale is not (MelScale.Htk or MelScale.Slaney))
+            throw new ArgumentOutOfRangeException(nameof(scale), scale, "unknown mel scale");
+    }
 
     private static void FiniteNonNegative(double x, string name)
     {

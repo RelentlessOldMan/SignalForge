@@ -89,4 +89,22 @@ public class CheckOrderTests
         Assert.Equal("orders", Name(() => Channel.MemoryPolynomialFit(x, x, 0, 1)));
         Assert.Equal("delays", Name(() => Channel.MemoryPolynomialFit(x, x, 1, 0)));
     }
+
+    /// <summary>The scale before the value; each frequency in full, min before max (ADR 1001).</summary>
+    [Fact]
+    public void UnitsCheckEachArgumentInTurn()
+    {
+        const double nan = double.NaN;
+        static string? Name(Action f) => Assert.ThrowsAny<ArgumentException>(f).ParamName;
+        Assert.Equal("scale", Name(() => Units.HzToMel(nan, (MelScale)(-1))));
+        Assert.Equal("scale", Name(() => Units.MelToHz(-1, (MelScale)(-1))));
+        Assert.Equal("minFrequency", Name(() => Units.ErbSpace(nan, nan, 3)));
+        Assert.Equal("minFrequency", Name(() => Units.ErbSpace(-1, 1, 3)));
+        Assert.Equal("maxFrequency", Name(() => Units.ErbSpace(2, 1, 3)));
+        Assert.Equal("maxFrequency", Name(() => Units.ErbSpace(1, double.PositiveInfinity, 3)));
+        Assert.Equal("minFrequency", Name(() => Units.OctaveBands(3, 0, nan)));
+        Assert.Equal("minFrequency", Name(() => Units.OctaveBands(3, nan, 1)));
+        Assert.Equal("maxFrequency", Name(() => Units.OctaveBands(3, 2, 1)));
+        Assert.Equal("maxFrequency", Name(() => Units.OctaveBands(3, 1, nan)));
+    }
 }

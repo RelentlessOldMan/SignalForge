@@ -103,3 +103,23 @@ def test_multipath_clock_drift_and_fit_check_in_turn() -> None:
     for word, call in cases:
         with pytest.raises(ValueError, match=f"^{word} "):
             call()
+
+
+def test_units_check_each_argument_in_turn() -> None:
+    """The scale before the value; each frequency in full, min before max (ADR 1001)."""
+    nan = math.nan
+    cases: list[tuple[str, Callable[[], object]]] = [
+        ("scale", lambda: sf.hz_to_mel(nan, scale="bad")),
+        ("scale", lambda: sf.mel_to_hz(-1.0, scale="bad")),
+        ("min_frequency", lambda: sf.erb_space(nan, nan, 3)),
+        ("min_frequency", lambda: sf.erb_space(-1.0, 1.0, 3)),
+        ("max_frequency", lambda: sf.erb_space(2.0, 1.0, 3)),
+        ("max_frequency", lambda: sf.erb_space(1.0, math.inf, 3)),
+        ("min_frequency", lambda: sf.octave_bands(3, 0.0, nan)),
+        ("min_frequency", lambda: sf.octave_bands(3, nan, 1.0)),
+        ("max_frequency", lambda: sf.octave_bands(3, 2.0, 1.0)),
+        ("max_frequency", lambda: sf.octave_bands(3, 1.0, nan)),
+    ]
+    for word, call in cases:
+        with pytest.raises(ValueError, match=f"^{word} "):
+            call()

@@ -69,7 +69,9 @@ rule for code not written yet.
   ([ADR 0988](adr/0988-channel-seeds-checked-where-python-checks-them.md)). Scalars are checked one
   at a time, each in full (its type, then its range) before the next; an array's elements are
   checked for one rule at a time, every delay before every gain
-  ([ADR 0990](adr/0990-channel-check-order.md)). The C# `ParamName` is always a
+  ([ADR 0990](adr/0990-channel-check-order.md)). In `units`, a frequency range is checked min
+  in full, then max, and the mel scale before the value
+  ([ADR 1001](adr/1001-units-check-order.md)). The C# `ParamName` is always a
   parameter of the public method called, never a private helper's
   ([ADR 0838](adr/0838-errors-name-the-public-parameter.md)). **(implemented)**
 - A result that rounding alone decides is not specified beyond being what IEEE arithmetic gives in

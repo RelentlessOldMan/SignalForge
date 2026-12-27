@@ -8567,6 +8567,14 @@ Updated with every chunk of work. Dates are absolute.
   and one vector; mutants 7 of 7.
   Python 22421 passed, 2 skipped; .NET 17427 passed; conformance 11764/11764 in both. Version
   2026.12.27.0.
+- **Units check their arguments in turn** ([ADR 1001](adr/1001-units-check-order.md), deep
+  review of the units module): C# `ErbSpace` and `OctaveBands` named `maxFrequency` for a bad
+  `minFrequency`. Python read the max (refusing a NaN there) before it checked the min's sign.
+  C# mel checked the value before the scale, while Python checks the scale first. Now min is
+  checked in full, then max, each error names its own argument, and the scale comes first in
+  both languages. Check-order tests with ten calls; mutants 10 of 10.
+  Python 22422 passed, 2 skipped; .NET 17428 passed; conformance 11764/11764 in both. Version
+  2026.12.27.1.
 
 ## Not built
 
@@ -8576,8 +8584,6 @@ Updated with every chunk of work. Dates are absolute.
     and 16-PSK.
 
 - **Units review findings, open** (deep review of the units module), worst first:
-  - Errors name different arguments: C# `ErbSpace`/`OctaveBands` name `maxFrequency` for a bad
-    `minFrequency`; C# `HzToMel`/`MelToHz` check the value before the scale, Python after.
   - Python array arguments in `units` skip the `real_values` check (ADR 0621): bools, digit
     strings and datetime64 are taken, complex and huge ints raise `TypeError`/`OverflowError`,
     `None` gives NaN in `db_to_lin`, `db_to_amp` and `dbm_to_w`.

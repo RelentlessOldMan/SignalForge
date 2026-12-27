@@ -201,10 +201,13 @@ def erb_space(
 ) -> NDArray[np.float64]:
     """Frequencies equally spaced in ERB rate from ``min_frequency`` to ``max_frequency``, both
     included, ascending (conventions: ERB-spaced frequencies; ADR 0162)."""
+    # each in full, min before max, as C# does (ADR 1001); real refuses NaN and the infinities
     lo = real(min_frequency, "min_frequency")
+    if lo < 0:
+        raise ValueError("min_frequency must be finite and at least 0")
     hi = real(max_frequency, "max_frequency")
-    if not (math.isfinite(lo) and math.isfinite(hi) and 0 <= lo < hi):
-        raise ValueError("need 0 <= min_frequency < max_frequency, both finite")
+    if not hi > lo:
+        raise ValueError("max_frequency must be finite and above min_frequency")
     n = count(n_frequencies, "n_frequencies")
     if n < 1:
         raise ValueError("n_frequencies must be at least 1")
@@ -302,10 +305,13 @@ def octave_bands(fraction: int, min_frequency: float, max_frequency: float) -> N
     b = count(fraction, "fraction")
     if b < 1:
         raise ValueError("fraction must be at least 1")
+    # each in full, min before max, as C# does (ADR 1001); real refuses NaN and the infinities
     lo = real(min_frequency, "min_frequency")
+    if not lo > 0:
+        raise ValueError("min_frequency must be finite and positive")
     hi = real(max_frequency, "max_frequency")
-    if not (math.isfinite(lo) and math.isfinite(hi) and 0 < lo <= hi):
-        raise ValueError("need 0 < min_frequency <= max_frequency, both finite")
+    if not hi >= lo:
+        raise ValueError("max_frequency must be finite and at least min_frequency")
     shift = 0.5 if b % 2 == 0 else 0.0
     # below 2^-1012, log10 f - 3 and one power of 10: f / 1000 and a subnormal power of 10 lose
     # the low frequencies (ADR 0894)
