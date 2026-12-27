@@ -59,7 +59,8 @@ rule for code not written yet.
 - Python arrays of real numbers (ADR 0621) take integer, unsigned and floating dtypes, or object
   arrays of real numbers that are not bools and fit in a double. Bool, string, bytes, date and time arrays are refused. Arrays of samples that may be complex
   (`Signal`, `iq_imbalance`; ADR 0622) take the same, plus complex dtypes and complex objects.
-  **(implemented)**
+  The `units` conversions follow the first rule too
+  ([ADR 1002](adr/1002-units-take-arrays-of-real-numbers.md)). **(implemented)**
 - A bad argument raises `ValueError` (Python) or `ArgumentException` or a subclass (C#).
   Both languages check the arguments in the same order, so with several bad arguments the
   first one Python reports is the one the C# `ParamName` names

@@ -8575,6 +8575,15 @@ Updated with every chunk of work. Dates are absolute.
   both languages. Check-order tests with ten calls; mutants 10 of 10.
   Python 22422 passed, 2 skipped; .NET 17428 passed; conformance 11764/11764 in both. Version
   2026.12.27.1.
+- **The units conversions take arrays of real numbers**
+  ([ADR 1002](adr/1002-units-take-arrays-of-real-numbers.md), deep review of the units module,
+  Python only): the sixteen conversions read their arrays with `np.asarray(x, float64)`. That
+  took bools, digit strings and datetime64 values, raised `TypeError` or `OverflowError` for
+  complex values and huge ints, and turned `None` into NaN. Now they use `reals`, as ADR 0621
+  says. Eleven kinds of bad input through all sixteen (151 of the 176 refusals failed before);
+  mutants 7 of 7.
+  Python 22614 passed, 2 skipped; .NET 17428 passed; conformance 11764/11764 in both. Version
+  2026.12.27.2.
 
 ## Not built
 
@@ -8584,9 +8593,6 @@ Updated with every chunk of work. Dates are absolute.
     and 16-PSK.
 
 - **Units review findings, open** (deep review of the units module), worst first:
-  - Python array arguments in `units` skip the `real_values` check (ADR 0621): bools, digit
-    strings and datetime64 are taken, complex and huge ints raise `TypeError`/`OverflowError`,
-    `None` gives NaN in `db_to_lin`, `db_to_amp` and `dbm_to_w`.
   - Minor: `bark_to_hz` refuses `hz_to_bark` of anything above about 1.8e79 (27.6396 rounds to
     the limit); the conventions' list of ADR 0987 scalars leaves out `erb_space` and
     `octave_bands`.

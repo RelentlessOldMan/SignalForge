@@ -8,14 +8,14 @@ from collections.abc import Callable
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ._checks import count, positive, real
+from ._checks import count, positive, real, reals
 
 #: Default reference impedance in ohms.
 DEFAULT_IMPEDANCE = 50.0
 
 
 def _non_negative(x: ArrayLike, what: str) -> NDArray[np.float64]:
-    a = np.asarray(x, dtype=np.float64)
+    a = reals(x, what)  # real numbers, as ADR 0621 says (ADR 1002)
     if np.any(np.isnan(a)) or np.any(a < 0):
         raise ValueError(f"{what} must be non-negative")
     return a
@@ -47,7 +47,7 @@ def lin_to_db(ratio: ArrayLike) -> NDArray[np.float64] | float:
 
 def db_to_lin(db: ArrayLike) -> NDArray[np.float64] | float:
     """dB to power ratio: ``10**(db/10)``."""
-    return _out(np.power(10.0, np.asarray(db, dtype=np.float64) / 10.0))
+    return _out(np.power(10.0, reals(db, "db") / 10.0))
 
 
 def amp_to_db(ratio: ArrayLike) -> NDArray[np.float64] | float:
@@ -57,7 +57,7 @@ def amp_to_db(ratio: ArrayLike) -> NDArray[np.float64] | float:
 
 def db_to_amp(db: ArrayLike) -> NDArray[np.float64] | float:
     """dB to amplitude ratio: ``10**(db/20)``."""
-    return _out(np.power(10.0, np.asarray(db, dtype=np.float64) / 20.0))
+    return _out(np.power(10.0, reals(db, "db") / 20.0))
 
 
 def w_to_dbm(watts: ArrayLike) -> NDArray[np.float64] | float:
@@ -71,7 +71,7 @@ def w_to_dbm(watts: ArrayLike) -> NDArray[np.float64] | float:
 
 def dbm_to_w(dbm: ArrayLike) -> NDArray[np.float64] | float:
     """Power in dBm to watts."""
-    d = np.asarray(dbm, dtype=np.float64)
+    d = reals(dbm, "dbm")
     with np.errstate(over="ignore"):
         p = 1e-3 * np.power(10.0, d / 10.0)
         # past the doubles, one power of the shifted exponent (ADR 0998)
@@ -96,7 +96,7 @@ def dbm_to_vrms(
 ) -> NDArray[np.float64] | float:
     """Power in dBm to RMS voltage across ``impedance`` ohms."""
     r = positive(impedance, "impedance")
-    d = np.asarray(dbm, dtype=np.float64)
+    d = reals(dbm, "dbm")
     with np.errstate(over="ignore", under="ignore"):
         pr = 1e-3 * np.power(10.0, d / 10.0) * r
         # past the doubles, sqrt(1e-3 R) t t with t = 10^(dBm/40): neither product leaves the
@@ -113,7 +113,7 @@ def _mel_scale(scale: str) -> str:
 
 
 def _finite_non_negative(x: ArrayLike, what: str) -> NDArray[np.float64]:
-    a = np.asarray(x, dtype=np.float64)
+    a = reals(x, what)  # real numbers, as ADR 0621 says (ADR 1002)
     if not np.all(np.isfinite(a)) or np.any(a < 0):
         raise ValueError(f"{what} must be finite and non-negative")
     return a
@@ -244,7 +244,7 @@ def hz_to_bark(hz: ArrayLike) -> NDArray[np.float64] | float:
 def bark_to_hz(bark: ArrayLike) -> NDArray[np.float64] | float:
     """Bark to frequency in Hz, the inverse of ``hz_to_bark`` (conventions: Bark scale;
     ADR 0163)."""
-    b = np.asarray(bark, dtype=np.float64)
+    b = reals(bark, "bark")
     if not (np.all(np.isfinite(b)) and np.all(b >= _BARK_AT_ZERO)):
         raise ValueError("bark must be finite and at least hz_to_bark(0)")
     z = np.where(b < 2.0, (b - 0.3) / 0.85, np.where(b > 20.1, (b + 4.422) / 1.22, b))
