@@ -1320,8 +1320,12 @@ public static partial class Spectral
             w[i] /= bigW;
         var y = ByLargestPowerOf2(values, out int e).ToArray();
         double yy = Cov(w, y, y);
-        if (normalization == LombScargleNormalization.Standard && !(yy > 0))
+        // the constant fits equal values exactly (ADR 1012)
+        bool equal = !y.AsSpan().ContainsAnyExcept(y[0]);
+        if (normalization == LombScargleNormalization.Standard && (equal || !(yy > 0)))
             throw new ArgumentException("the standard normalization needs values that are not all equal", nameof(values));
+        if (equal)
+            return new double[frequencies.Length];
         var out_ = new double[frequencies.Length];
         var c = new double[n];
         var s_ = new double[n];
@@ -1408,6 +1412,9 @@ public static partial class Spectral
         // the weights need not sum to exactly 1, so equal values can leave a tiny yy
         if (normalization == LombScargleNormalization.Standard && (!values.ContainsAnyExcept(values[0]) || !(yy > 0)))
             throw new ArgumentException("the standard normalization needs values that are not all equal", nameof(values));
+        // the constant fits equal values exactly (ADR 1012)
+        if (!values.ContainsAnyExcept(values[0]))
+            return new double[frequencies.Length];
         var out_ = new double[frequencies.Length];
         for (int j = 0; j < out_.Length; j++)
         {

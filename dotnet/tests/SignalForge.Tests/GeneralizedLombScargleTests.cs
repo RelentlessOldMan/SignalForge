@@ -121,4 +121,25 @@ public sealed class GeneralizedLombScargleTests
         Assert.ThrowsAny<ArgumentException>(() => Spectral.GeneralizedLombScargle(t, y, [0.3], normalization: (LombScargleNormalization)(-1)));
         Assert.ThrowsAny<ArgumentException>(() => Spectral.GeneralizedLombScargle(t, [2.0, 2.0, 2.0], [0.3]));
     }
+
+    [Theory]
+    [InlineData(3.0)]
+    [InlineData(0.1)]
+    [InlineData(1.0 / 3)]
+    [InlineData(4e300)]
+    public void EqualValues(double value)
+    {
+        // the constant fits them exactly: the standard form is 0/0 and the power 0 (ADR 1012)
+        double[] t = [0, 1.3, 2], y = [value, value, value], f = [0.2, 0.7];
+        foreach (double[]? sigma in new[] { null, new[] { 1.0, 2, 3 }, [0.3, 0.7, 1.1] })
+        {
+            Assert.Throws<ArgumentException>(() => Spectral.GeneralizedLombScargle(t, y, f, sigma));
+            Assert.Equal([0, 0], Spectral.GeneralizedLombScargle(t, y, f, sigma, LombScargleNormalization.Power));
+            foreach (int terms in new[] { 1, 2 })
+            {
+                Assert.Throws<ArgumentException>(() => Spectral.LombScargleMultiterm(t, y, f, terms, sigma));
+                Assert.Equal([0, 0], Spectral.LombScargleMultiterm(t, y, f, terms, sigma, LombScargleNormalization.Power));
+            }
+        }
+    }
 }

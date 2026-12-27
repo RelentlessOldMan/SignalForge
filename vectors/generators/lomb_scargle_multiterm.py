@@ -116,6 +116,11 @@ add("square_power_by_hand", {"times": sq_t, "values": sq_y, "frequencies": [0.12
     "normalization": "power"}, [4.0], "by hand: an exact fit explains half of sum y^2 = 8")
 add("empty_frequencies", {"times": sq_t, "values": sq_y, "frequencies": [], "terms": 2}, [],
     "by hand: no frequencies, no values")
+# equal values: the constant fits them exactly, whatever the weights (ADR 1012)
+add("power_constant_weighted", {"times": [0.0, 1.3, 2.0], "values": [3.0, 3.0, 3.0],
+    "frequencies": [0.2, 0.7], "terms": 1, "uncertainties": [1.0, 2.0, 3.0],
+    "normalization": "power"}, [0.0, 0.0],
+    "by hand: the constant fits equal values exactly, so chi2 drops by 0 (ADR 1012)")
 
 base = {"times": [0.0, 0.4, 1.1, 2.0], "values": [1.0, -0.5, 0.25, 2.0], "frequencies": [0.3],
         "terms": 2}

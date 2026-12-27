@@ -2724,7 +2724,9 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   using the cosines and sines at τ = 0, `τ = atan2(2⟨cs⟩, ⟨cc⟩ − ⟨ss⟩)/(2ω)` (any τ when both
   are 0). Then, with `c = cos ω(t − τ)` and `s = sin ω(t − τ)`,
   `p = (⟨yc⟩²/⟨cc⟩ + ⟨ys⟩²/⟨ss⟩)/⟨yy⟩`, where a term whose denominator is below `1e-12` is 0.
-  `"standard"` returns `p` and needs `⟨yy⟩ > 0`. `"power"` returns `½·W·⟨yy⟩·p`. `p` equals
+  `"standard"` returns `p` and needs `⟨yy⟩ > 0` and values not all equal. `"power"` returns
+  `½·W·⟨yy⟩·p`, exactly 0 when the values are all equal
+  ([ADR 1012](adr/1012-lomb-scargle-of-equal-values.md)). `p` equals
   `(χ²₀ − χ²)/χ²₀` of the weighted fit of `a cos ωt + b sin ωt + c`, with `χ²₀` the weighted scatter
   about the weighted mean. With unit σ on even samples at a bin it equals the classic centered
   form. **(implemented)**
@@ -2736,7 +2738,8 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   argument `(ω·k)·t`, each with its weighted mean subtracted. Each has its projections onto the
   kept columns removed in order, `q ← q − (⟨q, qᵢ⟩/⟨qᵢ, qᵢ⟩)qᵢ`, and is dropped if
   `⟨q, q⟩ < 1e-12`. With `S` the sum of `⟨y_c, q⟩²/⟨q, q⟩` over the kept columns (`y_c` the
-  centered values), `"standard"` returns `S/YY` (needs values not all equal) and `"power"` `½·W·S`. That is
+  centered values), `"standard"` returns `S/YY` (needs values not all equal) and `"power"` `½·W·S`,
+  exactly 0 when the values are all equal (ADR 1012). That is
   `(χ²₀ − χ²)/χ²₀` and `½(χ²₀ − χ²)`. `terms = 1` is the generalized form to rounding.
   **(implemented)**
 - **Lomb-Scargle values, scaled first** ([ADR 0650](adr/0650-lomb-scargle-scaled-values.md)):

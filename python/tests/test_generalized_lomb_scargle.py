@@ -82,3 +82,19 @@ def test_rejects() -> None:
         sf.generalized_lomb_scargle(t, y, [0.3], normalization="psd")
     with pytest.raises(ValueError):
         sf.generalized_lomb_scargle(t, [2.0, 2.0, 2.0], [0.3])
+
+
+@pytest.mark.parametrize("value", [3.0, 0.1, 1 / 3, 4e300])
+@pytest.mark.parametrize("sigma", [None, [1.0, 2.0, 3.0], [0.3, 0.7, 1.1]])
+def test_equal_values(value: float, sigma: list[float] | None) -> None:
+    # the constant fits them exactly: the standard form is 0/0 and the power 0 (ADR 1012)
+    t, y, f = [0.0, 1.3, 2.0], [value] * 3, [0.2, 0.7]
+    with pytest.raises(ValueError):
+        sf.generalized_lomb_scargle(t, y, f, uncertainties=sigma)
+    got = sf.generalized_lomb_scargle(t, y, f, uncertainties=sigma, normalization="power")
+    assert got.tolist() == [0.0, 0.0]
+    for terms in (1, 2):
+        with pytest.raises(ValueError):
+            sf.lomb_scargle_multiterm(t, y, f, terms, uncertainties=sigma)
+        got = sf.lomb_scargle_multiterm(t, y, f, terms, uncertainties=sigma, normalization="power")
+        assert got.tolist() == [0.0, 0.0]

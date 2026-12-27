@@ -1847,8 +1847,11 @@ def generalized_lomb_scargle(
     y = np.ldexp(y, -e)
     mean = float(np.dot(w, y))
     yy = float(np.dot(w, y * y)) - mean * mean
-    if normalization == "standard" and not yy > 0:
+    equal = bool(np.all(y == y[0]))  # the constant fits them exactly (ADR 1012)
+    if normalization == "standard" and (equal or not yy > 0):
         raise ValueError("the standard normalization needs values that are not all equal")
+    if equal:
+        return np.zeros(f.size)
 
     def cov(a: NDArray[np.float64], b: NDArray[np.float64]) -> float:
         return float(np.dot(w, a * b)) - float(np.dot(w, a)) * float(np.dot(w, b))
@@ -1909,6 +1912,8 @@ def lomb_scargle_multiterm(
     # the weights need not sum to exactly 1, so equal values can leave a tiny yy
     if normalization == "standard" and (np.all(y == y[0]) or not yy > 0):
         raise ValueError("the standard normalization needs values that are not all equal")
+    if np.all(y == y[0]):  # the constant fits them exactly (ADR 1012)
+        return np.zeros(f.size)
     out = np.empty(f.size)
     for i, fi in enumerate(f):
         om = 2 * math.pi * float(fi)

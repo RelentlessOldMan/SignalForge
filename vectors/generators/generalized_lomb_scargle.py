@@ -136,6 +136,15 @@ err("sigma_length", ok | {"uncertainties": [1.0, 1.0]}, "one uncertainty per sam
 err("normalization_unknown", ok | {"normalization": "psd"}, 'normalization "standard" or "power"')
 err("standard_constant", ok | {"values": [2.0, 2.0, 2.0]},
     "the standard normalization needs values that are not all equal")
+# equal values: the constant fits them exactly, whatever the weights (ADR 1012)
+EQ = {"times": [0.0, 1.3, 2.0], "values": [3.0, 3.0, 3.0], "frequencies": [0.2, 0.7],
+      "uncertainties": [1.0, 2.0, 3.0]}
+err("standard_constant_weighted", EQ, "by hand: equal values leave chi2_0 = 0, so the "
+    "standard form is 0/0 with any weights (ADR 1012)")
+add("power_constant_weighted", EQ | {"normalization": "power"}, [0.0, 0.0],
+    "by hand: the constant fits equal values exactly, so chi2 drops by 0 (ADR 1012)")
+add("power_constant_near_the_top", EQ | {"values": [4e300] * 3, "normalization": "power"},
+    [0.0, 0.0], "by hand: as power_constant_weighted, at 4e300 (ADR 1012)")
 
 doc = {
     "schema": 1,

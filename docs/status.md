@@ -8696,6 +8696,15 @@ Updated with every chunk of work. Dates are absolute.
   on this runtime (ADR). Bluestein lengths stay open.
   Python 23269 passed, 2 skipped; .NET 18029 passed; conformance 11849/11849 in both. Version
   2026.12.27.14.
+- **Lomb-Scargle of equal values** ([ADR 1012](adr/1012-lomb-scargle-of-equal-values.md), deep
+  review of the spectral module): the generalized form's centered sums leave a residual of 1e-16
+  for equal values. With uncertainties, the standard form then gave noise like 1e-15 where it
+  should raise. The power form at 4e300 rescaled the residual to `inf` where the power is 0.
+  Multiterm's weighted power left residuals too. Now in both forms, equal values raise in the
+  standard normalization and give exactly 0 in the power one. Tests in each language (failed
+  before), four vectors; mutants 6 of 6.
+  Python 23285 passed, 2 skipped; .NET 18037 passed; conformance 11853/11853 in both. Version
+  2026.12.27.15.
 
 ## Not built
 
@@ -8704,9 +8713,6 @@ Updated with every chunk of work. Dates are absolute.
     NumPy's mixed-radix bins are exactly 0, and they flip results: `coherence` at `nperseg = 3`
     gives 0.9999999999999998 where `Sxx = 0` makes it NaN. ADR 1011 made the power-of-2
     lengths exact at quarter turns.
-  - `generalized_lomb_scargle` of constant values at 4e300 gives `inf` where the power is 0: a
-    rounding residual in `⟨yy⟩` is rescaled past the doubles. Python gives it at one frequency,
-    C# at both.
   - Check order differs with two bad arguments:
     - the Lomb-Scargle family (Python checks `frequencies` before the lengths of `times` and
       `values`);
