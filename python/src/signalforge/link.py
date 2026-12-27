@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import math
+import operator
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,7 +32,6 @@ from .metrics import (
     qpsk_ber_theory,
 )
 from .modulation import (
-    _ofdm_args,
     fsk_demod_noncoherent,
     fsk_modulate,
     ofdm_demodulate,
@@ -66,7 +66,7 @@ from .sync import (
     qpsk_frequency_offset,
     timing_offset,
 )
-from .waveforms import prbs
+from .waveforms import PRBS_TAPS, prbs
 
 
 @dataclass(frozen=True)
@@ -216,39 +216,79 @@ _MODULATIONS: dict[str, tuple[int, Any, Any, Any, Any, Any, Any, float]] = {
 _FSK_ORDERS = {"fsk2": 2, "fsk4": 4, "fsk8": 8, "fsk16": 16}
 
 
+def _items(v: Any, what: str) -> list[Any]:
+    """The items of a non-empty list, or a ``ValueError`` saying ``what``: never ``TypeError``."""
+    if isinstance(v, str | bytes):
+        raise ValueError(what)
+    try:
+        items = list(v)
+    except TypeError:
+        raise ValueError(what) from None
+    if not items:
+        raise ValueError(what)
+    return items
+
+
+def _pair(g: Any, what: str, message: str) -> tuple[float, float]:
+    """A pair of finite numbers as plain floats."""
+    items = _items(g, message)
+    if len(items) != 2:
+        raise ValueError(message)
+    return (real(items[0], what), real(items[1], what))
+
+
 def _gains(g: Any, what: str) -> tuple[float, float] | None:
     """None, or a pair of finite numbers ``>= 0`` as plain floats."""
     if g is None:
         return None
-    if isinstance(g, str | bytes) or len(g) != 2:
-        raise ValueError(f"{what} must be None or a pair [kp, ki]")
-    kp, ki = real(g[0], what), real(g[1], what)
+    kp, ki = _pair(g, what, f"{what} must be None or a pair [kp, ki]")
     if kp < 0 or ki < 0:
         raise ValueError(f"{what} must not be negative")
     return (kp, ki)
 
 
-def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
-    """Run one shaped QPSK link through delay, carrier offset, phase noise, clock
-    offset and AWGN, then
-    recover it."""
+def _index(v: Any, what: str) -> int:
+    """An integer, negative ones too; floats and bools are rejected."""
+    if isinstance(v, bool | np.bool_):
+        raise ValueError(f"{what} must be integers")
+    try:
+        return operator.index(v)
+    except TypeError:
+        raise ValueError(f"{what} must be integers") from None
+
+
+def _config(config: QpskLinkConfig) -> QpskLinkConfig:
+    """The config, each field checked in full in the order it is declared, as plain int and
+    float values so the report always serializes (ADR 1006)."""
     n = count(config.num_symbols, "num_symbols")
-    sps = count(config.samples_per_symbol, "samples_per_symbol")
-    span = count(config.span_symbols, "span_symbols")
-    delay = count(config.delay_samples, "delay_samples")
-    pre = count(config.preamble_symbols, "preamble_symbols")
-    blk = count(config.phase_block_symbols, "phase_block_symbols")
     if n < 2:
         raise ValueError("num_symbols must be at least 2")
-    if sps < 2:
-        raise ValueError("samples_per_symbol must be at least 2")
-    if not 1 <= pre <= n:
-        raise ValueError("preamble_symbols must be between 1 and num_symbols")
-    if blk < 1:
-        raise ValueError("phase_block_symbols must be at least 1")
+    eb = None if config.eb_n0_db is None else real(config.eb_n0_db, "eb_n0_db")
     rs = real(config.symbol_rate, "symbol_rate")
     if rs <= 0:
         raise ValueError("symbol_rate must be positive")
+    sps = count(config.samples_per_symbol, "samples_per_symbol")
+    if sps < 2:
+        raise ValueError("samples_per_symbol must be at least 2")
+    beta = real(config.rolloff, "rolloff")
+    if not 0 <= beta <= 1:
+        raise ValueError("rolloff must be between 0 and 1")
+    span = count(config.span_symbols, "span_symbols")
+    if span < 2 or span % 2:
+        raise ValueError("span_symbols must be even and at least 2")
+    delay = count(config.delay_samples, "delay_samples")
+    fo = real(config.frequency_offset_hz, "frequency_offset_hz")
+    phase = real(config.phase, "phase")
+    pre = count(config.preamble_symbols, "preamble_symbols")
+    if not 1 <= pre <= n:
+        raise ValueError("preamble_symbols must be between 1 and num_symbols")
+    blk = count(config.phase_block_symbols, "phase_block_symbols")
+    if blk < 1:
+        raise ValueError("phase_block_symbols must be at least 1")
+    order = count(config.prbs_order, "prbs_order")
+    if order not in PRBS_TAPS:
+        raise ValueError(f"prbs_order must be one of {sorted(PRBS_TAPS)}")
+    seed = count(config.seed, "seed")
     names = sorted([*_MODULATIONS, *_FSK_ORDERS, "ofdm"])
     if not isinstance(config.modulation, str) or config.modulation not in names:
         raise ValueError(f"modulation must be one of {names}")
@@ -258,62 +298,81 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
     ppm = real(config.clock_offset_ppm, "clock_offset_ppm")
     if abs(ppm) > 1e5:
         raise ValueError("clock_offset_ppm must be within 1e5")
-    # the report carries the config with plain int and float values, so it always serializes
-    c = QpskLinkConfig(
+    tg = _gains(config.timing_loop_gains, "timing_loop_gains")
+    cg = _gains(config.carrier_loop_gains, "carrier_loop_gains")
+    ofdm = _ofdm_fields(config)
+    paths = _multipath_fields(config)
+    et = config.equalizer_taps
+    taps = None if et is None else count(et, "equalizer_taps")
+    if taps is not None and taps < 1:
+        raise ValueError("equalizer_taps must be at least 1")
+    step = real(config.equalizer_step, "equalizer_step")
+    if not 0 <= step <= 2:
+        raise ValueError("equalizer_step must be between 0 and 2")
+    feedback = count(config.equalizer_feedback, "equalizer_feedback")
+    if config.equalizer_start not in ("impulse", "least_squares"):
+        raise ValueError("equalizer_start must be 'impulse' or 'least_squares'")
+    eg = _gains(config.equalizer_loop_gains, "equalizer_loop_gains")
+    pi = config.pilot_interval
+    pilot = None if pi is None else count(pi, "pilot_interval")
+    if pilot is not None and pilot < 1:
+        raise ValueError("pilot_interval must be at least 1")
+    lf = config.equalizer_forgetting
+    forgetting = None if lf is None else real(lf, "equalizer_forgetting")
+    if forgetting is not None and not 0 < forgetting <= 1:
+        raise ValueError("equalizer_forgetting must be in (0, 1]")
+    return QpskLinkConfig(
         num_symbols=n,
-        eb_n0_db=None if config.eb_n0_db is None else real(config.eb_n0_db, "eb_n0_db"),
+        eb_n0_db=eb,
         symbol_rate=rs,
         samples_per_symbol=sps,
-        rolloff=real(config.rolloff, "rolloff"),
+        rolloff=beta,
         span_symbols=span,
         delay_samples=delay,
-        frequency_offset_hz=real(config.frequency_offset_hz, "frequency_offset_hz"),
-        phase=real(config.phase, "phase"),
+        frequency_offset_hz=fo,
+        phase=phase,
         preamble_symbols=pre,
         phase_block_symbols=blk,
-        prbs_order=count(config.prbs_order, "prbs_order"),
-        seed=count(config.seed, "seed"),
+        prbs_order=order,
+        seed=seed,
         modulation=config.modulation,
         phase_noise_linewidth_hz=lw,
         clock_offset_ppm=ppm,
-        timing_loop_gains=_gains(config.timing_loop_gains, "timing_loop_gains"),
-        carrier_loop_gains=_gains(config.carrier_loop_gains, "carrier_loop_gains"),
-        **_ofdm_fields(config),
-        **_multipath_fields(config),
-        equalizer_taps=None
-        if config.equalizer_taps is None
-        else count(config.equalizer_taps, "equalizer_taps"),
-        equalizer_step=real(config.equalizer_step, "equalizer_step"),
-        equalizer_feedback=count(config.equalizer_feedback, "equalizer_feedback"),
+        timing_loop_gains=tg,
+        carrier_loop_gains=cg,
+        **ofdm,
+        **paths,
+        equalizer_taps=taps,
+        equalizer_step=step,
+        equalizer_feedback=feedback,
         equalizer_start=config.equalizer_start,
-        equalizer_loop_gains=_gains(config.equalizer_loop_gains, "equalizer_loop_gains"),
-        pilot_interval=None
-        if config.pilot_interval is None
-        else count(config.pilot_interval, "pilot_interval"),
-        equalizer_forgetting=None
-        if config.equalizer_forgetting is None
-        else real(config.equalizer_forgetting, "equalizer_forgetting"),
+        equalizer_loop_gains=eg,
+        pilot_interval=pilot,
+        equalizer_forgetting=forgetting,
     )
-    if c.equalizer_taps is not None and c.equalizer_taps < 1:
-        raise ValueError("equalizer_taps must be at least 1")
-    if not 0 <= c.equalizer_step <= 2:
-        raise ValueError("equalizer_step must be between 0 and 2")
-    if c.equalizer_feedback < 0:
-        raise ValueError("equalizer_feedback must not be negative")
+
+
+def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
+    """Run one shaped QPSK link through delay, carrier offset, phase noise, clock
+    offset and AWGN, then
+    recover it."""
+    # every field in full, then the rules across fields, then what the run finds (ADR 1006)
+    c = _config(config)
+    n, sps, pre = c.num_symbols, c.samples_per_symbol, c.preamble_symbols
+    blk, rs, span, delay = c.phase_block_symbols, c.symbol_rate, c.span_symbols, c.delay_samples
+    dl, gl = c.multipath_delays, c.multipath_gains
+    if (dl is None) != (gl is None) or len(dl or ()) != len(gl or ()):
+        raise ValueError(
+            "multipath_delays and multipath_gains must both be None or lists of equal length"
+        )
     if c.equalizer_feedback and c.equalizer_taps is None:
         raise ValueError("equalizer_feedback needs equalizer_taps")
-    if c.equalizer_start not in ("impulse", "least_squares"):
-        raise ValueError("equalizer_start must be 'impulse' or 'least_squares'")
     if c.equalizer_start != "impulse" and c.equalizer_taps is None:
         raise ValueError("equalizer_start needs equalizer_taps")
     if c.equalizer_loop_gains is not None and c.equalizer_taps is None:
         raise ValueError("equalizer_loop_gains needs equalizer_taps")
-    if c.pilot_interval is not None and c.pilot_interval < 1:
-        raise ValueError("pilot_interval must be at least 1")
     if c.pilot_interval is not None and c.equalizer_loop_gains is None:
         raise ValueError("pilot_interval needs equalizer_loop_gains")
-    if c.equalizer_forgetting is not None and not 0 < c.equalizer_forgetting <= 1:
-        raise ValueError("equalizer_forgetting must be in (0, 1]")
     if c.equalizer_forgetting is not None and c.equalizer_taps is None:
         raise ValueError("equalizer_forgetting needs equalizer_taps")
     if (
@@ -521,44 +580,38 @@ def _channel(c: QpskLinkConfig, tx: Any, bps: int, signal_power: float) -> Any:
 
 def _ofdm_fields(config: QpskLinkConfig) -> dict[str, Any]:
     """The OFDM fields as plain ints, checked for every modulation (conventions: QPSK link)."""
-    sc = config.ofdm_subcarriers
-    if isinstance(sc, str | bytes) or (isinstance(sc, np.ndarray) and sc.ndim != 1):
-        raise ValueError("ofdm_subcarriers must be None or a list of integers")
-    if sc is not None and any(isinstance(v, bool | np.bool_) for v in sc):
-        raise ValueError("ofdm_subcarriers must be None or a list of integers")
-    n, cp, k = _ofdm_args(
-        count(config.ofdm_nfft, "ofdm_nfft"), count(config.ofdm_cp_len, "ofdm_cp_len"), sc
-    )
-    if n < 2:
+    nfft = count(config.ofdm_nfft, "ofdm_nfft")
+    if nfft < 2:
         raise ValueError("ofdm_nfft must be at least 2")
-    if cp < 1:
-        raise ValueError("ofdm_cp_len must be at least 1")
-    return {
-        "ofdm_nfft": n,
-        "ofdm_cp_len": cp,
-        "ofdm_subcarriers": None if sc is None else tuple(int(v) for v in k),
-    }
+    cp = count(config.ofdm_cp_len, "ofdm_cp_len")
+    if not 1 <= cp <= nfft:
+        raise ValueError("ofdm_cp_len must be between 1 and ofdm_nfft")
+    sc = config.ofdm_subcarriers
+    k = None
+    if sc is not None:
+        what = "ofdm_subcarriers must be None or a non-empty list of integers"
+        k = tuple(_index(v, "ofdm_subcarriers") for v in _items(sc, what))
+        low = -(nfft // 2)
+        if any(not low <= v < low + nfft for v in k) or len(set(k)) != len(k):
+            raise ValueError(
+                f"ofdm_subcarriers must be distinct indices in {low} ... {low + nfft - 1}"
+            )
+    return {"ofdm_nfft": nfft, "ofdm_cp_len": cp, "ofdm_subcarriers": k}
 
 
 def _multipath_fields(config: QpskLinkConfig) -> dict[str, Any]:
-    """The multipath fields as plain values, checked for every modulation (ADR 0064)."""
+    """The multipath fields as plain values, checked for every modulation: the delays, the
+    gains; that they pair up is the first rule across fields (ADR 0064, 1006)."""
     dl, gl = config.multipath_delays, config.multipath_gains
-    if dl is None and gl is None:
-        return {"multipath_delays": None, "multipath_gains": None}
-    what = "multipath_delays and multipath_gains"
-    if dl is None or gl is None or isinstance(dl, str | bytes) or isinstance(gl, str | bytes):
-        raise ValueError(f"{what} must both be None or lists of equal non-zero length")
-    if len(dl) != len(gl) or len(dl) == 0:
-        raise ValueError(f"{what} must both be None or lists of equal non-zero length")
-    if any(isinstance(v, bool | np.bool_) for v in dl):
-        raise ValueError("multipath_delays must be integers")
-    delays = tuple(count(v, "multipath_delays") for v in dl)
-    gains = []
-    for g in gl:
-        if isinstance(g, str | bytes) or len(g) != 2:
-            raise ValueError("multipath_gains must be pairs [re, im]")
-        gains.append((real(g[0], "multipath_gains"), real(g[1], "multipath_gains")))
-    return {"multipath_delays": delays, "multipath_gains": tuple(gains)}
+    delays = None
+    if dl is not None:
+        items = _items(dl, "multipath_delays must be None or a non-empty list of integers")
+        delays = tuple(count(v, "multipath_delays") for v in items)
+    gains = None
+    if gl is not None:
+        what = "multipath_gains must be None or a non-empty list of pairs [re, im]"
+        gains = tuple(_pair(g, "multipath_gains", what) for g in _items(gl, what))
+    return {"multipath_delays": delays, "multipath_gains": gains}
 
 
 def _ofdm_link(c: QpskLinkConfig) -> QpskLinkReport:
@@ -573,7 +626,6 @@ def _ofdm_link(c: QpskLinkConfig) -> QpskLinkReport:
     u, fs = k.size, c.symbol_rate * sps
     if c.num_symbols % u or c.preamble_symbols % u:
         raise ValueError(f"num_symbols and preamble_symbols must be multiples of {u} (subcarriers)")
-    rrc_taps(c.rolloff, sps, c.span_symbols)  # checked as for the other modulations
     if c.carrier_loop_gains is not None:
         raise ValueError("ofdm takes no carrier_loop_gains: the block phase is its carrier loop")
     if not abs(c.frequency_offset_hz) < fs / (2 * n_fft):
@@ -688,7 +740,6 @@ def _fsk_link(c: QpskLinkConfig) -> QpskLinkReport:
     )
     if sps < m:
         raise ValueError(f"{c.modulation} needs samples_per_symbol of at least {m}")
-    rrc_taps(c.rolloff, sps, c.span_symbols)  # checked as for the other modulations
     if c.timing_loop_gains is not None or c.carrier_loop_gains is not None:
         raise ValueError(f"{c.modulation} takes no timing_loop_gains or carrier_loop_gains")
     k = m.bit_length() - 1

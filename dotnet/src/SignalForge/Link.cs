@@ -178,71 +178,27 @@ public static class Link
     public static QpskLinkReport QpskLink(QpskLinkConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
+        // every field in full, then the rules across fields, then what the run finds (ADR 1006)
+        (int mod, int[] subcarriers, Complex[]? paths) = CheckedFields(config, nameof(config));
         var c = config;
         int n = c.NumSymbols, sps = c.SamplesPerSymbol, pre = c.PreambleSymbols, blk = c.PhaseBlockSymbols;
-        ArgumentOutOfRangeException.ThrowIfLessThan(n, 2, nameof(config));
-        ArgumentOutOfRangeException.ThrowIfLessThan(sps, 2, nameof(config));
-        ArgumentOutOfRangeException.ThrowIfNegative(c.SpanSymbols, nameof(config));
-        ArgumentOutOfRangeException.ThrowIfNegative(c.DelaySamples, nameof(config));
-        ArgumentOutOfRangeException.ThrowIfNegative(c.Seed, nameof(config));
-        if (pre < 1 || pre > n)
-            throw new ArgumentOutOfRangeException(nameof(config), pre, "PreambleSymbols must be between 1 and NumSymbols");
-        ArgumentOutOfRangeException.ThrowIfLessThan(blk, 1, nameof(config));
-        double rs = Check.PositiveFinite(c.SymbolRate, nameof(config));
-        if (!double.IsFinite(c.FrequencyOffsetHz) || !double.IsFinite(c.Phase) || c.EbN0Db is { } e && !double.IsFinite(e))
-            throw new ArgumentOutOfRangeException(nameof(config), "numbers must be finite");
-        // 0 QPSK, 1 16-QAM, 2 8-PSK, 3 64-QAM, 4 2-FSK, 5 4-FSK, 6 OFDM, 7 16-PSK
-        int mod = c.Modulation switch
-        {
-            "qpsk" => 0,
-            "qam16" => 1,
-            "psk8" => 2,
-            "qam64" => 3,
-            "fsk2" => 4,
-            "fsk4" => 5,
-            "ofdm" => 6,
-            "psk16" => 7,
-            "qam256" => 8,
-            "fsk8" => 9,
-            "fsk16" => 10,
-            _ => throw new ArgumentException(
-                "Modulation must be \"fsk16\", \"fsk2\", \"fsk4\", \"fsk8\", \"ofdm\", \"psk16\", \"psk8\", \"qam16\", \"qam256\", \"qam64\" or \"qpsk\"", nameof(config)),
-        };
-        int bps = mod switch { 1 or 7 => 4, 2 => 3, 3 => 6, 8 => 8, _ => 2 };
-        double step = mod switch { 2 => Math.PI / 4, 7 => Math.PI / 8, _ => Math.PI / 2 };
-        if (!(c.PhaseNoiseLinewidthHz >= 0) || !double.IsFinite(c.PhaseNoiseLinewidthHz))
-            throw new ArgumentOutOfRangeException(nameof(config), c.PhaseNoiseLinewidthHz, "PhaseNoiseLinewidthHz must be finite and at least 0");
-        if (!(Math.Abs(c.ClockOffsetPpm) <= 1e5))
-            throw new ArgumentOutOfRangeException(nameof(config), c.ClockOffsetPpm, "ClockOffsetPpm must be finite and within 1e5");
-        Gains(c.TimingLoopGains, nameof(c.TimingLoopGains), nameof(config));
-        Gains(c.CarrierLoopGains, nameof(c.CarrierLoopGains), nameof(config));
-        int[] subcarriers = OfdmSubcarriersOf(c, nameof(config));
-        Complex[]? paths = MultipathGainsOf(c, nameof(config));
-        ArgumentOutOfRangeException.ThrowIfNegative(c.EqualizerFeedback, nameof(config));
+        double rs = c.SymbolRate;
+        if ((c.MultipathDelays is null) != (c.MultipathGains is null) || (c.MultipathDelays?.Count ?? 0) != (c.MultipathGains?.Count ?? 0))
+            throw new ArgumentException("MultipathDelays and MultipathGains must both be null or lists of equal length", nameof(config));
         if (c.EqualizerFeedback > 0 && c.EqualizerTaps is null)
             throw new ArgumentException("EqualizerFeedback needs EqualizerTaps", nameof(config));
-        if (c.EqualizerStart is not ("impulse" or "least_squares"))
-            throw new ArgumentException("EqualizerStart must be impulse or least_squares", nameof(config));
         if (c.EqualizerStart != "impulse" && c.EqualizerTaps is null)
             throw new ArgumentException("EqualizerStart needs EqualizerTaps", nameof(config));
-        Gains(c.EqualizerLoopGains, nameof(c.EqualizerLoopGains), nameof(config));
         if (c.EqualizerLoopGains is not null && c.EqualizerTaps is null)
             throw new ArgumentException("EqualizerLoopGains needs EqualizerTaps", nameof(config));
-        if (c.PilotInterval is < 1)
-            throw new ArgumentException("PilotInterval must be at least 1", nameof(config));
         if (c.PilotInterval is not null && c.EqualizerLoopGains is null)
             throw new ArgumentException("PilotInterval needs EqualizerLoopGains", nameof(config));
-        if (c.EqualizerForgetting is { } lf && !(lf > 0 && lf <= 1))
-            throw new ArgumentException("EqualizerForgetting must be in (0, 1]", nameof(config));
         if (c.EqualizerForgetting is not null && c.EqualizerTaps is null)
             throw new ArgumentException("EqualizerForgetting needs EqualizerTaps", nameof(config));
         if (c.EqualizerStart == "least_squares" && c.EqualizerTaps is { } lt && c.PreambleSymbols < lt + c.EqualizerFeedback)
             throw new ArgumentException("EqualizerStart least_squares needs PreambleSymbols of at least EqualizerTaps + EqualizerFeedback", nameof(config));
-        if (c.EqualizerTaps is { } et)
+        if (c.EqualizerTaps is not null)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(et, 1, nameof(config));
-            if (!(c.EqualizerStep >= 0 && c.EqualizerStep <= 2))
-                throw new ArgumentOutOfRangeException(nameof(config), c.EqualizerStep, "EqualizerStep must be between 0 and 2");
             if (mod is 4 or 5 or 6 or 9 or 10)
                 throw new ArgumentException("EqualizerTaps is for the single-carrier modulations only", nameof(config));
             if (sps % 2 != 0)
@@ -252,13 +208,10 @@ public static class Link
             if (c.TimingLoopGains is not null || c.CarrierLoopGains is not null)
                 throw new ArgumentException("the equalizer takes no TimingLoopGains or CarrierLoopGains", nameof(config));
         }
-        else
-        {
-            if (!(c.EqualizerStep >= 0 && c.EqualizerStep <= 2))
-                throw new ArgumentOutOfRangeException(nameof(config), c.EqualizerStep, "EqualizerStep must be between 0 and 2");
-            if (paths is not null && mod != 6)
-                throw new ArgumentException("MultipathDelays and MultipathGains need ofdm or EqualizerTaps", nameof(config));
-        }
+        else if (paths is not null && mod != 6)
+            throw new ArgumentException("MultipathDelays and MultipathGains need ofdm or EqualizerTaps", nameof(config));
+        int bps = mod switch { 1 or 7 => 4, 2 => 3, 3 => 6, 8 => 8, _ => 2 };
+        double step = mod switch { 2 => Math.PI / 4, 7 => Math.PI / 8, _ => Math.PI / 2 };
         if (mod == 6)
             return OfdmLink(c, subcarriers, nameof(config));
         if (mod is 4 or 5 or 9 or 10)
@@ -508,7 +461,6 @@ public static class Link
             throw new ArgumentOutOfRangeException(name, sps, $"{c.Modulation} needs SamplesPerSymbol of at least {m}");
         if (c.TimingLoopGains is not null || c.CarrierLoopGains is not null)
             throw new ArgumentException($"{c.Modulation} takes no TimingLoopGains or CarrierLoopGains", name);
-        Dsp.RrcTaps(c.Rolloff, sps, c.SpanSymbols); // checked as for the other modulations
         int k = BitOperations.Log2((uint)m);
         byte[] bits = Waveforms.Prbs(c.PrbsOrder, k * n);
         Complex[] fsk = SignalForge.Modulation.FskModulate(bits, m, sps, 1);
@@ -563,10 +515,82 @@ public static class Link
     }
 
     // the OFDM fields, checked for every modulation; the used subcarriers (conventions: QPSK link, OFDM)
+    // each field of the config in full, in the order it is declared; the modulation's index,
+    // the subcarriers and the multipath gains (ADR 1006)
+    private static (int Mod, int[] Subcarriers, Complex[]? Paths) CheckedFields(QpskLinkConfig c, string name)
+    {
+        if (c.NumSymbols < 2)
+            throw new ArgumentOutOfRangeException(name, c.NumSymbols, "NumSymbols must be at least 2");
+        if (c.EbN0Db is { } e && !double.IsFinite(e))
+            throw new ArgumentOutOfRangeException(name, e, "EbN0Db must be finite");
+        if (!(c.SymbolRate > 0) || !double.IsFinite(c.SymbolRate))
+            throw new ArgumentOutOfRangeException(name, c.SymbolRate, "SymbolRate must be finite and positive");
+        if (c.SamplesPerSymbol < 2)
+            throw new ArgumentOutOfRangeException(name, c.SamplesPerSymbol, "SamplesPerSymbol must be at least 2");
+        if (!(c.Rolloff >= 0 && c.Rolloff <= 1))
+            throw new ArgumentOutOfRangeException(name, c.Rolloff, "Rolloff must be between 0 and 1");
+        if (c.SpanSymbols < 2 || c.SpanSymbols % 2 != 0)
+            throw new ArgumentOutOfRangeException(name, c.SpanSymbols, "SpanSymbols must be even and at least 2");
+        if (c.DelaySamples < 0)
+            throw new ArgumentOutOfRangeException(name, c.DelaySamples, "DelaySamples must be at least 0");
+        if (!double.IsFinite(c.FrequencyOffsetHz))
+            throw new ArgumentOutOfRangeException(name, c.FrequencyOffsetHz, "FrequencyOffsetHz must be finite");
+        if (!double.IsFinite(c.Phase))
+            throw new ArgumentOutOfRangeException(name, c.Phase, "Phase must be finite");
+        if (c.PreambleSymbols < 1 || c.PreambleSymbols > c.NumSymbols)
+            throw new ArgumentOutOfRangeException(name, c.PreambleSymbols, "PreambleSymbols must be between 1 and NumSymbols");
+        if (c.PhaseBlockSymbols < 1)
+            throw new ArgumentOutOfRangeException(name, c.PhaseBlockSymbols, "PhaseBlockSymbols must be at least 1");
+        if (!Waveforms.PrbsTaps.ContainsKey(c.PrbsOrder))
+            throw new ArgumentOutOfRangeException(name, c.PrbsOrder, $"PrbsOrder must be one of {string.Join(", ", Waveforms.PrbsTaps.Keys.Order())}");
+        if (c.Seed < 0)
+            throw new ArgumentOutOfRangeException(name, c.Seed, "Seed must be at least 0");
+        // 0 QPSK, 1 16-QAM, 2 8-PSK, 3 64-QAM, 4 2-FSK, 5 4-FSK, 6 OFDM, 7 16-PSK
+        int mod = c.Modulation switch
+        {
+            "qpsk" => 0,
+            "qam16" => 1,
+            "psk8" => 2,
+            "qam64" => 3,
+            "fsk2" => 4,
+            "fsk4" => 5,
+            "ofdm" => 6,
+            "psk16" => 7,
+            "qam256" => 8,
+            "fsk8" => 9,
+            "fsk16" => 10,
+            _ => throw new ArgumentException(
+                "Modulation must be \"fsk16\", \"fsk2\", \"fsk4\", \"fsk8\", \"ofdm\", \"psk16\", \"psk8\", \"qam16\", \"qam256\", \"qam64\" or \"qpsk\"", name),
+        };
+        if (!(c.PhaseNoiseLinewidthHz >= 0) || !double.IsFinite(c.PhaseNoiseLinewidthHz))
+            throw new ArgumentOutOfRangeException(name, c.PhaseNoiseLinewidthHz, "PhaseNoiseLinewidthHz must be finite and at least 0");
+        if (!(Math.Abs(c.ClockOffsetPpm) <= 1e5))
+            throw new ArgumentOutOfRangeException(name, c.ClockOffsetPpm, "ClockOffsetPpm must be finite and within 1e5");
+        Gains(c.TimingLoopGains, nameof(c.TimingLoopGains), name);
+        Gains(c.CarrierLoopGains, nameof(c.CarrierLoopGains), name);
+        int[] subcarriers = OfdmSubcarriersOf(c, name);
+        Complex[]? paths = MultipathGainsOf(c, name);
+        if (c.EqualizerTaps is < 1)
+            throw new ArgumentOutOfRangeException(name, c.EqualizerTaps, "EqualizerTaps must be at least 1");
+        if (!(c.EqualizerStep >= 0 && c.EqualizerStep <= 2))
+            throw new ArgumentOutOfRangeException(name, c.EqualizerStep, "EqualizerStep must be between 0 and 2");
+        if (c.EqualizerFeedback < 0)
+            throw new ArgumentOutOfRangeException(name, c.EqualizerFeedback, "EqualizerFeedback must be at least 0");
+        if (c.EqualizerStart is not ("impulse" or "least_squares"))
+            throw new ArgumentException("EqualizerStart must be impulse or least_squares", name);
+        Gains(c.EqualizerLoopGains, nameof(c.EqualizerLoopGains), name);
+        if (c.PilotInterval is < 1)
+            throw new ArgumentOutOfRangeException(name, c.PilotInterval, "PilotInterval must be at least 1");
+        if (c.EqualizerForgetting is { } lf && !(lf > 0 && lf <= 1))
+            throw new ArgumentOutOfRangeException(name, lf, "EqualizerForgetting must be in (0, 1]");
+        return (mod, subcarriers, paths);
+    }
+
     private static int[] OfdmSubcarriersOf(QpskLinkConfig c, string name)
     {
         int n = c.OfdmNfft, low = -(n / 2);
-        ArgumentOutOfRangeException.ThrowIfLessThan(n, 2, name);
+        if (n < 2)
+            throw new ArgumentOutOfRangeException(name, n, "OfdmNfft must be at least 2");
         if (c.OfdmCpLen < 1 || c.OfdmCpLen > n)
             throw new ArgumentOutOfRangeException(name, c.OfdmCpLen, "OfdmCpLen must be between 1 and OfdmNfft");
         if (c.OfdmSubcarriers is null)
@@ -608,12 +632,14 @@ public static class Link
     {
         IReadOnlyList<int>? dl = c.MultipathDelays;
         IReadOnlyList<IReadOnlyList<double>>? gl = c.MultipathGains;
-        if (dl is null && gl is null)
-            return null;
-        if (dl is null || gl is null || dl.Count != gl.Count || dl.Count == 0)
-            throw new ArgumentException("MultipathDelays and MultipathGains must both be null or of equal non-zero length", name);
-        if (dl.Any(d => d < 0))
+        if (dl is not null && dl.Count == 0)
+            throw new ArgumentException("MultipathDelays must be null or non-empty", name);
+        if (dl is not null && dl.Any(d => d < 0))
             throw new ArgumentOutOfRangeException(name, "MultipathDelays must be at least 0");
+        if (gl is null)
+            return null;
+        if (gl.Count == 0)
+            throw new ArgumentException("MultipathGains must be null or non-empty", name);
         var g = new Complex[gl.Count];
         for (int i = 0; i < g.Length; i++)
         {
@@ -633,7 +659,6 @@ public static class Link
         double fs = c.SymbolRate * sps;
         if (c.NumSymbols % u != 0 || c.PreambleSymbols % u != 0)
             throw new ArgumentException($"NumSymbols and PreambleSymbols must be multiples of {u} (subcarriers)", name);
-        Dsp.RrcTaps(c.Rolloff, sps, c.SpanSymbols); // checked as for the other modulations
         if (c.CarrierLoopGains is not null)
             throw new ArgumentException("ofdm takes no CarrierLoopGains: the block phase is its carrier loop", name);
         if (!(Math.Abs(c.FrequencyOffsetHz) < fs / (2 * nf)))

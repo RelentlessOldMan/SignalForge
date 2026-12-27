@@ -8620,6 +8620,19 @@ Updated with every chunk of work. Dates are absolute.
   20207 ppm; mutants 6 of 6.
   Python 22664 passed, 2 skipped; .NET 17438 passed; conformance 11769/11769 in both. Version
   2026.12.27.6.
+- **The link checks its config field by field** ([ADR 1006](adr/1006-link-check-order.md),
+  deep review of the link module): each language checked the fields in its own order, so with
+  two bad fields the error could name a different one in each (seven pairs found); `rolloff`,
+  `span_symbols` and `prbs_order` were checked only by `rrc_taps` and `prbs`, under the names
+  `beta` and `order`; several C# messages named no field; and Python raised `TypeError` for a
+  scalar where a list goes. Now both languages check each field in full in declared order, then
+  the rules across fields, then what the run finds, and every message starts with the field's
+  name (C# `ParamName` `config`). The same tables in both languages: each of 30 bad fields,
+  all 435 pairs, 17 rules across fields against every bad field, unpaired and empty lists;
+  155 Python and 346 C# of them failed before. Mutants 13 of 13 (the pairing rule's length test
+  took new tests). Still open: three run-time errors with a helper's name.
+  Python 23161 passed, 2 skipped; .NET 17922 passed; conformance 11769/11769 in both. Version
+  2026.12.27.7.
 
 ## Not built
 
@@ -8627,13 +8640,9 @@ Updated with every chunk of work. Dates are absolute.
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
 
 - **Link review findings, open** (deep review of the link module), worst first:
-  - Check order differs between languages for seven pairs of bad fields (`num_symbols` and
-    `span_symbols`, a NaN frequency and a bad modulation, the equalizer's taps or step and its
-    start, FSK `rolloff` and `timing_loop_gains`, OFDM `nfft` and `cp`, `cp` and subcarriers).
-  - C# names an internal parameter (`sampleRate`, `order`, `beta`, `esN0Db`) instead of
-    `config`, and its generic messages do not name the field.
-  - Python raises `TypeError` for a scalar `timing_loop_gains` or a scalar gain in
-    `multipath_gains`.
+  - Three errors the run finds name a channel helper's parameter in both languages: a sample
+    rate (`symbol_rate · samples_per_symbol`) that overflows, an `eb_n0_db` so low that the
+    noise variance overflows, a linewidth over the sample rate past the doubles (ADR 1006).
   - Missing vectors: invalid configs beyond the QPSK ones. The C# runner maps only the
     original QPSK fields.
 

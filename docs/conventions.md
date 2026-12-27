@@ -5997,11 +5997,23 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   0073](adr/0073-equalizer-phase-loop.md)) and `pilot_interval` [none] (an integer `≥ 1`, only
   with `equalizer_loop_gains`; [ADR 0075](adr/0075-pilot-slip-correction.md)) and
   `equalizer_forgetting` [none] (a number in `(0, 1]`, only with `equalizer_taps`; [ADR
-  0077](adr/0077-rls-decision-feedback.md)). Numbers must be finite.
+  0077](adr/0077-rls-decision-feedback.md)). Numbers must be finite; `rolloff` is in `[0, 1]`,
+  `span_symbols` even and `≥ 2`, and `prbs_order` one of the `prbs` orders.
+  **(implemented)**
+- **Check order** ([ADR 1006](adr/1006-link-check-order.md)): first each field in full (its type,
+  then its range), in the order the config declares them, with `multipath_delays` before
+  `multipath_gains` and each a non-empty list when not none; then the rules across fields: that
+  `multipath_delays` and `multipath_gains` pair up (both none or of equal length), the
+  `equalizer_*` and `pilot_interval` rules in the order listed above, the equalizer's needs
+  (single-carrier, even `sps`, `preamble_symbols < num_symbols`, no tracking loops), multipath's
+  need for `"ofdm"` or `equalizer_taps`, then the FSK or OFDM rules in the order their bullets
+  give; last, what the run finds (a clock offset past the frame). Each error names its field: the
+  Python message and the C# message start with the field's name, and the C# `ParamName` is
+  `config`. A non-list where a list goes is a `ValueError` in Python, not a `TypeError`.
   **(implemented)**
 - **FSK** (`"fsk2"`, `"fsk4"`, `"fsk8"`, `"fsk16"`: `M` = 2, 4, 8 or 16, `k = log2 M`, modulation
   index 1; [ADR 0057](adr/0057-fsk-link.md), [ADR 0790](adr/0790-fsk-link-orders.md)) replaces the transmitter and receiver below; the checks above
-  still apply, `rrc_taps(rolloff, sps, span_symbols)` must accept its arguments, and `rolloff`,
+  still apply, and `rolloff`,
   `span_symbols` and `phase_block_symbols` are otherwise unused. `samples_per_symbol` must be at
   least `M`; `timing_loop_gains` and `carrier_loop_gains` must be none.
   - Transmitter: `bits = prbs(prbs_order, k·N)`; `tx` = `delay_samples` zeros followed by
@@ -6035,8 +6047,7 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   [0065](adr/0065-ofdm-phase-noise-clock.md)) replaces the transmitter and receiver
   below. `N = ofdm_nfft ≥ 2`, `cp = ofdm_cp_len` with `1 ≤ cp ≤ N`, `K = ofdm_subcarriers` (none:
   every index from `−⌊N/2⌋` to `N − 1 − ⌊N/2⌋` but 0; otherwise distinct integers in that range,
-  at least one), `U = len(K)`. The checks above still apply and `rrc_taps(rolloff, sps,
-  span_symbols)` must accept its arguments; `num_symbols` and `preamble_symbols` must be
+  at least one), `U = len(K)`. The checks above still apply; `num_symbols` and `preamble_symbols` must be
   multiples of `U` (`B` and `P` blocks); `carrier_loop_gains` must be none,
   `|frequency_offset_hz| < fs/(2N)`, `fs = symbol_rate·sps`, and `|clock_offset_ppm|·10⁻⁶·
   (delay_samples + L) ≤ ⌊cp/2⌋ − D`, `D = max(multipath_delays)` or 0 without multipath.
