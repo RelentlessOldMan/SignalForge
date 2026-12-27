@@ -58,6 +58,22 @@ def test_a_case_not_in_the_vectors(report: dict[str, Any]) -> None:
     assert diffs == [f"{report['cases'][0]['file']} made.up: not in the vectors"]
 
 
+def test_an_exact_link_recovery_skips_rounding_fields(report: dict[str, Any]) -> None:
+    # as for link reports: an OFDM recovery's EVM is rounding, its dB and peak index noise
+    cid = "qpsk_link_config.ofdm_noiseless.recovery"
+    assert _case(report, cid)["actual"]["evm"]["rms"] < 1e-12
+    other = copy.deepcopy(report)
+    evm = _case(other, cid)["actual"]["evm"]
+    evm["rms_db"] -= 3.0
+    evm["peak_index"] += 1
+    assert cmp.compare_reports(report, other, VECTORS) == []
+    evm["rms"] += 1e-6
+    assert any("evm.rms:" in m for m in cmp.compare_reports(report, other, VECTORS))
+    shaped = copy.deepcopy(report)  # a shaped link's EVM is not rounding: every field compares
+    _case(shaped, "qpsk_link.defaults_offset.recovery")["actual"]["evm"]["peak_index"] += 1
+    assert len(cmp.compare_reports(report, shaped, VECTORS)) == 1
+
+
 def _link(**kw: Any) -> dict[str, Any]:
     d: dict[str, Any] = json.loads(qpsk_link(QpskLinkConfig(**kw)).to_json())
     return d

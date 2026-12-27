@@ -6012,9 +6012,10 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   need for `"ofdm"` or `equalizer_taps`, then the FSK or OFDM rules in the order their bullets
   give; last, what the run finds (a clock offset past the frame, and a noise variance
   `signal_power·samples_per_symbol·10^(−Es/N0/10)` past the doubles, which names `eb_n0_db`;
-  ADR 1007). Each error names its field: the
-  Python message and the C# message start with the field's name, and the C# `ParamName` is
-  `config`. A non-list where a list goes is a `ValueError` in Python, not a `TypeError`.
+  ADR 1007). An error of one field starts with the field's name in both languages, an error of
+  a rule across fields names the fields it relates, and the C# `ParamName` is `config`. The
+  vectors in `link_config.json` break each field, each rule and what the run finds, in every
+  chain. A non-list where a list goes is a `ValueError` in Python, not a `TypeError`.
   **(implemented)**
 - **FSK** (`"fsk2"`, `"fsk4"`, `"fsk8"`, `"fsk16"`: `M` = 2, 4, 8 or 16, `k = log2 M`, modulation
   index 1; [ADR 0057](adr/0057-fsk-link.md), [ADR 0790](adr/0790-fsk-link-orders.md)) replaces the transmitter and receiver below; the checks above

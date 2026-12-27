@@ -8642,6 +8642,17 @@ Updated with every chunk of work. Dates are absolute.
   chains: 9 tests in each language, all failed before; mutants 7 of 7.
   Python 23173 passed, 2 skipped; .NET 17934 passed; conformance 11769/11769 in both. Version
   2026.12.27.8.
+- **Link config vectors** (deep review of the link module): only the original QPSK fields had
+  vectors, and the C# runner read only those. Now it reads every field, and `link_config.json`
+  has 59 configs that break a field, a rule across fields or what the run finds (each fails in
+  Python with the stated reason), plus 5 noiseless FSK and OFDM runs with values from the
+  conventions. Mutants on the runner's reading 7 of 8; the eighth set `pilot_interval` to 1,
+  which itself fails (next item). The cross-language compare of conformance reports now skips
+  an exact recovery's EVM `rms_db` and `peak_index` (both rounding, as the link compare already
+  did; one shared rule, two mutants killed). The conventions no longer say a rule's message
+  starts with a field name: it names the fields it relates.
+  Python 23238 passed, 2 skipped; .NET 17998 passed; conformance 11833/11833 in both. Version
+  2026.12.27.9.
 
 ## Not built
 
@@ -8649,8 +8660,8 @@ Updated with every chunk of work. Dates are absolute.
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
 
 - **Link review findings, open** (deep review of the link module), worst first:
-  - Missing vectors: invalid configs beyond the QPSK ones. The C# runner maps only the
-    original QPSK fields.
+  - `pilot_interval = 1` makes every data symbol a pilot, so nothing is left to compare:
+    both languages fail inside `bit_errors` with its own message.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

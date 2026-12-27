@@ -48,6 +48,17 @@ def _fields(a: Any, b: Any, path: str = "") -> list[str]:
     return out
 
 
+def _skip_rounding_evm(a: Any, b: Any) -> None:
+    """Drop ``rms_db`` and ``peak_index`` from two link results whose EVMs are both rounding (an
+    exact recovery, as OFDM gives noiseless): their dB and peak index are noise."""
+    evms = [v.get("evm") if isinstance(v, dict) else None for v in (a, b)]
+    if all(isinstance(e, dict) and e.get("rms") is not None and e["rms"] <= 1e-9 for e in evms):
+        for e in evms:
+            assert isinstance(e, dict)
+            e.pop("rms_db", None)
+            e.pop("peak_index", None)
+
+
 def compare_reports(a: dict[str, Any], b: dict[str, Any], vectors_dir: Path) -> list[str]:
     """Differences between two conformance reports.
 
@@ -76,7 +87,10 @@ def compare_reports(a: dict[str, Any], b: dict[str, Any], vectors_dir: Path) -> 
                 out.append(f"{f} {i}: a result in only one of {na} and {nb}")
             continue
         msgs = _fields(x["actual"], y["actual"])
-        msgs = msgs or compare(decode(x["actual"]), decode(y["actual"]), tols[key])
+        if not msgs:
+            da, db = decode(x["actual"]), decode(y["actual"])
+            _skip_rounding_evm(da, db)
+            msgs = compare(da, db, tols[key])
         out += [f"{f} {i}: {na} vs {nb}: {m}" for m in msgs]
     return sorted(out)
 
@@ -99,10 +113,7 @@ def compare_link_reports(a: dict[str, Any], b: dict[str, Any], z_max: float = 4.
         return ["config: " + m for m in out]
     if a["config"]["eb_n0_db"] is None:
         da, db = decode(a), decode(b)
-        if all(isinstance(v, dict) and v["rms"] <= 1e-9 for v in (da["evm"], db["evm"])):
-            # an exact recovery (OFDM): the error is rounding, its dB and peak index are noise
-            for v in (da["evm"], db["evm"]):
-                del v["rms_db"], v["peak_index"]
+        _skip_rounding_evm(da, db)
         return compare(da, db, NOISELESS_TOL)
     out = compare(decode(a["ber_theory"]), decode(b["ber_theory"]), NOISELESS_TOL, "ber_theory")
     ea, eb = a["bit_errors"], b["bit_errors"]

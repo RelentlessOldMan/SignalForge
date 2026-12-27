@@ -1522,10 +1522,29 @@ public static class Conformance
             PhaseBlockSymbols = a.OptInt("phase_block_symbols") ?? d.PhaseBlockSymbols,
             PrbsOrder = a.OptInt("prbs_order") ?? d.PrbsOrder,
             Seed = a.OptInt("seed") ?? d.Seed,
+            Modulation = a.Has("modulation") ? Str(a, "modulation") : d.Modulation,
+            PhaseNoiseLinewidthHz = a.Opt("phase_noise_linewidth_hz", d.PhaseNoiseLinewidthHz),
             ClockOffsetPpm = a.Opt("clock_offset_ppm", d.ClockOffsetPpm),
+            TimingLoopGains = OptList(a, "timing_loop_gains", Reals),
+            CarrierLoopGains = OptList(a, "carrier_loop_gains", Reals),
+            OfdmNfft = a.OptInt("ofdm_nfft") ?? d.OfdmNfft,
+            OfdmCpLen = a.OptInt("ofdm_cp_len") ?? d.OfdmCpLen,
+            OfdmSubcarriers = OptList(a, "ofdm_subcarriers", Ints),
+            MultipathDelays = OptList(a, "multipath_delays", Ints),
+            MultipathGains = OptList(a, "multipath_gains", Rows),
             EqualizerTaps = a.OptInt("equalizer_taps"),
+            EqualizerStep = a.Opt("equalizer_step", d.EqualizerStep),
+            EqualizerFeedback = a.OptInt("equalizer_feedback") ?? d.EqualizerFeedback,
+            EqualizerStart = a.Has("equalizer_start") ? Str(a, "equalizer_start") : d.EqualizerStart,
+            EqualizerLoopGains = OptList(a, "equalizer_loop_gains", Reals),
+            PilotInterval = a.OptInt("pilot_interval"),
+            EqualizerForgetting = a.OptD("equalizer_forgetting"),
         };
     }
+
+    // a list field of the link config, none when absent; an empty JSON list is an empty list
+    private static T[]? OptList<T>(Args a, string k, Func<object?, T[]> read) =>
+        !a.Has(k) ? null : a.Get(k) is Array { Length: 0 } ? [] : read(a.Get(k));
 
     private static Func<object?> Tone(Args a)
     {
