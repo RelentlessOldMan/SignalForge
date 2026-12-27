@@ -23,6 +23,34 @@ public class SpectralTests
 
     private static double MaxError(Complex[] a, Complex[] b) => a.Zip(b, (x, y) => Complex.Abs(x - y)).Max();
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(9)]
+    [InlineData(12)]
+    [InlineData(15)]
+    [InlineData(30)]
+    public void ConstantsCancelAtLengthsThatAreNotAPowerOf2(int n)
+    {
+        // as in NumPy, every bin but DC is exactly 0 (ADR 1013)
+        foreach (Complex c in new Complex[] { 1, Complex.ImaginaryOne, -2 })
+        {
+            var want = new Complex[n];
+            want[0] = c * n;
+            Assert.Equal(want, Spectral.Fft(Enumerable.Repeat(c, n).ToArray()));
+        }
+    }
+
+    [Fact]
+    public void CoherenceAtAZeroBinOfThreePoints()
+    {
+        // X = [3, 0, 0] makes Sxx = 0 at bin 1, so the coherence there is 0/0 (ADR 1013)
+        Coherence c = Spectral.Coherence([1.0, 1, 1, 1], [1.0, 0, 0, 1], 2, nperseg: 3, noverlap: 0, window: WindowType.Rectangular);
+        Assert.Equal(1, c.Values[0], 1e-15);
+        Assert.True(double.IsNaN(c.Values[1]));
+    }
+
     [Fact]
     public void TwiddlesAtQuarterTurnsAreExact()
     {

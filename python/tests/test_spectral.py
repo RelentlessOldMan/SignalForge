@@ -21,6 +21,24 @@ def test_fft_matches_direct_dft_and_inverts(n: int) -> None:
     assert np.allclose(spectral.ifft(spectral.fft(x)), x, atol=1e-12)
 
 
+@pytest.mark.parametrize("n", [3, 5, 6, 9, 12, 15, 30])
+def test_constants_cancel_at_lengths_that_are_not_a_power_of_2(n: int) -> None:
+    # every bin but DC is exactly 0, which the C# mixed-radix transform matches (ADR 1013)
+    for c in (1, 1j, -2):
+        want = np.zeros(n, dtype=complex)
+        want[0] = c * n
+        assert np.array_equal(spectral.fft(np.full(n, c)), want)
+
+
+def test_coherence_at_a_zero_bin_of_three_points() -> None:
+    # X = [3, 0, 0] makes Sxx = 0 at bin 1, so the coherence there is 0/0 (ADR 1013)
+    got = spectral.coherence(
+        [1.0, 1, 1, 1], [1.0, 0, 0, 1], 2.0, window="rectangular", nperseg=3, noverlap=0
+    )
+    assert got.values[0] == pytest.approx(1, abs=1e-15)
+    assert math.isnan(got.values[1])
+
+
 def test_twiddles_at_quarter_and_eighth_turns_are_exact() -> None:
     # the C# twiddles match NumPy's here to the bit (ADR 1011)
     assert np.array_equal(spectral.fft([1, 1j, -1, -1j]), [0, 4, 0, 0])

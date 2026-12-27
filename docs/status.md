@@ -8705,14 +8705,24 @@ Updated with every chunk of work. Dates are absolute.
   before), four vectors; mutants 6 of 6.
   Python 23285 passed, 2 skipped; .NET 18037 passed; conformance 11853/11853 in both. Version
   2026.12.27.15.
+- **A mixed-radix FFT in C#** ([ADR 1013](adr/1013-mixed-radix-fft.md), deep review of the
+  spectral module): C# used Bluestein for every length that is not a power of 2, and its
+  residuals of 1e-16 changed results where NumPy's bins are 0. `coherence` at `nperseg = 3`
+  gave 0.9999999999999998 for NaN. Now the smallest prime factor is split off, with butterflies
+  on exact conjugate roots, and Bluestein only above 64. Twiddles are correctly rounded at π/5,
+  π/6 and π/10, and constants cancel exactly at lengths 3 to 30 of 2, 3 and 5, as in NumPy.
+  Tests in each language (C# failed before). In the review's fuzz, C# `fft` mismatches went
+  from 12 to 0. Mutants 6 of 8: the survivors are the π/4 and π/5 entries, which this runtime
+  already rounds correctly.
+  Python 23293 passed, 2 skipped; .NET 18045 passed; conformance 11853/11853 in both. Version
+  2026.12.27.16.
 
 ## Not built
 
 - **Spectral review findings, open** (deep review of the spectral module), worst first:
-  - C#'s Bluestein FFT (lengths that are not a power of 2) leaves rounding residuals where
-    NumPy's mixed-radix bins are exactly 0, and they flip results: `coherence` at `nperseg = 3`
-    gives 0.9999999999999998 where `Sxx = 0` makes it NaN. ADR 1011 made the power-of-2
-    lengths exact at quarter turns.
+  - Non-finite samples give different NaN and inf patterns: `ifft` of a spectrum with one NaN or
+    inf, and `welch_psd` with one inf, where Python finds inf at DC and C# NaN. Found by
+    rerunning the review's fuzzed inputs after ADR 1013.
   - Check order differs with two bad arguments:
     - the Lomb-Scargle family (Python checks `frequencies` before the lengths of `times` and
       `values`);

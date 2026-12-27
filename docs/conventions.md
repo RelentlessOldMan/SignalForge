@@ -2187,7 +2187,11 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
   between, so a sum overflows only where the result does
   ([ADR 1010](adr/1010-fft-at-a-power-of-2-scale.md)). Each twiddle is exact at every multiple
   of π/2, and its two parts at an odd multiple of π/4 are both √(1/2), correctly rounded, as in
-  NumPy ([ADR 1011](adr/1011-exact-twiddles-at-quarter-turns.md)). **(implemented)**
+  NumPy ([ADR 1011](adr/1011-exact-twiddles-at-quarter-turns.md)). Twiddles are correctly
+  rounded at the multiples of π/5, π/6 and π/10 too. C# transforms a length that is not a power
+  of 2 by mixed radix, with Bluestein only for a smallest prime factor above 64, so a constant
+  cancels exactly at lengths of 2, 3 and 5 as in NumPy
+  ([ADR 1013](adr/1013-mixed-radix-fft.md)). **(implemented)**
 - **Frequency axis** (`fft_frequencies(n, sample_rate, shifted)`): unshifted, bin `k` is at
   `k·fs/N` for `k ≤ ⌊(N−1)/2⌋` and `(k−N)·fs/N` above that (NumPy `fftfreq` order). Shifted, index
   `i` is at `(i − ⌊N/2⌋)·fs/N`, ascending from `−fs/2` (even `N`) to just under `+fs/2` (NumPy

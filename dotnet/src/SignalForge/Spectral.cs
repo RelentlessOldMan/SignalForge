@@ -4029,12 +4029,77 @@ public static partial class Spectral
         if (n > 1 && BitOperations.IsPow2(n))
             Radix2(x);
         else if (n > 1)
-            Bluestein(x);
+            MixedRadix(x);
         double scale = inverse ? 1.0 / n : 1;
         for (int i = 0; i < n; i++)
         {
             Complex v = inverse ? Complex.Conjugate(x[i]) * scale : x[i];
             x[i] = new Complex(Math.ScaleB(v.Real, e), Math.ScaleB(v.Imaginary, e));
+        }
+    }
+
+    /// <summary>
+    /// Mixed-radix decimation-in-time FFT for a length that is not a power of 2: the smallest
+    /// prime factor p is split off. Each output group j takes the p sub-transforms times their
+    /// twiddles e^{−j2πrj/n}, then a p-point DFT whose roots r and p − r are exact conjugates
+    /// (<see cref="UnitRoot"/>), summed as one butterfly. A length whose smallest prime factor is
+    /// above 64 goes to <see cref="Bluestein"/> (ADR 1013).
+    /// </summary>
+    private static void MixedRadix(Complex[] x)
+    {
+        int n = x.Length;
+        int p = 2;
+        while (n % p != 0 && p * p <= n)
+            p++;
+        if (n % p != 0)
+            p = n;
+        if (p > 64)
+        {
+            Bluestein(x);
+            return;
+        }
+        int m = n / p;
+        var sub = new Complex[p][];
+        for (int r = 0; r < p; r++)
+        {
+            var s = new Complex[m];
+            for (int i = 0; i < m; i++)
+                s[i] = x[(i * p) + r];
+            if (m > 1 && BitOperations.IsPow2(m))
+                Radix2(s);
+            else if (m > 1)
+                MixedRadix(s);
+            sub[r] = s;
+        }
+        var tw = new Complex[n]; // tw[t] = e^{−j2πt/n}
+        for (int t = 0; t < n; t++)
+            tw[t] = UnitRoot(2L * t, n);
+        var y = new Complex[p];
+        for (int j = 0; j < m; j++)
+        {
+            y[0] = sub[0][j];
+            for (int r = 1; r < p; r++)
+                y[r] = tw[r * j] * sub[r][j];
+            for (int q = 0; q < p; q++)
+            {
+                double re = y[0].Real, im = y[0].Imaginary;
+                int r = 1;
+                for (; 2 * r < p; r++)
+                {
+                    // w·a + conj(w)·b = Re(w)·(a + b) + j·Im(w)·(a − b)
+                    Complex w = tw[(int)((long)r * q * m % n)];
+                    Complex u = y[r] + y[p - r], v = y[r] - y[p - r];
+                    re += (w.Real * u.Real) - (w.Imaginary * v.Imaginary);
+                    im += (w.Real * u.Imaginary) + (w.Imaginary * v.Real);
+                }
+                if (2 * r == p)
+                {
+                    Complex z = tw[(int)((long)r * q * m % n)] * y[r];
+                    re += z.Real;
+                    im += z.Imaginary;
+                }
+                x[j + (m * q)] = new Complex(re, im);
+            }
         }
     }
 
@@ -4097,7 +4162,8 @@ public static partial class Spectral
 
     /// <summary>
     /// e^{−jπp/q} for 0 ≤ p &lt; 2q, from an angle reduced by symmetry to [0, π/4]: exact at every
-    /// multiple of π/2, and equal parts at the odd multiples of π/4 (ADR 1011).
+    /// multiple of π/2, and correctly rounded at the multiples of π/4, π/5, π/6 and π/10 that
+    /// lengths with prime factors 2, 3 and 5 reach (ADRs 1011, 1013).
     /// </summary>
     private static Complex UnitRoot(long p, long q)
     {
@@ -4108,15 +4174,31 @@ public static partial class Spectral
             Complex w = UnitRoot(q - p, q);
             return new Complex(-w.Real, w.Imaginary);
         }
-        if (4 * p == q)
-            return new Complex(Math.Sqrt(0.5), -Math.Sqrt(0.5));
         if (4 * p > q)
         {
-            var (s, c) = Math.SinCos(Math.PI * (q - (2 * p)) / (2.0 * q));
+            var (s, c) = SinCosPi(q - (2 * p), 2 * q);
             return new Complex(s, -c);
         }
-        var (sin, cos) = Math.SinCos(Math.PI * p / q);
+        var (sin, cos) = SinCosPi(p, q);
         return new Complex(cos, -sin);
+    }
+
+    /// <summary>
+    /// sin and cos of πa/b for 0 ≤ a/b ≤ 1/4, correctly rounded at 1/4, 1/5, 1/6 and 1/10 from their
+    /// closed forms: √(1/2); sin 36° and cos 36° = (1 + √5)/4; 1/2 and √3/2; sin 18° = (√5 − 1)/4
+    /// and cos 18° (ADR 1013).
+    /// </summary>
+    private static (double Sin, double Cos) SinCosPi(long a, long b)
+    {
+        if (4 * a == b)
+            return (Math.Sqrt(0.5), Math.Sqrt(0.5));
+        if (5 * a == b)
+            return (0.58778525229247312917, 0.80901699437494742410);
+        if (6 * a == b)
+            return (0.5, Math.Sqrt(3) / 2);
+        if (10 * a == b)
+            return (0.30901699437494742410, 0.95105651629515357212);
+        return Math.SinCos(Math.PI * a / b);
     }
 
     /// <summary>Modified Bessel function of the first kind, order 0, by its power series.</summary>
