@@ -8542,6 +8542,14 @@ Updated with every chunk of work. Dates are absolute.
   twelve vectors, expected 0 by the bound `exp(−Es/N0 sin²(π/M))`, failed first under pytest.
   Python 22386 passed, 2 skipped; .NET 17392 passed; conformance 11733/11733 in both. Version
   2026.12.26.6.
+- **dBm conversions past the doubles** ([ADR 0998](adr/0998-dbm-past-the-doubles.md), deep
+  review of the units module): in both languages `vrms_to_dbm(1e200)` gave `+inf` for 4013 dB,
+  `w_to_dbm(1e306)` `+inf` for 3090 dB, `dbm_to_w(3100)` `+inf` for 1e307 and
+  `dbm_to_vrms(-3300)` 0 for 2.236e-166, their intermediate products past the doubles. Each now
+  keeps its direct form where the intermediate is a normal double and takes a route through logs
+  or split powers elsewhere. Eighteen vectors from 40-digit decimals; mutants 13 of 13.
+  Python 22404 passed, 2 skipped; .NET 17410 passed; conformance 11751/11751 in both. Version
+  2026.12.26.7.
 
 ## Not built
 
@@ -8551,10 +8559,6 @@ Updated with every chunk of work. Dates are absolute.
     and 16-PSK.
 
 - **Units review findings, open** (deep review of the units module), worst first:
-  - dBm and voltage conversions overflow or underflow in between, in both languages:
-    `vrms_to_dbm(1e200)` gives `+inf` for 4013.01 dB, `vrms_to_dbm(1e-200)` `-inf`,
-    `w_to_dbm(1e306)` `+inf` for 3090 dB, `dbm_to_w(3100)` `+inf` for 1e307,
-    `dbm_to_vrms(-3300)` 0 for 2.236e-166.
   - HTK mel and the ERB inverse lose subnormal results in both languages: `hz_to_mel(1e-321)`
     gives 0 for 1.606e-321, `mel_to_hz(1e-320)` is 11% high, `erb_rate_to_hz(1e-320)` 50 ulps
     off (against ADR 0831).

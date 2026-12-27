@@ -2110,7 +2110,9 @@ rule for code not written yet.
   −∞; a negative ratio is an error (`ValueError` / `ArgumentOutOfRangeException`), never NaN.
   **(implemented)**
 - **dBm** is power relative to 1 mW: `10·log10(P / 1e-3 W)`. **dBW** is relative to 1 W.
-  **(implemented for dBm)**
+  The dBm conversions (`w_to_dbm`, `dbm_to_w`, `vrms_to_dbm`, `dbm_to_vrms`) give the value
+  rounded into the doubles even where an intermediate product would leave them
+  ([ADR 0998](adr/0998-dbm-past-the-doubles.md)). **(implemented for dBm)**
 - **Voltage and power:** `P = Vrms² / R`. The reference impedance `R` defaults to **50 Ω** and is
   always a named parameter, never hidden. A sine of peak `Vp` has `Vrms = Vp / √2`. **(implemented)**
 - **dBc** is power relative to a named carrier measurement in the same result. A dBc number never

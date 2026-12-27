@@ -20,6 +20,16 @@ def _non_negative(x: ArrayLike, what: str) -> NDArray[np.float64]:
     return a
 
 
+#: The smallest normal double: a product or quotient below it, or past the largest, has lost
+#: digits, and the dBm conversions take another route there (ADR 0998).
+_MIN_NORMAL = 2.0**-1022
+
+
+def _far(q: NDArray[np.float64], x: NDArray[np.float64]) -> NDArray[np.bool_]:
+    """Where the intermediate ``q`` left the normal doubles though ``x`` did not cause it."""
+    return np.isfinite(x) & ((q < _MIN_NORMAL) | np.isinf(q))
+
+
 def _out(a: NDArray[np.float64]) -> NDArray[np.float64] | float:
     return float(a) if a.ndim == 0 else a
 
@@ -51,12 +61,20 @@ def db_to_amp(db: ArrayLike) -> NDArray[np.float64] | float:
 
 def w_to_dbm(watts: ArrayLike) -> NDArray[np.float64] | float:
     """Power in watts to dBm."""
-    return _out(10.0 * _log10(_non_negative(watts, "power") / 1e-3))
+    w = _non_negative(watts, "power")
+    with np.errstate(over="ignore"):
+        q = w / 1e-3
+    # past the doubles, the sum of the logs (ADR 0998)
+    return _out(np.where(_far(q, w), 10.0 * _log10(w) + 30.0, 10.0 * _log10(q)))
 
 
 def dbm_to_w(dbm: ArrayLike) -> NDArray[np.float64] | float:
     """Power in dBm to watts."""
-    return _out(1e-3 * np.power(10.0, np.asarray(dbm, dtype=np.float64) / 10.0))
+    d = np.asarray(dbm, dtype=np.float64)
+    with np.errstate(over="ignore"):
+        p = 1e-3 * np.power(10.0, d / 10.0)
+        # past the doubles, one power of the shifted exponent (ADR 0998)
+        return _out(np.where(_far(p, d), np.power(10.0, (d - 30.0) / 10.0), p))
 
 
 def vrms_to_dbm(
@@ -65,7 +83,11 @@ def vrms_to_dbm(
     """RMS voltage across ``impedance`` ohms to dBm (``P = Vrms**2 / R``)."""
     r = positive(impedance, "impedance")
     v = _non_negative(vrms, "RMS voltage")
-    return _out(10.0 * _log10(v * v / r / 1e-3))
+    with np.errstate(over="ignore", under="ignore"):
+        q = v * v / r / 1e-3
+    # past the doubles, the sum of the logs (ADR 0998)
+    far = 20.0 * _log10(v) - 10.0 * math.log10(r) + 30.0
+    return _out(np.where(_far(q, v), far, 10.0 * _log10(q)))
 
 
 def dbm_to_vrms(
@@ -73,8 +95,14 @@ def dbm_to_vrms(
 ) -> NDArray[np.float64] | float:
     """Power in dBm to RMS voltage across ``impedance`` ohms."""
     r = positive(impedance, "impedance")
-    p = 1e-3 * np.power(10.0, np.asarray(dbm, dtype=np.float64) / 10.0)
-    return _out(np.sqrt(p * r))
+    d = np.asarray(dbm, dtype=np.float64)
+    with np.errstate(over="ignore", under="ignore"):
+        pr = 1e-3 * np.power(10.0, d / 10.0) * r
+        # past the doubles, sqrt(1e-3 R) t t with t = 10^(dBm/40): neither product leaves the
+        # doubles unless the result does (ADR 0998)
+        t = np.power(10.0, d / 40.0)
+        far = math.sqrt(r) * math.sqrt(1e-3) * t * t
+        return _out(np.where(_far(pr, d), far, np.sqrt(pr)))
 
 
 def _mel_scale(scale: str) -> str:

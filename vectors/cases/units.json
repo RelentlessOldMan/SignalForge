@@ -37,6 +37,24 @@
       "args": {"dbm": 0, "impedance": "nan"},
       "error": "invalid_argument",
       "source": "impedance must be positive and finite"
-    }
+    },
+    {"id": "w_to_dbm.1e306", "op": "w_to_dbm", "args": {"watts": 1e+306}, "expected": 3090.0, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(P) + 30 of the double, in 40-digit decimals (ADR 0998)"},
+    {"id": "w_to_dbm.max", "op": "w_to_dbm", "args": {"watts": 1.7976931348623157e+308}, "expected": 3112.5471555991676, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(P) + 30 of the double, in 40-digit decimals (ADR 0998)"},
+    {"id": "w_to_dbm.1e-310", "op": "w_to_dbm", "args": {"watts": 1e-310}, "expected": -3070.0, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(P) + 30 of the double, in 40-digit decimals (ADR 0998)"},
+    {"id": "w_to_dbm.5e-324", "op": "w_to_dbm", "args": {"watts": 5e-324}, "expected": -3203.062153431158, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(P) + 30 of the double, in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_w.3100", "op": "dbm_to_w", "args": {"dbm": 3100.0}, "expected": 1e+307, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "10^((dBm - 30)/10), in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_w.3112", "op": "dbm_to_w", "args": {"dbm": 3112.0}, "expected": 1.5848931924611135e+308, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "10^((dBm - 30)/10), in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_w.minus3100", "op": "dbm_to_w", "args": {"dbm": -3100.0}, "expected": 1e-313, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "10^((dBm - 30)/10), in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_w.minus3200", "op": "dbm_to_w", "args": {"dbm": -3200.0}, "expected": 1e-323, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "10^((dBm - 30)/10), in 40-digit decimals (ADR 0998)"},
+    {"id": "vrms_to_dbm.1e200", "op": "vrms_to_dbm", "args": {"vrms": 1e+200, "impedance": 50.0}, "expected": 4013.0102999566398, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(V^2/R/1e-3) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "vrms_to_dbm.1e-200", "op": "vrms_to_dbm", "args": {"vrms": 1e-200, "impedance": 50.0}, "expected": -3986.9897000433602, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(V^2/R/1e-3) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "vrms_to_dbm.1e-160", "op": "vrms_to_dbm", "args": {"vrms": 1e-160, "impedance": 50.0}, "expected": -3186.9897000433602, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(V^2/R/1e-3) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "vrms_to_dbm.tiny_impedance", "op": "vrms_to_dbm", "args": {"vrms": 1.0, "impedance": 5e-324}, "expected": 3263.062153431158, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(V^2/R/1e-3) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "vrms_to_dbm.1e154_tiny_impedance", "op": "vrms_to_dbm", "args": {"vrms": 1e+154, "impedance": 1e-300}, "expected": 6110.0, "tol": {"abs": 0, "rel": 1e-13}, "source": "10 log10(V^2/R/1e-3) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_vrms.3100", "op": "dbm_to_vrms", "args": {"dbm": 3100.0, "impedance": 50.0}, "expected": 2.2360679774997897e+154, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "sqrt(1e-3 10^(dBm/10) R) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_vrms.minus3300", "op": "dbm_to_vrms", "args": {"dbm": -3300.0, "impedance": 50.0}, "expected": 2.2360679774997897e-166, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "sqrt(1e-3 10^(dBm/10) R) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_vrms.tiny_impedance", "op": "dbm_to_vrms", "args": {"dbm": 0.0, "impedance": 5e-324}, "expected": 7.028980337440463e-164, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "sqrt(1e-3 10^(dBm/10) R) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_vrms.9000_tiny_impedance", "op": "dbm_to_vrms", "args": {"dbm": 9000.0, "impedance": 5e-324}, "expected": 7.028980337440463e+286, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "sqrt(1e-3 10^(dBm/10) R) of the doubles, in 40-digit decimals (ADR 0998)"},
+    {"id": "dbm_to_vrms.minus9000_huge_impedance", "op": "dbm_to_vrms", "args": {"dbm": -9000.0, "impedance": 1.7e+308}, "expected": 4.12310562561766e-298, "tol": {"abs": 5e-324, "rel": 1e-12}, "source": "sqrt(1e-3 10^(dBm/10) R) of the doubles, in 40-digit decimals (ADR 0998)"}
   ]
 }

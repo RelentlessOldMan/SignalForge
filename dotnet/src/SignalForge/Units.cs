@@ -19,25 +19,53 @@ public static class Units
     public static double DbToAmp(double db) => Math.Pow(10.0, db / 20.0);
 
     /// <summary>Power in watts to dBm.</summary>
-    public static double WToDbm(double watts) => 10.0 * Math.Log10(NonNegative(watts, nameof(watts)) / 1e-3);
+    public static double WToDbm(double watts)
+    {
+        double w = NonNegative(watts, nameof(watts));
+        double q = w / 1e-3;
+        // past the doubles, the sum of the logs (ADR 0998)
+        return Far(q, w) ? (10.0 * Math.Log10(w)) + 30.0 : 10.0 * Math.Log10(q);
+    }
 
     /// <summary>Power in dBm to watts.</summary>
-    public static double DbmToW(double dbm) => 1e-3 * Math.Pow(10.0, dbm / 10.0);
+    public static double DbmToW(double dbm)
+    {
+        double p = 1e-3 * Math.Pow(10.0, dbm / 10.0);
+        // past the doubles, one power of the shifted exponent (ADR 0998)
+        return Far(p, dbm) ? Math.Pow(10.0, (dbm - 30.0) / 10.0) : p;
+    }
 
     /// <summary>RMS voltage across <paramref name="impedance"/> ohms to dBm (P = Vrms² / R).</summary>
     public static double VrmsToDbm(double vrms, double impedance = DefaultImpedance)
     {
         double r = Positive(impedance, nameof(impedance));
         double v = NonNegative(vrms, nameof(vrms));
-        return 10.0 * Math.Log10(v * v / r / 1e-3);
+        double q = v * v / r / 1e-3;
+        // past the doubles, the sum of the logs (ADR 0998)
+        return Far(q, v) ? (20.0 * Math.Log10(v)) - (10.0 * Math.Log10(r)) + 30.0 : 10.0 * Math.Log10(q);
     }
 
     /// <summary>Power in dBm to RMS voltage across <paramref name="impedance"/> ohms.</summary>
     public static double DbmToVrms(double dbm, double impedance = DefaultImpedance)
     {
         double r = Positive(impedance, nameof(impedance));
-        return Math.Sqrt(1e-3 * Math.Pow(10.0, dbm / 10.0) * r);
+        double pr = 1e-3 * Math.Pow(10.0, dbm / 10.0) * r;
+        if (!Far(pr, dbm))
+        {
+            return Math.Sqrt(pr);
+        }
+        // past the doubles, sqrt(1e-3 R) t t with t = 10^(dBm/40): neither product leaves the
+        // doubles unless the result does (ADR 0998)
+        double t = Math.Pow(10.0, dbm / 40.0);
+        return Math.Sqrt(r) * Math.Sqrt(1e-3) * t * t;
     }
+
+    /// <summary>The smallest normal double (ADR 0998).</summary>
+    private const double MinNormal = 2.2250738585072014e-308;
+
+    /// <summary>Where the intermediate <paramref name="q"/> left the normal doubles though
+    /// <paramref name="x"/> did not cause it.</summary>
+    private static bool Far(double q, double x) => double.IsFinite(x) && (q < MinNormal || double.IsInfinity(q));
 
     /// <summary>Frequency in Hz to mel: HTK <c>2595·log10(1 + f/700)</c>, or Slaney, linear below
     /// 1 kHz and logarithmic above (conventions: Mel scale; ADR 0154).</summary>
