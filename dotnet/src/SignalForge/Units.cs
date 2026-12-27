@@ -79,7 +79,7 @@ public static class Units
         // HTK through log1p, so a tiny hz keeps its digits (ADR 0831)
         return scale switch
         {
-            MelScale.Htk => 2595.0 * Spectral.LogP1(hz / 700.0) / Math.Log(10),
+            MelScale.Htk => TinyFirst(hz, static x => 2595.0 * Spectral.LogP1(x / 700.0) / Math.Log(10)),
             MelScale.Slaney => hz >= 1000.0 ? 15.0 + Math.Log(hz / 1000.0) / SlaneyLogStep : hz / SlaneyHzPerMel,
             _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, "unknown mel scale"),
         };
@@ -97,7 +97,7 @@ public static class Units
         // HTK through expm1, so a tiny mel keeps its digits (ADR 0831)
         return scale switch
         {
-            MelScale.Htk => 700.0 * Spectral.ExpM1(mel * Math.Log(10) / 2595.0),
+            MelScale.Htk => TinyFirst(mel, static x => 700.0 * Spectral.ExpM1(x * Math.Log(10) / 2595.0)),
             MelScale.Slaney => mel >= 15.0 ? 1000.0 * Math.Exp((mel - 15.0) * SlaneyLogStep) : mel * SlaneyHzPerMel,
             _ => throw new ArgumentOutOfRangeException(nameof(scale), scale, "unknown mel scale"),
         };
@@ -111,7 +111,7 @@ public static class Units
     public static double HzToErbRate(double hz)
     {
         FiniteNonNegative(hz, nameof(hz));
-        return 21.4 * Spectral.LogP1(ErbX(hz)) / Math.Log(10);
+        return TinyFirst(hz, static x => 21.4 * Spectral.LogP1(ErbX(x)) / Math.Log(10));
     }
 
     /// <summary>ERB number to frequency in Hz, the inverse of <see cref="HzToErbRate"/>
@@ -124,10 +124,21 @@ public static class Units
         FiniteNonNegative(erb, nameof(erb));
         // expm1, so a tiny erb keeps its digits; a value past 2^1000 over 2^4 before the 1000,
         // exactly, so the product cannot pass the doubles before the 1/4.37 (ADR 0831)
-        double p = Spectral.ExpM1(erb * Math.Log(10) / 21.4);
-        int s = p > Math.ScaleB(1, 1000) ? 4 : 0;
-        return Math.ScaleB(Math.ScaleB(p, -s) * 1000.0 / 4.37, s);
+        return TinyFirst(erb, static x =>
+        {
+            double p = Spectral.ExpM1(x * Math.Log(10) / 21.4);
+            int s = p > Math.ScaleB(1, 1000) ? 4 : 0;
+            return Math.ScaleB(Math.ScaleB(p, -s) * 1000.0 / 4.37, s);
+        });
     }
+
+    /// <summary><paramref name="f"/> of <paramref name="x"/>, with an <paramref name="x"/> below
+    /// 2^-1000 scaled up by 2^600 first and the result scaled back: <paramref name="f"/> is linear
+    /// there to a part in 2^400, and the scaling is exact up to the one rounding of a subnormal
+    /// result, so the digits x/700 and the like would lose among the subnormals are kept; bit for
+    /// bit the same from 2^-1000 (ADR 0999).</summary>
+    private static double TinyFirst(double x, Func<double, double> f) =>
+        x < Math.ScaleB(1.0, -1000) ? Math.ScaleB(f(Math.ScaleB(x, 600)), -600) : f(x);
 
     /// <summary>The auditory filter's equivalent rectangular bandwidth in Hz,
     /// <c>24.7·(4.37 f/1000 + 1)</c> (conventions: ERB scale; ADR 0160).</summary>

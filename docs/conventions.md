@@ -2127,7 +2127,9 @@ rule for code not written yet.
   from 1000 Hz, inverse `(200/3)·m` below 15 mel, `1000·exp((m − 15)·ln 6.4/27)` from 15. Values
   finite and `≥ 0`; `scale` is `"htk"` or `"slaney"`. HTK is computed as `2595·log1p(f/700)/ln 10`
   and `700·expm1(m·ln 10/2595)`, so tiny values keep their digits
-  ([ADR 0831](adr/0831-mel-and-erb-scales-near-0-and-the-largest-double.md)). **(implemented)**
+  ([ADR 0831](adr/0831-mel-and-erb-scales-near-0-and-the-largest-double.md)); a value below
+  `2^-1000` is scaled by `2^600` first and the result back, so subnormal results keep theirs
+  too ([ADR 0999](adr/0999-mel-and-erb-at-subnormals.md)). **(implemented)**
 - **ERB scale** (`hz_to_erb_rate(hz)`, `erb_rate_to_hz(erb)`, `erb_bandwidth(hz)`, C#
   `Units.HzToErbRate`, `Units.ErbRateToHz`, `Units.ErbBandwidth`,
   [ADR 0160](adr/0160-erb-scale.md)): Glasberg & Moore (1990) with the published constants:
@@ -2135,8 +2137,9 @@ rule for code not written yet.
   `(10^(E/21.4) − 1)·1000/4.37`. Values finite and `≥ 0`. Computed through `log1p` and `expm1`;
   `4.37 f` is formed from `f/2^4` when `f > 2^1000`, and the inverse's `·1000` from its value
   over `2^4` when that passes `2^1000`, exactly, so neither passes the doubles before the result
-  does ([ADR 0831](adr/0831-mel-and-erb-scales-near-0-and-the-largest-double.md)).
-  **(implemented)**
+  does ([ADR 0831](adr/0831-mel-and-erb-scales-near-0-and-the-largest-double.md)). The rate
+  and its inverse scale a value below `2^-1000` by `2^600` first and the result back, as HTK mel
+  does ([ADR 0999](adr/0999-mel-and-erb-at-subnormals.md)). **(implemented)**
 - **ERB-spaced frequencies** (`erb_space(min_frequency, max_frequency, n_frequencies)`, C#
   `Units.ErbSpace`, [ADR 0162](adr/0162-erb-space.md)): `f_i = erb_rate_to_hz(E_lo + (E_hi −
   E_lo)·i/(n − 1))`, ascending, first exactly `min` and last exactly `max`; `n = 1` gives

@@ -13,7 +13,7 @@ import json
 import pathlib
 import sys
 from decimal import Decimal as D
-from decimal import getcontext
+from decimal import getcontext, localcontext
 
 getcontext().prec = 50
 TOL = {"abs": 1e-12, "rel": 1e-13}
@@ -63,6 +63,23 @@ for op, key, x, fn, name, why in (
     cases.append({"id": f"{op}.{name}", "op": op, "args": {key: x}, "expected": float(fn(D(x))),
                   "tol": {"abs": 0.0, "rel": rel},
                   "source": f"in 50-digit decimal from the float argument; {why} (ADR 0831)"})
+
+# ADR 0999: subnormal and tiny values, where 4.37 f/1000 or e ln 10/21.4 rounded among the
+# subnormals before being multiplied up; 700-digit decimals hold 1 + x for x down to 5e-324
+with localcontext() as ctx:
+    ctx.prec = 700
+    for op, key, x, fn, name in (
+        ("hz_to_erb_rate", "hz", 1e-321, rate, "1e321"),
+        ("hz_to_erb_rate", "hz", 5e-324, rate, "smallest"),
+        ("hz_to_erb_rate", "hz", 1e-310, rate, "1e310"),
+        ("erb_rate_to_hz", "erb", 1e-320, inverse, "1e320"),
+        ("erb_rate_to_hz", "erb", 5e-324, inverse, "smallest"),
+        ("erb_rate_to_hz", "erb", 1e-308, inverse, "1e308_below"),
+    ):
+        cases.append({"id": f"{op}.{name}", "op": op, "args": {key: x},
+                      "expected": float(fn(D(x))), "tol": {"abs": 5e-324, "rel": 1e-13},
+                      "source": "in 700-digit decimal from the float argument; the abs tolerance "
+                      "is one subnormal step (ADR 0999)"})
 
 
 def err(op, cid, args, why):

@@ -13,7 +13,7 @@ import json
 import pathlib
 import sys
 from decimal import Decimal as D
-from decimal import getcontext
+from decimal import getcontext, localcontext
 
 getcontext().prec = 50
 TOL = {"abs": 1e-12, "rel": 1e-12}
@@ -62,6 +62,23 @@ for op, arg, x, fn in (("hz_to_mel", "hz", 1e-10, htk),
                   "expected": float(fn(x)), "tol": {"abs": 0.0, "rel": 1e-13},
                   "source": "HTK at 1e-10 in 50-digit decimal; 1 + x kept only 3 of x's digits "
                   "(ADR 0831)"})
+
+# ADR 0999: subnormal and tiny values, where f/700 or m ln 10/2595 rounded among the subnormals
+# before being multiplied up; 700-digit decimals hold 1 + x for x down to 5e-324
+with localcontext() as ctx:
+    ctx.prec = 700
+    for op, arg, x, name, fn in (
+        ("hz_to_mel", "hz", 1e-321, "htk_1e321", htk),
+        ("hz_to_mel", "hz", 5e-324, "htk_smallest", htk),
+        ("hz_to_mel", "hz", 1e-310, "htk_1e310", htk),
+        ("mel_to_hz", "mel", 1e-320, "htk_1e320", lambda m: 700 * (D(10) ** (D(m) / 2595) - 1)),
+        ("mel_to_hz", "mel", 5e-324, "htk_smallest", lambda m: 700 * (D(10) ** (D(m) / 2595) - 1)),
+        ("mel_to_hz", "mel", 1e-305, "htk_1e305", lambda m: 700 * (D(10) ** (D(m) / 2595) - 1)),
+    ):
+        cases.append({"id": f"{op}.{name}", "op": op, "args": {arg: x},
+                      "expected": float(fn(x)), "tol": {"abs": 5e-324, "rel": 1e-13},
+                      "source": "HTK in 700-digit decimal from the float argument; the abs "
+                      "tolerance is one subnormal step (ADR 0999)"})
 
 for op, arg in (("hz_to_mel", "hz"), ("mel_to_hz", "mel")):
     err(op, "negative", {arg: -1.0}, "values must be non-negative")

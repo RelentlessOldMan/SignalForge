@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -128,7 +129,7 @@ def hz_to_mel(hz: ArrayLike, *, scale: str = "htk") -> NDArray[np.float64] | flo
     kind = _mel_scale(scale)
     f = _finite_non_negative(hz, "hz")
     if kind == "htk":  # log1p, so a tiny f keeps its digits (ADR 0831)
-        return _out(2595.0 * np.log1p(f / 700.0) / math.log(10))
+        return _out(_tiny_first(f, lambda a: 2595.0 * np.log1p(a / 700.0) / math.log(10)))
     linear = f / _SLANEY_HZ_PER_MEL
     with np.errstate(divide="ignore"):
         logarithmic = 15.0 + np.log(f / 1000.0) / _SLANEY_LOG_STEP
@@ -141,7 +142,7 @@ def mel_to_hz(mel: ArrayLike, *, scale: str = "htk") -> NDArray[np.float64] | fl
     m = _finite_non_negative(mel, "mel")
     if kind == "htk":  # expm1, so a tiny m keeps its digits (ADR 0831)
         with np.errstate(over="ignore"):  # a frequency past the doubles is inf
-            return _out(700.0 * np.expm1(m * math.log(10) / 2595.0))
+            return _out(_tiny_first(m, lambda a: 700.0 * np.expm1(a * math.log(10) / 2595.0)))
     linear = m * _SLANEY_HZ_PER_MEL
     logarithmic = 1000.0 * np.exp((m - 15.0) * _SLANEY_LOG_STEP)
     return _out(np.where(m >= 15.0, logarithmic, linear))
@@ -151,7 +152,7 @@ def hz_to_erb_rate(hz: ArrayLike) -> NDArray[np.float64] | float:
     """Frequency in Hz to ERB number, ``21.4*log10(4.37 f/1000 + 1)`` (conventions: ERB scale;
     ADR 0160)."""
     f = _finite_non_negative(hz, "hz")
-    return _out(21.4 * np.log1p(_erb_x(f)) / math.log(10))
+    return _out(_tiny_first(f, lambda a: 21.4 * np.log1p(_erb_x(a)) / math.log(10)))
 
 
 def erb_rate_to_hz(erb: ArrayLike) -> NDArray[np.float64] | float:
@@ -160,10 +161,25 @@ def erb_rate_to_hz(erb: ArrayLike) -> NDArray[np.float64] | float:
     e = _finite_non_negative(erb, "erb")
     # expm1, so a tiny e keeps its digits; a value past 2^1000 over 2^4 before the 1000, exactly,
     # so the product cannot pass the doubles before the 1/4.37 (ADR 0831)
-    with np.errstate(over="ignore"):  # a frequency past the doubles is inf
-        p = np.expm1(e * math.log(10) / 21.4)
+
+    def hz(a: NDArray[np.float64]) -> NDArray[np.float64]:
+        p = np.expm1(a * math.log(10) / 21.4)
         s = np.where(p > 2.0**1000, 4, 0)
-        return _out(np.ldexp(np.ldexp(p, -s) * 1000.0 / 4.37, s))
+        return np.asarray(np.ldexp(np.ldexp(p, -s) * 1000.0 / 4.37, s), dtype=np.float64)
+
+    with np.errstate(over="ignore"):  # a frequency past the doubles is inf
+        return _out(_tiny_first(e, hz))
+
+
+def _tiny_first(
+    x: NDArray[np.float64], fn: Callable[[NDArray[np.float64]], NDArray[np.float64]]
+) -> NDArray[np.float64]:
+    """``fn(x)``, with an ``x`` below ``2^-1000`` scaled up by ``2^600`` first and the result
+    scaled back: ``fn`` is linear there to a part in ``2^400``, and the scaling is exact up to the
+    one rounding of a subnormal result, so the digits ``x/700`` and the like would lose among the
+    subnormals are kept; bit for bit the same from ``2^-1000`` (ADR 0999)."""
+    k = np.where(x < 2.0**-1000, 600, 0)
+    return np.asarray(np.ldexp(fn(np.ldexp(x, k)), -k), dtype=np.float64)
 
 
 def erb_bandwidth(hz: ArrayLike) -> NDArray[np.float64] | float:

@@ -8550,6 +8550,14 @@ Updated with every chunk of work. Dates are absolute.
   or split powers elsewhere. Eighteen vectors from 40-digit decimals; mutants 13 of 13.
   Python 22404 passed, 2 skipped; .NET 17410 passed; conformance 11751/11751 in both. Version
   2026.12.26.7.
+- **Mel and ERB at subnormal values** ([ADR 0999](adr/0999-mel-and-erb-at-subnormals.md), deep
+  review of the units module): in both languages `hz_to_mel(1e-321)` gave 0 for 1.606e-321,
+  `mel_to_hz(1e-320)` was 11% high, and `erb_rate_to_hz(1e-320)` 50 steps off, the first
+  quotient rounded among the subnormals, against ADR 0831. Now a value below `2^-1000` is scaled
+  by `2^600` first and the result back, exactly but for one rounding. Twelve vectors from
+  700-digit decimals; mutants 13 of 13.
+  Python 22416 passed, 2 skipped; .NET 17422 passed; conformance 11763/11763 in both. Version
+  2026.12.26.8.
 
 ## Not built
 
@@ -8559,9 +8567,6 @@ Updated with every chunk of work. Dates are absolute.
     and 16-PSK.
 
 - **Units review findings, open** (deep review of the units module), worst first:
-  - HTK mel and the ERB inverse lose subnormal results in both languages: `hz_to_mel(1e-321)`
-    gives 0 for 1.606e-321, `mel_to_hz(1e-320)` is 11% high, `erb_rate_to_hz(1e-320)` 50 ulps
-    off (against ADR 0831).
   - `erb_space` with min and max a few ulps apart is not ascending or leaves [min, max], and the
     languages differ (`erb_space(0.019835196831098273, 0.019835196831098294, 11)`).
   - Errors name different arguments: C# `ErbSpace`/`OctaveBands` name `maxFrequency` for a bad
