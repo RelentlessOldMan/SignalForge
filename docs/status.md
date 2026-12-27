@@ -8558,6 +8558,15 @@ Updated with every chunk of work. Dates are absolute.
   700-digit decimals; mutants 13 of 13.
   Python 22416 passed, 2 skipped; .NET 17422 passed; conformance 11763/11763 in both. Version
   2026.12.26.8.
+- **ERB-spaced frequencies stay in order** ([ADR 1000](adr/1000-erb-space-stays-in-order.md),
+  deep review of the units module): with `min` and `max` a few steps of the doubles apart, the
+  round trip through the ERB rate put an inner point below the one before it or above `max`, and
+  the languages differed (`erb_space(0.019835196831098273, 0.019835196831098294, 11)`). Now each
+  inner point is clamped to at most `max`, then to at least the one before. Results are unchanged
+  where the points were already in order. Tests on 2000 random close ranges in both languages,
+  and one vector; mutants 7 of 7.
+  Python 22421 passed, 2 skipped; .NET 17427 passed; conformance 11764/11764 in both. Version
+  2026.12.27.0.
 
 ## Not built
 
@@ -8567,8 +8576,6 @@ Updated with every chunk of work. Dates are absolute.
     and 16-PSK.
 
 - **Units review findings, open** (deep review of the units module), worst first:
-  - `erb_space` with min and max a few ulps apart is not ascending or leaves [min, max], and the
-    languages differ (`erb_space(0.019835196831098273, 0.019835196831098294, 11)`).
   - Errors name different arguments: C# `ErbSpace`/`OctaveBands` name `maxFrequency` for a bad
     `minFrequency`; C# `HzToMel`/`MelToHz` check the value before the scale, Python after.
   - Python array arguments in `units` skip the `real_values` check (ADR 0621): bools, digit

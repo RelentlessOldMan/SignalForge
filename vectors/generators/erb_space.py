@@ -53,6 +53,13 @@ case("eight", 50.0, 8000.0, 8, "8 points from 50 Hz to 8 kHz, equal ERB-rate ste
 case("thirty_two", 100.0, 4000.0, 32, "32 points from 100 Hz to 4 kHz in decimal")
 case("one", 300.0, 5000.0, 1, "n = 1 gives [min]")
 case("endpoints", 20.0, 20000.0, 2, "n = 2 gives exactly [min, max]")
+close_lo, close_hi = 28139.951487260827, 28139.951487260834
+cases.append({"id": "erb_space.close_ends", "op": "erb_space",
+              "args": {"min_frequency": close_lo, "max_frequency": close_hi, "n_frequencies": 6},
+              "expected": [float(v) for v in space(close_lo, close_hi, 6)],
+              "tol": {"abs": close_hi - close_lo, "rel": 0},
+              "source": "min and max two steps of the doubles apart, in decimal: every point lies "
+              "in [min, max], so within max - min of it (ADR 1000)"})
 
 
 def err(cid, change, why):

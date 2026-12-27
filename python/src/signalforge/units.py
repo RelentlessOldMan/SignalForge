@@ -214,7 +214,9 @@ def erb_space(
     rates = np.array([e_lo + (e_hi - e_lo) * i / (n - 1) for i in range(n)])
     out = np.asarray(erb_rate_to_hz(rates), dtype=np.float64)
     out[0], out[-1] = lo, hi
-    return out
+    # the round trip through the rate is not exact: each point at most max and at least the one
+    # before, so the points never descend nor leave [min, max] (ADR 1000)
+    return np.maximum.accumulate(np.minimum(out, hi))
 
 
 _BARK_AT_ZERO = -0.53 + 0.15 * (2.0 - -0.53)

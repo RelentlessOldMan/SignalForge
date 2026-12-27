@@ -177,9 +177,11 @@ public static class Units
             return [minFrequency];
         double eLo = HzToErbRate(minFrequency), eHi = HzToErbRate(maxFrequency);
         var result = new double[nFrequencies];
-        for (int i = 0; i < nFrequencies; i++)
-            result[i] = ErbRateToHz(eLo + (eHi - eLo) * i / (nFrequencies - 1));
         result[0] = minFrequency;
+        // the round trip through the rate is not exact: each point at most max and at least the
+        // one before, so the points never descend nor leave [min, max] (ADR 1000)
+        for (int i = 1; i < nFrequencies - 1; i++)
+            result[i] = Math.Max(result[i - 1], Math.Min(ErbRateToHz(eLo + (eHi - eLo) * i / (nFrequencies - 1)), maxFrequency));
         result[^1] = maxFrequency;
         return result;
     }

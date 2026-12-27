@@ -2143,7 +2143,10 @@ rule for code not written yet.
 - **ERB-spaced frequencies** (`erb_space(min_frequency, max_frequency, n_frequencies)`, C#
   `Units.ErbSpace`, [ADR 0162](adr/0162-erb-space.md)): `f_i = erb_rate_to_hz(E_lo + (E_hi −
   E_lo)·i/(n − 1))`, ascending, first exactly `min` and last exactly `max`; `n = 1` gives
-  `[min]`. `0 ≤ min < max` finite, `n ≥ 1`. **(implemented)**
+  `[min]`. `0 ≤ min < max` finite, `n ≥ 1`. Each inner point is then clamped to at most `max`
+  and at least the one before, so with `min` and `max` a few steps of the doubles apart the
+  points never descend nor leave `[min, max]` ([ADR 1000](adr/1000-erb-space-stays-in-order.md)).
+  **(implemented)**
 - **Bark scale** (`hz_to_bark(hz)`, `bark_to_hz(bark)`, C# `Units.HzToBark`, `Units.BarkToHz`,
   [ADR 0163](adr/0163-bark-scale.md)): Traunmüller (1990), `z = 26.81 f/(1960 + f) − 0.53`, then
   `z < 2`: `z + 0.15 (2 − z)`; `z > 20.1`: `z + 0.22 (z − 20.1)`. Inverse: below 2 `z = (b −
