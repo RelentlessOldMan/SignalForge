@@ -365,6 +365,12 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
         raise ValueError(
             "multipath_delays and multipath_gains must both be None or lists of equal length"
         )
+    # the sample rate and the phase-noise step the channel takes, as it computes them (ADR 1007)
+    fs = rs * sps
+    if not math.isfinite(fs):
+        raise ValueError("symbol_rate times samples_per_symbol must be finite")
+    if not math.isfinite(math.sqrt(2 * math.pi * (c.phase_noise_linewidth_hz / fs))):
+        raise ValueError("phase_noise_linewidth_hz over the sample rate is past the doubles")
     if c.equalizer_feedback and c.equalizer_taps is None:
         raise ValueError("equalizer_feedback needs equalizer_taps")
     if c.equalizer_start != "impulse" and c.equalizer_taps is None:
@@ -574,6 +580,13 @@ def _channel(c: QpskLinkConfig, tx: Any, bps: int, signal_power: float) -> Any:
         rx = clock_offset(rx, c.clock_offset_ppm)
     if c.eb_n0_db is not None:
         es_n0_db = c.eb_n0_db + 10 * math.log10(bps)
+        # the noise variance as awgn computes it (ADR 1007)
+        try:
+            variance = signal_power * c.samples_per_symbol * 10 ** (-es_n0_db / 10)
+        except OverflowError:
+            variance = math.inf
+        if not math.isfinite(variance):
+            raise ValueError("eb_n0_db is so low that the noise variance overflows")
         rx = awgn(rx, es_n0_db, c.samples_per_symbol, seed=rng, signal_power=signal_power)
     return rx
 

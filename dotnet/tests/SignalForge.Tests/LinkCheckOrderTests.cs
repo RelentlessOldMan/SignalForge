@@ -62,7 +62,26 @@ public class LinkCheckOrderTests
         (["Modulation", "TimingLoopGains"], c => c with { Modulation = "fsk2", TimingLoopGains = [0.1, 0.0] }),
         (["Modulation", "CarrierLoopGains"], c => c with { Modulation = "fsk2", CarrierLoopGains = [0.1, 0.0] }),
         (["Modulation"], c => c with { Modulation = "ofdm" }),
+        (["SymbolRate"], c => c with { SymbolRate = 1e308 }),
+        (["SymbolRate", "PhaseNoiseLinewidthHz"], c => c with { SymbolRate = 1e-308, PhaseNoiseLinewidthHz = 1e300 }),
         (["NumSymbols", "ClockOffsetPpm"], c => c with { NumSymbols = 1000, ClockOffsetPpm = 1e5 }),
+        (["EbN0Db"], c => c with { EbN0Db = -1e308 }),
+    ];
+
+    // what each modulation's chain needs besides the defaults
+    private static readonly Func<QpskLinkConfig, QpskLinkConfig>[] Chains =
+    [
+        c => c,
+        c => c with { Modulation = "fsk2" },
+        c => c with { Modulation = "ofdm", OfdmNfft = 8, OfdmCpLen = 2, OfdmSubcarriers = [1, 2] },
+    ];
+
+    // what the channel cannot hold, and the field named
+    private static readonly (string Name, Func<QpskLinkConfig, QpskLinkConfig> Bad)[] Unheld =
+    [
+        ("SymbolRate", c => c with { SymbolRate = 1e308 }),
+        ("PhaseNoiseLinewidthHz", c => c with { SymbolRate = 1e-308, PhaseNoiseLinewidthHz = 1e300 }),
+        ("EbN0Db", c => c with { EbN0Db = -1e308 }),
     ];
 
     private static readonly QpskLinkConfig Base = new() { NumSymbols = 64 };
@@ -79,6 +98,19 @@ public class LinkCheckOrderTests
 
     /// <summary>Each rule's index in the table.</summary>
     public static TheoryData<int> Rules => [.. Enumerable.Range(0, Across.Length)];
+
+    /// <summary>Each chain with each value the channel cannot hold.</summary>
+    public static TheoryData<int, int> ChainsAndUnheld
+    {
+        get
+        {
+            var d = new TheoryData<int, int>();
+            for (int i = 0; i < Chains.Length; i++)
+                for (int j = 0; j < Unheld.Length; j++)
+                    d.Add(i, j);
+            return d;
+        }
+    }
 
     /// <summary>Every pair of fields, the earlier first.</summary>
     public static TheoryData<int, int> Pairs
@@ -102,6 +134,11 @@ public class LinkCheckOrderTests
     [MemberData(nameof(Pairs))]
     public void TheFirstBadFieldIsNamed(int i, int j) =>
         Assert.StartsWith(BadFields[i].Name + " ", Error(BadFields[i].Bad(BadFields[j].Bad(Base))), StringComparison.Ordinal);
+
+    [Theory]
+    [MemberData(nameof(ChainsAndUnheld))]
+    public void WhatTheChannelCannotHoldIsNamed(int i, int j) =>
+        Assert.StartsWith(Unheld[j].Name + " ", Error(Unheld[j].Bad(Chains[i](Base))), StringComparison.Ordinal);
 
     [Theory]
     [MemberData(nameof(Rules))]

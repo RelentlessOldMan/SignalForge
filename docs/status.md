@@ -8633,6 +8633,15 @@ Updated with every chunk of work. Dates are absolute.
   took new tests). Still open: three run-time errors with a helper's name.
   Python 23161 passed, 2 skipped; .NET 17922 passed; conformance 11769/11769 in both. Version
   2026.12.27.7.
+- **The link names what its channel cannot hold** ([ADR 1007](adr/1007-link-names-what-the-channel-cannot-hold.md),
+  deep review of the link module, the item ADR 1006 left open): a sample rate past the doubles,
+  a phase-noise step past them and a noise variance that overflows were refused by
+  `frequency_offset`, `phase_noise` and `awgn` under their own parameter names. Now the link
+  checks each first with the helper's arithmetic and names `symbol_rate`,
+  `phase_noise_linewidth_hz` or `eb_n0_db` (C# `ParamName` `config`). Each in each of the three
+  chains: 9 tests in each language, all failed before; mutants 7 of 7.
+  Python 23173 passed, 2 skipped; .NET 17934 passed; conformance 11769/11769 in both. Version
+  2026.12.27.8.
 
 ## Not built
 
@@ -8640,9 +8649,6 @@ Updated with every chunk of work. Dates are absolute.
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
 
 - **Link review findings, open** (deep review of the link module), worst first:
-  - Three errors the run finds name a channel helper's parameter in both languages: a sample
-    rate (`symbol_rate · samples_per_symbol`) that overflows, an `eb_n0_db` so low that the
-    noise variance overflows, a linewidth over the sample rate past the doubles (ADR 1006).
   - Missing vectors: invalid configs beyond the QPSK ones. The C# runner maps only the
     original QPSK fields.
 

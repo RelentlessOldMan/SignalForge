@@ -6003,11 +6003,16 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
 - **Check order** ([ADR 1006](adr/1006-link-check-order.md)): first each field in full (its type,
   then its range), in the order the config declares them, with `multipath_delays` before
   `multipath_gains` and each a non-empty list when not none; then the rules across fields: that
-  `multipath_delays` and `multipath_gains` pair up (both none or of equal length), the
+  `multipath_delays` and `multipath_gains` pair up (both none or of equal length), that
+  `fs = symbol_rate·samples_per_symbol` and the phase-noise step
+  `sqrt(2π·phase_noise_linewidth_hz/fs)` are finite
+  ([ADR 1007](adr/1007-link-names-what-the-channel-cannot-hold.md)), the
   `equalizer_*` and `pilot_interval` rules in the order listed above, the equalizer's needs
   (single-carrier, even `sps`, `preamble_symbols < num_symbols`, no tracking loops), multipath's
   need for `"ofdm"` or `equalizer_taps`, then the FSK or OFDM rules in the order their bullets
-  give; last, what the run finds (a clock offset past the frame). Each error names its field: the
+  give; last, what the run finds (a clock offset past the frame, and a noise variance
+  `signal_power·samples_per_symbol·10^(−Es/N0/10)` past the doubles, which names `eb_n0_db`;
+  ADR 1007). Each error names its field: the
   Python message and the C# message start with the field's name, and the C# `ParamName` is
   `config`. A non-list where a list goes is a `ValueError` in Python, not a `TypeError`.
   **(implemented)**

@@ -185,6 +185,12 @@ public static class Link
         double rs = c.SymbolRate;
         if ((c.MultipathDelays is null) != (c.MultipathGains is null) || (c.MultipathDelays?.Count ?? 0) != (c.MultipathGains?.Count ?? 0))
             throw new ArgumentException("MultipathDelays and MultipathGains must both be null or lists of equal length", nameof(config));
+        // the sample rate and the phase-noise step the channel takes, as it computes them (ADR 1007)
+        double fs = rs * sps;
+        if (!double.IsFinite(fs))
+            throw new ArgumentOutOfRangeException(nameof(config), rs, "SymbolRate times SamplesPerSymbol must be finite");
+        if (!double.IsFinite(Math.Sqrt(2 * Math.PI * (c.PhaseNoiseLinewidthHz / fs))))
+            throw new ArgumentOutOfRangeException(nameof(config), c.PhaseNoiseLinewidthHz, "PhaseNoiseLinewidthHz over the sample rate is past the doubles");
         if (c.EqualizerFeedback > 0 && c.EqualizerTaps is null)
             throw new ArgumentException("EqualizerFeedback needs EqualizerTaps", nameof(config));
         if (c.EqualizerStart != "impulse" && c.EqualizerTaps is null)
@@ -235,7 +241,7 @@ public static class Link
         shaped.CopyTo(tx, c.DelaySamples);
         if (paths is not null)
             tx = Channel.Multipath(tx, [.. c.MultipathDelays!], paths);
-        Complex[] rx = ChannelOf(c, tx, bps, 1.0 / sps);
+        Complex[] rx = ChannelOf(c, tx, bps, 1.0 / sps, nameof(config));
         // receiver
         Complex[] y = Dsp.Convolve(rx, h);
         double tau = Sync.TimingOffset(y, sps);
@@ -439,7 +445,7 @@ public static class Link
     }
 
     // carrier offset, phase noise, clock offset and AWGN (conventions: QPSK link, Channel)
-    private static Complex[] ChannelOf(QpskLinkConfig c, Complex[] tx, int bps, double signalPower)
+    private static Complex[] ChannelOf(QpskLinkConfig c, Complex[] tx, int bps, double signalPower, string name)
     {
         double fs = c.SymbolRate * c.SamplesPerSymbol;
         Complex[] rx = Channel.FrequencyOffset(tx, c.FrequencyOffsetHz, fs, c.Phase);
@@ -449,7 +455,13 @@ public static class Link
         if (c.ClockOffsetPpm != 0)
             rx = Channel.ClockOffset(rx, c.ClockOffsetPpm);
         if (c.EbN0Db is { } ebN0Db)
-            rx = Channel.Awgn(rx, ebN0Db + 10 * Math.Log10(bps), c.SamplesPerSymbol, rng, signalPower);
+        {
+            double esN0Db = ebN0Db + 10 * Math.Log10(bps);
+            // the noise variance as Awgn computes it (ADR 1007)
+            if (!double.IsFinite(signalPower * c.SamplesPerSymbol * Math.Pow(10, -esN0Db / 10)))
+                throw new ArgumentOutOfRangeException(name, ebN0Db, "EbN0Db is so low that the noise variance overflows");
+            rx = Channel.Awgn(rx, esN0Db, c.SamplesPerSymbol, rng, signalPower);
+        }
         return rx;
     }
 
@@ -466,7 +478,7 @@ public static class Link
         Complex[] fsk = SignalForge.Modulation.FskModulate(bits, m, sps, 1);
         var tx = new Complex[c.DelaySamples + fsk.Length];
         fsk.CopyTo(tx, c.DelaySamples);
-        Complex[] rx = ChannelOf(c, tx, k, 1);
+        Complex[] rx = ChannelOf(c, tx, k, 1, name);
         if (rx.Length < tx.Length + sps)
             Array.Resize(ref rx, tx.Length + sps);
         // row l is tone level 2l - (m - 1)
@@ -679,7 +691,7 @@ public static class Link
         frame.CopyTo(tx, c.DelaySamples);
         if (paths is not null)
             tx = Channel.Multipath(tx, delays, paths);
-        Complex[] rx = ChannelOf(c, tx, 2, 1.0 / sps);
+        Complex[] rx = ChannelOf(c, tx, 2, 1.0 / sps, name);
         // 1. timing and frequency from the cyclic prefix
         int length = frame.Length, d0 = 0;
         double best = double.NegativeInfinity;

@@ -63,7 +63,17 @@ ACROSS: list[dict[str, Any]] = [
     {"modulation": "fsk2", "timing_loop_gains": (0.1, 0.0)},
     {"modulation": "fsk2", "carrier_loop_gains": (0.1, 0.0)},
     {"modulation": "ofdm"},
+    {"symbol_rate": 1e308},
+    {"symbol_rate": 1e-308, "phase_noise_linewidth_hz": 1e300},
     {"num_symbols": 1000, "clock_offset_ppm": 1e5},
+    {"eb_n0_db": -1e308},
+]
+
+# what each modulation's chain needs besides the defaults
+CHAINS: list[dict[str, Any]] = [
+    {},
+    {"modulation": "fsk2"},
+    {"modulation": "ofdm", "ofdm_nfft": 8, "ofdm_cp_len": 2, "ofdm_subcarriers": (1, 2)},
 ]
 
 
@@ -103,6 +113,21 @@ def test_unpaired_multipath_lists_are_named(delays: Any, gains: Any) -> None:
     assert _error(fields) == (
         "multipath_delays and multipath_gains must both be None or lists of equal length"
     )
+
+
+@pytest.mark.parametrize("chain", CHAINS, ids=["qpsk", "fsk2", "ofdm"])
+@pytest.mark.parametrize(
+    ("fields", "name"),
+    [
+        ({"symbol_rate": 1e308}, "symbol_rate"),
+        ({"symbol_rate": 1e-308, "phase_noise_linewidth_hz": 1e300}, "phase_noise_linewidth_hz"),
+        ({"eb_n0_db": -1e308}, "eb_n0_db"),
+    ],
+)
+def test_what_the_channel_cannot_hold_is_named(
+    chain: dict[str, Any], fields: dict[str, Any], name: str
+) -> None:
+    assert _error({**chain, **fields}).startswith(f"{name} ")
 
 
 @pytest.mark.parametrize(
