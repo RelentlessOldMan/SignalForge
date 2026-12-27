@@ -102,6 +102,10 @@ for db in (16.0, 20.0, 24.0):
     ber, ser = rates(10 ** (db / 10))
     near = math.erfc(math.sqrt(4 * 10 ** (db / 10)) * math.sin(math.pi / 16))
     assert abs(ser / near - 1) < 0.02 and abs(ber / (near / 4) - 1) < 0.02, (db, ber, ser, near)
+# far past the doubles, where Pawula's integrand overflowed to exp(-inf) (ADR 0997)
+for db in (3005.0, 3040.0, 3076.0):
+    for op in ("psk16_ber_theory", "psk16_ser_theory"):
+        add(op, db, 0.0, "by hand: past the doubles: Ps <= erfc(sqrt(Es/N0) sin(pi/16)) <= exp(-Es/N0 sin^2(pi/16)), below 5e-324 by far past about 30 dB, and Pb <= Ps (ADR 0997)", {"abs": 0, "rel": 0})
 for op in ("psk16_ber_theory", "psk16_ser_theory"):
     cases.append({"id": f"{op}.inf", "op": op, "args": {"eb_n0_db": "inf"}, "expected": 0.0,
                   "tol": {"abs": 0, "rel": 0}, "source": "by hand: no noise, no errors"})

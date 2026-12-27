@@ -205,6 +205,10 @@ for db in (3077.0, 3080.0, 3082.0, 3100.0, 3200.0, 3240.0):
     add("qpsk_ber_rayleigh_theory", db, float(Decimal(10) ** (Decimal(-db) / 10) / 4),
         "1/(4 g), the high-g limit of 0.5*(1 - sqrt(g/(1+g))), its error a part in 1e300, in "
         "60-digit decimals (ADR 0995)", {"abs": 1e-323, "rel": 1e-12})
+# far past the doubles, where Pawula's integrand overflowed to exp(-inf) (ADR 0997)
+for db in (3013.0, 3040.0, 3077.0):
+    for op in ("psk8_ber_theory", "psk8_ser_theory"):
+        add(op, db, 0.0, "by hand: past the doubles: Ps <= erfc(sqrt(Es/N0) sin(pi/8)) <= exp(-Es/N0 sin^2(pi/8)), below 5e-324 by far past about 30 dB, and Pb <= Ps (ADR 0997)", {"abs": 0, "rel": 0})
 for op in ("qpsk_ber_rayleigh_theory", "qam16_ber_theory", "qam16_ser_theory", "psk8_ber_theory",
            "psk8_ser_theory", "qam64_ber_theory", "qam64_ser_theory"):
     cases.append({"id": f"{op}.inf", "op": op, "args": {"eb_n0_db": "inf"}, "expected": 0.0,

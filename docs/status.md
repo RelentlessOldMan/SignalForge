@@ -8535,12 +8535,39 @@ Updated with every chunk of work. Dates are absolute.
   infinities allowed. Python only; mutants 6 of 6.
   Python 22374 passed, 2 skipped; .NET 17380 passed; conformance 11721/11721 in both. Version
   2026.12.26.5.
+- **Pawula's tail past the doubles** ([ADR 0997](adr/0997-pawula-tail-past-the-doubles.md), deep
+  review of the metrics module): from about 3005 to 3077 dB Python's `psk8_*_theory` and
+  `psk16_*_theory` raised NumPy's overflow `RuntimeWarning`, an error where warnings are errors;
+  the value, 0, was right, and C# was silent. Now the overflow is not warned about, as in C#;
+  twelve vectors, expected 0 by the bound `exp(−Es/N0 sin²(π/M))`, failed first under pytest.
+  Python 22386 passed, 2 skipped; .NET 17392 passed; conformance 11733/11733 in both. Version
+  2026.12.26.6.
 
 ## Not built
 
 - **Metrics review findings, open** (deep review of the metrics module), worst first:
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`, the
-    overflow region above about 3080 dB for the theory functions other than QPSK and DBPSK.
+    overflow region above about 3080 dB for the theory functions other than QPSK, DBPSK, 8-PSK
+    and 16-PSK.
+
+- **Units review findings, open** (deep review of the units module), worst first:
+  - dBm and voltage conversions overflow or underflow in between, in both languages:
+    `vrms_to_dbm(1e200)` gives `+inf` for 4013.01 dB, `vrms_to_dbm(1e-200)` `-inf`,
+    `w_to_dbm(1e306)` `+inf` for 3090 dB, `dbm_to_w(3100)` `+inf` for 1e307,
+    `dbm_to_vrms(-3300)` 0 for 2.236e-166.
+  - HTK mel and the ERB inverse lose subnormal results in both languages: `hz_to_mel(1e-321)`
+    gives 0 for 1.606e-321, `mel_to_hz(1e-320)` is 11% high, `erb_rate_to_hz(1e-320)` 50 ulps
+    off (against ADR 0831).
+  - `erb_space` with min and max a few ulps apart is not ascending or leaves [min, max], and the
+    languages differ (`erb_space(0.019835196831098273, 0.019835196831098294, 11)`).
+  - Errors name different arguments: C# `ErbSpace`/`OctaveBands` name `maxFrequency` for a bad
+    `minFrequency`; C# `HzToMel`/`MelToHz` check the value before the scale, Python after.
+  - Python array arguments in `units` skip the `real_values` check (ADR 0621): bools, digit
+    strings and datetime64 are taken, complex and huge ints raise `TypeError`/`OverflowError`,
+    `None` gives NaN in `db_to_lin`, `db_to_amp` and `dbm_to_w`.
+  - Minor: `bark_to_hz` refuses `hz_to_bark` of anything above about 1.8e79 (27.6396 rounds to
+    the limit); the conventions' list of ADR 0987 scalars leaves out `erb_space` and
+    `octave_bands`.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

@@ -244,7 +244,9 @@ def _phase_tail(psi: float, es_n0: float) -> float:
         return math.erfc(math.sqrt(k)) / 4 + math.copysign(part, c) * math.exp(-k) / (2 * math.pi)
     h = (math.pi - psi) / _TAIL_PANELS
     theta = h * np.arange(1, _TAIL_PANELS)
-    inner = np.exp(-k / np.sin(theta) ** 2)
+    # past the doubles k/sin^2 is inf, and its term exp(-inf) = 0, as in C# (ADR 0997)
+    with np.errstate(over="ignore"):
+        inner = np.exp(-k / np.sin(theta) ** 2)
     weights = np.where(np.arange(1, _TAIL_PANELS) % 2 == 1, 4.0, 2.0)
     total = float(np.dot(weights, inner)) + math.exp(-es_n0)  # the theta = 0 end is 0
     return total * h / 3 / (2 * math.pi)
