@@ -79,6 +79,9 @@
     {"id": "dqpsk_ber_theory.minus_inf", "op": "dqpsk_ber_theory", "args": {"eb_n0_db": "-inf"}, "expected": 0.5, "source": "Eb/N0 = 0: a fair guess, 1/2", "tol": {"abs": 1e-15, "rel": 0.0}},
     {"id": "dqpsk_ber_theory.plus_inf", "op": "dqpsk_ber_theory", "args": {"eb_n0_db": "inf"}, "expected": 0.0, "source": "infinite Eb/N0: no errors"},
     {"id": "dqpsk_ber_theory.underflow", "op": "dqpsk_ber_theory", "args": {"eb_n0_db": 40.0}, "expected": 0.0, "source": "about exp(-(2 - sqrt 2) 10^4) is below the smallest subnormal: 0"},
+    {"id": "dqpsk_ber_theory.3077.5db", "op": "dqpsk_ber_theory", "args": {"eb_n0_db": 3077.5}, "expected": 0.0, "source": "by hand: each term of the integrand is at most exp(-(2 - sqrt 2) g)/(sqrt 2 - 1), and past 30 dB that is far below 5e-324: 0 (ADR 1003)", "tol": {"abs": 0.0, "rel": 0.0}},
+    {"id": "dqpsk_ber_theory.3080db", "op": "dqpsk_ber_theory", "args": {"eb_n0_db": 3080.0}, "expected": 0.0, "source": "by hand: each term of the integrand is at most exp(-(2 - sqrt 2) g)/(sqrt 2 - 1), and past 30 dB that is far below 5e-324: 0 (ADR 1003)", "tol": {"abs": 0.0, "rel": 0.0}},
+    {"id": "dqpsk_ber_theory.3082.5db", "op": "dqpsk_ber_theory", "args": {"eb_n0_db": 3082.5}, "expected": 0.0, "source": "by hand: each term of the integrand is at most exp(-(2 - sqrt 2) g)/(sqrt 2 - 1), and past 30 dB that is far below 5e-324: 0 (ADR 1003)", "tol": {"abs": 0.0, "rel": 0.0}},
     {"id": "dqpsk_ber_theory.nan", "op": "dqpsk_ber_theory", "args": {"eb_n0_db": "nan"}, "error": "invalid_argument", "source": "eb_n0_db must not be NaN"}
   ]
 }

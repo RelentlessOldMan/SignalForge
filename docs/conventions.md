@@ -5901,7 +5901,9 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
   for these `a` and `b` reduces to `Pb = (1/4π)∫_{−π}^{π} exp(−γ(2 + √2·sin θ))/(√2 + sin θ) dθ`:
   a smooth periodic integrand, taken by the trapezoid rule on 4096 equal steps from θ = 0 (exact
   to rounding wherever the result is a normal double). Eb/N0 from dB as for QPSK: NaN rejected,
-  `−∞` dB gives ½, an infinite Eb/N0 gives 0. **(implemented)**
+  `−∞` dB gives ½, an infinite Eb/N0 gives 0. From about 3077 dB `γ(2 + √2·sin θ)` overflows to
+  `+inf` for some θ, and that term is 0, without a warning
+  ([ADR 1003](adr/1003-dqpsk-theory-past-the-doubles.md)). **(implemented)**
 - **D8PSK error rates** (`d8psk_ser_theory(eb_n0_db)` and `d8psk_ber_theory(eb_n0_db)`,
   [ADR 0778](adr/0778-d8psk-theory.md)): D8PSK in AWGN with the differential detector of
   `d8psk_demodulate`, `Es = 3·Eb`. `F(ψ)` is the probability that the phase of

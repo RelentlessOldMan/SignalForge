@@ -127,7 +127,10 @@ def dqpsk_ber_theory(eb_n0_db: float) -> float:
     g = _eb_n0(eb_n0_db)  # infinite: every exponential is 0
     s = np.sin(2 * math.pi / _TAIL_PANELS * np.arange(_TAIL_PANELS))
     r = math.sqrt(2)
-    return float(np.sum(np.exp(-g * (2 + r * s)) / (r + s))) / (2 * _TAIL_PANELS)
+    # from about 3077 dB g (2 + sqrt2 sin) is inf, and its term exp(-inf) = 0, as in C# (ADR 1003)
+    with np.errstate(over="ignore"):
+        terms = np.exp(-g * (2 + r * s))
+    return float(np.sum(terms / (r + s))) / (2 * _TAIL_PANELS)
 
 
 def msk_ber_theory(eb_n0_db: float) -> float:

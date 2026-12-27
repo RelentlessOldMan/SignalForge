@@ -8593,13 +8593,34 @@ Updated with every chunk of work. Dates are absolute.
   so. This closes the units review's findings.
   Python 22654 passed, 2 skipped; .NET 17428 passed; conformance 11764/11764 in both. Version
   2026.12.27.3.
+- **DQPSK theory past the doubles** ([ADR 1003](adr/1003-dqpsk-theory-past-the-doubles.md),
+  deep review of the metrics module, Python only): from about 3077 dB `dqpsk_ber_theory`
+  raised NumPy's overflow warning, an error under warnings-as-errors, where its value is 0, as
+  C# gives. Now the product runs with overflow ignored. Three vectors from 3077.5 to 3082.5 dB
+  (all three failed before); mutants 3 of 3.
+  Python 22657 passed, 2 skipped; .NET 17431 passed; conformance 11767/11767 in both. Version
+  2026.12.27.4.
 
 ## Not built
 
 - **Metrics review findings, open** (deep review of the metrics module), worst first:
-  - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`, the
-    overflow region above about 3080 dB for the theory functions other than QPSK, DBPSK, 8-PSK
-    and 16-PSK.
+  - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
+
+- **Link review findings, open** (deep review of the link module), worst first:
+  - With multipath, `rolloff = 0.6666666666666667` and a path 3 samples apart at 4 samples a
+    symbol, `1/(2β)` rounds to 0.7499999999999999, so the raised cosine's exact singular-point
+    test misses while `1 − (2βt)²` is exactly 0: Python raises `ZeroDivisionError`, C# gives a
+    theory of ½.
+  - `clock_offset_ppm = 1e5` (allowed) leaves fewer samples than the frame: Python fails in
+    `argmax` of an empty sequence, C# with an unnamed `ArgumentOutOfRangeException`.
+  - Check order differs between languages for seven pairs of bad fields (`num_symbols` and
+    `span_symbols`, a NaN frequency and a bad modulation, the equalizer's taps or step and its
+    start, FSK `rolloff` and `timing_loop_gains`, OFDM `nfft` and `cp`, `cp` and subcarriers).
+  - C# names an internal parameter (`sampleRate`, `order`, `beta`, `esN0Db`) instead of
+    `config`, and its generic messages do not name the field.
+  - Python raises `TypeError` for a scalar `timing_loop_gains` or a scalar gain in
+    `multipath_gains`.
+  - Missing vectors: invalid configs beyond the QPSK ones, and the singular point above.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

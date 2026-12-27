@@ -321,6 +321,12 @@ cases[-1]["tol"] = {"abs": 1e-15, "rel": 0.0}
 add("plus_inf", "dqpsk_ber_theory", {"eb_n0_db": "inf"}, 0.0, "infinite Eb/N0: no errors")
 add("underflow", "dqpsk_ber_theory", {"eb_n0_db": 40.0}, 0.0,
     "about exp(-(2 - sqrt 2) 10^4) is below the smallest subnormal: 0")
+# where g (2 + sqrt2 sin) passes the doubles, though g does not (ADR 1003)
+for db in (3077.5, 3080.0, 3082.5):
+    add(f"{db:g}db", "dqpsk_ber_theory", {"eb_n0_db": db}, 0.0,
+        "by hand: each term of the integrand is at most exp(-(2 - sqrt 2) g)/(sqrt 2 - 1), and "
+        "past 30 dB that is far below 5e-324: 0 (ADR 1003)")
+    cases[-1]["tol"] = {"abs": 0.0, "rel": 0.0}
 err("nan", "dqpsk_ber_theory", "eb_n0_db must not be NaN", {"eb_n0_db": "nan"})
 
 doc = {
