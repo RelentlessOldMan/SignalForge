@@ -113,6 +113,30 @@ def test_ber_theory_is_the_matched_filter_bound(
         )
 
 
+@pytest.mark.parametrize(
+    ("rolloff", "want"),
+    [
+        # by hand: paths 3/4 symbol apart, where 2 beta t = 1 in doubles though 1/(2 beta) rounds to
+        # 0.7499999999999999; rho is the limit (pi/4) sinc(3/4) = sqrt(2)/6, E_h = 5/4 + sqrt(2)/6,
+        # and the bound at 0 dB is erfc(sqrt(E_h))/2 (ADR 1004)
+        (0.6666666666666667, 0.042374122874490376),
+        # near that point, 2 beta t = 0.975: rho = sinc(3/4) cos(0.4875 pi)/(1 - 0.975^2)
+        (0.65, 0.04222134388158847),
+    ],
+)
+def test_ber_theory_near_the_raised_cosines_singular_point(rolloff: float, want: float) -> None:
+    r = qpsk_link(
+        _eq(
+            eb_n0_db=0.0,
+            num_symbols=600,
+            rolloff=rolloff,
+            multipath_delays=(0, 3),
+            multipath_gains=((1.0, 0.0), (0.5, 0.0)),
+        )
+    )
+    assert r.ber_theory == pytest.approx(want, rel=1e-12, abs=0)
+
+
 def test_ber_theory_without_multipath_is_the_flat_theory() -> None:
     r = qpsk_link(_eq(eb_n0_db=7.0, num_symbols=600, multipath_delays=None, multipath_gains=None))
     assert r.ber_theory == sf.qpsk_ber_theory(7.0)

@@ -6168,8 +6168,10 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
   `qam64_ber_theory` or `qam256_ber_theory` of `eb_n0_db`, or none without noise). With multipath it is the matched-filter bound, that theory
   at `eb_n0_db + 10·log10 E_h` (`1/2` if `E_h = 0`), `E_h = Σᵢ Σⱼ gᵢ·conj(gⱼ)·ρ((dⱼ − dᵢ)/sps)`
   over the paths (its real part, summed in order of `i` then `j`), `ρ(t) = sinc(t)·cos(πβt)/(1 −
-  (2βt)²)` the raised cosine of `β = rolloff` (`(π/4)·sinc(1/(2β))` where `|t| = 1/(2β)`,
-  `sinc(t) = sin(πt)/(πt)`, `sinc(0) = 1`). It is a lower bound on the BER, not a
+  (2βt)²)` the raised cosine of `β = rolloff`, `sinc(t) = sin(πt)/(πt)`, `sinc(0) = 1`. Where
+  `e = 1 − 2β|t|` (in doubles) has `|e| < 1/8`, `ρ(t) = sinc(t)·sin(πe/2)/(e·(2 − e))`, the same
+  function with no 0/0, and `(π/4)·sinc(t)` at `e = 0`
+  ([ADR 1004](adr/1004-raised-cosine-near-its-singular-point.md)). It is a lower bound on the BER, not a
   prediction. For FSK see above: `frequency_offset_hz`, `phase_offset`
   and `evm` are none. **(implemented)**
 - **JSON** (`to_json()` / `ToJson()`): an object with exactly those field names, nested records as

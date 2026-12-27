@@ -8600,6 +8600,16 @@ Updated with every chunk of work. Dates are absolute.
   (all three failed before); mutants 3 of 3.
   Python 22657 passed, 2 skipped; .NET 17431 passed; conformance 11767/11767 in both. Version
   2026.12.27.4.
+- **The raised cosine near its singular point**
+  ([ADR 1004](adr/1004-raised-cosine-near-its-singular-point.md), deep review of the link
+  module): the matched-filter bound's raised cosine tested `|t| == 1/(2β)` for its 0/0 point.
+  At `rolloff = 0.6666666666666667` with paths 3/4 symbol apart, `1/(2β)` rounds while
+  `1 − (2βt)²` is exactly 0, so Python raised `ZeroDivisionError` and C# gave a theory of ½. Now,
+  with `e = 1 − 2β|t|`, it takes `sin(πe/2)/(e·(2 − e))` where `|e| < 1/8` (`π/4` at 0), with
+  no cancellation. Two tests by hand in each language, not vectors since the bound needs noise
+  (the first failed in both before); mutants 10 of 10.
+  Python 22659 passed, 2 skipped; .NET 17433 passed; conformance 11767/11767 in both. Version
+  2026.12.27.5.
 
 ## Not built
 
@@ -8607,10 +8617,6 @@ Updated with every chunk of work. Dates are absolute.
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
 
 - **Link review findings, open** (deep review of the link module), worst first:
-  - With multipath, `rolloff = 0.6666666666666667` and a path 3 samples apart at 4 samples a
-    symbol, `1/(2β)` rounds to 0.7499999999999999, so the raised cosine's exact singular-point
-    test misses while `1 − (2βt)²` is exactly 0: Python raises `ZeroDivisionError`, C# gives a
-    theory of ½.
   - `clock_offset_ppm = 1e5` (allowed) leaves fewer samples than the frame: Python fails in
     `argmax` of an empty sequence, C# with an unnamed `ArgumentOutOfRangeException`.
   - Check order differs between languages for seven pairs of bad fields (`num_symbols` and
@@ -8620,7 +8626,8 @@ Updated with every chunk of work. Dates are absolute.
     `config`, and its generic messages do not name the field.
   - Python raises `TypeError` for a scalar `timing_loop_gains` or a scalar gain in
     `multipath_gains`.
-  - Missing vectors: invalid configs beyond the QPSK ones, and the singular point above.
+  - Missing vectors: invalid configs beyond the QPSK ones. The C# runner maps only the
+    original QPSK fields.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

@@ -469,8 +469,11 @@ public static class Link
         double Rho(double t) // raised cosine at t symbols
         {
             double sinc = t == 0 ? 1 : Math.Sin(Math.PI * t) / (Math.PI * t);
-            if (beta > 0 && Math.Abs(t) == 1 / (2 * beta))
-                return Math.PI / 4 * Math.Sin(Math.PI / (2 * beta)) / (Math.PI / (2 * beta));
+            // near 2 beta |t| = 1, with e = 1 - 2 beta |t| (exact there), cos(pi beta t) / (1 - (2
+            // beta t)^2) is sin(pi e / 2) / (e (2 - e)), pi/4 at e = 0, with no 0/0 (ADR 1004)
+            double e = 1 - (2 * beta * Math.Abs(t));
+            if (Math.Abs(e) < 0.125)
+                return sinc * (e == 0 ? Math.PI / 4 : Math.Sin(Math.PI * e / 2) / (e * (2 - e)));
             return sinc * Math.Cos(Math.PI * beta * t) / (1 - (2 * beta * t) * (2 * beta * t));
         }
         for (int i = 0; i < paths.Length; i++)

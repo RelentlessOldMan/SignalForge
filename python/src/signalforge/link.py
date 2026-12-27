@@ -485,8 +485,11 @@ def _pulse_energy(c: QpskLinkConfig) -> float:
 
     def rho(t: float) -> float:  # raised cosine at t symbols
         sinc = 1.0 if t == 0 else math.sin(math.pi * t) / (math.pi * t)
-        if beta > 0 and abs(t) == 1 / (2 * beta):
-            return (math.pi / 4) * math.sin(math.pi / (2 * beta)) / (math.pi / (2 * beta))
+        # near 2 beta |t| = 1, with e = 1 - 2 beta |t| (exact there), cos(pi beta t) / (1 - (2 beta
+        # t)^2) is sin(pi e / 2) / (e (2 - e)), pi/4 at e = 0, with no 0/0 (ADR 1004)
+        e = 1 - 2 * beta * abs(t)
+        if abs(e) < 0.125:
+            return sinc * (math.pi / 4 if e == 0 else math.sin(math.pi * e / 2) / (e * (2 - e)))
         return sinc * math.cos(math.pi * beta * t) / (1 - (2 * beta * t) ** 2)
 
     paths = [

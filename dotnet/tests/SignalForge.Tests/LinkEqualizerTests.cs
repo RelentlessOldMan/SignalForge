@@ -115,6 +115,25 @@ public sealed class LinkEqualizerTests
         }
     }
 
+    // by hand: paths 3/4 symbol apart, where 2 beta t = 1 in doubles though 1/(2 beta) rounds to
+    // 0.7499999999999999; rho is the limit (pi/4) sinc(3/4) = sqrt(2)/6, E_h = 5/4 + sqrt(2)/6, and
+    // the bound at 0 dB is erfc(sqrt(E_h))/2; then near that point, 2 beta t = 0.975 (ADR 1004)
+    [Theory]
+    [InlineData(0.6666666666666667, 0.042374122874490376)]
+    [InlineData(0.65, 0.04222134388158847)]
+    public void BerTheoryNearTheRaisedCosinesSingularPoint(double rolloff, double want)
+    {
+        var r = Link.QpskLink(Eq("qpsk") with
+        {
+            EbN0Db = 0,
+            NumSymbols = 600,
+            Rolloff = rolloff,
+            MultipathDelays = [0, 3],
+            MultipathGains = [[1, 0], [0.5, 0]],
+        });
+        Assert.Equal(want, r.BerTheory!.Value, want * 1e-12);
+    }
+
     [Fact]
     public void BerTheoryWithoutMultipathIsTheFlatTheory() =>
         Assert.Equal(Metrics.QpskBerTheory(7), Link.QpskLink(Flat(Eq()) with { EbN0Db = 7, NumSymbols = 600 }).BerTheory);
