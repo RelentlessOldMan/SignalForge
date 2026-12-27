@@ -5442,8 +5442,11 @@ Python: `signalforge.channel`; C#: `SignalForge.Channel`.
   before the next ([ADR 0989](adr/0989-amplifier-check-order.md)). **(implemented)**
   - **Saleh** (`saleh_amplifier(samples, alpha_a, beta_a, alpha_phi, beta_phi)`):
     `A(r) = α_a r/(1 + β_a r²)`, `Φ(r) = α_φ r²/(1 + β_φ r²)` radians, computed as
-    `y = x·α_a/(1 + β_a r²)·e^{jΦ(r)}`. `α_a > 0`, `β_a ≥ 0`, `β_φ ≥ 0`, `α_φ` any sign, all
-    finite. **(implemented)**
+    `y = x·α_a/(1 + β_a r²)·e^{jΦ(r)}`, each `β r²` as `(β·r)·r` (`β_a = 0` gives `α_a`). Where
+    `1 + β_a r²` is not finite the gain is `A(r) = α_a/(β_a r)` on `x/r`, and where `α_φ r²` or
+    `1 + β_φ r²` is not finite `Φ = α_φ/(r⁻² + β_φ)` (`α_φ = 0` gives `α_φ`), both from `|x/2|`
+    ([ADR 0992](adr/0992-saleh-past-the-squares.md)). `α_a > 0`, `β_a ≥ 0`, `β_φ ≥ 0`, `α_φ`
+    any sign, all finite. **(implemented)**
   - **Rapp** (`rapp_amplifier(samples, gain, saturation, smoothness)`):
     `A(r) = g r/(1 + (g r/A_sat)^{2p})^{1/(2p)}`, `Φ = 0`. With `u = g r/A_sat`:
     `y = x·g/(1 + u^{2p})^{1/(2p)}` for `u ≤ 1`, `y = (x/r)·A_sat/(1 + u^{−2p})^{1/(2p)}` for

@@ -2,7 +2,8 @@
 
 It does not import NumPy or SignalForge. Each expected sample is the model's formula at that
 sample's amplitude r = |x| (conventions: Channel, Amplifier models; ADR 0114):
-Saleh y = x aa/(1 + ba r^2) e^{j ap r^2/(1 + bp r^2)}; Rapp, with u = g r/A_sat,
+Saleh y = x aa/(1 + ba r^2) e^{j ap r^2/(1 + bp r^2)}, past the doubles in exact rationals
+(ADR 0992); Rapp, with u = g r/A_sat,
 y = x g/(1 + u^(2p))^(1/(2p)) for u <= 1 and (x/r) A_sat/(1 + u^(-2p))^(1/(2p)) above;
 Ghorbani (ADR 0646) y = (x/r) A(r) e^{j Phi(r)} with A = x1 r^x2/(1 + x3 r^x2) + x4 r and
 Phi = y1 r^y2/(1 + y3 r^y2) + y4 r, in that direct form (a drive of 1e300 by its limit);
@@ -18,6 +19,7 @@ import json
 import math
 import pathlib
 import sys
+from fractions import Fraction
 
 TOL = {"abs": 1e-13, "rel": 1e-12}
 
@@ -32,6 +34,35 @@ def cx(values):
 def saleh(x, aa, ba, ap, bp):
     r2 = abs(x) ** 2
     return x * (aa / (1 + ba * r2)) * cmath.exp(1j * (ap * r2 / (1 + bp * r2)))
+
+
+def saleh_exact(x, aa, ba, ap, bp):
+    """Saleh with r^2, the gain and the phase as exact rationals, for samples whose r^2 or
+    beta r^2 is past the doubles (ADR 0992); the phasor is then taken in doubles."""
+    re, im = Fraction(x.real), Fraction(x.imag)
+    r2 = re * re + im * im
+    g = Fraction(aa) / (1 + Fraction(ba) * r2)
+    phi = float(Fraction(ap) * r2 / (1 + Fraction(bp) * r2))
+    c, s = math.cos(phi), math.sin(phi)
+    gr, gi = float(re * g), float(im * g)
+    return complex(gr * c - gi * s, gr * s + gi * c)
+
+
+def s_far(case_id, x, aa, ba, ap, bp, src, rel=1e-13):
+    return {
+        "id": case_id,
+        "op": "saleh_amplifier",
+        "args": {
+            "samples": cx([x]),
+            "alpha_a": aa,
+            "beta_a": ba,
+            "alpha_phi": ap,
+            "beta_phi": bp,
+        },
+        "expected": cx([saleh_exact(x, aa, ba, ap, bp)]),
+        "tol": {"abs": 0, "rel": rel},
+        "source": src,
+    }
 
 
 def rapp(x, g, a_sat, p):
@@ -217,6 +248,93 @@ cases = [
         0.0,
         "by hand: linear gain 1, phase -0.8 r^2 with no knee",
     ),
+    s_far(
+        "saleh_amplifier.past_the_squares",
+        1e155 + 0j,
+        2.0,
+        1.0,
+        1.0,
+        1.0,
+        "exact rationals: A = 2r/(1 + r^2) = 2e-155 and Phi = r^2/(1 + r^2) = 1 to 1 part in "
+        "1e310; r^2 is past the doubles (ADR 0992)",
+    ),
+    s_far(
+        "saleh_amplifier.products_past_the_doubles",
+        1e154j,
+        2.0,
+        1e10,
+        1.0,
+        1e10,
+        "exact rationals: A = 2r/(1 + 1e10 r^2) = 2e-164, Phi = 1e-10; j A e^{j Phi}; 1e10 r^2 "
+        "is past the doubles (ADR 0992)",
+    ),
+    s_far(
+        "saleh_amplifier.linear_past_the_squares",
+        1e155 + 1e155j,
+        3.0,
+        0.0,
+        0.0,
+        0.0,
+        "exact rationals: with both betas and alpha_phi 0, y = 3x (ADR 0992)",
+        rel=1e-15,
+    ),
+    s_far(
+        "saleh_amplifier.envelope_past_the_doubles",
+        1.5e308 + 1.5e308j,
+        2.0,
+        1e-300,
+        1.0,
+        1.0,
+        "exact rationals: x 2/(1 + 1e-300 |x|^2) e^{j Phi}, Phi = 1 to 1 part in 1e616; |x| "
+        "itself is past the doubles (ADR 0992)",
+        rel=1e-12,
+    ),
+    s_far(
+        "saleh_amplifier.identity_past_the_doubles",
+        1.5e308 - 1.5e308j,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        "exact rationals: alpha_a 1 and the rest 0 is the identity, though |x| is past the "
+        "doubles (ADR 0992)",
+        rel=0,
+    ),
+    s_far(
+        "saleh_amplifier.tiny_beta_past_the_squares",
+        1e160 + 0j,
+        1.0,
+        1e-320,
+        1e-320,
+        1e-320,
+        "exact rationals: A = r/(1 + b r^2), Phi = b r^2/(1 + b r^2) with b the double nearest "
+        "1e-320, b r^2 = 0.99998887; r^2 is past the doubles, b r^2 is not (ADR 0992)",
+    ),
+    s_far(
+        "saleh_amplifier.gain_ratio_past_the_doubles",
+        1e305 + 0j,
+        1e10,
+        1e-300,
+        0.0,
+        0.0,
+        "exact rationals: 1e10 r/(1 + 1e-300 r^2) = 1e5 to 1 part in 1e310; alpha_a/beta_a is "
+        "past the doubles (ADR 0992)",
+    ),
+    {
+        "id": "saleh_amplifier.infinite_sample",
+        "op": "saleh_amplifier",
+        "args": {
+            "samples": {"re": ["inf"], "im": [0.0]},
+            "alpha_a": 1.0,
+            "beta_a": 0.0,
+            "alpha_phi": 0.0,
+            "beta_phi": 1.0,
+        },
+        "expected": {"re": ["nan"], "im": ["nan"]},
+        "tol": {"abs": 0, "rel": 0},
+        "source": "conventions: samples are not checked, and the phase of an infinite sample, "
+        "0 inf^2/(1 + inf^2), is NaN (ADR 0992)",
+    },
     s_case("saleh_amplifier.empty", [], *TWT, "by hand: no samples in, none out"),
     r_case(
         "rapp_amplifier.p1",

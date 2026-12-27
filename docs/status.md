@@ -8498,11 +8498,18 @@ Updated with every chunk of work. Dates are absolute.
   with `log1p` near 0 dB; seven analytical vectors. Mutants 6 of 6.
   Python 22124 passed, 2 skipped; .NET 17358 passed; conformance 11699/11699 in both. Version
   2026.12.26.0.
+- **Saleh past the squares** ([ADR 0992](adr/0992-saleh-past-the-squares.md), deep review of
+  the channel module): `saleh_amplifier` squared `|x|`, so past `r ≈ 1.3e154` its output was
+  NaN in both languages (`r = 1e155` with `(2, 1, 1, 1)` for about `2e-155·e^{j}`), a product
+  `β·r²` past the doubles zeroed the phase, and `βa = 0` gave NaN. Now the products are
+  `(β·r)·r`, and where they overflow the gain and phase come from `αa/(βa·r)` and
+  `αφ/(r⁻² + βφ)`, from `|x/2|`; eight vectors. Mutants 14 of 14.
+  Python 22132 passed, 2 skipped; .NET 17366 passed; conformance 11707/11707 in both. Version
+  2026.12.26.1.
 
 ## Not built
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
-  - Saleh overflows to NaN at r = 1e155 in both languages; the 1/(r⁻² + β) form does not.
   - `phase_noise` with linewidth 1 and sample rate 5e-324 gives [1, NaN, NaN] in both: a
     non-finite step σ should be refused.
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

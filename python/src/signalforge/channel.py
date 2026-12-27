@@ -937,8 +937,32 @@ def saleh_amplifier(
     bp = real(beta_phi, "beta_phi")
     if bp < 0:
         raise ValueError("beta_phi must not be negative")
-    r2 = np.abs(x) ** 2
-    return np.asarray(x * (aa / (1 + ba * r2)) * np.exp(1j * (ap * r2 / (1 + bp * r2))))
+    r = np.abs(x)
+    with np.errstate(over="ignore", invalid="ignore"):
+        # (b r) r, not b r^2: a square past the doubles overflows only with its product (ADR 0992)
+        d = 1 + (ba * r) * r if ba > 0 else np.ones(r.shape)
+        num = (ap * r) * r
+        e = 1 + (bp * r) * r
+        y = x * (aa / d)
+        phi = num / e
+    # a non-finite sample comes out NaN here too: its unit phasor or its phase is NaN
+    far_a = ~np.isfinite(d)
+    far_p = ~(np.isfinite(num) & np.isfinite(e))
+    far = far_a | far_p
+    if far.any():
+        # past the doubles A(r) = aa/(ba r) and Phi(r) = ap/(r^-2 + bp), from h = |x|/2, which
+        # is finite where |x| need not be
+        xr, xi = x.real[far] * 0.5, x.imag[far] * 0.5
+        h = np.abs(xr + 1j * xi)
+        s = 0.5 / h
+        a, p = far_a[far], far_p[far]
+        if a.any():
+            q = aa / ba
+            amp = (q / h[a] if math.isfinite(q) else aa / h[a] / ba) * 0.5
+            y[far_a] = (xr[a] / h[a] + 1j * (xi[a] / h[a])) * amp
+        if p.any():
+            phi[far_p] = ap / (s[p] * s[p] + bp) if ap != 0 else ap
+    return np.asarray(y * np.exp(1j * phi))
 
 
 def rapp_amplifier(

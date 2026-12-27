@@ -253,10 +253,34 @@ public static class Channel
         var y = new Complex[samples.Length];
         for (int n = 0; n < y.Length; n++)
         {
-            double r = Complex.Abs(samples[n]);
-            double r2 = r * r;
-            double phi = alphaPhi * r2 / (1 + betaPhi * r2);
-            y[n] = samples[n] * (alphaA / (1 + betaA * r2)) * new Complex(Math.Cos(phi), Math.Sin(phi));
+            Complex x = samples[n];
+            double r = Complex.Abs(x);
+            // (β·r)·r, not β·r²: a square past the doubles overflows only with its product (ADR 0992).
+            double d = betaA > 0 ? 1 + (betaA * r * r) : 1;
+            double num = alphaPhi * r * r;
+            double e = 1 + (betaPhi * r * r);
+            Complex a = x * (alphaA / d);
+            double phi = num / e;
+            // A non-finite sample comes out NaN here too: its unit phasor or its phase is NaN.
+            bool farA = !double.IsFinite(d);
+            bool farP = !(double.IsFinite(num) && double.IsFinite(e));
+            if (farA || farP)
+            {
+                // Past the doubles A(r) = αa/(βa·r) and Φ(r) = αφ/(r⁻² + βφ), from h = |x|/2, which
+                // is finite where |x| need not be.
+                double xr = x.Real * 0.5, xi = x.Imaginary * 0.5;
+                double h = Complex.Abs(new Complex(xr, xi));
+                double s = 0.5 / h;
+                if (farA)
+                {
+                    double q = alphaA / betaA;
+                    double amp = (double.IsFinite(q) ? q / h : alphaA / h / betaA) * 0.5;
+                    a = new Complex(xr / h, xi / h) * amp;
+                }
+                if (farP)
+                    phi = alphaPhi == 0 ? alphaPhi : alphaPhi / ((s * s) + betaPhi);
+            }
+            y[n] = a * new Complex(Math.Cos(phi), Math.Sin(phi));
         }
         return y;
     }
