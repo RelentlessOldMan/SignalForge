@@ -21,6 +21,33 @@ def test_fft_matches_direct_dft_and_inverts(n: int) -> None:
     assert np.allclose(spectral.ifft(spectral.fft(x)), x, atol=1e-12)
 
 
+@pytest.mark.parametrize("n", [2, 3, 5, 6, 8, 1009])
+def test_fft_near_the_top_of_the_doubles(n: int) -> None:
+    # by hand: an impulse transforms to itself in every bin, a constant inverts to an impulse;
+    # no sum on the way may overflow where the result does not (ADR 1010)
+    x = np.zeros(n)
+    x[0] = 1.5e308
+    np.testing.assert_allclose(spectral.fft(x), np.full(n, 1.5e308), rtol=0, atol=1e296)
+    expected = np.zeros(n, dtype=np.complex128)
+    expected[0] = 1e308
+    np.testing.assert_allclose(spectral.ifft(np.full(n, 1e308)), expected, rtol=0, atol=1e296)
+    # and at the bottom: the smallest impulse is the smallest double in every bin
+    np.testing.assert_array_equal(spectral.fft(np.eye(1, n)[0] * 5e-324), np.full(n, 5e-324))
+
+
+def test_wigner_ville_near_the_top_of_the_doubles() -> None:
+    # by hand for x = 1e154 (1, 0.2, 0.3): row 0 is x0^2, row 1 x1^2 + 2 x0 x2 cos(2 pi k/3),
+    # row 2 x2^2, every product and sum a double (ADR 1010)
+    w = spectral.wigner_ville(np.array([1e154, 2e153, 3e153]))
+    expected = [[1e308] * 3, [6.4e307, -2.6e307, -2.6e307], [9e306] * 3]
+    np.testing.assert_allclose(w, expected, rtol=1e-12, atol=0)
+    # 1e154 (1, 1/sqrt 2, 1): row 1 is 5e307 + 2e308 cos(2 pi k/3), past the doubles at bin 0
+    # alone; its two lag terms summed first make the other bins infinite too
+    w = spectral.wigner_ville(np.array([1e154, 1e154 / math.sqrt(2), 1e154]))
+    expected = [[1e308] * 3, [math.inf, -5e307, -5e307], [1e308] * 3]
+    np.testing.assert_allclose(w, expected, rtol=1e-12, atol=0)
+
+
 def test_fft_frequencies_match_numpy_order() -> None:
     for n in (1, 4, 5):
         assert np.allclose(spectral.fft_frequencies(n, 10.0), np.fft.fftfreq(n, 0.1))

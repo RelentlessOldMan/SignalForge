@@ -369,13 +369,8 @@ public static partial class Spectral
     {
         if (spectrum.IsEmpty)
             throw new ArgumentException("ifft needs at least one bin", nameof(spectrum));
-        var x = new Complex[spectrum.Length];
-        for (int i = 0; i < x.Length; i++)
-            x[i] = Complex.Conjugate(spectrum[i]);
-        Transform(x);
-        double scale = 1.0 / x.Length;
-        for (int i = 0; i < x.Length; i++)
-            x[i] = Complex.Conjugate(x[i]) * scale;
+        var x = spectrum.ToArray();
+        Transform(x, inverse: true);
         return x;
     }
 
@@ -4006,16 +4001,34 @@ public static partial class Spectral
         return c;
     }
 
-    /// <summary>In-place forward DFT of any length ≥ 1.</summary>
-    private static void Transform(Complex[] x)
+    /// <summary>
+    /// In-place DFT of any length ≥ 1, forward or inverse (scaled by 1/N). The input is first brought
+    /// by a power of 2 to a largest part in [1, 2) and put back after, the 1/N taken in between, so
+    /// that no sum overflows or underflows where the result does not (ADR 1010); an input with a
+    /// non-finite part is left as it is.
+    /// </summary>
+    private static void Transform(Complex[] x, bool inverse = false)
     {
         int n = x.Length;
-        if (n == 1)
-            return;
-        if (BitOperations.IsPow2(n))
+        double top = 0;
+        foreach (Complex v in x)
+            top = Math.Max(top, Math.Max(Math.Abs(v.Real), Math.Abs(v.Imaginary)));
+        int e = double.IsFinite(top) && top > 0 ? Math.ILogB(top) : 0;
+        for (int i = 0; i < n; i++)
+        {
+            Complex v = new(Math.ScaleB(x[i].Real, -e), Math.ScaleB(x[i].Imaginary, -e));
+            x[i] = inverse ? Complex.Conjugate(v) : v;
+        }
+        if (n > 1 && BitOperations.IsPow2(n))
             Radix2(x);
-        else
+        else if (n > 1)
             Bluestein(x);
+        double scale = inverse ? 1.0 / n : 1;
+        for (int i = 0; i < n; i++)
+        {
+            Complex v = inverse ? Complex.Conjugate(x[i]) * scale : x[i];
+            x[i] = new Complex(Math.ScaleB(v.Real, e), Math.ScaleB(v.Imaginary, e));
+        }
     }
 
     /// <summary>Iterative radix-2 decimation-in-time FFT; length must be a power of two.</summary>

@@ -92,6 +92,32 @@ add(
     nfft=4,
     rows=[[5.0 if n == 3 else 0.0] * 4 for n in range(6)],
 )
+# near the top of the doubles, by hand: direct() would overflow its own terms 2 r (ADR 1010)
+for cid, x, rows, why in (
+    (
+        "near_the_top",
+        [1e154, 2e153, 3e153],
+        [[1e308] * 3, [6.4e307, -2.6e307, -2.6e307], [9e306] * 3],
+        "by hand: row 0 is x0^2, row 1 x1^2 + 2 x0 x2 cos(2 pi k/3), row 2 x2^2 (ADR 1010)",
+    ),
+    (
+        "past_the_top_at_one_bin",
+        [1e154, 1e154 / math.sqrt(2), 1e154],
+        [[1e308] * 3, ["inf", -5e307, -5e307], [1e308] * 3],
+        "by hand: row 1 is |x1|^2 + 2 x0 x2 cos(2 pi k/3) = 5e307 + 2e308 cos(2 pi k/3), past "
+        "the doubles at k = 0 only (ADR 1010)",
+    ),
+):
+    cases.append(
+        {
+            "id": f"wigner_ville.{cid}",
+            "op": "wigner_ville",
+            "args": {"samples": x},
+            "expected": rows,
+            "tol": {"abs": 0, "rel": 1e-12},
+            "source": why,
+        }
+    )
 for cid, n_total, m, k0 in (
     ("tone", 16, 16, 3),
     ("tone_nfft", 12, 20, 7),

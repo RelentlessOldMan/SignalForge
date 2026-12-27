@@ -8674,8 +8674,42 @@ Updated with every chunk of work. Dates are absolute.
   analytical vectors; mutants 4 of 4.
   Python 23253 passed, 2 skipped; .NET 18013 passed; conformance 11841/11841 in both. Version
   2026.12.27.12.
+- **The FFT at a power-of-2 scale** ([ADR 1010](adr/1010-fft-at-a-power-of-2-scale.md), deep
+  review of the spectral module):
+  - C#'s Bluestein FFT summed about 4n² times the input, so `fft([1.5e308, 0, 0])` was NaN
+    where every bin is 1.5e308, and `wigner_ville` inherited it.
+  - Both inverses summed before the 1/N (`ifft([1e308]*3)` overflowed where it is an impulse).
+  - Now `fft`, `ifft` and the Wigner rows scale each row to a largest part in [1, 2), take the
+    1/N there, and put the power of 2 back, the same to the bit wherever nothing overflowed.
+  - Tests in each language (failed before), six vectors by hand; mutants 5 of 5.
+
+  The review's other findings are open items.
+  Python 23266 passed, 2 skipped; .NET 18026 passed; conformance 11847/11847 in both. Version
+  2026.12.27.13.
 
 ## Not built
+
+- **Spectral review findings, open** (deep review of the spectral module), worst first:
+  - C# twiddles from `SinCos(−2πk/n)` are inexact at multiples of π/2: `fft([1, 1j, −1, −1j])`
+    has residuals of 1e-16 where NumPy's bins are exact, and they flip results. For example,
+    `coherence` gives 1 where `Sxx = 0` makes it NaN, and `welch_psd` of 1e300 gives a spurious
+    `inf` at a bin that is exactly 0.
+  - `generalized_lomb_scargle` of constant values at 4e300 gives `inf` where the power is 0: a
+    rounding residual in `⟨yy⟩` is rescaled past the doubles. Python gives it at one frequency,
+    C# at both.
+  - Check order differs with two bad arguments:
+    - the Lomb-Scargle family (Python checks `frequencies` before the lengths of `times` and
+      `values`);
+    - `lomb_scargle_false_alarm(_level)`, `_baluev`, `_bootstrap` and `lomb_scargle_frequencies`;
+    - `acpr_rrc`, `acpr` and `channel_power`.
+  - C# `ParamName`s that are not argument names:
+    - `f` for `frequencies` (`acpr` and related);
+    - `x` in `blackman_tukey_psd`;
+    - `a` in `ar_psd`.
+
+    `mel_filterbank` with a non-finite `min_frequency` names `maxFrequency`, and `channel_power`
+    with a NaN `high` names `low`.
+  - The other Python transforms call `np.fft` without the ADR 1010 scale.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

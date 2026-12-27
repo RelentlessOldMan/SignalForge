@@ -2182,7 +2182,10 @@ Decided in [ADR 0006](adr/0006-fft-windows-spectra.md). Python: `signalforge.spe
 `SignalForge.Spectral`.
 
 - **FFT:** forward transform unnormalized, `X[k] = Σ x[n]·e^{−j2πkn/N}`; inverse scaled by `1/N`.
-  This is NumPy's default (`norm="backward"`). Any length `N ≥ 1`. **(implemented)**
+  This is NumPy's default (`norm="backward"`). Any length `N ≥ 1`. Each input (each Wigner row)
+  is brought by a power of 2 to a largest part in [1, 2) and put back after, the `1/N` taken in
+  between, so a sum overflows only where the result does
+  ([ADR 1010](adr/1010-fft-at-a-power-of-2-scale.md)). **(implemented)**
 - **Frequency axis** (`fft_frequencies(n, sample_rate, shifted)`): unshifted, bin `k` is at
   `k·fs/N` for `k ≤ ⌊(N−1)/2⌋` and `(k−N)·fs/N` above that (NumPy `fftfreq` order). Shifted, index
   `i` is at `(i − ⌊N/2⌋)·fs/N`, ascending from `−fs/2` (even `N`) to just under `+fs/2` (NumPy

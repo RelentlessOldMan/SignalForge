@@ -66,6 +66,10 @@
       "expected": {"re": [1, 0, 0, 0, 0], "im": [0, 0, 0, 0, 0]},
       "source": "(1/N) * sum of exp(j*2*pi*kn/N) over k is the unit impulse; checks the 1/N scaling"
     },
+    {"id": "fft.impulse_near_the_top_n3", "op": "fft", "args": {"samples": [1.5e308, 0, 0]}, "expected": {"re": [1.5e308, 1.5e308, 1.5e308], "im": [0, 0, 0]}, "tol": {"abs": 1e296, "rel": 0}, "source": "by hand: an impulse is itself in every bin; no sum on the way may overflow (ADR 1010)"},
+    {"id": "fft.impulse_near_the_top_n5", "op": "fft", "args": {"samples": [1e308, 0, 0, 0, 0]}, "expected": {"re": [1e308, 1e308, 1e308, 1e308, 1e308], "im": [0, 0, 0, 0, 0]}, "tol": {"abs": 1e296, "rel": 0}, "source": "by hand, as above (ADR 1010)"},
+    {"id": "ifft.constant_near_the_top_n3", "op": "ifft", "args": {"spectrum": [1e308, 1e308, 1e308]}, "expected": {"re": [1e308, 0, 0], "im": [0, 0, 0]}, "tol": {"abs": 1e296, "rel": 0}, "source": "by hand: a constant inverts to an impulse, its sum 3e308 past the doubles before the 1/N (ADR 1010)"},
+    {"id": "ifft.smallest_in_every_bin", "op": "ifft", "args": {"spectrum": [5e-324, 5e-324, 5e-324, 5e-324]}, "expected": {"re": [5e-324, 0, 0, 0], "im": [0, 0, 0, 0]}, "tol": {"abs": 0, "rel": 0}, "source": "by hand: a constant inverts to an impulse; with the 1/N taken last, 5e-324/4 would round to 0 (ADR 1010)"},
     {
       "id": "fft_frequencies.n4_unshifted", "op": "fft_frequencies",
       "args": {"n": 4, "sample_rate": 8},

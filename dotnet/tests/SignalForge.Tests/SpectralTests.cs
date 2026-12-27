@@ -23,6 +23,58 @@ public class SpectralTests
 
     private static double MaxError(Complex[] a, Complex[] b) => a.Zip(b, (x, y) => Complex.Abs(x - y)).Max();
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(8)]
+    [InlineData(1009)]
+    public void FftNearTheTopOfTheDoubles(int n)
+    {
+        // by hand: an impulse transforms to itself in every bin, a constant inverts to an impulse;
+        // no sum on the way may overflow where the result does not (ADR 1010)
+        var x = new Complex[n];
+        x[0] = 1.5e308;
+        foreach (Complex v in Spectral.Fft(x))
+            Assert.True(Complex.Abs(v - 1.5e308) <= 1e296, $"{v}");
+        var c = Enumerable.Repeat(new Complex(1e308, 0), n).ToArray();
+        var y = Spectral.Ifft(c);
+        for (int i = 0; i < n; i++)
+            Assert.True(Complex.Abs(y[i] - (i == 0 ? 1e308 : 0)) <= 1e296, $"{i}: {y[i]}");
+        // and at the bottom: the smallest impulse is the smallest double in every bin
+        x[0] = double.Epsilon;
+        Assert.All(Spectral.Fft(x), v => Assert.Equal(new Complex(double.Epsilon, 0), v));
+    }
+
+    [Fact]
+    public void WignerVilleNearTheTopOfTheDoubles()
+    {
+        // by hand for x = 1e154 (1, 0.2, 0.3): row 0 is x0², row 1 x1² + 2 x0 x2 cos(2πk/3),
+        // row 2 x2², every product and sum a double (ADR 1010)
+        double[][] w = Spectral.WignerVille([1e154, 2e153, 3e153]);
+        double[][] expected = [[1e308, 1e308, 1e308], [6.4e307, -2.6e307, -2.6e307], [9e306, 9e306, 9e306]];
+        for (int n = 0; n < 3; n++)
+        {
+            for (int k = 0; k < 3; k++)
+                Assert.True(Math.Abs(w[n][k] - expected[n][k]) <= 1e-12 * Math.Abs(expected[n][k]), $"{n},{k}: {w[n][k]}");
+        }
+        // 1e154 (1, 1/√2, 1): row 1 is 5e307 + 2e308 cos(2πk/3), past the doubles at bin 0
+        // alone; its two lag terms summed first make the other bins infinite too
+        w = Spectral.WignerVille([1e154, 1e154 / Math.Sqrt(2), 1e154]);
+        expected = [[1e308, 1e308, 1e308], [double.PositiveInfinity, -5e307, -5e307], [1e308, 1e308, 1e308]];
+        for (int n = 0; n < 3; n++)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                if (double.IsInfinity(expected[n][k]))
+                    Assert.Equal(expected[n][k], w[n][k]);
+                else
+                    Assert.True(Math.Abs(w[n][k] - expected[n][k]) <= 1e-12 * Math.Abs(expected[n][k]), $"{n},{k}: {w[n][k]}");
+            }
+        }
+    }
+
     [Fact]
     public void FftMatchesDirectDftForEveryLengthUpTo40()
     {

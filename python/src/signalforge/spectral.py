@@ -41,12 +41,30 @@ def _vector(x: ArrayLike, what: str) -> NDArray[np.complex128] | NDArray[np.floa
     return np.asarray(a, dtype=np.float64)
 
 
+def _dft(x: NDArray[Any], inverse: bool = False) -> NDArray[np.complex128]:
+    """``np.fft`` along the last axis, each row first brought by a power of 2 to a largest part
+    in [1, 2) and put back after, the inverse's ``1/N`` taken in between: no sum overflows or
+    underflows where the result does not (ADR 1010). Rows with a non-finite part are left as
+    they are."""
+    z = np.asarray(x, dtype=np.complex128)
+    top = np.maximum(np.abs(z.real), np.abs(z.imag)).max(axis=-1, keepdims=True)
+    ok = np.isfinite(top) & (top > 0)
+    e = np.where(ok, np.frexp(np.where(ok, top, 1.0))[1] - 1, 0)
+    s = np.empty_like(z)
+    s.real, s.imag = np.ldexp(z.real, -e), np.ldexp(z.imag, -e)
+    y = np.fft.ifft(s) if inverse else np.fft.fft(s)
+    out = np.empty_like(y)
+    with np.errstate(over="ignore"):  # past the doubles only where the result is
+        out.real, out.imag = np.ldexp(y.real, e), np.ldexp(y.imag, e)
+    return out
+
+
 def fft(samples: ArrayLike) -> NDArray[np.complex128]:
     """Forward DFT, unnormalized: ``X[k] = sum x[n] exp(-2j*pi*k*n/N)``. Needs ``N >= 1``."""
     x = _vector(samples, "samples")
     if x.size == 0:
         raise ValueError("fft needs at least one sample")
-    return np.asarray(np.fft.fft(x), dtype=np.complex128)
+    return _dft(x)
 
 
 def ifft(spectrum: ArrayLike) -> NDArray[np.complex128]:
@@ -54,7 +72,7 @@ def ifft(spectrum: ArrayLike) -> NDArray[np.complex128]:
     x = _vector(spectrum, "spectrum")
     if x.size == 0:
         raise ValueError("ifft needs at least one bin")
-    return np.asarray(np.fft.ifft(x), dtype=np.complex128)
+    return _dft(x, inverse=True)
 
 
 def fft_frequencies(n: int, sample_rate: float, shifted: bool = False) -> NDArray[np.float64]:
@@ -1641,7 +1659,7 @@ def _wigner(
             lo, hi = max(0, -i), min(z.size, z.size - i)
             s[lo:hi] += g[q + i] * r[lo + i : hi + i]
         r = s
-    return np.fft.fft(r, axis=1).real
+    return _dft(r).real
 
 
 def stft(
