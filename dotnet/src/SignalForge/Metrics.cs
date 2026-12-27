@@ -136,7 +136,9 @@ public static class Metrics
     public static double QpskBerRayleighTheory(double ebN0Db)
     {
         double g = EbN0(ebN0Db);
-        return double.IsInfinity(g) ? 0 : 1 / (2 * (1 + g) * (1 + Math.Sqrt(g / (1 + g))));
+        // past the doubles 1/(4γ), to a part in 1e300; else divided in turn, since the product of
+        // the two factors overflows past about 9e307 (ADR 0995)
+        return double.IsInfinity(g) ? 0.25 * Math.Pow(10, -ebN0Db / 10) : 0.5 / (1 + g) / (1 + Math.Sqrt(g / (1 + g)));
     }
 
     /// <summary>Exact bit error rate of Gray 16-QAM in AWGN (conventions: EVM and BER).</summary>

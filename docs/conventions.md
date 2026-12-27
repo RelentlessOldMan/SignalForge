@@ -5943,8 +5943,10 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
   [ADR 0042](adr/0042-rayleigh-ber.md)): the AWGN curve averaged over a Rayleigh gain with
   `E|g|² = 1` and a coherent receiver that knows `g`, with `γ` the mean Eb/N0 (linear, taken from
   dB as for QPSK): `Pb = ½·(1 − √(γ/(1+γ)))`, computed without cancellation as
-  `Pb = 1 / (2·(1+γ)·(1 + √(γ/(1+γ))))`. `−∞` dB gives ½, an infinite `γ` gives 0, NaN is
-  rejected. At high `γ`, `Pb ≈ 1/(4γ)`. **(implemented)**
+  `Pb = (½/(1+γ)) / (1 + √(γ/(1+γ)))`, divided in turn so no product overflows. `−∞` dB gives ½,
+  `+∞` dB gives 0, NaN is rejected. At high `γ`, `Pb ≈ 1/(4γ)`; where `γ` itself overflows (above
+  about 3080 dB) `Pb = ¼·10^(−dB/10)`, a subnormal down to about 3233 dB, then 0
+  ([ADR 0995](adr/0995-rayleigh-ber-past-the-doubles.md)). **(implemented)**
 
 ## QPSK link
 

@@ -8521,12 +8521,17 @@ Updated with every chunk of work. Dates are absolute.
   the power of 2 put back exactly; seven vectors from exact rationals. Mutants 13 of 13.
   Python 22140 passed, 2 skipped; .NET 17374 passed; conformance 11715/11715 in both. Version
   2026.12.26.3.
+- **Rayleigh BER past the doubles** ([ADR 0995](adr/0995-rayleigh-ber-past-the-doubles.md), deep
+  review of the metrics module): `qpsk_ber_rayleigh_theory` gave 0 from about 3077 dB, where the
+  value is a subnormal near `1/(4γ)`: its denominator's product overflowed, and above 3080 dB `γ`
+  did. Now the factors are divided in turn, and where `γ` overflows `Pb = ¼·10^(−dB/10)`; six
+  vectors from 60-digit decimals. Mutants 4 of 4.
+  Python 22146 passed, 2 skipped; .NET 17380 passed; conformance 11721/11721 in both. Version
+  2026.12.26.4.
 
 ## Not built
 
 - **Metrics review findings, open** (deep review of the metrics module), worst first:
-  - `qpsk_ber_rayleigh_theory` gives 0 from about 3077 dB, where the value is a subnormal near
-    `1/(4γ)`: its denominator `2(1 + γ)(1 + √(γ/(1 + γ)))` overflows.
   - Python only: `eb_n0_db` of the theory functions is not checked by the scalar rule (ADRs 0978,
     0987): `np.float32` is computed in single precision, `True` is taken, a huge int raises
     `OverflowError` and a string `TypeError`.

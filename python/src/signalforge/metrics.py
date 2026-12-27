@@ -142,9 +142,10 @@ def qpsk_ber_rayleigh_theory(eb_n0_db: float) -> float:
     """Bit error rate of Gray QPSK in Rayleigh fading with a coherent receiver, mean Eb/N0 in dB:
     ``0.5 * (1 - sqrt(g / (1 + g)))`` (conventions: EVM and BER)."""
     g = _eb_n0(eb_n0_db)
-    if math.isinf(g):
-        return 0.0
-    return 1 / (2 * (1 + g) * (1 + math.sqrt(g / (1 + g))))
+    if math.isinf(g):  # past the doubles 1/(4 g), to a part in 1e300 (ADR 0995)
+        return 0.25 * 10 ** (-eb_n0_db / 10)
+    # divided in turn: the product of the two factors overflows past about 9e307 (ADR 0995)
+    return 0.5 / (1 + g) / (1 + math.sqrt(g / (1 + g)))
 
 
 def qam16_ber_theory(eb_n0_db: float) -> float:

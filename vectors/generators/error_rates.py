@@ -9,7 +9,8 @@ It does not import NumPy or SignalForge.
   P(psi) = integral from psi to pi of p(phi), p(phi) = e^-g/(2 pi) + sqrt(g) cos(phi)
   e^(-g sin^2 phi) erfc(-sqrt(g) cos(phi)) / (2 sqrt(pi)), by Simpson with one Richardson step.
   The libraries integrate Pawula's form instead, so the two are independent.
-- QPSK in Rayleigh fading: the closed form, checked against the AWGN curve averaged over the
+- QPSK in Rayleigh fading: the closed form, past about 3077 dB its limit 1/(4 g) in decimals,
+  checked against the AWGN curve averaged over the
   exponential density of |g|^2 (with x = u^2 so the integrand is smooth, Simpson with one
   Richardson step on [0, 12]).
 
@@ -20,6 +21,7 @@ within 1e-14, since C math libraries can differ in the last bit).
 
 import json
 import math
+from decimal import Decimal, getcontext
 import pathlib
 import sys
 
@@ -196,6 +198,13 @@ for db in (-300.0, -100.0, -60.0, -40.0, -30.0, -20.0):
     pb, ps = psk8(lin(db))
     add("psk8_ber_theory", db, pb, PSK_SRC, {"abs": 0, "rel": 1e-11})
     add("psk8_ser_theory", db, ps, PSK_SRC, {"abs": 0, "rel": 1e-11})
+# Rayleigh past where (1 + g)(1 + ...) or g itself overflows: Pb = 1/(4 g) to 1 part in 1e300,
+# from 60-digit decimals; the absolute tolerance covers a subnormal's last bits (ADR 0995)
+getcontext().prec = 60
+for db in (3077.0, 3080.0, 3082.0, 3100.0, 3200.0, 3240.0):
+    add("qpsk_ber_rayleigh_theory", db, float(Decimal(10) ** (Decimal(-db) / 10) / 4),
+        "1/(4 g), the high-g limit of 0.5*(1 - sqrt(g/(1+g))), its error a part in 1e300, in "
+        "60-digit decimals (ADR 0995)", {"abs": 1e-323, "rel": 1e-12})
 for op in ("qpsk_ber_rayleigh_theory", "qam16_ber_theory", "qam16_ser_theory", "psk8_ber_theory",
            "psk8_ser_theory", "qam64_ber_theory", "qam64_ser_theory"):
     cases.append({"id": f"{op}.inf", "op": op, "args": {"eb_n0_db": "inf"}, "expected": 0.0,
