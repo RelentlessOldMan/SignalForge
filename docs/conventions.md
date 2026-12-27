@@ -5877,6 +5877,9 @@ Python: `signalforge.metrics`; C#: `SignalForge.Metrics`.
   match is perfect. Where a part reaches 2^1023 the error is taken as `measured/2 − reference/2`
   ([ADR 0634](adr/0634-moving-rms-and-evm-at-a-power-of-2-scale.md),
   [ADR 0994](adr/0994-evm-error-and-reference-at-their-own-scales.md)). **(implemented)**
+- **Bit errors** (`bit_errors(reference, received)`): `errors` (positions that differ),
+  `compared` (the length, equal for both) and `rate = errors / compared`, NaN when both are
+  empty. **(implemented)**
 - **QPSK BER theory** (`qpsk_ber_theory(eb_n0_db)`): Gray-coded QPSK in AWGN,
   `Pb = ½·erfc(√(Eb/N0))`, Eb/N0 linear from dB; where that overflows (above about 3080 dB) it
   is infinite and `Pb = 0`. `−∞` dB gives ½, NaN is rejected. For QPSK `Es = 2·Eb`, so

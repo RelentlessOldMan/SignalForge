@@ -8660,11 +8660,14 @@ Updated with every chunk of work. Dates are absolute.
   languages; one test each (failed before) and the vector `qpsk_link_config.pilot_1`; mutants 2 of 2.
   Python 23240 passed, 2 skipped; .NET 18000 passed; conformance 11834/11834 in both. Version
   2026.12.27.10.
+- **Metrics vectors for the edges** (deep review of the metrics module, its last open item):
+  `bit_errors.empty` (no bits: 0 errors, 0 compared, rate NaN) and `fsk_ser_theory` at `+inf`
+  for each order (0, every term `exp(−k·Es/(k+1))` is 0), by hand; both languages already
+  passed them. The conventions now define `bit_errors`, which they had only used.
+  Python 23245 passed, 2 skipped; .NET 18005 passed; conformance 11839/11839 in both. Version
+  2026.12.27.11.
 
 ## Not built
-
-- **Metrics review findings, open** (deep review of the metrics module), worst first:
-  - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
 
 - **Channel review findings, open** (deep review of the channel module), worst first:
   - Minor: `clock_drift` differs by a few ulps between languages (vectors need a tolerance);

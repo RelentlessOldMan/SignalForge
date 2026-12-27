@@ -251,6 +251,8 @@ for order in (2, 4, 8, 16):
     add(f"fsk_ser_theory.m{order}_minus_inf", "fsk_ser_theory", {"eb_n0_db": "-inf", "order": order},
         1 - 1 / order, f"by hand: Eb/N0 = 0 makes the decision a fair guess, {order - 1} of {order} labels wrong",
         {"abs": 1e-13, "rel": 0})
+    add(f"fsk_ser_theory.m{order}_inf", "fsk_ser_theory", {"eb_n0_db": "inf", "order": order}, 0.0,
+        "by hand: no noise, no errors; every exp(-k Es/(k+1)) is 0", {"abs": 0, "rel": 0})
     add(f"fsk_ber_theory.m{order}_minus_inf", "fsk_ber_theory", {"eb_n0_db": "-inf", "order": order},
         0.5, "by hand: a fair guess gets half the bits wrong", {"abs": 1e-13, "rel": 0})
     add(f"fsk_ber_theory.m{order}_inf", "fsk_ber_theory", {"eb_n0_db": "inf", "order": order}, 0.0,
