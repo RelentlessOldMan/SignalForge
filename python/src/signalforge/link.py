@@ -362,6 +362,8 @@ def qpsk_link(config: QpskLinkConfig) -> QpskLinkReport:
         z_raw = y[round(tau) % sps :: sps]
     else:
         z_raw = gardner_timing(y, sps, *c.timing_loop_gains, start=tau).symbols
+    if z_raw.size < n:  # a slow receive clock can leave less than the frame (ADR 1005)
+        raise ValueError("clock_offset_ppm leaves the receiver fewer than num_symbols symbols")
     if c.equalizer_taps is None or pre < 2:
         nu = coarse(z_raw, 1.0)  # cycles per symbol, so no f/rs rounds at a subnormal rs
     else:

@@ -6103,7 +6103,9 @@ Decided in [ADR 0009](adr/0009-qpsk-link-report.md). Python: `signalforge.link`;
 - **Receiver**, with `N = num_symbols`, `P = preamble_symbols`, `B = phase_block_symbols`:
   1. `y = convolve(rx, h)`; `τ = timing_offset(y, sps)`; `r = y[round(τ) mod sps :: sps]`
      (round half to even). With `timing_loop_gains = [kp, ki]`, instead
-     `r = gardner_timing(y, sps, kp, ki, start=τ).symbols`.
+     `r = gardner_timing(y, sps, kp, ki, start=τ).symbols`. If `r` has fewer than `N` symbols, as
+     a slow receive clock can leave it (`clock_offset_ppm = 1e5` with `N = 1000`), the config is
+     an invalid argument ([ADR 1005](adr/1005-link-clock-offset-past-the-frame.md)).
   2. `f₁ = qpsk_frequency_offset(r, symbol_rate)`, or for 16-QAM
      `power_frequency_offset(r, symbol_rate, 4)` ([ADR 0049](adr/0049-power-frequency-offset.md));
      `c = frequency_offset(r, −f₁, symbol_rate)`. Steps 4–6 are the same for 16-QAM: its `E[s⁴]`

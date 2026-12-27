@@ -8610,6 +8610,16 @@ Updated with every chunk of work. Dates are absolute.
   (the first failed in both before); mutants 10 of 10.
   Python 22659 passed, 2 skipped; .NET 17433 passed; conformance 11767/11767 in both. Version
   2026.12.27.5.
+- **A clock offset past the frame** ([ADR 1005](adr/1005-link-clock-offset-past-the-frame.md),
+  deep review of the link module): at `clock_offset_ppm = 1e5`, which the config allows, a
+  frame of 1000 symbols left the receiver 928, and the frame search ran over nothing: Python
+  failed in `argmax` of an empty sequence, C# with an unnamed `ArgumentOutOfRangeException`. Now
+  fewer than `num_symbols` symbols at the receiver is an invalid config, named in both
+  languages. The C# runner maps `clock_offset_ppm` and `equalizer_taps`. Two vectors, with and
+  without the equalizer, and tests of the message and C# parameter name (which failed before) and of the boundary at
+  20207 ppm; mutants 6 of 6.
+  Python 22664 passed, 2 skipped; .NET 17438 passed; conformance 11769/11769 in both. Version
+  2026.12.27.6.
 
 ## Not built
 
@@ -8617,8 +8627,6 @@ Updated with every chunk of work. Dates are absolute.
   - Missing vectors: `bit_errors` of empty records (rate NaN), `fsk_ser_theory` at `+inf`.
 
 - **Link review findings, open** (deep review of the link module), worst first:
-  - `clock_offset_ppm = 1e5` (allowed) leaves fewer samples than the frame: Python fails in
-    `argmax` of an empty sequence, C# with an unnamed `ArgumentOutOfRangeException`.
   - Check order differs between languages for seven pairs of bad fields (`num_symbols` and
     `span_symbols`, a NaN frequency and a bad modulation, the equalizer's taps or step and its
     start, FSK `rolloff` and `timing_loop_gains`, OFDM `nfft` and `cp`, `cp` and subcarriers).

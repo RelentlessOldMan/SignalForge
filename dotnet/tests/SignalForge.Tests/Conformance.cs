@@ -1522,6 +1522,8 @@ public static class Conformance
             PhaseBlockSymbols = a.OptInt("phase_block_symbols") ?? d.PhaseBlockSymbols,
             PrbsOrder = a.OptInt("prbs_order") ?? d.PrbsOrder,
             Seed = a.OptInt("seed") ?? d.Seed,
+            ClockOffsetPpm = a.Opt("clock_offset_ppm", d.ClockOffsetPpm),
+            EqualizerTaps = a.OptInt("equalizer_taps"),
         };
     }
 

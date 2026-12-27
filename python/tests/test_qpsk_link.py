@@ -131,6 +131,23 @@ def test_rejects(bad: dict[str, object]) -> None:
         qpsk_link(QpskLinkConfig(**bad))  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("taps", [None, 3])
+def test_a_clock_offset_past_the_frame_is_a_config_error(taps: int | None) -> None:
+    # 1000 symbols at 1e5 ppm leave the receiver 928 (ADR 1005)
+    cfg = QpskLinkConfig(num_symbols=1000, clock_offset_ppm=1e5, equalizer_taps=taps)
+    with pytest.raises(ValueError, match="clock_offset_ppm leaves the receiver fewer than"):
+        qpsk_link(cfg)
+
+
+def test_a_clock_offset_leaving_just_the_frame_runs() -> None:
+    # by hand: 4039/r is 3959.0005 at 20207 ppm and 3958.9985 at 20207.5, so the receiver reads
+    # 3960 or 3959 samples and the matched filter gives 4000 or 3999; from the sample phase 3
+    # that the timing estimate picks (3.42 rounded), those hold 1000 or 999 symbols (ADR 1005)
+    qpsk_link(QpskLinkConfig(num_symbols=1000, clock_offset_ppm=20207.0))
+    with pytest.raises(ValueError, match="clock_offset_ppm leaves the receiver fewer than"):
+        qpsk_link(QpskLinkConfig(num_symbols=1000, clock_offset_ppm=20207.5))
+
+
 def test_numpy_scalars_are_accepted_and_serialize() -> None:
     cfg = QpskLinkConfig(
         num_symbols=np.int64(50),  # type: ignore[arg-type]

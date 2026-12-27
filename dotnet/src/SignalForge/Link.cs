@@ -296,6 +296,9 @@ public static class Link
             for (int k = 0; k < r.Length; k++)
                 r[k] = y[p + k * sps];
         }
+        // a slow receive clock can leave less than the frame (ADR 1005)
+        if (r.Length < n)
+            throw new ArgumentException("ClockOffsetPpm leaves the receiver fewer than NumSymbols symbols", nameof(config));
         // cycles per symbol, so no f/rs rounds at a subnormal rs
         double nu = c.EqualizerTaps is not null && pre >= 2 ? PreambleStepFrequency(r, a, pre, n) : mod switch
         {

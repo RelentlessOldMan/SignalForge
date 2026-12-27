@@ -20,6 +20,8 @@
     {"id": "qpsk_link.nan_offset", "op": "qpsk_link", "args": {"num_symbols": 50, "frequency_offset_hz": "nan"}, "error": "invalid_argument", "source": "numbers must be finite"},
     {"id": "qpsk_link.inf_eb_n0", "op": "qpsk_link", "args": {"num_symbols": 50, "eb_n0_db": "inf"}, "error": "invalid_argument", "source": "numbers must be finite"},
     {"id": "qpsk_link.negative_delay", "op": "qpsk_link", "args": {"num_symbols": 50, "delay_samples": -1}, "error": "invalid_argument", "source": "delay_samples is a count"},
+    {"id": "qpsk_link.clock_offset_past_the_frame", "op": "qpsk_link", "args": {"num_symbols": 1000, "clock_offset_ppm": 100000.0}, "error": "invalid_argument", "source": "the transmission is 1000 x 4 + 40 = 4040 samples; a receive clock 10% slow reads floor(4039/1.1) + 1 = 3672 of them, and the matched filter gives 3712 that hold at most 928 symbols, fewer than the frame (conventions: QPSK link; ADR 1005)"},
+    {"id": "qpsk_link.clock_offset_past_the_frame_equalizer", "op": "qpsk_link", "args": {"num_symbols": 1000, "clock_offset_ppm": 100000.0, "equalizer_taps": 3}, "error": "invalid_argument", "source": "as without the equalizer (conventions: QPSK link; ADR 1005)"},
     {"id": "qpsk_link.no_noise_no_theory", "op": "qpsk_link", "args": {"num_symbols": 50}, "expected": {"ber_theory": null, "config": {"eb_n0_db": null}}, "source": "conventions (QPSK link): without eb_n0_db there is no noise, so the report has no theoretical BER"}
   ]
 }

@@ -84,6 +84,27 @@ public class LinkTests
         Assert.InRange(NoisePower(x, Channel.Awgn(x, 3.0, 2, new Random(7))), expected * 0.98, expected * 1.02);
     }
 
+    // 1000 symbols at 1e5 ppm leave the receiver 928 (ADR 1005)
+    [Theory]
+    [InlineData(null)]
+    [InlineData(3)]
+    public void AClockOffsetPastTheFrameIsAConfigError(int? taps)
+    {
+        var e = Assert.ThrowsAny<ArgumentException>(() => Link.QpskLink(new QpskLinkConfig { NumSymbols = 1000, ClockOffsetPpm = 1e5, EqualizerTaps = taps }));
+        Assert.Equal("config", e.ParamName);
+        Assert.Contains("ClockOffsetPpm leaves the receiver fewer than", e.Message, StringComparison.Ordinal);
+    }
+
+    // by hand: 4039/r is 3959.0005 at 20207 ppm and 3958.9985 at 20207.5, so the receiver reads
+    // 3960 or 3959 samples and the matched filter gives 4000 or 3999; from the sample phase 3
+    // that the timing estimate picks (3.42 rounded), those hold 1000 or 999 symbols (ADR 1005)
+    [Fact]
+    public void AClockOffsetLeavingJustTheFrameRuns()
+    {
+        Link.QpskLink(new QpskLinkConfig { NumSymbols = 1000, ClockOffsetPpm = 20207.0 });
+        Assert.Throws<ArgumentException>(() => Link.QpskLink(new QpskLinkConfig { NumSymbols = 1000, ClockOffsetPpm = 20207.5 }));
+    }
+
     [Fact]
     public void AwgnRejectsBadArguments()
     {
